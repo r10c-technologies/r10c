@@ -128,7 +128,8 @@ test('addresses the till as a wizard', async ({ page }) => {
   // serialized, so a lie here is one the registry then has to keep (ADR 0042).
   await page.goto('/workspace?tab=wizard:counter-sale');
 
-  await expect(page.getByRole('radiogroup', { name: 'Canal' })).toBeVisible();
+  // The seed's one counter channel is chosen, so the till opens on its lines.
+  await expect(page.getByRole('combobox', { name: 'Producto' })).toBeVisible();
 });
 
 test('rings up a sale through the channel’s own sell verb, and waits on its checkout', async ({
