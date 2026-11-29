@@ -158,8 +158,19 @@ const theirs = () =>
     searchText: 'Café ajeno',
   });
 
+/** Another product of this vendor, which the café suggests. */
+const filter = () =>
+  Object.assign(publishedOffering(), {
+    id: 'published-filter',
+    offeringId: 'filter',
+    name: 'Filtro de papel',
+    amount: 1500,
+    searchText: 'Filtro de papel',
+  });
+
 const adapters = (
   channels: () => SalesChannel[] = twoChannels,
+  companions: readonly string[] = [],
 ): SalesAdapters => ({
   salesChannelRest: Context.make(
     EntityRepositoryTag,
@@ -179,8 +190,10 @@ const adapters = (
       Object.assign(publishedOffering(), { id: 'published-1-again' }),
       cable(),
       theirs(),
+      filter(),
     ] as Entity[]),
   ),
+  companionsOf: () => Promise.resolve(companions),
   metadata: real.metadata,
 });
 
@@ -189,10 +202,12 @@ let flows: PendingFlowStore;
 
 const renderTill = ({
   channels,
+  companions,
   scope,
   vendorId = 'demo-organization',
   ...props
 }: {
+  companions?: readonly string[];
   step?: string;
   onFinished?: () => void;
   readSoldOrder?: (groupId: string) => Promise<SoldOrder | undefined>;
@@ -205,7 +220,7 @@ const renderTill = ({
     <EntifixQueryProvider>
       <PendingFlowStoreProvider store={flows}>
         <SalesProvider
-          adapters={adapters(channels)}
+          adapters={adapters(channels, companions)}
           scope={scope}
           vendorId={vendorId}
         >
@@ -713,6 +728,34 @@ describe('the lines step', () => {
     expect(search).toHaveValue('thhn café');
   });
 
+  it('suggests what goes with the line just added, of this vendor only, and adds it', async () => {
+    const user = userEvent.setup();
+    renderTill({ companions: ['filter', 'theirs', 'product-offering-1'] });
+    await reachLines(user);
+    expect(screen.queryByTestId('counter-sale-suggestions')).toBeNull();
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Producto' }),
+      'product-offering-1',
+    );
+    await user.click(screen.getByRole('button', { name: 'Agregar producto' }));
+
+    const suggestions = await screen.findByTestId('counter-sale-suggestions');
+    expect(suggestions).toHaveTextContent('Sugerido con Café de altura');
+    expect(
+      screen.queryByRole('button', { name: 'Agregar Café ajeno' }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Agregar Filtro de papel' }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Quitar Filtro de papel' }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByTestId('counter-sale-suggestions')).toBeNull(),
+    );
+  });
+
   it('removes a line the seller changed their mind about', async () => {
     const user = userEvent.setup();
     renderTill();
@@ -1108,9 +1151,9 @@ describe('what the till tells the cashier (#784)', () => {
 
     // Two scans of one piece are one line of two, priced and totalled.
     await waitFor(() =>
-      expect(screen.getByTestId('counter-sale-running-total')).toHaveTextContent(
-        /129[.,]98/,
-      ),
+      expect(
+        screen.getByTestId('counter-sale-running-total'),
+      ).toHaveTextContent(/129[.,]98/),
     );
     expect(
       screen.getAllByRole('button', { name: 'Quitar Café de altura' }),
@@ -1125,7 +1168,9 @@ describe('what the till tells the cashier (#784)', () => {
     scan('thhn');
 
     await waitFor(() =>
-      expect(screen.getByRole('spinbutton', { name: 'Cantidad' })).toHaveFocus(),
+      expect(
+        screen.getByRole('spinbutton', { name: 'Cantidad' }),
+      ).toHaveFocus(),
     );
     expect(screen.getByRole('combobox', { name: 'Producto' })).toHaveValue(
       'cable',
@@ -1185,7 +1230,9 @@ describe('what the till tells the cashier (#784)', () => {
     ).toHaveTextContent('Pedido 7KQ4-M2XD');
     expect(readSoldOrder).toHaveBeenCalledWith('flow-1');
     expect(
-      screen.getByRole('link', { name: 'Abrir el pedido' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Abrir el pedido' })
+        .getAttribute('href'),
     ).toMatch(/\/order\/product-order\/product-order-1$/);
     expect(screen.getByText(/129[.,]98/)).toBeVisible();
 
@@ -1209,7 +1256,11 @@ describe('what the till tells the cashier (#784)', () => {
 
 describe('scanAddsOne', () => {
   it('adds a piece sold one at a time, and asks for any other quantity', () => {
-    const terms = { saleUnit: 'UN' as const, quantityStep: 1, quantityMinimum: 1 };
+    const terms = {
+      saleUnit: 'UN' as const,
+      quantityStep: 1,
+      quantityMinimum: 1,
+    };
     expect(scanAddsOne(terms)).toBe(true);
     expect(scanAddsOne({ ...terms, quantityStep: 6 })).toBe(false);
     expect(scanAddsOne({ ...terms, quantityMinimum: 12 })).toBe(false);

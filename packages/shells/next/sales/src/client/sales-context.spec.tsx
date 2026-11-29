@@ -3,7 +3,7 @@ import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
 import { settledWriter } from '@r10c/testing-cells/writer';
 import { render, screen } from '@testing-library/react';
 import { Context } from 'effect';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createClientAdapters } from './adapters/create-client-adapters.js';
 import type { SalesAdapters } from './client-types.js';
@@ -24,6 +24,7 @@ const stubAdapters = (): SalesAdapters => ({
     EntityRepositoryTag,
     makeInMemoryEntityRepository([]),
   ),
+  companionsOf: () => Promise.resolve([]),
   metadata: real.metadata,
 });
 
@@ -42,7 +43,7 @@ describe('SalesProvider', () => {
 
     expect(
       screen.getByText(
-        'salesChannelRest,salesChannelWriter,publishedOfferingRest,metadata',
+        'salesChannelRest,salesChannelWriter,publishedOfferingRest,companionsOf,metadata',
       ),
     ).toBeInTheDocument();
   });
@@ -61,5 +62,36 @@ describe('SalesProvider', () => {
     // A hook that returned `undefined` here would fail later, inside a page,
     // as a property access on nothing.
     expect(() => render(<Reader />)).toThrow(/SalesProvider/);
+  });
+});
+
+describe('the learned companions the till reads', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const answering = (respond: () => Promise<Response>) => {
+    const fetch = vi.fn(respond);
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+
+  it('reads the ids through the host’s marketplace proxy', async () => {
+    const fetch = answering(() =>
+      Promise.resolve(Response.json({ items: ['film', 3] })),
+    );
+
+    expect(await real.companionsOf('case/1')).toEqual(['film']);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/marketplace/purchase-affinity/case%2F1',
+    );
+  });
+
+  it.each([
+    ['an answer with no list', () => Promise.resolve(Response.json({}))],
+    ['a refusal', () => Promise.resolve(new Response('', { status: 502 }))],
+    ['no answer', () => Promise.reject(new Error('offline'))],
+  ])('reads %s as nothing learned', async (_, respond) => {
+    answering(respond);
+
+    expect(await real.companionsOf('case')).toEqual([]);
   });
 });

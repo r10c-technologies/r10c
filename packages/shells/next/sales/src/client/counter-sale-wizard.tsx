@@ -40,7 +40,10 @@ import {
   useDataLoading,
   usePendingFlowStore,
 } from '@entifix/react-integration';
-import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
+import {
+  boughtTogether,
+  PublishedOffering,
+} from '@r10c/business-ts-marketplace-catalog';
 import {
   COUNTER_TENDERS,
   SalesChannel,
@@ -288,6 +291,9 @@ export const tillFiltering = (
  * What the read of the sale's own lines asks for: the vendor's offerings
  * among the ids on the sale.
  */
+/** How many suggestions the till offers beside the line last added. */
+export const TILL_SUGGESTIONS = 3;
+
 export const linesFiltering = (
   vendorId: string | undefined,
   offeringIds: readonly string[],
@@ -510,6 +516,48 @@ export function CounterSaleWizard({
     ],
   });
   const known = uniqueOfferings([...offerings.items, ...onSale.items]);
+
+  // What goes with the line last added (ADR 0087): the vendor's own
+  // suggestions, then what orders taught, nothing already on the sale. A
+  // learned answer is kept with the offering it was asked for, so a slow one
+  // never lands beside the next line.
+  const lastId = lines.at(-1)?.offeringId;
+  const lastOffering = known.find(one => one.offeringId === lastId);
+  const [learned, setLearned] = useState<
+    Readonly<Record<string, readonly string[]>>
+  >({});
+  useEffect(() => {
+    if (lastId === undefined) return;
+    void adapters
+      .companionsOf(lastId)
+      .then(ids => setLearned(current => ({ ...current, [lastId]: ids })));
+  }, [adapters, lastId]);
+  const suggestedIds =
+    lastOffering === undefined
+      ? []
+      : boughtTogether({
+          offering: lastOffering,
+          learned: learned[lastOffering.offeringId] ?? [],
+          exclude: lineIds,
+          size: TILL_SUGGESTIONS,
+        });
+  const suggestedRead = useDataLoading<PublishedOffering, EntityRepositoryTag>({
+    uc: loadUCFactory<PublishedOffering>(),
+    ctx: adapters.publishedOfferingRest,
+    initialPageSize: TILL_SUGGESTIONS,
+    enabled: suggestedIds.length > 0,
+    baseFiltering: linesFiltering(vendorId, suggestedIds),
+    queryKey: [
+      'published-offering',
+      'counter-sale',
+      'suggested',
+      vendorId,
+      suggestedIds,
+    ],
+  });
+  const suggested = suggestedIds.flatMap(id =>
+    suggestedRead.items.filter(one => one.offeringId === id),
+  );
 
   // The offering picked, held itself rather than by id: a scan clears the
   // search, and the list it was picked from goes with it.
@@ -981,6 +1029,40 @@ export function CounterSaleWizard({
             <Alert id="counter-sale-quantity-refused" tone="warning">
               {translateKey(`errors:${pendingRefusal.code}`)}
             </Alert>
+          )}
+          {lastOffering === undefined || suggested.length === 0 ? null : (
+            <Stack data-testid="counter-sale-suggestions">
+              <Text>
+                {translateKey('r10c:sales.counterSale.suggested', {
+                  name: lastOffering.name,
+                })}
+              </Text>
+              <Cluster>
+                {suggested.map(offering => (
+                  <Button
+                    key={offering.offeringId}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setLines(
+                        withLine(lines, {
+                          key: newRowKey(),
+                          offeringId: offering.offeringId,
+                          name: offering.name,
+                          amount: offering.amount,
+                          currency: offering.currency,
+                          quantity: offering.quantityMinimum,
+                        }),
+                      )
+                    }
+                  >
+                    {translateKey('r10c:sales.counterSale.addSuggested', {
+                      name: offering.name,
+                    })}
+                  </Button>
+                ))}
+              </Cluster>
+            </Stack>
           )}
           <Stack>
             {lines.map(line => (
