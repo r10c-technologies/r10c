@@ -11,6 +11,7 @@ export const r10c: EsR10c = {
       greeting: 'Hello {{name}},',
       intro:
         'Thank you for your purchase. Here is a summary of your order {{number}}.',
+      sellerOrderNamed: 'Order {{number}} · {{seller}} · {{tender}}',
       sellerOrder: 'Order {{number}} · {{tender}}',
       line: '{{quantity}} × {{name}} — {{amount}}',
       orderTotal: 'Total for this order: {{amount}}',

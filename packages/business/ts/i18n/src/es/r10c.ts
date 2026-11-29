@@ -17,6 +17,7 @@ export const r10c = {
       greeting: 'Hola, {{name}}:',
       intro:
         'Gracias por tu compra. Este es el resumen de tu pedido {{number}}.',
+      sellerOrderNamed: 'Pedido {{number}} · {{seller}} · {{tender}}',
       sellerOrder: 'Pedido {{number}} · {{tender}}',
       line: '{{quantity}} × {{name}} — {{amount}}',
       orderTotal: 'Total de este pedido: {{amount}}',
