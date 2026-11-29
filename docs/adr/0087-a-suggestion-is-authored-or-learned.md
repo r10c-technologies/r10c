@@ -126,9 +126,10 @@ page, the cart and the till all call it, so they cannot disagree about what
   rule cover the cold start, which is the state a new customer's shop is in
   anyway.
 - The marketplace slice owns a fourth store and consumes its first `order.*`
-  events. marketplace-service must therefore be running for a checkout's pairs
-  to be learned. A pair missed while it was down is not caught up: a learned
-  suggestion is a hint, and the order is the record.
+  events. Its queues are durable `work` queues, so an order placed while
+  marketplace-service is down waits for it. An order placed before its first
+  boot declared them is never learned. A learned suggestion is a hint, and
+  the order is the record.
 - Rejected: **reading the order store from marketplace.** It is the
   storage-layer coupling ADR 0020 forbids.
 - Rejected: **counting in the browser.** It would show each buyer their own

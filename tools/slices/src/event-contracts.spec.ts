@@ -143,7 +143,7 @@ describe('An event contract changes only on purpose (ADR 0078 §3)', () => {
     );
 
     expect(changedContracts(planted, current, SLICES)).toEqual([
-      'order.placed changed; subscribed by accounting, realtime, settlement, transaction',
+      'order.placed changed; subscribed by accounting, marketplace, realtime, settlement, transaction',
     ]);
   });
 

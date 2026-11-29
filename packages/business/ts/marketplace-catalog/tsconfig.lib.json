@@ -17,6 +17,9 @@
       "path": "../sales-vocabulary/tsconfig.lib.json"
     },
     {
+      "path": "../order-contracts/tsconfig.lib.json"
+    },
+    {
       "path": "../catalog-contracts/tsconfig.lib.json"
     }
   ],

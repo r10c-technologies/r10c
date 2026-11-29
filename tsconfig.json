@@ -380,6 +380,9 @@
     },
     {
       "path": "./tools/docs-reference"
+    },
+    {
+      "path": "./packages/implementation/purchase-affinity/mongo"
     }
   ],
   "compilerOptions": {

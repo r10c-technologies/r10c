@@ -17,6 +17,9 @@
       "path": "../service/tsconfig.lib.json"
     },
     {
+      "path": "../../../implementation/purchase-affinity/mongo/tsconfig.lib.json"
+    },
+    {
       "path": "../../../implementation/published-vendor/mongo/tsconfig.lib.json"
     },
     {
@@ -33,6 +36,9 @@
     },
     {
       "path": "../../../business/ts/party-contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../business/ts/order-contracts/tsconfig.lib.json"
     },
     {
       "path": "../../../business/ts/marketplace-vendor/tsconfig.lib.json"

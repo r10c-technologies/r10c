@@ -296,21 +296,21 @@ The register of slices. **This table is generated** from `tools/slices/` by
 
 <!-- docs:begin slice-register -->
 
-| Slice               | Status      | Domains                                                          | Stores                                                       | Deployment                  |
-| ------------------- | ----------- | ---------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------- |
-| `accounting`        | **planned** | —                                                                | `accounting`                                                 | —                           |
-| `auth`              | active      | `authn`, `party-management`, `access-management`                 | `auth`, `session`                                            | `auth-service`              |
-| `config`            | active      | `config`                                                         | `configuration`                                              | `config-service`            |
-| `fulfilment`        | active      | `shipping-order-management`                                      | `fulfilment`, `fulfilment-idempotency`                       | `fulfilment-service`        |
-| `marketplace-admin` | active      | `product-configuration-management`                               | `catalog`, `catalog-idempotency`                             | `marketplace-admin-service` |
-| `marketplace`       | active      | `catalog-reference`, `marketplace-catalog`, `marketplace-vendor` | `catalog-reference`, `published-catalog`, `published-vendor` | `marketplace-service`       |
-| `order`             | active      | `order-management`                                               | `order`, `payment-evidence`                                  | `order-service`             |
-| `payment`           | active      | `payment-management`                                             | `payment`                                                    | `payment-service`           |
-| `realtime`          | active      | —                                                                | `flow-status`                                                | `realtime-service`          |
-| `sales`             | active      | `sales-management`                                               | `sales`, `sales-idempotency`                                 | `sales-service`             |
-| `settlement`        | active      | `settlement-management`                                          | `settlement`                                                 | `settlement-service`        |
-| `stock`             | active      | `stock-management`                                               | `stock`, `stock-idempotency`                                 | `stock-service`             |
-| `transaction`       | active      | —                                                                | `workflow`                                                   | `transaction-service`       |
+| Slice               | Status      | Domains                                                          | Stores                                                                            | Deployment                  |
+| ------------------- | ----------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------- |
+| `accounting`        | **planned** | —                                                                | `accounting`                                                                      | —                           |
+| `auth`              | active      | `authn`, `party-management`, `access-management`                 | `auth`, `session`                                                                 | `auth-service`              |
+| `config`            | active      | `config`                                                         | `configuration`                                                                   | `config-service`            |
+| `fulfilment`        | active      | `shipping-order-management`                                      | `fulfilment`, `fulfilment-idempotency`                                            | `fulfilment-service`        |
+| `marketplace-admin` | active      | `product-configuration-management`                               | `catalog`, `catalog-idempotency`                                                  | `marketplace-admin-service` |
+| `marketplace`       | active      | `catalog-reference`, `marketplace-catalog`, `marketplace-vendor` | `catalog-reference`, `published-catalog`, `published-vendor`, `purchase-affinity` | `marketplace-service`       |
+| `order`             | active      | `order-management`                                               | `order`, `payment-evidence`                                                       | `order-service`             |
+| `payment`           | active      | `payment-management`                                             | `payment`                                                                         | `payment-service`           |
+| `realtime`          | active      | —                                                                | `flow-status`                                                                     | `realtime-service`          |
+| `sales`             | active      | `sales-management`                                               | `sales`, `sales-idempotency`                                                      | `sales-service`             |
+| `settlement`        | active      | `settlement-management`                                          | `settlement`                                                                      | `settlement-service`        |
+| `stock`             | active      | `stock-management`                                               | `stock`, `stock-idempotency`                                                      | `stock-service`             |
+| `transaction`       | active      | —                                                                | `workflow`                                                                        | `transaction-service`       |
 
 <!-- docs:end slice-register -->
 

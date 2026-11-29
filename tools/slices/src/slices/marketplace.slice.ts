@@ -50,6 +50,15 @@ export const marketplaceSlice: SliceDeclaration = {
       partitioning: 'single',
       truth: 'projection-of:auth',
     },
+    {
+      // Pair counts and one record per order folded: no entity, so it hosts
+      // no domain, as `flow-status` hosts none (ADR 0087).
+      name: 'purchase-affinity',
+      plane: 'platform',
+      hosts: [],
+      partitioning: 'single',
+      truth: 'projection-of:order',
+    },
   ],
   deployments: ['marketplace-service'],
   coDeployedWith: [],
@@ -64,6 +73,8 @@ export const marketplaceSlice: SliceDeclaration = {
     'GET /api/published-offering/$facets',
     'GET /api/published-vendor{,/:id}',
     'GET /api/published-vendor/$metadata',
+    // What buyers bought together with an offering, as ids (ADR 0087).
+    'GET /api/purchase-affinity/:offeringId',
     'GET|POST /api/device-model',
     'GET|PUT|DELETE /api/device-model/:id',
     'GET /api/device-model/$metadata',
@@ -118,6 +129,22 @@ export const marketplaceSlice: SliceDeclaration = {
         'redelivered older name would overwrite a rename — so the projector ' +
         'replaces only a record announced no later than the event, as one ' +
         'conditional upsert against a unique index on vendorId (ADR 0061).',
+    },
+    // Work, and claimed in the inbox: a pair count is an increment, so a
+    // redelivery must be recognised, not merely tolerated. Two queues with no
+    // order between them; the store's per-order record decides which of a
+    // placement and its cancellation came first (ADR 0087 §4).
+    {
+      event: 'order.placed',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
+    },
+    {
+      event: 'order.cancelled',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
     },
   ],
 };

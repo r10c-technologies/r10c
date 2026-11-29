@@ -4,4 +4,6 @@
  * Spec-only: it imports `vitest`.
  */
 export * from './in-memory-published-catalog';
+export * from './in-memory-purchase-affinity';
 export * from './published-catalog.contract';
+export * from './purchase-affinity.contract';

@@ -98,6 +98,16 @@ rebuild walk on every boot that re-states each one at its own stamp
 ([ADR 0061](../adr/0061-the-snapshot-carries-media-and-the-vendor-is-a-projection.md)).
 Without auth-service a storefront renders every product with no seller line.
 
+**And it learns what sells together** from order-service's `order.placed` and
+`order.cancelled`, into a fourth store, `purchase-affinity`
+(`projection-of:order`): pair counts per vendor and one record per order, each
+fold claimed in its inbox. `GET /api/purchase-affinity/:offeringId` answers the
+ids only, above `marketplace.affinityMinOrders` (2, seeded), so a count never
+leaves the service
+([ADR 0087](../adr/0087-a-suggestion-is-authored-or-learned.md)). Both queues
+are durable `work` queues, so an order placed while it is down is learned when
+it comes back; one placed before its first boot declared them never is.
+
 The difference from the version that was deleted is exactly the thing ADR 0020
 made sayable: a deployment earns its existence by owning a store.
 
