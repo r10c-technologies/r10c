@@ -82,7 +82,9 @@ const SCREENS = [
   {
     screen: 'till',
     path: '/es/sales/counter-sale',
-    ready: { role: 'radiogroup', name: 'Canal' },
+    // The seed's one counter channel is chosen for the vendor, so the till
+    // opens on its lines (#784).
+    ready: { role: 'combobox', name: 'Producto' },
   },
   // The screens MVP-4 added or changed (#690): the order a seller confirms a
   // payment on (ADR 0081), the specification a version is released from

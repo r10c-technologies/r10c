@@ -420,7 +420,11 @@ export const lab = (io: Io, repoRoot: string): Environment => {
     start: () => {
       // The lab's own ladder: its Postgres, Mongo and Mailpit are the
       // rehearsal's Cloud SQL, Atlas and mail provider.
-      io.run(['bash', 'infra/local/ensure.sh']);
+      // Told it is the cluster fleet's own up: the ladder refuses a local
+      // fleet while this one runs on the same stores (#790), not this.
+      io.run(['bash', 'infra/local/ensure.sh'], {
+        env: { R10C_CLUSTER_FLEET_UP: '1' },
+      });
     },
     users: () => {
       for (const user of SQL_USERS) {

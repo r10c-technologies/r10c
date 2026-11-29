@@ -41,6 +41,8 @@ import {
  * Control plane, `settlement` store.
  */
 @entity({
+  // Named by the order it was folded from, which resolves to its number.
+  labelMember: 'orderId',
   domain: 'settlement-management',
   key: 'commission-entry',
   labelKey: 'entity:commission-entry.label',

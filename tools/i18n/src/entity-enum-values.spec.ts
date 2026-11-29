@@ -17,40 +17,74 @@
  * cell counts its rows in — to both plural forms in both locales: a missing one
  * renders the raw key where "3 comprobantes" belongs.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describeEntityColumns } from '@entifix/core';
-import * as accessManagement from '@r10c/business-ts-access-management';
-import * as authn from '@r10c/business-ts-authn';
-import * as catalogReference from '@r10c/business-ts-catalog-reference';
-import * as configuration from '@r10c/business-ts-configuration';
-import * as marketplaceCatalog from '@r10c/business-ts-marketplace-catalog';
-import * as marketplaceVendor from '@r10c/business-ts-marketplace-vendor';
-import * as orderManagement from '@r10c/business-ts-order-management';
-import * as partyManagement from '@r10c/business-ts-party-management';
-import * as paymentManagement from '@r10c/business-ts-payment-management';
-import * as productConfiguration from '@r10c/business-ts-product-configuration-management';
-import * as salesManagement from '@r10c/business-ts-sales-management';
-import * as settlementManagement from '@r10c/business-ts-settlement-management';
-import * as shippingOrderManagement from '@r10c/business-ts-shipping-order-management';
-import * as stockManagement from '@r10c/business-ts-stock-management';
 import { R10C_RESOURCES as resources } from '@r10c/i18n-catalog';
 import { describe, expect, it } from 'vitest';
 
-const PACKAGES: Record<string, Record<string, unknown>> = {
-  accessManagement,
-  authn,
-  catalogReference,
-  configuration,
-  marketplaceCatalog,
-  marketplaceVendor,
-  orderManagement,
-  partyManagement,
-  paymentManagement,
-  productConfiguration,
-  salesManagement,
-  settlementManagement,
-  shippingOrderManagement,
-  stockManagement,
-};
+
+const BUSINESS = fileURLToPath(
+  new URL('../../../packages/business/ts', import.meta.url),
+);
+
+const manifest = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { devDependencies: Record<string, string> };
+
+/** A source file that declares an entity: the decorator opens a line. */
+const declaresEntity = (text: string) => /^@entity\(/m.test(text);
+
+const sourcesOf = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+    entry.isDirectory()
+      ? sourcesOf(join(dir, entry.name))
+      : /(?<!\.spec)\.tsx?$/.test(entry.name)
+        ? [join(dir, entry.name)]
+        : [],
+  );
+
+/**
+ * Every business package that declares an entity, read off the tree rather
+ * than listed by hand: a new domain package is checked the day it lands.
+ */
+export const entityPackages = (root: string): string[] =>
+  readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .filter(entry =>
+      sourcesOf(join(root, entry.name, 'src')).some(file =>
+        declaresEntity(readFileSync(file, 'utf8')),
+      ),
+    )
+    .map(
+      entry =>
+        (
+          JSON.parse(
+            readFileSync(join(root, entry.name, 'package.json'), 'utf8'),
+          ) as { name: string }
+        ).name,
+    )
+    .sort();
+
+/** The packages this gate cannot import, because it does not depend on them. */
+export const undeclared = (
+  names: readonly string[],
+  devDependencies: Record<string, string>,
+) => names.filter(name => !(name in devDependencies));
+
+const NAMES = entityPackages(BUSINESS);
+const missing = undeclared(NAMES, manifest.devDependencies);
+
+const PACKAGES: Record<string, Record<string, unknown>> = Object.fromEntries(
+  await Promise.all(
+    NAMES.filter(name => !missing.includes(name)).map(
+      async name =>
+        [name, (await import(name)) as Record<string, unknown>] as const,
+    ),
+  ),
+);
 
 type Constructor = new () => object;
 
@@ -151,6 +185,27 @@ const unlabelled = (members: readonly EnumMember[]) =>
         .map(value => `${locale} ${owner}.${member}: ${key}.${value}`),
     ),
   );
+
+describe('The business packages this gate walks', () => {
+  it('are read off the tree, every one that declares an entity', () => {
+    expect(NAMES).toContain('@r10c/business-ts-shipping-order-management');
+    expect(NAMES).not.toContain('@r10c/business-ts-sales-vocabulary');
+    expect(NAMES.length).toBeGreaterThanOrEqual(14);
+  });
+
+  it('are each a dependency of the gate, or it would walk past them', () => {
+    expect(
+      missing,
+      'Add each to tools/i18n/package.json devDependencies and run `pnpm nx sync`.',
+    ).toEqual([]);
+  });
+
+  it('names a package the gate does not depend on (planted)', () => {
+    expect(
+      undeclared(['@r10c/business-ts-planted'], manifest.devDependencies),
+    ).toEqual(['@r10c/business-ts-planted']);
+  });
+});
 
 describe('Every enum value an entity declares', () => {
   it('finds the enums it is meant to check', () => {

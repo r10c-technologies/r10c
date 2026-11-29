@@ -82,6 +82,12 @@ export interface ReceiptOrder {
   readonly total: ReceiptTotal;
   /** Present only when order-service says the order is cancelled. */
   readonly cancelled?: true;
+  /**
+   * Present only for a cancelled order that was paid for: its cancellation's
+   * pivot gave its share back (ADR 0058), so the receipt says so (#789). An
+   * order cancelled before it was paid has nothing to give back.
+   */
+  readonly refunded?: true;
 }
 
 /** The receipt as a render reads it back: the ticket, and what the group answers. */
@@ -174,7 +180,7 @@ const readBackOrder = (
 ): ReceiptOrder | undefined => {
   const data = isRecord(envelope) ? envelope['data'] : undefined;
   if (!isRecord(data)) return undefined;
-  const { id, number, vendorId, paymentMethod, items, status } = data;
+  const { id, number, vendorId, paymentMethod, items, status, paidAt } = data;
   if (!filled(id) || !filled(vendorId)) return undefined;
   const lines = linesOf(items);
   const [total] = totalsByCurrency(lines);
@@ -189,6 +195,9 @@ const readBackOrder = (
     lines,
     total,
     ...(status === 'cancelled' ? { cancelled: true as const } : {}),
+    ...(status === 'cancelled' && filled(paidAt)
+      ? { refunded: true as const }
+      : {}),
   };
 };
 

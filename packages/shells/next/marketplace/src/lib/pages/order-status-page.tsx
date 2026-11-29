@@ -523,6 +523,17 @@ async function VendorOrderCard({
             </StatusTag>
           </span>
         ) : undefined}
+        {order.refunded === true ? (
+          <Text data-testid="vendor-order-refunded">
+            {t('storefront.order.refunded')}{' '}
+            <Money
+              amount={order.total.amount}
+              currency={order.total.currency}
+              unit="minor"
+              locale={locale}
+            />
+          </Text>
+        ) : undefined}
         {tracking === undefined || order.cancelled === true ? undefined : (
           <OrderTracker locale={locale} tracking={tracking} />
         )}
@@ -795,8 +806,9 @@ function PaymentEvidence({
         </ul>
       )}
       <form
+        // React sends a function action as multipart itself, with or without
+        // script, and warns at an `encType` of ours (#789).
         action={attachPaymentReceipt}
-        encType="multipart/form-data"
         data-testid="evidence-form"
       >
         <Stack gap="3xs">

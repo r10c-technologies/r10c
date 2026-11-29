@@ -53,7 +53,15 @@ export function ShippingGuideRegion({
     if (!open) return;
     let live = true;
     void guide.couriers().then(found => {
-      if (live) setCouriers(found);
+      if (!live) return;
+      setCouriers(found);
+      // The configured couriers first, and the first of them chosen: "other"
+      // is the fallback for one the platform does not list (#783).
+      setCourier(current =>
+        current === OTHER
+          ? (found.find(option => option.key !== OTHER)?.key ?? OTHER)
+          : current,
+      );
     });
     return () => {
       live = false;
@@ -132,9 +140,14 @@ export function ShippingGuideRegion({
                   setCourier(event.currentTarget.value);
                 }}
               >
-                {couriers.map(option => (
+                {[
+                  ...couriers.filter(option => option.key !== OTHER),
+                  ...couriers.filter(option => option.key === OTHER),
+                ].map(option => (
                   <option key={option.key} value={option.key}>
-                    {option.name}
+                    {option.key === OTHER
+                      ? t('fulfilment.guide.courierOther')
+                      : option.name}
                   </option>
                 ))}
               </Select>

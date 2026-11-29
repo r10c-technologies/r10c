@@ -11,12 +11,11 @@ import {
 
 const agreementWith = (
   basisPoints: number,
-  channels?: Record<string, number>,
+  channels?: Agreement['channelCommissionBasisPoints'],
 ) => {
   const agreement = new Agreement();
   agreement.commissionBasisPoints = basisPoints;
-  if (channels !== undefined)
-    agreement.channelCommissionBasisPoints = channels as never;
+  if (channels !== undefined) agreement.channelCommissionBasisPoints = channels;
   return agreement;
 };
 

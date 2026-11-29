@@ -4,13 +4,17 @@ import { describe, expect, it } from 'vitest';
 
 import { SalesChannel } from '../../entities/sales-channel/index.js';
 import {
+  COUNTER_TENDERS,
   CounterSalePayload,
   SELL_AT_CHANNEL,
   SellAtChannelUC,
 } from './sell-at-channel.uc.js';
 
-const channel = (status: 'active' | 'inactive') => {
-  const record = new SalesChannel('Mostrador principal', 'counter');
+const channel = (
+  status: 'active' | 'inactive',
+  type: 'counter' | 'storefront' = 'counter',
+) => {
+  const record = new SalesChannel('Mostrador principal', type);
   record.id = 'sales-channel-counter';
   record.status = status;
   return record;
@@ -45,6 +49,24 @@ describe('SellAtChannelUC', () => {
     });
   });
 
+  it('refuses a sale through the storefront channel, whose money the platform takes', () => {
+    // Rung up at the counter, the vendor holds the cash; recorded on the
+    // storefront channel, settlement would read it as platform-collected.
+    expect(
+      Effect.runSync(
+        Effect.flip(SellAtChannelUC.run(channel('active', 'storefront'))),
+      ),
+    ).toMatchObject({
+      _tag: 'ChannelNotAtCounter',
+      code: 'channelNotAtCounter',
+      channelId: 'sales-channel-counter',
+    });
+  });
+
+  it('takes only what a counter is paid with', () => {
+    expect(COUNTER_TENDERS).toEqual(['cash', 'card']);
+  });
+
   it('declares the till body it takes and every refusal its endpoint answers', () => {
     const sell = describeEntityUseCases(SalesChannel).find(
       useCase => useCase.key === 'sell',
@@ -56,6 +78,7 @@ describe('SellAtChannelUC', () => {
     expect(declared.errors?.map(failure => failure.name)).toEqual([
       'NotFound',
       'ChannelInactive',
+      'ChannelNotAtCounter',
       'OfferingNotYours',
       'InvalidBody',
       'QuantityUnreadable',

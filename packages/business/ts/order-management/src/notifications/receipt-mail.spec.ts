@@ -85,7 +85,11 @@ describe('composeReceiptMail', () => {
           anOrder('BBBB-2222', 'cod', [
             priced(new OrderItem('o-2', 'Foco', 1, 500, 'GTQ')),
           ]),
-          { sellerTaxRegime: 'small-taxpayer', taxAmount: 25 },
+          {
+            sellerTaxRegime: 'small-taxpayer',
+            taxAmount: 25,
+            sellerLegalName: 'Ferretería El Martillo',
+          },
         ),
       ],
       link: LINK,
@@ -95,7 +99,10 @@ describe('composeReceiptMail', () => {
     expect(mail?.to).toBe('ana@correo.com');
     expect(mail?.subject).toBe('Tu pedido 7KQ4-M2XD');
     expect(mail?.text).toContain('Pedido AAAA-1111 · Tarjeta');
-    expect(mail?.text).toContain('Pedido BBBB-2222 · Contra entrega');
+    // In a basket of several sellers, each order names who sends it (#789).
+    expect(mail?.text).toContain(
+      'Pedido BBBB-2222 · Ferretería El Martillo · Contra entrega',
+    );
     // Each line says what it cost: two at Q40 is Q80.
     expect(mail?.text).toMatch(/2 u\. × Lámpara Aurora — Q\s80\.00/);
     // The seller's total is the order's own: two at Q40 is Q80, not Q40.

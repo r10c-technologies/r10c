@@ -59,7 +59,8 @@ test('lists the vendor’s agreement under their own words', async ({ page }) =>
   await expect(
     page.getByRole('heading', { level: 1, name: 'Mi acuerdo' }),
   ).toBeVisible();
-  await expect(page.getByRole('cell', { name: '800' })).toBeVisible();
+  // A rate reads as the percentage a merchant knows, never basis points.
+  await expect(page.getByRole('cell', { name: /^8\s%$/ })).toBeVisible();
   await expect(
     page.getByRole('columnheader', { name: 'Vendedor' }),
   ).toHaveCount(0);

@@ -69,6 +69,16 @@ else
   esac
 fi
 
+# --------------------------------------------------------- lab-cluster fleet
+# A cluster fleet points at the stores this wipes, and would crash-loop or,
+# worse, keep its flow-engine shards on the new Postgres (#790). It is scaled to
+# nothing rather than stopped by its down: its census cannot outlive this.
+if [[ "$HARD" -eq 0 ]] && cluster_fleet_running; then
+  log "scaling the lab-cluster fleet (namespace $CLUSTER_FLEET_NS) to zero"
+  kubectl -n "$CLUSTER_FLEET_NS" scale deployment --all --replicas=0 >/dev/null
+fi
+rm -f "$LAB_FLEET_MARKER" "$REPO_ROOT/infra/.overlay/lab/census.json"
+
 # --------------------------------------------------------------- datastores
 if [[ "$HARD" -eq 0 ]]; then
   log "tearing down workloads"

@@ -24,7 +24,21 @@ import {
  *
  * Control plane, `settlement` store.
  */
+/**
+ * A period as its calendar days, `2026-11-16 – 2026-11-30`: unambiguous in
+ * every locale, and the same text whichever store wrote the run.
+ */
+export const periodOf = (
+  start: Date | undefined,
+  end: Date | undefined,
+): string | undefined =>
+  start === undefined || end === undefined
+    ? undefined
+    : `${start.toISOString().slice(0, 10)} – ${end.toISOString().slice(0, 10)}`;
+
 @entity({
+  // Named by its period, the one thing that sets it apart (#785).
+  labelMember: 'period',
   domain: 'settlement-management',
   key: 'settlement-run',
   labelKey: 'entity:settlement-run.label',
@@ -37,6 +51,7 @@ export class SettlementRun implements Entity {
   #id?: EntityId;
   #periodStart?: Date;
   #periodEnd?: Date;
+  #period?: string;
   #status: SettlementRunStatus = 'open';
   // #endregion
 
@@ -44,6 +59,7 @@ export class SettlementRun implements Entity {
   constructor(periodStart?: Date, periodEnd?: Date) {
     this.#periodStart = periodStart;
     this.#periodEnd = periodEnd;
+    this.#period = periodOf(periodStart, periodEnd);
   }
   // #endregion
 
@@ -82,6 +98,23 @@ export class SettlementRun implements Entity {
   }
   set periodEnd(value: Date | undefined) {
     this.#periodEnd = value;
+  }
+
+  /**
+   * The period as one text, written with the run: what a run is called on a
+   * screen and wherever a payout or a ledger line points at it, in place of a
+   * short id. Server-written, and writable only so it serializes (CLAUDE.md).
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:settlement-run.fields.period',
+    sortable: true,
+  })
+  get period(): string | undefined {
+    return this.#period;
+  }
+  set period(value: string | undefined) {
+    this.#period = value;
   }
 
   @accessor({

@@ -32,7 +32,6 @@ export function OrderItemsCell({ order }: { order: ProductOrder }) {
  */
 export const PRODUCT_ORDER_LIST_VIEW: EntityCrudListView = {
   hiddenColumns: [
-    'buyerId',
     'vendorId',
     'groupId',
     'channel',

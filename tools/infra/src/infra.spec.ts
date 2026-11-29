@@ -232,6 +232,9 @@ const recorder = () => {
       files.set(path, text);
     },
     read: path => files.get(path),
+    remove: path => {
+      files.delete(path);
+    },
     sleep: () => undefined,
   };
   return { io, commands, files };
@@ -292,6 +295,19 @@ describe('down', () => {
     expect(census.queues).toEqual(['order-service.payment-captured']);
     // The lab keeps receipts inside the pod, declared gone with it.
     expect(census.objects).toBeUndefined();
+  });
+
+  it('marks the lab fleet up until its down, for the local ladder to read (#790)', () => {
+    const { io, files, commands } = upInLab();
+    expect(files.has('/repo/infra/.overlay/lab/fleet-up')).toBe(true);
+    // Its own up's ladder is told so, and lets it through.
+    expect(
+      commands.find(({ argv }) => argv.join(' ') === 'bash infra/local/ensure.sh')
+        ?.options.env,
+    ).toEqual({ R10C_CLUSTER_FLEET_UP: '1' });
+
+    down(io, lab(io, '/repo'), '/repo');
+    expect(files.has('/repo/infra/.overlay/lab/fleet-up')).toBe(false);
   });
 
   it('keeps the last census when the fleet is already down', () => {
@@ -460,19 +476,32 @@ describe('the census', () => {
     expect(pod).not.toMatch(/mongodb:\/\/|postgres:\/\/|redis:\/\//);
   });
 
-  it('says which engine answered what, when one answers no count', () => {
-    const { io } = upInLab();
+  it('says which engine answered what, and still stops a fleet it cannot count', () => {
+    // A lab reset wipes the users the census reads as (#790): the fleet still
+    // stops, and the count it can no longer vouch for is dropped.
+    const { io, commands, files } = upInLab();
+    files.set('/repo/infra/.overlay/lab/census.json', 'stale');
+    const logs: string[] = [];
     const run = io.run;
     const refused: Io = {
       ...io,
+      log: message => {
+        logs.push(message);
+      },
       run: (argv, options) =>
         argv.includes('logs') && argv.at(-1) === 'redis'
           ? { ok: true, stdout: 'CENSUS NOAUTH Authentication required.' }
           : run(argv, options),
     };
-    expect(() => down(refused, lab(refused, '/repo'), '/repo')).toThrow(
+    commands.length = 0;
+    down(refused, lab(refused, '/repo'), '/repo');
+    expect(logs.join('\n')).toContain(
       'the census read no Redis keys: NOAUTH Authentication required.',
     );
+    expect(files.has('/repo/infra/.overlay/lab/census.json')).toBe(false);
+    expect(
+      commands.some(({ argv }) => argv.join(' ').includes('--replicas=0')),
+    ).toBe(true);
   });
 
   it('says what it counted in one line', () => {

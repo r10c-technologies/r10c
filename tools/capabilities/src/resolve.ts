@@ -28,7 +28,10 @@ export interface World {
   readonly granted: (permission: string) => boolean;
   /** `SERVICE_CROSSING_PERMISSIONS`. */
   readonly crossing: ReadonlySet<string>;
-  /** Back-office workspace addresses without an id, plus `storefront:<key>`. */
+  /**
+   * Back-office workspace addresses without an id, plus `storefront:<key>`
+   * and `page:<href>` for a sidebar page with no workspace address.
+   */
   readonly screens: ReadonlySet<string>;
   /** Is `member` declared `filterable: true` on the `<domain>:<entityKey>` entity? */
   readonly filterable: (resource: string, member: string) => boolean;

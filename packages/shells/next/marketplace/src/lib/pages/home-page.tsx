@@ -27,11 +27,15 @@ import { CATALOG_CACHE } from '../catalog/catalog-cache';
 import { emptyPage, runRead, runReadOutcome } from '../catalog/catalog-reads';
 import { CatalogUnavailable } from '../catalog/catalog-unavailable';
 import { loadCardNames, OfferingGrid } from '../catalog/offering-grid';
+import { spreadAcrossSellers } from '../catalog/seller-spread';
 import { storePaths } from '../routing/paths';
 import { StoreShell } from './store-shell';
 
 /** How many cards each strip on the home page shows. */
 const STRIP_SIZE = 4;
+
+/** What a strip reads to choose its cards from, one seller at a time. */
+const STRIP_CHOICE = STRIP_SIZE * 6;
 
 /**
  * The storefront's front page: a static shell per locale (the hero, the
@@ -43,7 +47,7 @@ const STRIP_SIZE = 4;
  * itself.
  *
  * Three sections, each one read: the top of the category tree as tiles, the
- * newest publications, and a featured strip. "Featured" is in stock and by
+ * newest publications, and a featured strip, each strip one seller at a time. "Featured" is in stock and by
  * name until merchandising has a member of its own to read; the projection
  * holds no editorial choice yet, and inventing one here would be a second
  * source of truth.
@@ -63,10 +67,13 @@ async function OfferingStrip({
   const t = getServerTFor(locale, 'r10c');
   const { value: page, failed } = await runReadOutcome(
     PublishedOffering,
-    loadOfferings({ ...query, pageSize: STRIP_SIZE }),
+    loadOfferings({ ...query, pageSize: STRIP_CHOICE }),
     emptyPage<PublishedOffering>(),
   );
-  const names = await loadCardNames(page.items);
+  // One seller at a time, so a home opens on every store with something to
+  // show rather than the one that published last (#789).
+  const items = spreadAcrossSellers(page.items, STRIP_SIZE);
+  const names = await loadCardNames(items);
   // A failure is kept for seconds, not the catalog's minutes (#533), and a
   // strip whose cards lost their seller lines is a failure too (#567).
   if (failed || names.failed) cacheLife('seconds');
@@ -86,7 +93,7 @@ async function OfferingStrip({
       locale={locale}
       layout="strip"
       idScope={idScope}
-      offerings={page.items}
+      offerings={items}
       names={names}
       returnTo={localeHref(locale, storePaths.home())}
       emptyLabel={t('storefront.category.empty')}

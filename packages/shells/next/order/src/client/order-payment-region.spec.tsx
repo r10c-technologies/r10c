@@ -52,6 +52,35 @@ describe('OrderPaymentRegion', () => {
     expect(container.textContent).toBe('');
   });
 
+  it('lists the configured providers first, chosen, and "other" last in words (#783)', async () => {
+    mount(anOrder());
+    await screen.findByRole('option', { name: /^(Otro proveedor|Another provider)$/ });
+    const select = document.querySelector(
+      'select[name="providerKey"]',
+    ) as HTMLSelectElement;
+    expect(select.value).toBe('acq');
+    expect([...select.options].map(option => option.value)).toEqual([
+      'acq',
+      'other',
+    ]);
+  });
+
+  it('keeps "other" chosen when it is all the platform lists', async () => {
+    mount(
+      anOrder(),
+      port({
+        providers: vi.fn(() =>
+          Promise.resolve(PROVIDERS.filter(option => option.key === 'other')),
+        ),
+      }),
+    );
+    await screen.findByRole('option', { name: /^(Otro proveedor|Another provider)$/ });
+    expect(
+      (document.querySelector('select[name="providerKey"]') as HTMLSelectElement)
+        .value,
+    ).toBe('other');
+  });
+
   it('sets a link from a listed provider, and asks for no name', async () => {
     const { paymentLink, onChanged } = mount(anOrder());
     await screen.findByRole('option', { name: 'Acquirer' });
@@ -76,7 +105,12 @@ describe('OrderPaymentRegion', () => {
 
   it('sends the seller’s own provider name for `other`, and none left blank', async () => {
     const { paymentLink } = mount(anOrder());
-    await screen.findByRole('option', { name: 'Other' });
+    await screen.findByRole('option', { name: /^(Otro proveedor|Another provider)$/ });
+    // The configured one is chosen first; the vendor picks "other" (#783).
+    fireEvent.change(
+      document.querySelector('select[name="providerKey"]') as HTMLSelectElement,
+      { target: { value: 'other' } },
+    );
     const url = screen.getByLabelText(/https/i);
     fireEvent.change(url, { target: { value: 'https://x.example/1' } });
 

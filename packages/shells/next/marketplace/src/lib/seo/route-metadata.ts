@@ -45,6 +45,15 @@ export const cartMetadata = (locale: Locale): Metadata => ({
   robots: { index: false },
 });
 
+/**
+ * The page a buyer waits on and reads their receipt from: titled like every
+ * other page (WCAG 2.4.2, #789), and never listed — it is one buyer's order.
+ */
+export const orderStatusMetadata = (locale: Locale): Metadata => ({
+  title: getServerTFor(locale, 'r10c')('storefront.order.title'),
+  robots: { index: false },
+});
+
 export const checkoutReviewMetadata = (locale: Locale): Metadata => ({
   ...pageMetadata({
     locale,

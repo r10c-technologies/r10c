@@ -208,7 +208,7 @@ describe('turning rows into what the service takes', () => {
       'Escalas',
       'Descripción',
     ];
-    const { rows, problems } = read([
+    const { rows, problems, readable, unread } = read([
       header,
       ['', '1', '', '', '', '', '', 'no name'],
       ['A', '1', 'Nadie', '', '', '', '', ''],
@@ -238,6 +238,24 @@ describe('turning rows into what the service takes', () => {
       { rowNumber: 11, code: 'importCellInvalid', column: 'tiers' },
       { rowNumber: 12, code: 'importCellInvalid', column: 'tiers' },
       { rowNumber: 13, code: 'importCellInvalid', column: 'tiers' },
+    ]);
+    // None could be read: each goes for the record to count (#786).
+    expect(readable).toEqual([]);
+    expect(unread).toEqual(problems);
+  });
+
+  it('sends every row it read, importable or not, apart from those it could not (#786)', () => {
+    const { rows, readable, unread } = read([
+      ['Nombre', 'Precio', 'Unidad'],
+      ['Tornillo', '1.50', ''],
+      ['Tuerca', '1', 'CAJA'],
+      ['Tornillo', '2', ''],
+    ]);
+    expect(rows.map(row => row.rowNumber)).toEqual([2]);
+    // Row 4 repeats a name: read, sent, and refused again by the service.
+    expect(readable.map(row => row.rowNumber)).toEqual([2, 4]);
+    expect(unread).toEqual([
+      { rowNumber: 3, code: 'importCellInvalid', column: 'unit' },
     ]);
   });
 

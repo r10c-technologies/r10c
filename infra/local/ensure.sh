@@ -18,6 +18,9 @@
 #                   and accepts the token the fleet holds      -> restore from the
 #                   cluster's Secrets, else zitadel-seed.mjs
 #
+# Before any rung, a refusal: no local fleet starts while a lab-cluster fleet
+# runs on the same stores (-> pnpm run infra:down -- --target lab).
+#
 # Healing here is destructive nowhere. When the ladder cannot fix something it
 # exits non-zero naming the exact command that can.
 set -euo pipefail
@@ -49,6 +52,20 @@ wait_for_probes() {
   done
   return 1
 }
+
+# ------------------------------------------------------- lab-cluster fleet
+# Not a rung of this ladder but a refusal before it: a lab-cluster fleet left
+# up writes the same stores, holds flow-engine shards in the same Postgres, and
+# raises the lab's alerts on a fresh reset (#790). Asked of the cluster only
+# while its up's marker says it may be running; its own up passes through.
+if [[ -f "$LAB_FLEET_MARKER" && "${R10C_CLUSTER_FLEET_UP:-}" != "1" ]]; then
+  if cluster_fleet_running; then
+    log_err "the lab-cluster fleet (namespace $CLUSTER_FLEET_NS) is running on these datastores. Stop it first:"
+    echo "  pnpm run infra:down -- --target lab" >&2
+    exit 1
+  fi
+  rm -f "$LAB_FLEET_MARKER"
+fi
 
 # ---------------------------------------------------------------- fast path
 # The common case: everything is already up. No lock, no kubectl, ~0.2s.

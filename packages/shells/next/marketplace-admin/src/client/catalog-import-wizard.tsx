@@ -28,7 +28,10 @@ import { TextInput } from '@entifix/react-controls/primitives';
 import { useWizard } from '@entifix/react-integration';
 import {
   type CatalogImportMode,
+  IMPORT_CELL_INVALID,
   IMPORT_HEADERS,
+  IMPORT_READ_REFUSALS,
+  type ImportCatalogPayload,
   type ImportColumn,
   type ImportProblem,
   type ImportRow,
@@ -36,6 +39,7 @@ import {
   readImportSheet,
   toImportRows,
 } from '@r10c/business-ts-product-configuration-management';
+import { SaleUnits } from '@r10c/business-ts-sales-vocabulary';
 import { useRouter } from 'next/navigation';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
@@ -96,10 +100,37 @@ interface ReadSheet {
   readonly key: string;
   readonly rows: readonly ImportRow[];
   readonly problems: readonly ImportProblem[];
+  /**
+   * What is sent (#786): every row read, for the service to check again, and
+   * the rows that could not be read, for the record to count. A draft from
+   * before either was kept sends the importable rows alone.
+   */
+  readonly readable?: readonly ImportRow[];
+  readonly unread?: readonly ImportProblem[];
 }
 
 /** Before a sheet was read: no file, no rows. */
 const NO_SHEET: ReadSheet = { fileName: '', key: '', rows: [], problems: [] };
+
+type UnreadRow = NonNullable<ImportCatalogPayload['unread']>[number];
+
+/** A row that could not be read, as the import's body names it. */
+const isUnreadRow = (
+  problem: ImportProblem,
+): problem is ImportProblem & UnreadRow =>
+  problem.column !== undefined &&
+  (IMPORT_READ_REFUSALS as readonly string[]).includes(problem.code);
+
+/** The import's body for a read sheet: every row it held, read or not. */
+export const importPayloadOf = (
+  sheet: ReadSheet,
+  mode: CatalogImportMode,
+): ImportCatalogPayload => ({
+  fileName: sheet.fileName,
+  mode,
+  rows: sheet.readable ?? sheet.rows,
+  unread: (sheet.unread ?? []).filter(isUnreadRow),
+});
 
 /** The file step's answer, or {@link NO_SHEET} before a sheet was read. */
 export const readSheetOf = (
@@ -181,11 +212,10 @@ export function CatalogImportWizard({
   const finish = async () => {
     setSubmitting(true);
     setFailure(undefined);
-    const outcome = await adapters.catalogImport.submit(sheet.key, {
-      fileName: sheet.fileName,
-      mode,
-      rows: sheet.rows,
-    });
+    const outcome = await adapters.catalogImport.submit(
+      sheet.key,
+      importPayloadOf(sheet, mode),
+    );
     setSubmitting(false);
     if (!outcome.ok) {
       setFailure(outcome.code);
@@ -314,7 +344,10 @@ function FileStep({
         adapters.catalogImport.references(),
       ]);
       const parsed = readImportSheet(table);
-      const { rows, problems } = toImportRows(parsed.rows, references, {
+      const { rows, problems, readable, unread } = toImportRows(
+        parsed.rows,
+        references,
+        {
         locale,
         defaultCurrency: DEFAULT_CURRENCY,
       });
@@ -325,6 +358,8 @@ function FileStep({
         key: globalThis.crypto.randomUUID(),
         rows,
         problems: [...parsed.problems, ...problems],
+        readable,
+        unread,
       });
     } catch {
       setUnreadable(true);
@@ -468,7 +503,21 @@ function PreviewStep({
                     >
                       <td>{problem.rowNumber}</td>
                       <td>{columnLabel(headers, problem.column)}</td>
-                      <td>{translateKey(`errors:${problem.code}`)}</td>
+                      <td>
+                        {translateKey(`errors:${problem.code}`)}
+                        {/* A unit is read only as one of its codes: name
+                            them, rather than leave the vendor guessing (#786). */}
+                        {problem.column === 'unit' &&
+                          problem.code === IMPORT_CELL_INVALID && (
+                            <>
+                              {' '}
+                              {translateKey(
+                                'r10c:marketplaceAdmin.wizard.catalogImport.validUnits',
+                                { units: SaleUnits.join(', ') },
+                              )}
+                            </>
+                          )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

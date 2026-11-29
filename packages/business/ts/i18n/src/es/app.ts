@@ -150,6 +150,9 @@ export const app = {
       roles: 'Roles que lo conceden',
       noRole: 'Ningún rol: lo hace un servicio o el comprador',
       screens: 'Pantallas',
+      // A title's verb where an entry has none of its own (#787).
+      readVerb: 'Consultar',
+      writeVerb: 'Registrar',
       noScreen: 'Ninguna pantalla: se invoca desde otra acción',
       verticals: 'Verticales',
       allVerticals: 'Todas',
@@ -410,6 +413,38 @@ export const app = {
       description:
         'De abrir la tienda a cobrar la comisión, para cada tipo de comercio del MVP.',
       inSpanish: '(en español, el idioma de los comerciantes a quienes sirven)',
+    },
+    // A domain as a merchant reads it, never its ODA name (#787).
+    domains: {
+      'party-management': 'Personas y organizaciones',
+      'access-management': 'Acceso y roles',
+      'config': 'Configuración',
+      'authn': 'Inicio de sesión',
+      'product-configuration-management': 'Productos y ofertas',
+      'catalog-reference': 'Marcas y categorías',
+      'marketplace-catalog': 'Catálogo publicado',
+      'marketplace-vendor': 'Vendedores publicados',
+      'stock-management': 'Existencias',
+      'order-management': 'Pedidos',
+      'payment-management': 'Pagos',
+      'settlement-management': 'Liquidaciones y comisiones',
+      'sales-management': 'Canales de venta',
+      'shipping-order-management': 'Envíos',
+    },
+    // A screen that is not an entity's list, by the name its menu shows.
+    screens: {
+      'page:/account/organization': 'Mi organización',
+      'page:/account/sessions': 'Sesiones',
+      'storefront:cart': 'Carrito',
+      'storefront:checkoutReview': 'Revisar el pedido',
+      'wizard:product-setup': 'Nuevo producto',
+      'wizard:counter-sale': 'Vender en mostrador',
+      'wizard:catalog-import': 'Importar catálogo',
+      'storefront:search': 'Búsqueda de la tienda',
+      'storefront:category': 'Categoría de la tienda',
+      'storefront:orderStatus': 'Página del pedido',
+      'storefront:orderFind': 'Encontrar mi pedido',
+      'storefront:orderAccess': 'Abrir mi pedido',
     },
     verticals: {
       hardware: 'Ferretería',

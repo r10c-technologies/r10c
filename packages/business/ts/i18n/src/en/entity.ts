@@ -755,6 +755,7 @@ export const entity: EsEntity = {
       id: 'ID',
       periodStart: 'Period start',
       periodEnd: 'Period end',
+      period: 'Period',
       status: 'Status',
     },
     values: {

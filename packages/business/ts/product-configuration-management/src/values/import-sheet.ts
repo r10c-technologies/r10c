@@ -113,6 +113,18 @@ export const IMPORT_DUPLICATE = 'importDuplicate';
 export const IMPORT_EMPTY = 'importEmpty';
 export const IMPORT_SPECIFICATION_CHANGED = 'importSpecificationChanged';
 
+/**
+ * The refusals of a row that could not be read at all — a cell no unit or
+ * number is spelled by, a name that matches nothing. The browser is the only
+ * side that sees them (ADR 0084 §1), so the import sends them for its record
+ * to count; every row it could read goes as a row, and is refused or written
+ * by the service itself.
+ */
+export const IMPORT_READ_REFUSALS = [
+  IMPORT_CELL_INVALID,
+  IMPORT_REFERENCE_UNRESOLVED,
+] as const;
+
 const where = {
   rowNumber: Schema.Number,
   column: Schema.optional(Schema.String),
@@ -566,11 +578,19 @@ export const toImportRows = (
   references: ImportReferences,
   options: { readonly locale: Locale; readonly defaultCurrency: string },
 ): {
+  /** The rows that can be imported. */
   readonly rows: readonly ImportRow[];
+  /** Every row's problem, to show before anything is sent. */
   readonly problems: readonly ImportProblem[];
+  /** Every row that could be read, importable or not, in sheet order. */
+  readonly readable: readonly ImportRow[];
+  /** The rows that could not be read, and why. */
+  readonly unread: readonly ImportProblem[];
 } => {
   const rows: ImportRow[] = [];
   const problems: ImportProblem[] = [];
+  const readable: ImportRow[] = [];
+  const unread: ImportProblem[] = [];
   const seen = new Set<string>();
   const seenSkus = new Set<string>();
   for (const sheetRow of sheet) {
@@ -584,13 +604,16 @@ export const toImportRows = (
       );
     } catch (error) {
       if (!(error instanceof RowUnreadable)) throw error;
-      problems.push({
+      const problem = {
         rowNumber: sheetRow.rowNumber,
         code: error.code,
         column: error.column,
-      });
+      };
+      problems.push(problem);
+      unread.push(problem);
       continue;
     }
+    readable.push(row);
     const refused = importRowRefusal(row);
     if (refused !== undefined) {
       problems.push(refused);
@@ -621,7 +644,7 @@ export const toImportRows = (
     seen.add(folded);
     rows.push(row);
   }
-  return { rows, problems };
+  return { rows, problems, readable, unread };
 };
 
 /**

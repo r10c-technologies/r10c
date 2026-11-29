@@ -36,6 +36,8 @@ export const publishedOfferingSeed = [
     offeringId: 'product-offering-1',
     vendorId: 'e2e-organization',
     name: 'Taza de cerámica',
+    // What the till's search and a scan match on (#774).
+    searchText: 'Taza de cerámica',
     amount: 6499,
     currency: 'GTQ',
     pricePer: 1,

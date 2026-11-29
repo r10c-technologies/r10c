@@ -136,6 +136,9 @@ export const app: EsApp = {
       roles: 'Roles that grant it',
       noRole: 'No role: a service or the buyer does it',
       screens: 'Screens',
+      // A title's verb where an entry has none of its own (#787).
+      readVerb: 'Read',
+      writeVerb: 'Record',
       noScreen: 'No screen: another action invokes it',
       verticals: 'Verticals',
       allVerticals: 'All',
@@ -394,6 +397,38 @@ export const app: EsApp = {
       description:
         'From opening the store to collecting the commission, for each kind of merchant in the MVP.',
       inSpanish: '(in Spanish, the language of the merchants they are for)',
+    },
+    // A domain as a merchant reads it, never its ODA name (#787).
+    domains: {
+      'party-management': 'People and organizations',
+      'access-management': 'Access and roles',
+      'config': 'Configuration',
+      'authn': 'Sign-in',
+      'product-configuration-management': 'Products and offerings',
+      'catalog-reference': 'Brands and categories',
+      'marketplace-catalog': 'Published catalog',
+      'marketplace-vendor': 'Published sellers',
+      'stock-management': 'Stock',
+      'order-management': 'Orders',
+      'payment-management': 'Payments',
+      'settlement-management': 'Settlements and commission',
+      'sales-management': 'Sales channels',
+      'shipping-order-management': 'Shipments',
+    },
+    // A screen that is not an entity's list, by the name its menu shows.
+    screens: {
+      'page:/account/organization': 'My organization',
+      'page:/account/sessions': 'Sessions',
+      'storefront:cart': 'Cart',
+      'storefront:checkoutReview': 'Review the order',
+      'wizard:product-setup': 'New product',
+      'wizard:counter-sale': 'Sell at the counter',
+      'wizard:catalog-import': 'Import catalog',
+      'storefront:search': 'Store search',
+      'storefront:category': 'Store category',
+      'storefront:orderStatus': 'Order page',
+      'storefront:orderFind': 'Find my order',
+      'storefront:orderAccess': 'Open my order',
     },
     verticals: {
       hardware: 'Hardware store',

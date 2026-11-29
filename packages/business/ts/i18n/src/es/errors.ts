@@ -117,6 +117,8 @@ export const errors = {
   invalidTaxIdType: 'Elige a quién facturar.',
   invalidFiscalIdentity:
     'Revisa los datos fiscales: el NIT, la razón social, el régimen o el establecimiento no son válidos.',
+  channelNotAtCounter:
+    'El canal de la tienda en línea recibe las compras de sus clientes, no ventas de mostrador.',
   channelInactive: 'Ese canal de venta está inactivo.',
   notYours: 'Esa oferta pertenece a otro vendedor.',
   identifierRequired: 'Una cuenta necesita al menos un identificador.',

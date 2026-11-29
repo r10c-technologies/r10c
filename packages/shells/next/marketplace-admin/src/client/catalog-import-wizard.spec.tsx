@@ -12,6 +12,7 @@ import {
   CATALOG_IMPORT_WIZARD,
   CatalogImportWizard,
   columnLabel,
+  importPayloadOf,
   isImportable,
   readSheetOf,
   sheetLocaleOf,
@@ -137,7 +138,7 @@ describe('the definition', () => {
 });
 
 describe('importing a sheet', () => {
-  it('reads it, shows each refused row, and submits the rest under one key', async () => {
+  it('reads it, shows each refused row, and submits every row under one key', async () => {
     renderWizard();
 
     await click(/Publicados/);
@@ -174,6 +175,9 @@ describe('importing a sheet', () => {
               amount: 150,
             }),
           ],
+          // Row 3 could not be read, so it goes for the record to count as
+          // rejected rather than vanish from it (#786).
+          unread: [{ rowNumber: 3, code: 'importCellInvalid', column: 'price' }],
         },
       },
     ]);
@@ -280,5 +284,63 @@ describe('moving back', () => {
     await click('Continuar');
     await click('Volver a Modo');
     expect(await screen.findByText(/Cómo deben quedar/)).toBeInTheDocument();
+  });
+});
+
+describe('a unit the sheet misspells (#786)', () => {
+  it('names the units it reads beside the refusal', async () => {
+    table = [
+      ['Nombre', 'Precio', 'Unidad'],
+      ['Tornillo', '1.50', 'UN'],
+      ['Cable', '4', 'CAJA'],
+    ];
+    renderWizard();
+
+    await click(/Publicados/);
+    await click('Continuar');
+    await upload();
+    await click('Continuar');
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent(/3.*Unidad.*Unidades que se leen: UN, /);
+  });
+});
+
+describe('importPayloadOf (#786)', () => {
+  const row = { rowNumber: 2, name: 'Tornillo' } as never;
+  const refused = { rowNumber: 4, name: 'Tuerca' } as never;
+
+  it('sends every row read, and only the refusals reading a cell can make', () => {
+    expect(
+      importPayloadOf(
+        {
+          fileName: 'catalogo.csv',
+          key: 'k',
+          rows: [row],
+          problems: [],
+          readable: [row, refused],
+          unread: [
+            { rowNumber: 3, code: 'importCellInvalid', column: 'unit' },
+            { rowNumber: 5, code: 'importDuplicate', column: 'name' },
+            { rowNumber: 1, code: 'importCellInvalid' },
+          ],
+        },
+        'draft',
+      ),
+    ).toEqual({
+      fileName: 'catalogo.csv',
+      mode: 'draft',
+      rows: [row, refused],
+      unread: [{ rowNumber: 3, code: 'importCellInvalid', column: 'unit' }],
+    });
+  });
+
+  it('sends the importable rows alone for a draft kept before either was', () => {
+    expect(
+      importPayloadOf(
+        { fileName: 'a.csv', key: 'k', rows: [row], problems: [] },
+        'publish',
+      ),
+    ).toEqual({ fileName: 'a.csv', mode: 'publish', rows: [row], unread: [] });
   });
 });

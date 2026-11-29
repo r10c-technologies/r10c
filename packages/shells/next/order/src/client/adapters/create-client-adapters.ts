@@ -65,7 +65,7 @@ function createRestRepositoryContext<TEntity extends Entity>(
   });
 }
 
-const productOrderRest = createRestRepositoryContext(ProductOrder);
+export const productOrderRest = createRestRepositoryContext(ProductOrder);
 
 /**
  * The served affordance document, through the host's same-origin proxy.

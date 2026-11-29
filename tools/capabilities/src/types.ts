@@ -33,7 +33,10 @@ export interface Capability {
   readonly entities: readonly string[];
   /** Every permission a caller must hold, crossing permissions included. */
   readonly permissions: readonly string[];
-  /** A workspace address without an id, or `storefront:<storePathsKey>`. */
+  /**
+   * A workspace address without an id, `storefront:<storePathsKey>`, or
+   * `page:<href>` for a sidebar page that has no workspace address.
+   */
   readonly screens: readonly string[];
   readonly status: CapabilityStatus;
   /** For a `filter-by-…` action only: the subject's member the filter narrows on. */

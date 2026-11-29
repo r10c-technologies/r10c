@@ -6,7 +6,7 @@ import {
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
-import { SettlementRun } from './settlement-run.entity.js';
+import { periodOf, SettlementRun } from './settlement-run.entity.js';
 
 const MARCH_START = new Date('2026-03-01T00:00:00.000Z');
 const MARCH_END = new Date('2026-03-31T23:59:59.000Z');
@@ -21,6 +21,8 @@ describe('SettlementRun', () => {
       id: 'run-1',
       periodStart: MARCH_START,
       periodEnd: MARCH_END,
+      // What the run is called, written with it (#785).
+      period: periodOf(MARCH_START, MARCH_END),
       status: 'calculated',
     });
   });
@@ -66,7 +68,13 @@ describe('SettlementRun', () => {
       column => column.name,
     );
 
-    expect(names).toEqual(['id', 'periodStart', 'periodEnd', 'status']);
+    expect(names).toEqual([
+      'id',
+      'periodStart',
+      'periodEnd',
+      'period',
+      'status',
+    ]);
   });
 
   it('lets a period be found by date on both ends', () => {

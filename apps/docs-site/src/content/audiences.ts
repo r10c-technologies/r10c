@@ -1,5 +1,6 @@
 import type { DocsSource, ReferencePage } from '@entifix/docs-engine';
 import { referenceSource } from '@entifix/docs-engine';
+import { r10cCatalogs } from '@r10c/business-ts-i18n';
 import {
   CAPABILITIES,
   type Capability,
@@ -38,13 +39,15 @@ const byDomain = (
   header: readonly string[],
   row: (capability: Capability) => readonly string[],
   keep: (capability: Capability) => boolean = () => true,
+  heading: (domain: (typeof DOMAINS)[number]) => string = domain =>
+    domain.capability,
 ) =>
   DOMAINS.flatMap(domain => {
     const entries = entriesOf(domain.domain).filter(keep);
     if (entries.length === 0) return [];
     return [
       section(
-        domain.capability,
+        heading(domain),
         table(
           header,
           entries.map(capability => [
@@ -112,21 +115,49 @@ const merchant = (locale: SiteLocale) => [
   ...merchantByDomain(locale),
 ];
 
+/**
+ * A screen as its menu names it (#787): an entity's list by the entity's
+ * plural, a wizard or a storefront page by the copy's name — never the
+ * workspace address a merchant has no use for.
+ */
+export const screenName = (locale: SiteLocale, address: string): string => {
+  const named = (docsCopy(locale).screens as Readonly<Record<string, string>>)[
+    address
+  ];
+  if (named !== undefined) return named;
+  const [kind, key = ''] = address.split(':');
+  const entity = (
+    r10cCatalogs[locale].entity as Readonly<
+      Record<string, { readonly plural?: string }>
+    >
+  )[key];
+  return (kind === 'master' || kind === 'operation') &&
+    entity?.plural !== undefined
+    ? entity.plural
+    : address;
+};
+
 const merchantByDomain = (locale: SiteLocale) => {
   const copy = docsCopy(locale);
   const words = copy.useCase;
+  const domains = copy.domains as Readonly<Record<string, string>>;
   return byDomain(
     locale,
     [words.count, words.status, words.screens, words.verticals],
     capability => [
       copy.statuses[capability.status],
-      list(capability.screens.map(code), words.noScreen),
+      list(
+        capability.screens.map(address => screenName(locale, address)),
+        words.noScreen,
+      ),
       capability.verticals === 'all'
         ? words.allVerticals
         : capability.verticals
             .map(vertical => copy.verticals[vertical])
             .join(', '),
     ],
+    () => true,
+    domain => domains[domain.domain] ?? domain.capability,
   );
 };
 

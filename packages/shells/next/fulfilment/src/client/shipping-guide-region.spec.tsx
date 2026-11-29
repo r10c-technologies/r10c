@@ -75,9 +75,50 @@ describe('ShippingGuideRegion', () => {
     });
   });
 
+  it('lists the configured couriers first, chosen, and "other" last in words (#783)', async () => {
+    mount(aShipment());
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    const select = document.querySelector(
+      'select[name="courierKey"]',
+    ) as HTMLSelectElement;
+    expect(select.value).not.toBe('other');
+    expect([...select.options].at(-1)?.value).toBe('other');
+  });
+
+  it('keeps "other" when nothing else is listed, and a courier already recorded', async () => {
+    mount(
+      aShipment(),
+      port({
+        couriers: vi.fn(() =>
+          Promise.resolve(COURIERS.filter(option => option.key === 'other')),
+        ),
+      }),
+    );
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    expect(
+      (document.querySelector('select[name="courierKey"]') as HTMLSelectElement)
+        .value,
+    ).toBe('other');
+  });
+
+  it('keeps the courier a shipment already names', async () => {
+    const named = COURIERS.find(option => option.key !== 'other')?.key ?? '';
+    mount(aShipment({ courierKey: named }));
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    expect(
+      (document.querySelector('select[name="courierKey"]') as HTMLSelectElement)
+        .value,
+    ).toBe(named);
+  });
+
   it('sends the vendor’s own courier name and page for `other`, and neither left blank', async () => {
     const { guide } = mount(aShipment());
-    await screen.findByRole('option', { name: 'Other' });
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    // The configured one is chosen first; the vendor picks "other" (#783).
+    fireEvent.change(
+      document.querySelector('select[name="courierKey"]') as HTMLSelectElement,
+      { target: { value: 'other' } },
+    );
     fireEvent.change(
       screen.getByLabelText(/^(tracking number|número de guía)$/i),
       {
@@ -118,7 +159,12 @@ describe('ShippingGuideRegion', () => {
         ),
       }),
     );
-    await screen.findByRole('option', { name: 'Other' });
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    // The configured one is chosen first; the vendor picks "other" (#783).
+    fireEvent.change(
+      document.querySelector('select[name="courierKey"]') as HTMLSelectElement,
+      { target: { value: 'other' } },
+    );
 
     fireEvent.submit(screen.getByTestId('shipping-guide-form'));
 
@@ -148,7 +194,12 @@ describe('ShippingGuideRegion', () => {
 
   it('names an unnamed courier `other`, and prefills a recorded guide for relabelling', async () => {
     mount(aShipment({ courierKey: 'other', trackingNumber: 'G-7' }));
-    await screen.findByRole('option', { name: 'Other' });
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    // The configured one is chosen first; the vendor picks "other" (#783).
+    fireEvent.change(
+      document.querySelector('select[name="courierKey"]') as HTMLSelectElement,
+      { target: { value: 'other' } },
+    );
 
     expect(screen.getByTestId('shipping-guide-recorded').textContent).toContain(
       'other',
@@ -192,7 +243,12 @@ describe('ShippingGuideRegion', () => {
         <ShippingGuideRegion shipment={aShipment()} />
       </FulfilmentProvider>,
     );
-    await screen.findByRole('option', { name: 'Other' });
+    await screen.findByRole('option', { name: /^(Otra paquetería|Another courier)$/ });
+    // The configured one is chosen first; the vendor picks "other" (#783).
+    fireEvent.change(
+      document.querySelector('select[name="courierKey"]') as HTMLSelectElement,
+      { target: { value: 'other' } },
+    );
     fireEvent.change(
       screen.getByLabelText(/^(tracking number|número de guía)$/i),
       {

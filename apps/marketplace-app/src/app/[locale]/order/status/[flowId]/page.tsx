@@ -1,6 +1,7 @@
 import {
   isCancelOutcome,
   isEvidenceOutcome,
+  orderStatusMetadata,
   OrderStatusPage,
 } from '@r10c/shells-next-marketplace/server';
 
@@ -14,6 +15,14 @@ import { requireLocale } from '../../../locale-param';
  * must work without JavaScript, so it renders whole before its first byte.
  */
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  return orderStatusMetadata(await requireLocale(params));
+}
 
 /**
  * Where a buyer waits on their checkout and reads its receipt. `searchParams`

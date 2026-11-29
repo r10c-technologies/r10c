@@ -131,12 +131,15 @@ describe('the single view', () => {
 
     renderPage(<ProductOrderSingleViewClientPage />);
 
+    // Opened by its number, and read without the ids a buyer is behind (#783).
     await waitFor(() =>
       expect(
-        screen.getAllByDisplayValue('party-user-2').length +
-          screen.queryAllByText('party-user-2').length,
+        screen.queryAllByText(/7KQ4-M2XD/).length +
+          screen.queryAllByDisplayValue('7KQ4-M2XD').length,
       ).toBeGreaterThan(0),
     );
+    expect(screen.queryByText('party-user-2')).toBeNull();
+    expect(screen.queryByDisplayValue('party-user-2')).toBeNull();
   });
 
   /**

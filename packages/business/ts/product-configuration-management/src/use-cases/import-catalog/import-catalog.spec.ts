@@ -289,6 +289,46 @@ describe('refusing rows', () => {
   });
 });
 
+describe('rows the browser could not read (#786)', () => {
+  it('counts each on the record as rejected, in sheet order, and writes nothing for it', async () => {
+    const { commands, run } = world();
+
+    const record = valueOf(
+      await run({
+        rows: [row(2), row(4)],
+        unread: [
+          { rowNumber: 3, code: 'importCellInvalid', column: 'unit' },
+          { rowNumber: 5, code: 'importReferenceUnresolved', column: 'brand' },
+        ],
+      }),
+    );
+
+    expect(record).toMatchObject({
+      status: 'partial',
+      rowCount: 4,
+      createdCount: 2,
+      rejectedCount: 2,
+      rejections: [
+        { rowNumber: 3, code: 'importCellInvalid', column: 'unit' },
+        { rowNumber: 5, code: 'importReferenceUnresolved', column: 'brand' },
+      ],
+    });
+    expect(commands.state.rows).toHaveLength(2);
+  });
+
+  it('holds them to the cap with the rows read', async () => {
+    const { run } = world();
+    const exit = await run(
+      {
+        rows: [row(2)],
+        unread: [{ rowNumber: 3, code: 'importCellInvalid', column: 'unit' }],
+      },
+      { maxRows: 1 },
+    );
+    expect(codeOf(exit)).toBe('importTooLarge');
+  });
+});
+
 describe('two attempts at one sheet at once', () => {
   it('replays a row another attempt wrote after this one first looked', async () => {
     const { commands, run } = world([stored('Product 2', 'in-design')]);

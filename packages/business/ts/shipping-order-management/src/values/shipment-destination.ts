@@ -2,7 +2,9 @@ import { accessor, type FieldProblem, Invalid } from '@entifix/core';
 import {
   CONTACT_NAME_REQUIRED,
   type DeliveryDestinationValue,
+  departamentoOf,
   destinationProblems,
+  municipioOf,
   normalizeDestination,
   normalizePhone,
   PHONE_NOT_GUATEMALAN,
@@ -50,9 +52,11 @@ export class ShipmentDestination {
     this.#phone = value;
   }
 
+  /** The INE code the checkout stores; drawn as its name below (#783). */
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.recipient.departamento',
+    display: 'none',
   })
   get departamento(): string {
     return this.#departamento;
@@ -64,12 +68,37 @@ export class ShipmentDestination {
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.recipient.municipio',
+    display: 'none',
   })
   get municipio(): string {
     return this.#municipio;
   }
   set municipio(value: string) {
     this.#municipio = value;
+  }
+
+  /**
+   * The departamento and municipio a dispatcher reads, named from the codes by
+   * the one table the checkout chose them from (#783). Derived, so `readonly`:
+   * never sent, never stored, and read wherever the codes are. A code the
+   * table does not know reads as itself.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:shipping-order.fields.recipient.departamento',
+    readonly: true,
+  })
+  get departamentoName(): string {
+    return departamentoOf(this.#departamento)?.name ?? this.#departamento;
+  }
+
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:shipping-order.fields.recipient.municipio',
+    readonly: true,
+  })
+  get municipioName(): string {
+    return municipioOf(this.#municipio)?.name ?? this.#municipio;
   }
 
   @accessor({

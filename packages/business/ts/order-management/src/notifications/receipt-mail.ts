@@ -105,10 +105,18 @@ export const composeReceiptMail = (input: {
   const sellerOrders = orders.map(order => {
     const currency = order.items[0]?.currency ?? 'GTQ';
     return [
-      fillMailTemplate(copy.receipt.sellerOrder, {
-        number: order.number,
-        tender: copy.tender[order.paymentMethod],
-      }),
+      // Who sends the link or ships the parcel, in a basket of several
+      // sellers (#789): the seller as its order names it.
+      fillMailTemplate(
+        order.sellerLegalName === ''
+          ? copy.receipt.sellerOrder
+          : copy.receipt.sellerOrderNamed,
+        {
+          seller: order.sellerLegalName,
+          number: order.number,
+          tender: copy.tender[order.paymentMethod],
+        },
+      ),
       ...order.items.map(item =>
         fillMailTemplate(copy.receipt.line, {
           quantity: soldQuantity(group.locale, item),

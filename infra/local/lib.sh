@@ -12,6 +12,14 @@ INFRA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$INFRA_DIR/../.." && pwd)"
 NS=marketplace-local-infra
 
+# The lab-cluster fleet (#704, ADR 0083): the whole fleet in a namespace of its
+# own, on these same datastores. A local dev fleet started beside it shares
+# every store and the flow engine's shards with it (#790).
+CLUSTER_FLEET_NS=r10c
+# Written by `pnpm run infra:up -- --target lab` and removed by its down, so
+# the ladder's fast path asks the cluster only while one may be up.
+LAB_FLEET_MARKER="$REPO_ROOT/infra/.overlay/lab/fleet-up"
+
 # One entry per datastore the fleet dials, as `label:nodePort:deployment`.
 # The health ladder walks this list; adding a datastore means adding a line
 # (plus its kustomize folder to PLATFORMS below).
@@ -94,6 +102,15 @@ log_err()  { echo "${C_RED}ERROR:${C_OFF} $*" >&2; }
 # a rung that warns must not read like one that failed, or the difference stops
 # being noticed in either direction.
 log_warn() { echo "${C_YELLOW}WARN:${C_OFF} $*" >&2; }
+
+# True while a lab-cluster fleet deployment still wants a replica. A cluster
+# that does not answer has no fleet running on these stores.
+cluster_fleet_running() {
+  local replicas
+  replicas="$(kubectl -n "$CLUSTER_FLEET_NS" get deployments --request-timeout=5s \
+    -o 'jsonpath={.items[*].spec.replicas}' 2>/dev/null)" || return 1
+  [[ " $replicas " =~ \ [1-9] ]]
+}
 
 spec_label()  { echo "${1%%:*}"; }
 spec_port()   { local r="${1#*:}"; echo "${r%%:*}"; }

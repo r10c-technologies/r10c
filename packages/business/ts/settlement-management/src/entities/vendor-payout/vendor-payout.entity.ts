@@ -26,6 +26,8 @@ import { accessor, entity } from '@entifix/core';
  * Control plane, `settlement` store.
  */
 @entity({
+  // Named by the vendor it pays.
+  labelMember: 'vendorId',
   domain: 'settlement-management',
   key: 'vendor-payout',
   labelKey: 'entity:vendor-payout.label',

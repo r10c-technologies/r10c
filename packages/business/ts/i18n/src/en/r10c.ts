@@ -11,6 +11,7 @@ export const r10c: EsR10c = {
       greeting: 'Hello {{name}},',
       intro:
         'Thank you for your purchase. Here is a summary of your order {{number}}.',
+      sellerOrderNamed: 'Order {{number}} · {{seller}} · {{tender}}',
       sellerOrder: 'Order {{number}} · {{tender}}',
       line: '{{quantity}} × {{name}} — {{amount}}',
       orderTotal: 'Total for this order: {{amount}}',
@@ -413,6 +414,8 @@ export const r10c: EsR10c = {
       },
       billedTo: 'Billed to: {{name}} · {{idType}} {{taxId}}',
       billedToCf: 'Billed to: Final consumer (CF)',
+      // The status page's `<title>`, whatever state it shows (#789).
+      title: 'Your order',
       statusHeading: 'Placing your order',
       pending: 'We are confirming your order with each seller.',
       failed:
@@ -476,6 +479,7 @@ export const r10c: EsR10c = {
         'This order will be cancelled and its total refunded to you. Orders from other sellers in this purchase do not change.',
       cancelConfirm: 'Cancel order and refund',
       cancelKeep: 'Keep the order',
+      refunded: 'Refunded:',
       cancelledTag: 'Cancelled',
       whatsapp: {
         label: 'Message the seller on WhatsApp',
@@ -587,6 +591,7 @@ export const r10c: EsR10c = {
       linkSet: 'Link set ({{provider}}): {{url}}',
       confirmed: 'Paid. Authorization {{reference}}, confirmed {{time}}.',
       provider: 'Link provider',
+      providerOther: 'Another provider',
       providerName: 'Provider name (optional)',
       url: 'Payment link (https)',
       setLink: 'Set payment link',
@@ -628,6 +633,7 @@ export const r10c: EsR10c = {
       recorded: '{{courier}}, tracking number {{number}}',
       follow: 'Track the parcel',
       courier: 'Courier',
+      courierOther: 'Another courier',
       courierName: 'Courier name',
       trackingUrl: 'Tracking link (optional)',
       number: 'Tracking number',
@@ -685,8 +691,6 @@ export const r10c: EsR10c = {
       tender: {
         cash: 'Cash',
         card: 'Card',
-        voucher: 'Voucher',
-        transfer: 'Transfer',
       },
       quantity: 'Quantity',
       offering: 'Product',
@@ -701,6 +705,9 @@ export const r10c: EsR10c = {
       },
       charge: 'Charge',
       sold: 'Sale recorded',
+      orderNumber: 'Order {{number}}',
+      openOrder: 'Open the order',
+      toCollect: 'To collect',
       soldDetail: 'The stock is already drawn down and the order is written.',
       newSale: 'New sale',
       emptyLines: 'Add at least one product to charge for.',
@@ -795,6 +802,7 @@ export const r10c: EsR10c = {
     wizard: {
       catalogImport: {
         title: 'Import catalog',
+        validUnits: 'Units it reads: {{units}}.',
         steps: {
           mode: 'Mode',
           file: 'File',

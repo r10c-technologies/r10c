@@ -4,6 +4,12 @@ import { siteFor } from '../site';
 import { guideProblems, verticalGuidesSource } from './guides';
 
 describe('the vertical guides (#655)', () => {
+  // Built once at collection, as `content.spec.ts` does: a whole tree per
+  // locale is seconds of work on a CI runner under coverage, which no single
+  // test's budget should be spent on.
+  const es = siteFor('es');
+  const en = siteFor('en');
+
   it('cite only what their vertical does', () => {
     expect(() => verticalGuidesSource()).not.toThrow();
   });
@@ -17,8 +23,8 @@ describe('the vertical guides (#655)', () => {
       'guides/phone-accessories',
       'guides/shoemaking-supplies',
     ]);
-    expect(siteFor('es').page(['guides', 'hardware'])).toBeDefined();
-    expect(siteFor('en').page(['guides', 'hardware'])).toBeUndefined();
+    expect(es.page(['guides', 'hardware'])).toBeDefined();
+    expect(en.page(['guides', 'hardware'])).toBeUndefined();
   });
 
   it('cite a use case on every step, and never a rate', () => {

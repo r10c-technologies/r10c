@@ -17,6 +17,7 @@ export const r10c = {
       greeting: 'Hola, {{name}}:',
       intro:
         'Gracias por tu compra. Este es el resumen de tu pedido {{number}}.',
+      sellerOrderNamed: 'Pedido {{number}} · {{seller}} · {{tender}}',
       sellerOrder: 'Pedido {{number}} · {{tender}}',
       line: '{{quantity}} × {{name}} — {{amount}}',
       orderTotal: 'Total de este pedido: {{amount}}',
@@ -437,6 +438,8 @@ export const r10c = {
       },
       billedTo: 'Facturado a: {{name}} · {{idType}} {{taxId}}',
       billedToCf: 'Facturado a: Consumidor final',
+      // The status page's `<title>`, whatever state it shows (#789).
+      title: 'Tu pedido',
       statusHeading: 'Estamos registrando tu pedido',
       pending: 'Estamos confirmando tu pedido con cada vendedor.',
       failed:
@@ -473,6 +476,7 @@ export const r10c = {
         'Se cancelará este pedido y te reembolsaremos su total. Los pedidos de otros vendedores en esta compra no cambian.',
       cancelConfirm: 'Cancelar pedido y reembolsar',
       cancelKeep: 'Conservar el pedido',
+      refunded: 'Reembolsado:',
       cancelledTag: 'Cancelado',
       // Por dónde va cada pedido hasta la puerta (ADR 0081 §11). Un pago en
       // curso nunca dice que el dinero se cobró.
@@ -623,6 +627,7 @@ export const r10c = {
       linkSet: 'Link puesto ({{provider}}): {{url}}',
       confirmed: 'Pagado. Autorización {{reference}}, confirmada el {{time}}.',
       provider: 'Proveedor del link',
+      providerOther: 'Otro proveedor',
       providerName: 'Nombre del proveedor (opcional)',
       url: 'Link de pago (https)',
       setLink: 'Poner link de pago',
@@ -668,6 +673,7 @@ export const r10c = {
       recorded: '{{courier}}, guía {{number}}',
       follow: 'Rastrear el envío',
       courier: 'Paquetería',
+      courierOther: 'Otra paquetería',
       courierName: 'Nombre de la paquetería',
       trackingUrl: 'Enlace de rastreo (opcional)',
       number: 'Número de guía',
@@ -729,8 +735,6 @@ export const r10c = {
       tender: {
         cash: 'Efectivo',
         card: 'Tarjeta',
-        voucher: 'Vale',
-        transfer: 'Transferencia',
       },
       quantity: 'Cantidad',
       offering: 'Producto',
@@ -745,6 +749,9 @@ export const r10c = {
       },
       charge: 'Cobrar',
       sold: 'Venta registrada',
+      orderNumber: 'Pedido {{number}}',
+      openOrder: 'Abrir el pedido',
+      toCollect: 'Por cobrar',
       soldDetail: 'La existencia ya se descontó y el pedido quedó registrado.',
       newSale: 'Nueva venta',
       emptyLines: 'Agregue al menos un producto para cobrar.',
@@ -848,6 +855,7 @@ export const r10c = {
     wizard: {
       catalogImport: {
         title: 'Importar catálogo',
+        validUnits: 'Unidades que se leen: {{units}}.',
         steps: {
           mode: 'Modo',
           file: 'Archivo',
