@@ -98,6 +98,15 @@ export const realWorld = ({
         ),
       ),
       ...Object.keys(storePaths).map(key => `storefront:${key}`),
+      // A page the sidebar reaches with no workspace address — the
+      // organization's own record, the signed-in person's account (#787).
+      ...NAV.flatMap(section =>
+        section.items.flatMap(item =>
+          item.workspace === undefined && item.href !== undefined
+            ? [`page:${item.href}`]
+            : [],
+        ),
+      ),
     ]),
   };
 };

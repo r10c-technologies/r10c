@@ -150,6 +150,9 @@ export const app = {
       roles: 'Roles que lo conceden',
       noRole: 'Ningún rol: lo hace un servicio o el comprador',
       screens: 'Pantallas',
+      // A title's verb where an entry has none of its own (#787).
+      readVerb: 'Consultar',
+      writeVerb: 'Registrar',
       noScreen: 'Ninguna pantalla: se invoca desde otra acción',
       verticals: 'Verticales',
       allVerticals: 'Todas',
@@ -430,6 +433,8 @@ export const app = {
     },
     // A screen that is not an entity's list, by the name its menu shows.
     screens: {
+      'page:/account/organization': 'Mi organización',
+      'page:/account/sessions': 'Sesiones',
       'storefront:cart': 'Carrito',
       'storefront:checkoutReview': 'Revisar el pedido',
       'wizard:product-setup': 'Nuevo producto',

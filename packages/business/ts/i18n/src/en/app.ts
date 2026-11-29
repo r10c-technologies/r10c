@@ -136,6 +136,9 @@ export const app: EsApp = {
       roles: 'Roles that grant it',
       noRole: 'No role: a service or the buyer does it',
       screens: 'Screens',
+      // A title's verb where an entry has none of its own (#787).
+      readVerb: 'Read',
+      writeVerb: 'Record',
       noScreen: 'No screen: another action invokes it',
       verticals: 'Verticals',
       allVerticals: 'All',
@@ -414,6 +417,8 @@ export const app: EsApp = {
     },
     // A screen that is not an entity's list, by the name its menu shows.
     screens: {
+      'page:/account/organization': 'My organization',
+      'page:/account/sessions': 'Sessions',
       'storefront:cart': 'Cart',
       'storefront:checkoutReview': 'Review the order',
       'wizard:product-setup': 'New product',

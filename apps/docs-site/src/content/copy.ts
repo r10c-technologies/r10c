@@ -47,8 +47,11 @@ export const actionTitle = (
   if (entity === undefined) return undefined;
   const verb = entity.useCases?.[action] ?? entity.useCases?.[camel(action)];
   if (verb !== undefined) return verb;
-  if (action === 'write' || action === 'checkout') return entity.form?.newTitle;
-  if (action === 'read') return entity.plural;
+  // A title is a verb (#787): an entry with no verb of its own reads as what
+  // a person does with the record, never as the record's bare noun.
+  const words = docsCopy(locale).useCase;
+  if (action === 'write' || action === 'checkout') return words.writeVerb;
+  if (action === 'read') return words.readVerb;
   return undefined;
 };
 
