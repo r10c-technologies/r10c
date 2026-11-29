@@ -56,6 +56,7 @@ const PUBLICATION: CatalogPublication = {
   brandId: 'product-brand-3',
   categoryId: 'product-category-7',
   media: [{ url: 'https://cdn.example/mug.jpg', alt: 'The mug, glazed blue' }],
+  suggestedOfferingIds: ['offering-2'],
 };
 
 type Seed = Record<string, Record<string, unknown>[]>;
@@ -333,6 +334,7 @@ describe('the payload and the record it is written into', () => {
       specKey: true,
       variantValues: true,
       kitComponents: true,
+      suggestedOfferingIds: true,
     };
 
     for (const member of Object.keys(publication)) {
@@ -378,6 +380,7 @@ describe('the payload and the record it is written into', () => {
       categoryId: undefined,
       media: undefined,
       fitsDeviceModelIds: undefined,
+      suggestedOfferingIds: undefined,
     });
 
     const keys = Object.keys(p.record ?? {});
@@ -388,6 +391,7 @@ describe('the payload and the record it is written into', () => {
       'categoryId',
       'media',
       'fitsDeviceModelIds',
+      'suggestedOfferingIds',
     ]) {
       expect(keys).not.toContain(absent);
     }

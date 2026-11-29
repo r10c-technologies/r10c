@@ -207,6 +207,23 @@ describe('readCatalogPublication', () => {
     ).not.toHaveProperty('kitComponents');
   });
 
+  it('reads the suggestions in order, once each, and folds none or a non-list to absent', () => {
+    expect(
+      Effect.runSync(
+        readCatalogPublication({
+          ...PUBLICATION,
+          suggestedOfferingIds: ['film', '', 'film', 7, 'charger'],
+        }),
+      ),
+    ).toEqual({ ...PUBLICATION, suggestedOfferingIds: ['film', 'charger'] });
+    for (const suggestedOfferingIds of [[], 'film', null])
+      expect(
+        Effect.runSync(
+          readCatalogPublication({ ...PUBLICATION, suggestedOfferingIds }),
+        ),
+      ).not.toHaveProperty('suggestedOfferingIds');
+  });
+
   it('survives the round trip through JSON, which is how it actually arrives', () => {
     const wire: unknown = JSON.parse(JSON.stringify(PUBLICATION));
 

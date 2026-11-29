@@ -132,6 +132,19 @@ export const productConfigurationManagementCapabilities: readonly Capability[] =
       status: 'implemented',
       verticals: ['hardware', 'phone-accessories'],
     },
+    // ADR 0087 (#793): a vendor suggests what to buy with an offering, shown
+    // before what the marketplace learned from orders.
+    {
+      id: 'product-configuration-management:product-offering:set-suggestions',
+      oda: 'TMFC001',
+      entities: ['product-configuration-management:product-offering'],
+      permissions: [
+        'product-configuration-management:product-offering:set-suggestions',
+      ],
+      screens: ['master:product-offering'],
+      status: 'implemented',
+      verticals: ['hardware', 'phone-accessories', 'shoemaking-supplies'],
+    },
     // ADR 0085 (#772): a product is sold in variants, each an offering of
     // the same specification series with its own price and stock.
     {

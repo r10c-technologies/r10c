@@ -50,6 +50,7 @@ export const projectPublication = (
   projected.variantValues = publication.variantValues;
   projected.kitComponents = publication.kitComponents;
   projected.kitSize = publication.kitComponents?.length;
+  projected.suggestedOfferingIds = publication.suggestedOfferingIds;
   projected.searchText = searchTextOf(publication);
   return projected;
 };

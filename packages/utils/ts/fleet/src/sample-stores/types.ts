@@ -105,6 +105,11 @@ export interface SampleProduct {
    * takes each component from that component's stock.
    */
   readonly kit?: readonly { readonly key: string; readonly quantity: number }[];
+  /**
+   * The products in this store the vendor suggests buying with this one, in
+   * order (ADR 0087): the first cards of its "bought together" strip.
+   */
+  readonly suggests?: readonly string[];
   /** Seeded device-model ids the product is made for (#641). */
   readonly fits?: readonly string[];
   /**

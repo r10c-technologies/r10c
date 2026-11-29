@@ -1,5 +1,7 @@
 import { Failure } from '@entifix/core';
 
+import { readIdList } from './id-list';
+
 /**
  * The reserved id a product states when it fits **every** phone — a cable, a
  * stand, a ring light. Explicit rather than "no models": an empty list means
@@ -41,23 +43,8 @@ export class DeviceModelUniversalNotAlone extends Failure.invalid<DeviceModelUni
 ) {}
 
 /**
- * Reads a list of device-model ids off a bus payload or a stored document.
- *
- * It **never rejects**, for the reason `readMedia` never does: a rejected
- * publication is poison. It keeps the non-empty strings, once each, and an
- * empty result is **absent** rather than `[]` (ADR 0049).
+ * Reads a list of device-model ids off a bus payload or a stored document:
+ * {@link readIdList}, which never rejects, because a rejected publication is
+ * poison.
  */
-export const readDeviceModelIds = (
-  value: unknown,
-): readonly string[] | undefined => {
-  if (!Array.isArray(value)) return undefined;
-  // `Array.from`, not a spread: SWC's loose mode miscompiles `[...new Set()]`.
-  const ids = Array.from(
-    new Set(
-      value.filter(
-        (entry): entry is string => typeof entry === 'string' && entry !== '',
-      ),
-    ),
-  );
-  return ids.length > 0 ? ids : undefined;
-};
+export const readDeviceModelIds = readIdList;

@@ -212,6 +212,10 @@ export const r10c: EsR10c = {
         },
       },
       buy: 'Buy',
+      together: {
+        heading: 'Bought together',
+        addAll: 'Add all {{count}} to the cart',
+      },
       kit: {
         chip: 'Kit',
         heading: 'Included in this kit',
@@ -307,6 +311,8 @@ export const r10c: EsR10c = {
       remove: 'Remove',
       removeNamed: 'Remove {{name}} from the cart',
       added: '{{name}} was added to the cart.',
+      addedMany: '{{count}} products were added to the cart.',
+      complete: 'Complete your order',
       removed: '{{name}} was removed from the cart.',
       undo: 'Undo',
       quantity: 'Quantity',
@@ -711,6 +717,8 @@ export const r10c: EsR10c = {
       soldDetail: 'The stock is already drawn down and the order is written.',
       newSale: 'New sale',
       emptyLines: 'Add at least one product to charge for.',
+      suggested: 'Suggested with {{name}}',
+      addSuggested: 'Add {{name}}',
     },
   },
   marketplaceAdmin: {
@@ -755,6 +763,14 @@ export const r10c: EsR10c = {
         remove: 'Remove product {{position}}',
         notCounted:
           'A kit is sold by the unit. Set this offering’s unit to pieces first.',
+      },
+      suggestions: {
+        hint: 'Shown first beside this product, on its page, in the cart and at the till, before what buyers bought together. Up to four of your other products.',
+        loading: 'Loading your offerings…',
+        pick: 'Choose a product',
+        add: 'Add a suggestion',
+        remove: 'Remove suggestion {{position}}',
+        missing: '{{name}} (no longer in your catalog)',
       },
       stockSource: {
         hint: "A box, a roll or a dozen is sold from another offering's stock: each one sold takes this much from it, so the box and the loose units share one balance.",

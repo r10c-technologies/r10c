@@ -700,6 +700,26 @@ describe('a row naming an offering by its SKU', () => {
     ]);
   });
 
+  it('republishes an offering on sale with the suggestions still on sale', async () => {
+    const film = Object.assign(new ProductOffering('Vidrio', 's-7'), {
+      id: 'o-film',
+      status: 'published' as const,
+    });
+    const { commands, run } = world([spec()], {
+      offerings: [
+        coded({ status: 'published', suggestedOfferingIds: ['o-film'] }),
+        film,
+      ],
+      prices: [priced()],
+    });
+
+    valueOf(await run({ rows: [update()] }));
+
+    expect(commands.state.announced.map(event => event.data)).toEqual([
+      expect.objectContaining({ suggestedOfferingIds: ['o-film'] }),
+    ]);
+  });
+
   it('replays a row another attempt updated after this one first looked', async () => {
     const { commands, run } = world([spec()], {
       offerings: [coded()],

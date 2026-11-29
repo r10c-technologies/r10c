@@ -199,6 +199,8 @@ export const errors: EsErrors = {
   variantInvalid:
     "A variant picks up to three attributes —colour, size, finish or capacity— with a short value each. Every variant of a product uses the same attributes and none repeats another one's combination; a presentation or a kit cannot be a variant.",
   skuInvalid: 'A SKU is 1 to 40 letters, digits or . _ / -, with no spaces.',
+  suggestionsInvalid:
+    'Suggest up to four of your other products, each once. A product cannot suggest itself.',
   kitInvalid:
     'A kit is sold by the unit and holds between one and ten of your other products, each sold by the unit, in whole numbers. A kit is not a variant, a presentation or part of another kit, and every product in it has to be on sale.',
   saleUnitFixed:

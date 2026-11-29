@@ -45,6 +45,7 @@ import {
   kitStockOfOffering,
   offeringPublication,
   stockSourceOf,
+  suggestionsOnSaleOf,
 } from '../transition-offering/transition-offering';
 
 /** One row on the wire: what `toImportRows` answered in the browser. */
@@ -403,6 +404,7 @@ export class ImportCatalogUC {
           const kit = yield* kitStockOfOffering(offerings, offering);
           if (typeof kit === 'string')
             return { code: KIT_INVALID, column: 'sku' } as const;
+          const suggested = yield* suggestionsOnSaleOf(offerings, offering);
           offering.statusChangedAt = at;
           return {
             ...base,
@@ -415,6 +417,9 @@ export class ImportCatalogUC {
                 at,
                 ...(stockSource === undefined ? {} : { stockSource }),
                 ...(kit === undefined ? {} : { kitComponents: kit }),
+                ...(suggested === undefined
+                  ? {}
+                  : { suggestedOfferingIds: suggested }),
               }),
               input.source,
             ),

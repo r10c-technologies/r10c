@@ -444,6 +444,7 @@ export const entity = {
       variantValues: 'Variante',
       kitComponents: 'Contenido del kit',
       kitSize: 'Productos en el kit',
+      suggestedOfferingIds: 'Se sugiere con',
       searchText: 'Texto de búsqueda',
       stockUnit: 'Unidad base',
       availableHint: 'Disponibilidad estimada',
@@ -895,6 +896,7 @@ export const entity = {
       variantValues: 'Variante',
       kitComponents: 'Contenido del kit',
       kitSize: 'Productos en el kit',
+      suggestedOfferingIds: 'Se sugiere con',
       media: 'Imágenes propias',
     },
     values: {
@@ -910,6 +912,7 @@ export const entity = {
       setSaleUnit: 'Definir unidad de venta',
       drawOnStock: 'Vender una presentación del mismo inventario',
       setKit: 'Vender como kit',
+      setSuggestions: 'Sugerir con este producto',
       setVariant: 'Definir variante',
       publishConfirm:
         'La oferta pasará a verse en la tienda con su precio actual. Volver a publicarla reemplaza por completo lo que ya se mostraba.',

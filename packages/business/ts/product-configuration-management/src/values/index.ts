@@ -6,3 +6,4 @@ export * from './offering-transition';
 export * from './sku';
 export * from './specification-lifecycle';
 export * from './specification-media';
+export * from './suggestions';

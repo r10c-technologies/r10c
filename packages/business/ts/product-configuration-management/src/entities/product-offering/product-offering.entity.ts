@@ -75,6 +75,7 @@ export class ProductOffering implements Entity {
   #variantValues?: readonly VariantValue[];
   #kitComponents?: readonly KitComponent[];
   #kitSize?: number;
+  #suggestedOfferingIds?: readonly string[];
   #media?: readonly MediaReferenceValue[];
   #revision?: number;
   // #endregion
@@ -403,6 +404,29 @@ export class ProductOffering implements Entity {
   }
   set kitSize(value: number | undefined) {
     this.#kitSize = value;
+  }
+
+  /**
+   * What the vendor suggests buying with this offering — a screen protector
+   * beside the case that fits the same phone — shown first on its product
+   * page, in the cart and at the till
+   * ([ADR 0087](../../../../../../../docs/adr/0087-a-suggestion-is-authored-or-learned.md)).
+   * Up to four of the vendor's other offerings; a suggestion is never a
+   * price, so nothing downstream of the storefront learns it.
+   *
+   * ⚠️ **Server-owned.** Only `set-suggestions` writes it; a save carries the
+   * stored value across. Absent is none, never `[]`.
+   */
+  @accessor({
+    type: 'scalarCollection',
+    labelKey: 'entity:product-offering.fields.suggestedOfferingIds',
+    references: { entity: 'product-configuration-management:product-offering' },
+  })
+  get suggestedOfferingIds(): readonly string[] | undefined {
+    return this.#suggestedOfferingIds;
+  }
+  set suggestedOfferingIds(value: readonly string[] | undefined) {
+    this.#suggestedOfferingIds = value;
   }
 
   /**

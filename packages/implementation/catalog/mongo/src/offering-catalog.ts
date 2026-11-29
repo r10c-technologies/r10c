@@ -239,6 +239,30 @@ export const MongoOfferingCatalogLayer = Layer.effect(
             : ('committed' as const);
         }),
 
+      setSuggestions: (organizationId, offering) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          // One conditional write at the revision read (ADR 0087, ADR 0079
+          // §4); none is the member absent, never `null` or `[]`.
+          const ids = offering.suggestedOfferingIds;
+          const written = yield* Effect.tryPromise({
+            try: () =>
+              db.collection(OFFERING_COLLECTION).updateOne(
+                { id: offering.id, ...atRevision(offering.revision) },
+                {
+                  ...(ids === undefined || ids.length === 0
+                    ? { $unset: { suggestedOfferingIds: '' } }
+                    : { $set: { suggestedOfferingIds: [...ids] } }),
+                  ...bumpRevision.mongo,
+                },
+              ),
+            catch: mongoUnitFault,
+          });
+          return written.matchedCount === 0
+            ? ('changed' as const)
+            : ('committed' as const);
+        }),
+
       setVariant: (organizationId, offering, slot) =>
         Effect.gen(function* () {
           const db = yield* databaseOf(organizationId);

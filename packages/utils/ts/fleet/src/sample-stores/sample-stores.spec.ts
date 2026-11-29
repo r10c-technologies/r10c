@@ -161,6 +161,31 @@ describe('the sample stores', () => {
     }
   });
 
+  it('suggest at most four other published products of their own store', () => {
+    const suggesting = everyProduct.filter(
+      ({ item }) => item.suggests !== undefined,
+    );
+    expect(
+      new Set(suggesting.map(({ vendor }) => vendor.slug)).size,
+    ).toBeGreaterThanOrEqual(3);
+    for (const { vendor, item } of suggesting) {
+      const keys = item.suggests ?? [];
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.length).toBeLessThanOrEqual(4);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(item.status).toBe('published');
+      for (const key of keys) {
+        expect(key).not.toBe(item.key);
+        const held = vendor.products.find(one => one.key === key);
+        expect(
+          held,
+          `${item.key} suggests a product of its store`,
+        ).toBeDefined();
+        expect(held?.status).toBe('published');
+      }
+    }
+  });
+
   it('sell each kit by the piece from published products of its own store, one level deep', () => {
     const kits = everyProduct.filter(({ item }) => item.kit !== undefined);
     expect(kits.length).toBeGreaterThanOrEqual(2);

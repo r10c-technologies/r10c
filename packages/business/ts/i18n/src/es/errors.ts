@@ -231,6 +231,8 @@ export const errors = {
     'Una variante elige hasta tres atributos —color, talla, acabado o capacidad— con un valor corto cada uno. Todas las variantes de un producto usan los mismos atributos y ninguna repite la combinación de otra; una presentación o un kit no pueden ser variante.',
   skuInvalid:
     'El SKU admite de 1 a 40 letras, dígitos o . _ / -, sin espacios.',
+  suggestionsInvalid:
+    'Sugiere hasta cuatro de tus otros productos, cada uno una vez. Un producto no puede sugerirse a sí mismo.',
   kitInvalid:
     'Un kit se vende por unidad y contiene entre uno y diez de tus otros productos, cada uno vendido por unidad y en cantidades enteras. Un kit no es una variante, ni una presentación, ni parte de otro kit, y cada producto que contiene debe estar a la venta.',
   saleUnitFixed:

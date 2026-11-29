@@ -115,4 +115,16 @@ describe('projectPublication', () => {
       undefined,
     ]);
   });
+
+  it('carries the suggestions in the vendor’s order, and none on another offering', () => {
+    const suggesting = projectPublication(
+      { ...PUBLICATION, suggestedOfferingIds: ['film', 'charger'] },
+      AT,
+    );
+
+    expect(suggesting.suggestedOfferingIds).toEqual(['film', 'charger']);
+    expect(
+      projectPublication(PUBLICATION, AT).suggestedOfferingIds,
+    ).toBeUndefined();
+  });
 });

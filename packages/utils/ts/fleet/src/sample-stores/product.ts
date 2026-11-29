@@ -33,6 +33,7 @@ export const product = (
       | 'kit'
       | 'variant'
       | 'tone'
+      | 'suggests'
     >
   > = {},
 ): SampleProduct => ({

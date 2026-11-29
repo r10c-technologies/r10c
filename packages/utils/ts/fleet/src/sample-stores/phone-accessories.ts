@@ -46,12 +46,12 @@ export const PHONE_ACCESSORY_PRODUCTS: readonly SampleProduct[] = [
       amount: 6500,
       status: 'published',
       stock: 30,
-    },
-    // The first of three colours (ADR 0085); the other two close the list.
+    }, // The first of three colours (ADR 0085); the other two close the list.
     {
       fits: A15,
       variant: { values: [{ axis: 'color', value: 'negro' }] },
       tone: '#2b2b2b',
+      suggests: ['vidrio-a15', 'cargador-usb-c-20w'],
     },
   ),
   product(
@@ -80,7 +80,7 @@ export const PHONE_ACCESSORY_PRODUCTS: readonly SampleProduct[] = [
       status: 'published',
       stock: 20,
     },
-    { fits: IPHONE_13_14 },
+    { fits: IPHONE_13_14, suggests: ['vidrio-iphone-13', 'cable-lightning'] },
   ),
   product(
     {
@@ -136,7 +136,7 @@ export const PHONE_ACCESSORY_PRODUCTS: readonly SampleProduct[] = [
       status: 'published',
       stock: 60,
     },
-    { fits: A15 },
+    { fits: A15, suggests: ['funda-silicon-a15'] },
   ),
   product(
     {
@@ -192,7 +192,7 @@ export const PHONE_ACCESSORY_PRODUCTS: readonly SampleProduct[] = [
       status: 'published',
       stock: 40,
     },
-    { fits: USB_C },
+    { fits: USB_C, suggests: ['cable-usb-c'] },
   ),
   product(
     {

@@ -42,6 +42,7 @@ export interface ProductOfferingRecord {
   /** A kit's components and their count (ADR 0086); absent on no kit. */
   kitComponents?: { offeringId: string; quantity: number }[];
   kitSize?: number;
+  suggestedOfferingIds?: readonly string[];
   /** Which variant of its product it is (ADR 0085). */
   variantValues?: { axis: string; value: string }[];
   /** A variant's own picture, over its specification's. */
@@ -131,6 +132,25 @@ const kitOf = (
 };
 
 /**
+ * The companions an offering is seeded suggesting: each one's positional id,
+ * found by its key in the same store (ADR 0087). A key that names no product
+ * throws, for the reason `stockSourceOf` does.
+ */
+const suggestionsOf = (
+  vendor: Pick<SeededVendor, 'idPrefix' | 'products'>,
+  suggests: readonly string[] | undefined,
+): Pick<ProductOfferingRecord, 'suggestedOfferingIds'> => {
+  if (suggests === undefined) return {};
+  return {
+    suggestedOfferingIds: suggests.map(key => {
+      const held = vendor.products.findIndex(one => one.key === key);
+      if (held < 0) throw new Error(`no product ${key} to suggest`);
+      return offeringIdOf(vendor, held);
+    }),
+  };
+};
+
+/**
  * The row whose specification a product row's offering pins: its own, or —
  * for a variant joining another row's product — that row's (ADR 0085). A key
  * that names no product throws, for the reason `stockSourceOf` does.
@@ -172,6 +192,7 @@ export const offeringTempDataFor = (
       quantityMinimum: product.minimum,
       ...stockSourceOf(vendor, product.drawsOn),
       ...kitOf(vendor, product.kit),
+      ...suggestionsOf(vendor, product.suggests),
       ...(product.variant === undefined
         ? {}
         : {

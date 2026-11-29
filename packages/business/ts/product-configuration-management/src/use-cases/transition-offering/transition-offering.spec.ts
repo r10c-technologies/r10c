@@ -917,6 +917,46 @@ describe('a SKU', () => {
   });
 });
 
+describe('suggestions', () => {
+  const suggesting = (ids: string[]) =>
+    Object.assign(offering('case', 'draft'), { suggestedOfferingIds: ids });
+
+  it('publishes the companions on sale, in the vendor’s order, leaving out one taken down', () => {
+    const event = publicationOf(
+      run(
+        [
+          suggesting(['film', 'charger', 'stand']),
+          offering('film', 'published'),
+          offering('charger', 'draft'),
+          offering('stand', 'published'),
+        ],
+        'case',
+        'publish',
+      ).exit,
+    );
+
+    expect(event.data).toMatchObject({
+      suggestedOfferingIds: ['film', 'stand'],
+    });
+  });
+
+  it('publishes none, never [], when no companion is on sale or none is named', () => {
+    const lapsed = publicationOf(
+      run(
+        [suggesting(['charger']), offering('charger', 'unpublished')],
+        'case',
+        'publish',
+      ).exit,
+    );
+    const plain = publicationOf(
+      run([offering('case', 'draft')], 'case', 'publish').exit,
+    );
+
+    expect(Object.keys(lapsed.data)).not.toContain('suggestedOfferingIds');
+    expect(Object.keys(plain.data)).not.toContain('suggestedOfferingIds');
+  });
+});
+
 describe('a kit', () => {
   const kit = (status: OfferingStatus = 'draft') =>
     Object.assign(offering('kit', status), {

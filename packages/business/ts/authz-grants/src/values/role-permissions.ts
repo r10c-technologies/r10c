@@ -126,6 +126,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${CATALOG_DOMAIN}:product-offering:draw-on-stock`,
     // Several offerings sold together at one price (ADR 0086).
     `${CATALOG_DOMAIN}:product-offering:set-kit`,
+    // What to suggest buying with an offering (ADR 0087).
+    `${CATALOG_DOMAIN}:product-offering:set-suggestions`,
     // Which colour, size, finish or capacity of its product it is (ADR 0085).
     `${CATALOG_DOMAIN}:product-offering:set-variant`,
     // Where a price steps down by quantity (ADR 0082 §8).
