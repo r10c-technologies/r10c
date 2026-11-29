@@ -120,6 +120,7 @@ export class CheckoutGroup implements Entity {
     type: 'composition',
     childType: () => GroupTotal,
     labelKey: 'entity:checkout-group.fields.totals',
+    countLabelKey: 'entity:checkout-group.counts.totals',
   })
   get totals(): readonly GroupTotal[] {
     return this.#totals;
@@ -271,6 +272,7 @@ export class CheckoutGroup implements Entity {
     type: 'composition',
     childType: () => CheckoutContact,
     labelKey: 'entity:checkout-group.fields.contact',
+    countLabelKey: 'entity:checkout-group.counts.contact',
     filterable: false,
     sortable: false,
   })

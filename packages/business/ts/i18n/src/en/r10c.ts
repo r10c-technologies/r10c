@@ -236,6 +236,9 @@ export const r10c: EsR10c = {
       brand: 'Brand',
       category: 'Category',
       reference: 'Reference',
+      // The phones a product declares it fits (ADR 0082 §10, #788).
+      fits: 'Fits',
+      fitsEveryPhone: 'Any phone',
       related: 'You might also like',
       available: 'Available',
       unavailable: 'Out of stock',
@@ -287,7 +290,7 @@ export const r10c: EsR10c = {
     search: {
       heading: 'Search',
       label: 'Search products',
-      placeholder: 'Lamp, mug, blanket…',
+      placeholder: 'A15 case, THHN cable, sole…',
       submit: 'Search',
       resultsFor: 'Results for “{{term}}”',
       empty: 'Nothing matched “{{term}}”.',
@@ -411,8 +414,7 @@ export const r10c: EsR10c = {
       billedTo: 'Billed to: {{name}} · {{idType}} {{taxId}}',
       billedToCf: 'Billed to: Final consumer (CF)',
       statusHeading: 'Placing your order',
-      pending:
-        'We are confirming your order with each seller. This page updates on its own.',
+      pending: 'We are confirming your order with each seller.',
       failed:
         'Your order could not be placed, and nothing was charged. Your cart is still here.',
       retry: 'Try again',
@@ -651,6 +653,12 @@ export const r10c: EsR10c = {
         'Leave blank to charge the default commission on that channel. A 0 means nothing is charged.',
       channelRateDefault: 'Default',
       noChannelRates: 'No per-channel rates',
+      // The list a vendor reads: rates as percentages, never in basis
+      // points, which are the operator form's unit (#785).
+      rate: 'Commission',
+      channelRates: 'Commission by channel',
+      percent: '{{value}}%',
+      channelRate: '{{channel}}: {{value}}%',
     },
   },
   sales: {

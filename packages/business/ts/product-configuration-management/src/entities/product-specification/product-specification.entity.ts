@@ -219,6 +219,7 @@ export class ProductSpecification implements Entity {
     type: 'composition',
     childType: () => MediaReference,
     labelKey: 'entity:product-specification.fields.media',
+    countLabelKey: 'entity:product-specification.counts.media',
   })
   get media(): readonly MediaReferenceValue[] | undefined {
     return this.#media;

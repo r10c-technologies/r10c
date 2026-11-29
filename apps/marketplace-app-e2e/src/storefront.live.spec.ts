@@ -212,6 +212,14 @@ test.describe('browsing the published catalog', () => {
     });
   });
 
+  /** #788: the seed's A15 case names the phones it fits on its own page. */
+  test('a phone case names the phones it fits', async ({ page }) => {
+    await page.goto('/es/p/ph-product-offering-1');
+    await expect(page.getByTestId('product-fits')).toContainText(
+      'Samsung Galaxy A15',
+    );
+  });
+
   test('a category lists only what was published into it', async ({ page }) => {
     const offering = A_PIECE;
     // Its own category's offerings and its active children's (ADR 0062).

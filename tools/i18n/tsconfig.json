@@ -51,6 +51,12 @@
       "path": "../../packages/business/ts/order-contracts"
     },
     {
+      "path": "../../packages/business/ts/marketplace-vendor"
+    },
+    {
+      "path": "../../packages/business/ts/marketplace-catalog"
+    },
+    {
       "path": "../../packages/business/ts/flow-contracts"
     },
     {
@@ -67,6 +73,9 @@
     },
     {
       "path": "../../packages/business/ts/authn"
+    },
+    {
+      "path": "../../packages/business/ts/access-management"
     }
   ]
 }

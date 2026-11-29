@@ -30,6 +30,10 @@ export const entity: EsEntity = {
     },
     label: 'Product',
     plural: 'Products',
+    counts: {
+      media_one: '{{count}} image',
+      media_other: '{{count}} images',
+    },
     fields: {
       id: 'ID',
       code: 'Code',
@@ -375,6 +379,16 @@ export const entity: EsEntity = {
       // In design (ADR 0082): the capability register already names it.
       filterByDevice: 'Filter by device',
     },
+    counts: {
+      tiers_one: '{{count}} tier',
+      tiers_other: '{{count}} tiers',
+      media_one: '{{count}} image',
+      media_other: '{{count}} images',
+      variantValues_one: '{{count}} attribute',
+      variantValues_other: '{{count}} attributes',
+      kitComponents_one: '{{count}} component',
+      kitComponents_other: '{{count}} components',
+    },
     fields: {
       id: 'ID',
       sku: 'SKU',
@@ -419,6 +433,12 @@ export const entity: EsEntity = {
     },
     label: 'Checkout',
     plural: 'Checkouts',
+    counts: {
+      totals_one: '{{count}} total',
+      totals_other: '{{count}} totals',
+      contact_one: '{{count}} contact',
+      contact_other: '{{count}} contacts',
+    },
     fields: {
       id: 'ID',
       number: 'Number',
@@ -466,6 +486,16 @@ export const entity: EsEntity = {
     },
     label: 'Order',
     plural: 'Orders',
+    counts: {
+      item: {
+        kitComponents_one: '{{count}} component',
+        kitComponents_other: '{{count}} components',
+      },
+      items_one: '{{count}} line',
+      items_other: '{{count}} lines',
+      paymentEvidence_one: '{{count}} receipt',
+      paymentEvidence_other: '{{count}} receipts',
+    },
     fields: {
       id: 'ID',
       number: 'Number',
@@ -795,6 +825,14 @@ export const entity: EsEntity = {
     },
     label: 'Product offering',
     plural: 'Product offerings',
+    counts: {
+      variantValues_one: '{{count}} attribute',
+      variantValues_other: '{{count}} attributes',
+      kitComponents_one: '{{count}} component',
+      kitComponents_other: '{{count}} components',
+      media_one: '{{count}} image',
+      media_other: '{{count}} images',
+    },
     fields: {
       id: 'ID',
       sku: 'SKU',
@@ -841,6 +879,16 @@ export const entity: EsEntity = {
   'catalog-import': {
     label: 'Catalog import',
     plural: 'Catalog imports',
+    // A record of what a sheet did: read, never edited, so its title names
+    // it rather than offering to edit it (#786).
+    form: {
+      editTitle: 'Catalog import',
+      newTitle: 'New catalog import',
+    },
+    counts: {
+      rejections_one: '{{count}} rejected row',
+      rejections_other: '{{count}} rejected rows',
+    },
     fields: {
       id: 'ID',
       fileName: 'File',
@@ -879,6 +927,10 @@ export const entity: EsEntity = {
     },
     label: 'Offering price',
     plural: 'Offering prices',
+    counts: {
+      tiers_one: '{{count}} tier',
+      tiers_other: '{{count}} tiers',
+    },
     fields: {
       id: 'ID',
       offeringId: 'Product',
@@ -1037,6 +1089,16 @@ export const entity: EsEntity = {
     },
     label: 'Shipment',
     plural: 'Shipments',
+    counts: {
+      line: {
+        kitComponents_one: '{{count}} component',
+        kitComponents_other: '{{count}} components',
+      },
+      destination_one: '{{count}} address',
+      destination_other: '{{count}} addresses',
+      lines_one: '{{count}} line',
+      lines_other: '{{count}} lines',
+    },
     fields: {
       id: 'ID',
       orderId: 'Order',
@@ -1097,6 +1159,7 @@ export const entity: EsEntity = {
         card: 'Card',
         cash: 'Cash',
         cod: 'Cash on delivery',
+        link: 'Payment link',
       },
     },
     useCases: {

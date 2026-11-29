@@ -62,21 +62,19 @@ const saleOf = (
   saleAmount: number,
   cut: number,
   paymentMethod = 'card',
+  channelType?: string,
 ): SaleHalf => ({
   commissions: [
     { vendorId, saleAmount, commissionAmount: cut, currency: 'GTQ' },
   ],
   unpriced: [],
   paymentMethod,
+  ...(channelType === undefined ? {} : { channelType }),
 });
 const sale = saleOf('v-1', 100, 12);
-const paidFor = (
-  captured: number,
-  collectedBy: 'platform' | 'vendor' = 'platform',
-): SaleHalf => ({
+const paidFor = (captured: number): SaleHalf => ({
   decidedAt: '2026-03-01T10:00:00.000Z',
   captured,
-  collectedBy,
 });
 const paid = paidFor(100);
 const cancelled: SaleHalf = { cancelledAt: '2026-03-01T11:00:00.000Z' };
@@ -247,10 +245,49 @@ export const describeSettlementStoreContract = (
       expect(reversal).toMatchObject({ saleAmount: -50, commissionAmount: -6 });
     });
 
+    /**
+     * #781: a sale on the vendor's own counter is in the vendor's till, whatever
+     * the tender — the payout debits the cut and never pays the gross back.
+     * Decided by the placement, which arrives here after the capture.
+     */
+    it('flags a counter sale as held by the vendor, whatever its tender', async () => {
+      const ports = await make();
+      await contribute(ports, 'ord-1', paid);
+      await contribute(
+        ports,
+        'ord-1',
+        saleOf('v-1', 100, 0, 'cash', 'counter'),
+      );
+      await contribute(ports, 'ord-2', saleOf('v-1', 50, 6, 'card', 'counter'));
+      await contribute(ports, 'ord-2', paidFor(50));
+      await contribute(
+        ports,
+        'ord-3',
+        saleOf('v-1', 200, 24, 'card', 'storefront'),
+      );
+      await contribute(ports, 'ord-3', paidFor(200));
+
+      const entries = await run(ports.entries());
+      expect(entries.map(entry => [entry.orderId, entry.collectedBy])).toEqual(
+        expect.arrayContaining([
+          ['ord-1', 'vendor'],
+          ['ord-2', 'vendor'],
+          ['ord-3', 'platform'],
+        ]),
+      );
+      await run(ports.runs.settleOnce());
+      // -0 and -6 for the counter cuts, +(200-24) for the storefront card sale.
+      expect((await run(ports.payouts())).at(-1)).toEqual({
+        vendorId: 'v-1',
+        amount: 170,
+        currency: 'GTQ',
+      });
+    });
+
     it('flags a cash-on-delivery collection as held by the vendor', async () => {
       const ports = await make();
       await contribute(ports, 'ord-1', saleOf('v-1', 100, 12, 'cod'));
-      await contribute(ports, 'ord-1', paidFor(100, 'vendor'));
+      await contribute(ports, 'ord-1', paidFor(100));
 
       expect(await run(ports.entries())).toEqual([
         expect.objectContaining({ kind: 'sale', collectedBy: 'vendor' }),
@@ -280,7 +317,7 @@ export const describeSettlementStoreContract = (
       await contribute(ports, 'ord-2', saleOf('v-1', 200, 24));
       await contribute(ports, 'ord-2', paidFor(200));
       await contribute(ports, 'ord-3', saleOf('v-1', 100, 12, 'cod'));
-      await contribute(ports, 'ord-3', paidFor(100, 'vendor'));
+      await contribute(ports, 'ord-3', paidFor(100));
 
       const balance = await balanceOf('v-1');
       await run(ports.runs.settleOnce());
@@ -336,7 +373,7 @@ export const describeSettlementStoreContract = (
       await contribute(ports, 'ord-1', saleOf('v-1', 100, 12, 'cod'));
 
       const voided = await contribute(ports, 'ord-1', cancelled);
-      const late = await contribute(ports, 'ord-1', paidFor(100, 'vendor'));
+      const late = await contribute(ports, 'ord-1', paidFor(100));
       // A card order cancelled before its capture arrived only waits.
       await contribute(ports, 'ord-2', sale);
       const waiting = await contribute(ports, 'ord-2', cancelled);

@@ -327,6 +327,17 @@ it('refuses at the till a quantity the cable is not sold in, and sells one it is
       pricePer: 1,
     }),
   );
+  // #781: the cash is in the vendor's till, so settlement books the sale as
+  // the vendor's and its payout debits only the cut — never the gross.
+  const entry = await eventually(
+    async () =>
+      (await mongo('settlement'))
+        .collection('commission-entry')
+        .findOne({ orderId: order?.['id'], kind: 'sale' }),
+    found => found !== null,
+    { timeoutMs: 60_000, what: 'the counter sale’s ledger line' },
+  );
+  expect(entry).toMatchObject({ collectedBy: 'vendor' });
 });
 
 it('lets holds on the last metres take exactly the metres there are', async () => {

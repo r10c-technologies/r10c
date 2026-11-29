@@ -36,10 +36,20 @@ export const isOrderTender = (value: unknown): value is OrderTender =>
 export const confirmedBySeller = (tender: string): boolean => tender === 'link';
 
 /**
- * Whether the money for a tender reaches the seller rather than the platform:
- * cash a courier collected, or a link paid into the seller's own acquirer
- * account. Settlement writes such a sale `collectedBy: 'vendor'`, and an order
+ * Whether the money for a sale reaches the seller rather than the platform:
+ * cash a courier collected, a link paid into the seller's own acquirer
+ * account, or anything taken on a channel of the vendor's own — the counter's
+ * cash and card terminal, a phone order — where the platform never holds the
+ * money at all (ADR 0024). Only a storefront sale paid by card is the
+ * platform's. Settlement writes the rest `collectedBy: 'vendor'`, and an order
  * cancelled with nothing collected voids its join (ADR 0069, ADR 0081 §5).
+ *
+ * `channelType` absent is a storefront sale: the order carries no channel then.
  */
-export const collectedByVendor = (tender: string): boolean =>
-  tender === 'cod' || tender === 'link';
+export const collectedByVendor = (
+  tender: string,
+  channelType?: string,
+): boolean =>
+  tender === 'cod' ||
+  tender === 'link' ||
+  (channelType !== undefined && channelType !== 'storefront');

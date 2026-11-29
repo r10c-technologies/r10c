@@ -16,8 +16,10 @@ import {
   SubmitButton,
   Text,
 } from '@entifix/react-controls/primitives';
+import { UNIVERSAL_DEVICE_MODEL } from '@r10c/business-ts-catalog-contracts';
 import {
   categoryName,
+  DeviceModel,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
@@ -26,7 +28,10 @@ import {
   SALE_UNIT_SYMBOL_KEY,
   saleUnitScale,
 } from '@r10c/business-ts-sales-vocabulary';
-import { loadCategoryTrail } from '@r10c/implementation-catalog-reference-next';
+import {
+  loadCategoryTrail,
+  loadDeviceModels,
+} from '@r10c/implementation-catalog-reference-next';
 import { loadOfferings } from '@r10c/implementation-marketplace-catalog-next';
 import { cacheLife } from 'next/cache';
 import { notFound } from 'next/navigation';
@@ -194,6 +199,24 @@ async function ProductContent({
     [],
   );
   const category = trail.at(-1);
+  // What the product fits, named as the operator's vocabulary names it: a
+  // buyer arriving from search or a shared link checks compatibility here,
+  // not only through the category's filter (ADR 0082 §10, #788). Absent, the
+  // vendor has not said, and the page says nothing.
+  const fitIds = offering.fitsDeviceModelIds ?? [];
+  const fits = fitIds.includes(UNIVERSAL_DEVICE_MODEL)
+    ? [t('storefront.product.fitsEveryPhone')]
+    : fitIds.length === 0
+      ? []
+      : (
+          await runRead(
+            DeviceModel,
+            loadDeviceModels(),
+            emptyPage<DeviceModel>(),
+          )
+        ).items
+          .filter(model => fitIds.includes(String(model.id)))
+          .map(model => model.name);
   const media = offering.media ?? [];
   // i18next 27's `TFunction` is not assignable to a plain translate
   // signature, so the labels get the call they declare.
@@ -481,6 +504,14 @@ async function ProductContent({
                         {t('storefront.product.seller')}
                       </dt>
                       <dd>{sellerName}</dd>
+                    </>
+                  ) : null}
+                  {fits.length > 0 ? (
+                    <>
+                      <dt className="text-content-muted">
+                        {t('storefront.product.fits')}
+                      </dt>
+                      <dd data-testid="product-fits">{fits.join(', ')}</dd>
                     </>
                   ) : null}
                 </dl>

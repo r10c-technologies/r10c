@@ -322,6 +322,7 @@ export class ProductOrder implements Entity {
     type: 'composition',
     childType: () => OrderItem,
     labelKey: 'entity:product-order.fields.items',
+    countLabelKey: 'entity:product-order.counts.items',
   })
   get items(): readonly OrderItem[] {
     return this.#items;
@@ -341,6 +342,7 @@ export class ProductOrder implements Entity {
     type: 'composition',
     childType: () => PaymentEvidence,
     labelKey: 'entity:product-order.fields.paymentEvidence',
+    countLabelKey: 'entity:product-order.counts.paymentEvidence',
   })
   get paymentEvidence(): readonly PaymentEvidence[] {
     return this.#paymentEvidence;

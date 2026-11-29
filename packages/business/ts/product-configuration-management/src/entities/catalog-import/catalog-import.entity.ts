@@ -180,6 +180,7 @@ export class CatalogImport implements Entity {
     type: 'composition',
     childType: () => ImportRejectionRow,
     labelKey: 'entity:catalog-import.fields.rejections',
+    countLabelKey: 'entity:catalog-import.counts.rejections',
   })
   get rejections(): readonly ImportRejection[] | undefined {
     return this.#rejections;

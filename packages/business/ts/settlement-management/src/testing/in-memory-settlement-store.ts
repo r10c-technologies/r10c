@@ -14,9 +14,9 @@ import type { PayoutView, SettlementPorts } from './settlement-store.contract';
 interface Join {
   commissions?: readonly VendorCommission[];
   paymentMethod?: string;
+  channelType?: string;
   decidedAt?: string;
   captured?: number;
-  collectedBy?: CollectedBy;
   cancelledAt?: string;
   refundedAt?: string;
   refunded?: number;
@@ -66,13 +66,15 @@ export const makeInMemorySettlementStore = (
       half,
     );
     joins.set(orderId, join);
+    const byVendor =
+      join.paymentMethod !== undefined &&
+      collectedByVendor(join.paymentMethod, join.channelType);
     // An order whose vendor collects — cash on delivery, a payment link —
     // cancelled before anything was collected: there is nothing to settle and
     // nothing to reverse, ever (ADR 0081 §5).
     if (
       !join.folded &&
-      join.paymentMethod !== undefined &&
-      collectedByVendor(join.paymentMethod) &&
+      byVendor &&
       join.cancelledAt !== undefined &&
       join.decidedAt === undefined
     ) {
@@ -81,7 +83,7 @@ export const makeInMemorySettlementStore = (
     if (join.voided) return { kind: 'voided' };
     let folded = 0;
     let reversed = 0;
-    const collectedBy = join.collectedBy ?? 'platform';
+    const collectedBy: CollectedBy = byVendor ? 'vendor' : 'platform';
     if (
       !join.folded &&
       join.commissions !== undefined &&

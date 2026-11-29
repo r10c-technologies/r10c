@@ -40,9 +40,9 @@ interface PendingSale {
   readonly orderId: string;
   readonly commissions?: readonly VendorCommission[];
   readonly paymentMethod?: string;
+  readonly channelType?: string;
   readonly decidedAt?: string;
   readonly captured?: number;
-  readonly collectedBy?: CollectedBy;
   readonly folded: boolean;
   readonly cancelledAt?: string;
   readonly refundedAt?: string;
@@ -203,14 +203,20 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
           ),
         )) as PendingSale;
 
+        // Who holds the money, from the placement's tender and channel: the
+        // vendor's own channel, cash on delivery or a payment link (ADR 0024,
+        // ADR 0081 §5). Unknown until the placement arrives, and nothing is
+        // folded before then.
+        const byVendor =
+          typeof merged.paymentMethod === 'string' &&
+          collectedByVendor(merged.paymentMethod, merged.channelType);
         // An order whose vendor collects — cash on delivery, a payment link
         // — cancelled before anything was collected: nothing to settle and
         // nothing to reverse, ever (ADR 0081 §5).
         if (
           merged.voided === true ||
           (!merged.folded &&
-            typeof merged.paymentMethod === 'string' &&
-            collectedByVendor(merged.paymentMethod) &&
+            byVendor &&
             merged.cancelledAt !== undefined &&
             merged.decidedAt === undefined)
         ) {
@@ -227,7 +233,7 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
         let folded = 0;
         let reversed = 0;
         let saleFolded = merged.folded;
-        const collectedBy = merged.collectedBy ?? 'platform';
+        const collectedBy: CollectedBy = byVendor ? 'vendor' : 'platform';
 
         // The sale: its priced lines and the capture, both present.
         if (
