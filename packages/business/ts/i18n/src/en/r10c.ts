@@ -796,6 +796,7 @@ export const r10c: EsR10c = {
     wizard: {
       catalogImport: {
         title: 'Import catalog',
+        validUnits: 'Units it reads: {{units}}.',
         steps: {
           mode: 'Mode',
           file: 'File',

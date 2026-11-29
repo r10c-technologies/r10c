@@ -849,6 +849,7 @@ export const r10c = {
     wizard: {
       catalogImport: {
         title: 'Importar catálogo',
+        validUnits: 'Unidades que se leen: {{units}}.',
         steps: {
           mode: 'Modo',
           file: 'Archivo',

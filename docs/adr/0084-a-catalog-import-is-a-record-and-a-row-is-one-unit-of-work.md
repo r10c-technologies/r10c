@@ -6,6 +6,8 @@
   the import is no longer create-only (§6)
 - Revised: 2026-11-27 — an update keeps the sale terms a row left empty, and
   the store decides two sheets racing on one new SKU (§8)
+- Revised: 2026-11-29 — a row the browser could not read reaches the
+  record as a rejection (§2, #786)
 - Area: business
 - Read when: bulk-loading records — a row is one claimed unit
 
@@ -56,6 +58,11 @@ already written.
    alone, an `https` image. The wizard's preview runs them to show each row's
    problem before anything is sent. The use case runs `importRowRefusal`
    again on every row it receives and trusts nothing the browser said.
+   Every row the browser could read is sent, importable or not, so the
+   service refuses it itself; a row it could not read at all (a cell no unit
+   or number is spelled by, a name that matches nothing) is sent apart, as its
+   row number, column and one of those two codes, and the record counts it
+   rejected (#786). It writes nothing, so it needs no second check.
 
 3. **A name is resolved in the browser, as the form's pickers resolve it.**
    A brand, category or phone model is matched by name against the active

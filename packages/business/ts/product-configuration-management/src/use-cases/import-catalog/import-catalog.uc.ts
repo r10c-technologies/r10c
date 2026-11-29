@@ -29,7 +29,9 @@ import {
 } from '../../values/catalog-import-status';
 import {
   DEFAULTED_IMPORT_COLUMNS,
+  IMPORT_COLUMNS,
   IMPORT_DUPLICATE,
+  IMPORT_READ_REFUSALS,
   IMPORT_SPECIFICATION_CHANGED,
   type ImportColumn,
   type ImportRow,
@@ -69,11 +71,26 @@ export const ImportRowSchema = Schema.Struct({
   ),
 });
 
-/** What `import` accepts: the file's name for the record, how, and the rows. */
+/**
+ * What `import` accepts: the file's name for the record, how, the rows the
+ * sheet held that could be read, and those that could not (#786). A row read
+ * is checked again here; one unread was never a row, so all the record can do
+ * is count it rejected, which writes nothing — and only for the two refusals
+ * reading a cell can make, so a body cannot put words on the record.
+ */
 export const ImportCatalogPayload = Schema.Struct({
   fileName: Schema.String,
   mode: Schema.Literals(CatalogImportModes),
   rows: Schema.Array(ImportRowSchema),
+  unread: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        rowNumber: Schema.Int,
+        code: Schema.Literals(IMPORT_READ_REFUSALS),
+        column: Schema.Literals(IMPORT_COLUMNS),
+      }),
+    ),
+  ),
 });
 
 export type ImportCatalogPayload = typeof ImportCatalogPayload.Type;
@@ -326,9 +343,11 @@ export class ImportCatalogUC {
   static run(input: ImportCatalogInput) {
     return Effect.gen(function* () {
       const { organizationId, key, at, payload } = input;
-      if (payload.rows.length > input.maxRows) {
+      const unread = payload.unread ?? [];
+      const sheetRows = payload.rows.length + unread.length;
+      if (sheetRows > input.maxRows) {
         return yield* new ImportTooLarge({
-          rows: payload.rows.length,
+          rows: sheetRows,
           max: input.maxRows,
         });
       }
@@ -522,11 +541,15 @@ export class ImportCatalogUC {
         else reject(row.rowNumber, IMPORT_DUPLICATE, 'sku');
       }
 
+      for (const problem of unread)
+        reject(problem.rowNumber, problem.code, problem.column);
+      rejections.sort((one, other) => one.rowNumber - other.rowNumber);
+
       const record = new CatalogImport(payload.fileName);
       record.id = key;
       record.mode = payload.mode;
       record.importedAt = at;
-      record.rowCount = payload.rows.length;
+      record.rowCount = sheetRows;
       record.createdCount = written.filter(
         ({ change }) => change === 'create',
       ).length;
