@@ -68,6 +68,14 @@ rung; a healthy cluster costs ~0.1s (five TCP probes plus one `get deploy`).
 | L6b dashboards  | Grafana serves `r10c-bus-outbox`                         | `apply.sh` (L3); warns if it did not                    |
 | L7 zitadel seed | seeded at the current rev, and Zitadel accepts its token | restore from the cluster, else `tools/zitadel-seed.mjs` |
 
+**Before any rung, a refusal.** While `pnpm run infra:up -- --target lab` has a
+cluster fleet up (its marker is `infra/.overlay/lab/fleet-up`), `ensure.sh`
+refuses to start a local fleet on the same stores and names
+`pnpm run infra:down -- --target lab`. A fleet beside it would share every
+store and the flow engine's shards (#790). `doctor.sh` shows it as `L8 lab
+fleet`, asked of the cluster every time, and `reset.sh` scales that fleet to
+zero before it wipes what the fleet points at.
+
 Two things it does **not** do, on purpose: it never deletes data, and it never
 recreates the cluster. Both are `reset.sh`'s job, and it exits naming the exact
 command when it hits one of them.

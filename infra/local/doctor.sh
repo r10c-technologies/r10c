@@ -44,7 +44,7 @@ else
     bad "L1 cluster" "minikube $state"
   fi
   skip "L2 portmap" ""; skip "L3 workloads" ""; skip "L4 rollout" ""; skip "L5 probes" ""
-  skip "L5b mongo rs" ""; skip "L5c pg dbs" ""; skip "L6 login" ""; skip "L7 zitadel" ""
+  skip "L5b mongo rs" ""; skip "L5c pg dbs" ""; skip "L6 login" ""; skip "L7 zitadel" ""; skip "L8 lab fleet" ""
   echo
   if [[ "$state" == "Drifted" ]]; then
     echo "fix: minikube update-context    # instant; ensure.sh also does it for you"
@@ -157,7 +157,22 @@ else
   unseeded="1"
 fi
 
+# L8 -------------------------------------------------------------------------
+# Not healable here: a lab-cluster fleet on these same stores (#790) is stopped
+# by its own down, which takes the census first.
+if cluster_fleet_running; then
+  bad "L8 lab fleet" "namespace $CLUSTER_FLEET_NS has replicas — it writes these stores"
+  cluster_up="1"
+else
+  ok "L8 lab fleet" "no cluster fleet on these stores"
+  cluster_up=""
+fi
+
 echo
+if [[ -n "$cluster_up" ]]; then
+  echo "fix: pnpm run infra:down -- --target lab   # stop the lab-cluster fleet first"
+  exit 1
+fi
 if [[ -z "$missing_ports" && -z "$not_ready" && -z "$down" && -z "$rs_down" && -z "$pg_down" && -z "$login_down" && -z "$unseeded" && "$present" -eq "$total" ]]; then
   echo "${C_GREEN}healthy${C_OFF} — pnpm run back-office:dev will start immediately."
   exit 0

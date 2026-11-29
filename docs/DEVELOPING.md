@@ -581,7 +581,11 @@ Postgres, Mongo and Mailpit stand in for Cloud SQL, Atlas and the mail provider
 (under their own database names and users), images are built into minikube's
 Docker, the certificate is self-signed, and telemetry goes to the lab's own
 Grafana. It writes into the lab's Mongo, so follow it with
-`pnpm run back-office:dev:reset`. Its secrets are in `infra/.overlay/lab/`,
+`pnpm run back-office:dev:reset`. Until its down, no local fleet starts: the
+ladder refuses one on stores the cluster fleet is writing, and a reset scales
+that fleet to zero first (#790). A down whose census cannot read the stores (a
+reset since its up wiped the users it reads as) still stops the fleet, and
+drops the count rather than report the reset as a loss. Its secrets are in `infra/.overlay/lab/`,
 gitignored. Not rehearsed, because the lab has neither: Cloud SQL's TLS and
 Atlas's SRV connection.
 

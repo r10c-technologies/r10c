@@ -187,6 +187,14 @@ const censusSources = (env: Environment) => ({
   bucket: env.objectStore.engine === 'gcs' ? env.objectStore.bucket : undefined,
 });
 
+/**
+ * Present while a cluster fleet is up: `up` writes it and `down` removes it.
+ * The local ladder reads the lab's, so a dev fleet never starts on stores a
+ * cluster fleet is still writing (#790), without asking the cluster each time.
+ */
+export const fleetUpPath = (repoRoot: string, env: Environment) =>
+  `${repoRoot}/infra/.overlay/${env.target}/fleet-up`;
+
 /** Where `down` leaves its census for the next `up` to compare against. */
 export const censusPath = (repoRoot: string, env: Environment) =>
   `${repoRoot}/infra/.overlay/${env.target}/census.json`;
@@ -484,6 +492,8 @@ export const up = (io: Io, env: Environment, run: Run) => {
   env.start();
   env.kubeCheck();
 
+  io.write(fleetUpPath(run.repoRoot, env), `${new Date().toISOString()}\n`);
+
   step(io, 'secrets');
   ensureSecrets(io, env);
 
@@ -673,9 +683,27 @@ export const down = (io: Io, env: Environment, repoRoot: string) => {
       'name',
     ).stdout.trim() !== '';
   if (running) {
-    const census = takeCensus(io, censusSources(env));
-    io.write(censusPath(repoRoot, env), `${JSON.stringify(census, null, 2)}\n`);
-    io.log(`  ${summary(census)}`);
+    try {
+      const census = takeCensus(io, censusSources(env));
+      io.write(
+        censusPath(repoRoot, env),
+        `${JSON.stringify(census, null, 2)}\n`,
+      );
+      io.log(`  ${summary(census)}`);
+    } catch (error) {
+      // A census that cannot read is a fleet its stores no longer agree with:
+      // a lab reset wipes the very users it reads as (#790). Stopping what
+      // bills matters more than counting it, and the last count no longer
+      // describes those stores — kept, the next up would report a reset as a
+      // loss — so it is dropped, and that up compares against none.
+      const reason =
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : String(error);
+      io.log(`  ⚠ the census could not read the stores: ${reason}`);
+      io.log('  the last census is dropped: the next up counts afresh');
+      io.remove(censusPath(repoRoot, env));
+    }
   } else io.log('  the fleet is already down; its census is kept');
   step(io, 'the edge’s load balancer');
   // The one delete on the way down: the Gateway holds no data, and with it
@@ -692,6 +720,7 @@ export const down = (io: Io, env: Environment, repoRoot: string) => {
   );
   step(io, `${env.target}: what bills by the hour`);
   env.stop();
+  io.remove(fleetUpPath(repoRoot, env));
   step(io, 'what is kept');
   io.run(['kubectl', '-n', NAMESPACE, 'get', 'persistentvolumeclaims']);
   io.log('\n✓ down: every disk, database and secret is kept.');

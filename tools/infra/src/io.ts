@@ -5,7 +5,7 @@
  * print it without touching a cluster.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export interface RunOptions {
@@ -41,6 +41,8 @@ export interface Io {
   readonly log: (message: string) => void;
   readonly write: (path: string, text: string) => void;
   readonly read: (path: string) => string | undefined;
+  /** Removes a file, and is nothing when there is none. */
+  readonly remove: (path: string) => void;
   readonly sleep: (ms: number) => void;
 }
 
@@ -113,6 +115,9 @@ export const realIo = (cwd: string): Io => ({
       return undefined;
     }
   },
+  remove: path => {
+    rmSync(path, { force: true });
+  },
   sleep: ms => {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   },
@@ -147,6 +152,9 @@ export const dryRunIo = (
     write: (path, text) => {
       if (path.includes('/infra/.overlay/')) real.write(path, text);
       else console.log(`  [dry-run] write ${path}`);
+    },
+    remove: path => {
+      console.log(`  [dry-run] remove ${path}`);
     },
     sleep: () => undefined,
   };
