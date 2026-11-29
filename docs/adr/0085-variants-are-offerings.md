@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-11-25
 - Revised: 2026-11-26 by [ADR 0086](0086-a-kit-sells-several-offerings-at-one-price.md) — a kit is never a variant: `set-variant` refuses one (`kit`).
+- Revised: 2026-11-29 by [ADR 0084](0084-a-catalog-import-is-a-record-and-a-row-is-one-unit-of-work.md) §9 — a catalog sheet makes a variant too, through the same rule and slot as `set-variant`.
 - Area: business
 - Read when: selling one product in several colours or sizes
 
@@ -144,7 +145,7 @@ name. An order line copies the name alone, so a vendor names a variant
 
 - **Options and variants inside one offering** (Shopify's model:
   `options { name, values }`, `variants { selectedOptions, price,
-  availability }`). The cart line, the reservation, the order line and the
+availability }`). The cart line, the reservation, the order line and the
   settlement fold would all need a variant key beside the offering id. That is
   ADR 0082 §7's rejected alternative again, for the same reasons.
 - **One card per product in listings.** It hides the matching variant from a

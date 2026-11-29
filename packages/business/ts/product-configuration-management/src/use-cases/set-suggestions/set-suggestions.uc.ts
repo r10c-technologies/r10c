@@ -67,14 +67,12 @@ export class SetSuggestionsUC {
       // The tenant catalog is the vendor's own: another vendor's offering is
       // simply not in it.
       for (const companion of ids)
-        yield* offerings
-          .get<ProductOffering>(companion)
-          .pipe(
-            Effect.catchIf(
-              failure => isFailure(failure) && failure.category === 'notFound',
-              () => Effect.fail(refuse('missing')),
-            ),
-          );
+        yield* offerings.get<ProductOffering>(companion).pipe(
+          Effect.catchIf(
+            failure => isFailure(failure) && failure.category === 'notFound',
+            () => Effect.fail(refuse('missing')),
+          ),
+        );
 
       const read =
         input.payload.revision === undefined

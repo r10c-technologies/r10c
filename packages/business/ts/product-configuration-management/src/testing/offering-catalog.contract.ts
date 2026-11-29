@@ -306,9 +306,7 @@ export const describeOfferingCatalogContract = (
         suggestedOfferingIds: ['o-2'],
       });
 
-      expect(await run(catalog.setSuggestions('acme', read))).toBe(
-        'committed',
-      );
+      expect(await run(catalog.setSuggestions('acme', read))).toBe('committed');
       expect(await run(catalog.setSuggestions('acme', read))).toBe('changed');
     });
 

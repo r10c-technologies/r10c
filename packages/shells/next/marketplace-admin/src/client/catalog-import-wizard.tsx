@@ -348,9 +348,10 @@ function FileStep({
         parsed.rows,
         references,
         {
-        locale,
-        defaultCurrency: DEFAULT_CURRENCY,
-      });
+          locale,
+          defaultCurrency: DEFAULT_CURRENCY,
+        },
+      );
       keep({
         fileName: file.name,
         // A new sheet is a new import: a fresh key, so it never replays the
@@ -454,6 +455,14 @@ function PreviewStep({
   // Which of these update a product the browser cannot know: the service
   // decides by the catalog it holds. It can say how many may.
   const coded = sheet.rows.filter(row => row.sku !== undefined).length;
+  // Rows naming another product by its SKU (ADR 0084 §9): the service
+  // resolves each against the catalog and the rows before it.
+  const linked = sheet.rows.filter(
+    row =>
+      row.variantOf !== undefined ||
+      row.kit !== undefined ||
+      row.suggests !== undefined,
+  ).length;
 
   return (
     <Card>
@@ -472,6 +481,11 @@ function PreviewStep({
         {coded > 0 ? (
           <Text data-testid="catalog-import-coded">
             {translateKey(copy('preview.coded'), { count: coded })}
+          </Text>
+        ) : null}
+        {linked > 0 ? (
+          <Text data-testid="catalog-import-linked">
+            {translateKey(copy('preview.linked'), { count: linked })}
           </Text>
         ) : null}
         {problems.length > 0 ? (

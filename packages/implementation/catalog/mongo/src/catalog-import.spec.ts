@@ -112,6 +112,68 @@ const publication = (code: string) =>
 
 const settled = () => new Promise(resolve => setTimeout(resolve, 20));
 
+describe('a kit and suggestions', () => {
+  it('writes them as plain values on a created offering, and as the update row leaves them', async () => {
+    const w = world();
+    const row = importedRowOf('Kit', undefined, 'KIT-1');
+    row.offering.kitComponents = [{ offeringId: 'o-a', quantity: 2 }];
+    row.offering.kitSize = 1;
+    row.offering.suggestedOfferingIds = ['o-b'];
+    await w.run(
+      Effect.flatMap(CatalogImportCommandsTag, commands =>
+        commands.importRow('acme', 'import-1:2', row),
+      ),
+    );
+
+    expect(w.fake.read(OFFERING_COLLECTION)[0]).toMatchObject({
+      kitComponents: [{ offeringId: 'o-a', quantity: 2 }],
+      kitSize: 1,
+      suggestedOfferingIds: ['o-b'],
+    });
+
+    const cleared = updatedRowOf(row);
+    cleared.offering.kitComponents = undefined;
+    cleared.offering.suggestedOfferingIds = ['o-c'];
+    await w.run(
+      Effect.flatMap(CatalogImportCommandsTag, commands =>
+        commands.updateRow('acme', 'import-2:2', cleared),
+      ),
+    );
+    const stored = w.fake.read(OFFERING_COLLECTION)[0];
+    expect(stored).toMatchObject({ suggestedOfferingIds: ['o-c'] });
+    expect(stored).not.toHaveProperty('kitComponents');
+    expect(stored).not.toHaveProperty('kitSize');
+
+    const kitOnly = updatedRowOf(row);
+    kitOnly.offering.revision = 2;
+    kitOnly.offering.kitComponents = [{ offeringId: 'o-a', quantity: 1 }];
+    kitOnly.price.revision = 2;
+    await w.run(
+      Effect.flatMap(CatalogImportCommandsTag, commands =>
+        commands.updateRow('acme', 'import-3:2', kitOnly),
+      ),
+    );
+    const again = w.fake.read(OFFERING_COLLECTION)[0];
+    expect(again).toMatchObject({ kitSize: 1 });
+    expect(again).not.toHaveProperty('suggestedOfferingIds');
+
+    const both = updatedRowOf(row);
+    both.offering.revision = 3;
+    both.offering.kitComponents = [{ offeringId: 'o-a', quantity: 3 }];
+    both.offering.suggestedOfferingIds = ['o-d'];
+    both.price.revision = 3;
+    await w.run(
+      Effect.flatMap(CatalogImportCommandsTag, commands =>
+        commands.updateRow('acme', 'import-4:2', both),
+      ),
+    );
+    expect(w.fake.read(OFFERING_COLLECTION)[0]).toMatchObject({
+      kitComponents: [{ offeringId: 'o-a', quantity: 3 }],
+      suggestedOfferingIds: ['o-d'],
+    });
+  });
+});
+
 describe('importing a row', () => {
   it('writes the product, its offering and its price under one drawn code', async () => {
     const w = world();

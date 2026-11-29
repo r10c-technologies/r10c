@@ -8,6 +8,7 @@ import type {
   ImportedRowOutcome,
   UpdatedRow,
 } from '../ports/catalog-import';
+import { seriesKeyOf } from '../use-cases/set-variant/series';
 
 /** What the in-memory store holds, for a spec to assert against. */
 export interface InMemoryCatalogImportState {
@@ -39,6 +40,7 @@ export const makeInMemoryCatalogImportCommands = (): CatalogImportCommands & {
   const announced: CatalogEvent[] = [];
   const records = new Map<string, CatalogImport>();
   const skus = new Set<string>();
+  const slots = new Set<string>();
   const at = (organizationId: string, key: unknown) =>
     `${organizationId}/${String(key)}`;
 
@@ -58,12 +60,25 @@ export const makeInMemoryCatalogImportCommands = (): CatalogImportCommands & {
             : at(organizationId, offering.sku);
         if (sku !== undefined && skus.has(sku)) return 'skuTaken' as const;
         const next = (counters.get(organizationId) ?? 0) + 1;
-        specification.code = `product-${String(next).padStart(3, '0')}`;
-        specification.specKey = specification.code;
-        specification.revision = 1;
+        // A pinned specification is another product's, kept as it is.
+        if (row.pinned !== true) {
+          specification.code = `product-${String(next).padStart(3, '0')}`;
+          specification.specKey = specification.code;
+          specification.revision = 1;
+        }
+        const slot =
+          row.variantKey === undefined
+            ? undefined
+            : at(
+                organizationId,
+                `${seriesKeyOf(specification)}|${row.variantKey}`,
+              );
+        if (slot !== undefined && slots.has(slot))
+          return 'variantTaken' as const;
         const event = yield* row.seal(specification);
-        counters.set(organizationId, next);
+        if (row.pinned !== true) counters.set(organizationId, next);
         if (sku !== undefined) skus.add(sku);
+        if (slot !== undefined) slots.add(slot);
         if (event !== undefined) announced.push(event);
         rows.push({ ...row, organizationId });
         const outcome = {

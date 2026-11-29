@@ -849,6 +849,8 @@ export const r10c: EsR10c = {
           prompt: 'Review what will be imported before confirming.',
           coded:
             'Rows with a SKU: {{count}}. A row with the SKU of a product you already have updates its name, price and the way it is sold; a new one creates the product.',
+          linked:
+            'Rows naming other products by their SKU: {{count}}. “Variant of”, “Kit” and “Suggest with” name a product you already have, or an earlier row of this sheet.',
           ready: 'Rows to import: {{count}}',
           rejected: 'Rows that will not be imported: {{count}}',
           mode: 'Mode: {{mode}}',

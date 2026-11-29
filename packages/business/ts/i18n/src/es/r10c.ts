@@ -902,6 +902,8 @@ export const r10c = {
           prompt: 'Revise lo que se importará antes de confirmar.',
           coded:
             'Filas con SKU: {{count}}. Una fila con el SKU de un producto que ya tiene actualiza su nombre, precio y forma de venta; con uno nuevo, crea el producto.',
+          linked:
+            'Filas que nombran otros productos por su SKU: {{count}}. «Variante de», «Kit» y «Sugerir con» nombran un producto que ya tiene o una fila anterior de esta hoja.',
           ready: 'Filas que se importarán: {{count}}',
           rejected: 'Filas que no se importarán: {{count}}',
           mode: 'Modo: {{mode}}',

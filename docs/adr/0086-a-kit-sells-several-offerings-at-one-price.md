@@ -2,6 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-11-26
+- Revised: 2026-11-29 by [ADR 0084](0084-a-catalog-import-is-a-record-and-a-row-is-one-unit-of-work.md) §9 — a catalog sheet makes a kit too, through the same rule as `set-kit`.
 - Area: business
 - Read when: selling a bundle of products at one price
 
