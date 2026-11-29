@@ -112,6 +112,8 @@ test('submits the rows under one key and lands on the import', async ({
         defaulted: ['unit', 'pricePer', 'step', 'minimum', 'tiers'],
       },
     ],
+    // Every row of the sheet could be read: none goes apart (#786).
+    unread: [],
   });
 });
 
