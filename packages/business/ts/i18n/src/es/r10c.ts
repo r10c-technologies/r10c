@@ -437,6 +437,8 @@ export const r10c = {
       },
       billedTo: 'Facturado a: {{name}} · {{idType}} {{taxId}}',
       billedToCf: 'Facturado a: Consumidor final',
+      // The status page's `<title>`, whatever state it shows (#789).
+      title: 'Tu pedido',
       statusHeading: 'Estamos registrando tu pedido',
       pending: 'Estamos confirmando tu pedido con cada vendedor.',
       failed:

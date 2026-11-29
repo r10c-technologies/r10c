@@ -795,8 +795,9 @@ function PaymentEvidence({
         </ul>
       )}
       <form
+        // React sends a function action as multipart itself, with or without
+        // script, and warns at an `encType` of ours (#789).
         action={attachPaymentReceipt}
-        encType="multipart/form-data"
         data-testid="evidence-form"
       >
         <Stack gap="3xs">

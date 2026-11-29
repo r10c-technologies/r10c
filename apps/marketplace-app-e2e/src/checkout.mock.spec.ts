@@ -542,6 +542,8 @@ test.describe('the receipt', () => {
 
     await expect(page.getByTestId('receipt-expired')).toBeVisible();
     await expect(page.getByTestId('order-pending')).toHaveCount(0);
+    // Titled like every other page, whatever it shows (WCAG 2.4.2, #789).
+    await expect(page).toHaveTitle(/^Tu pedido · /);
   });
 });
 

@@ -413,6 +413,8 @@ export const r10c: EsR10c = {
       },
       billedTo: 'Billed to: {{name}} · {{idType}} {{taxId}}',
       billedToCf: 'Billed to: Final consumer (CF)',
+      // The status page's `<title>`, whatever state it shows (#789).
+      title: 'Your order',
       statusHeading: 'Placing your order',
       pending: 'We are confirming your order with each seller.',
       failed:
