@@ -139,6 +139,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.redactedAt',
+    display: 'whenSet',
   })
   get redactedAt(): Date | undefined {
     return this.#redactedAt;
@@ -165,6 +166,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.flowId',
+    display: 'none',
     sortable: false,
     filterable: false,
   })
@@ -299,6 +301,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.dispatchedAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -313,6 +316,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.deliveredAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -327,6 +331,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.refusedAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -341,6 +346,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.returnedAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -359,6 +365,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.withdrawnAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -372,6 +379,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.courierKey',
+    display: 'none',
   })
   get courierKey(): string | undefined {
     return this.#courierKey;
@@ -384,6 +392,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.courierName',
+    display: 'whenSet',
   })
   get courierName(): string | undefined {
     return this.#courierName;
@@ -396,6 +405,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.trackingNumber',
+    display: 'whenSet',
   })
   get trackingNumber(): string | undefined {
     return this.#trackingNumber;
@@ -408,6 +418,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:shipping-order.fields.trackingUrl',
+    display: 'whenSet',
   })
   get trackingUrl(): string | undefined {
     return this.#trackingUrl;
@@ -420,6 +431,7 @@ export class ShippingOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:shipping-order.fields.guideRecordedAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })

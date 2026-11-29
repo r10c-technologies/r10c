@@ -47,6 +47,7 @@ export class ShippingLine {
     references: { entity: 'product-configuration-management:product-offering' },
     type: 'string',
     labelKey: 'entity:shipping-order.fields.line.offeringId',
+    display: 'none',
     required: true,
   })
   get offeringId(): string {
@@ -112,6 +113,7 @@ export class ShippingLine {
     references: { entity: 'product-configuration-management:product-offering' },
     type: 'string',
     labelKey: 'entity:shipping-order.fields.line.stockOfferingId',
+    display: 'whenSet',
   })
   get stockOfferingId(): string | undefined {
     return this.#stockOfferingId;
@@ -123,6 +125,7 @@ export class ShippingLine {
   @accessor({
     type: 'enum',
     labelKey: 'entity:shipping-order.fields.line.stockUnit',
+    display: 'whenSet',
     enumValues: SaleUnits,
     enumLabelKey: SALE_UNIT_NAME_KEY,
   })
@@ -136,6 +139,7 @@ export class ShippingLine {
   @accessor({
     type: 'number',
     labelKey: 'entity:shipping-order.fields.line.stockQuantity',
+    display: 'whenSet',
     scaled: {
       unitMember: 'stockUnit',
       units: SALE_UNIT_SCALES,

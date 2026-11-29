@@ -101,6 +101,17 @@ hides the input and **not its validation rule**, so a hidden required member
 fails validation with no field to show it on, and Save does nothing and says
 nothing.
 
+**Where a member is drawn is `display`, never `hidden`** (entifix 0.23.20,
+#783). `display: 'none'` keeps the member travelling both ways and draws it
+nowhere — no form field, no column, no detail-grid cell: a storage key, a
+digest, an id another member already names. `display: 'whenSet'` draws it once
+it holds a value and leaves it out of a record being read until then: a
+courier, a payment's confirmation, a fiscal document. A list view's
+`hiddenColumns` may not name a `none` member, which is no column to hide.
+`unit: 'percent' | 'byte'` prints a `number` beside its unit, honouring a fixed
+`scaled` scale: a rate in basis points is `{ scaled: { scale: 2 }, unit:
+'percent' }`.
+
 The three `link*` options are what make a relation editable without bespoke code:
 `linkLabelProperty` (default `name`) is what a target reads as,
 `linkSearchProperty` (default: the label one) is what a picker filters on — it

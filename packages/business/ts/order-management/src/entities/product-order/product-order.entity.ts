@@ -175,6 +175,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.buyerId',
+    display: 'none',
     filterable: true,
     references: { entity: 'party-management:individual' },
   })
@@ -269,6 +270,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.channel',
+    display: 'whenSet',
     sortable: false,
     filterable: false,
   })
@@ -387,6 +389,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.paidAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -465,6 +468,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.buyerTaxId',
+    display: 'whenSet',
     filterable: false,
   })
   get buyerTaxId(): string {
@@ -477,6 +481,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.buyerTaxName',
+    display: 'whenSet',
     filterable: false,
   })
   get buyerTaxName(): string {
@@ -547,6 +552,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.paymentDueAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -565,6 +571,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.paymentReference',
+    display: 'whenSet',
     filterable: true,
   })
   get paymentReference(): string | undefined {
@@ -580,6 +587,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.paymentConfirmedBy',
+    display: 'whenSet',
     references: { entity: 'party-management:individual' },
   })
   get paymentConfirmedBy(): string | undefined {
@@ -595,6 +603,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.paymentConfirmedAt',
+    display: 'whenSet',
     sortable: true,
   })
   get paymentConfirmedAt(): Date | undefined {
@@ -611,6 +620,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.paymentLinkUrl',
+    display: 'whenSet',
   })
   get paymentLinkUrl(): string | undefined {
     return this.#paymentLinkUrl;
@@ -626,6 +636,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.paymentLinkProviderKey',
+    display: 'whenSet',
   })
   get paymentLinkProviderKey(): string | undefined {
     return this.#paymentLinkProviderKey;
@@ -641,6 +652,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.paymentLinkProviderName',
+    display: 'whenSet',
   })
   get paymentLinkProviderName(): string | undefined {
     return this.#paymentLinkProviderName;
@@ -655,6 +667,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.paymentLinkSetBy',
+    display: 'whenSet',
     references: { entity: 'party-management:individual' },
   })
   get paymentLinkSetBy(): string | undefined {
@@ -670,6 +683,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.paymentLinkSetAt',
+    display: 'whenSet',
   })
   get paymentLinkSetAt(): Date | undefined {
     return this.#paymentLinkSetAt;
@@ -686,6 +700,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.cancelCause',
+    display: 'whenSet',
     filterable: true,
   })
   get cancelCause(): string | undefined {
@@ -698,6 +713,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.courierName',
+    display: 'whenSet',
   })
   get courierName(): string | undefined {
     return this.#courierName;
@@ -710,6 +726,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.trackingNumber',
+    display: 'whenSet',
   })
   get trackingNumber(): string | undefined {
     return this.#trackingNumber;
@@ -722,6 +739,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.trackingUrl',
+    display: 'whenSet',
   })
   get trackingUrl(): string | undefined {
     return this.#trackingUrl;
@@ -733,6 +751,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.dispatchedAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -747,6 +766,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.fulfilledAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -765,6 +785,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'enum',
     labelKey: 'entity:product-order.fields.fiscalDocumentType',
+    display: 'whenSet',
     enumValues: FiscalDocumentTypes,
     enumLabelKey: 'entity:product-order.values.fiscalDocumentType',
   })
@@ -779,6 +800,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.fiscalAuthorization',
+    display: 'whenSet',
     filterable: true,
   })
   get fiscalAuthorization(): string | undefined {
@@ -792,6 +814,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.fiscalSeries',
+    display: 'whenSet',
   })
   get fiscalSeries(): string | undefined {
     return this.#fiscalSeries;
@@ -804,6 +827,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.fiscalNumber',
+    display: 'whenSet',
   })
   get fiscalNumber(): string | undefined {
     return this.#fiscalNumber;
@@ -816,6 +840,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.fiscalCertifiedAt',
+    display: 'whenSet',
     sortable: true,
     filterable: true,
   })
@@ -830,6 +855,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.fiscalVoidAuthorization',
+    display: 'whenSet',
   })
   get fiscalVoidAuthorization(): string | undefined {
     return this.#fiscalVoidAuthorization;
@@ -842,6 +868,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.fiscalVoidedAt',
+    display: 'whenSet',
     filterable: true,
   })
   get fiscalVoidedAt(): Date | undefined {
@@ -859,6 +886,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.fiscalAttemptAt',
+    display: 'whenSet',
   })
   get fiscalAttemptAt(): Date | undefined {
     return this.#fiscalAttemptAt;
@@ -875,6 +903,7 @@ export class ProductOrder implements Entity {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.fiscalFailure',
+    display: 'whenSet',
   })
   get fiscalFailure(): string | undefined {
     return this.#fiscalFailure;

@@ -74,7 +74,11 @@ export function OrderPaymentRegion({
     if (!awaiting || order.paymentMethod !== 'link') return;
     let live = true;
     void paymentLink.providers().then(found => {
-      if (live) setProviders(found);
+      if (!live) return;
+      setProviders(found);
+      // The configured providers first, and the first of them chosen: "other"
+      // is the fallback for one the platform does not list (#783).
+      setProvider(found.find(option => option.key !== OTHER)?.key ?? OTHER);
     });
     return () => {
       live = false;
@@ -200,9 +204,14 @@ export function OrderPaymentRegion({
                     setProvider(event.currentTarget.value);
                   }}
                 >
-                  {providers.map(option => (
+                  {[
+                    ...providers.filter(option => option.key !== OTHER),
+                    ...providers.filter(option => option.key === OTHER),
+                  ].map(option => (
                     <option key={option.key} value={option.key}>
-                      {option.name}
+                      {option.key === OTHER
+                        ? t('order.payment.providerOther')
+                        : option.name}
                     </option>
                   ))}
                 </Select>

@@ -108,6 +108,7 @@ export class OrderItem {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.item.offeringId',
+    display: 'none',
     required: true,
   })
   get offeringId(): string {
@@ -140,6 +141,7 @@ export class OrderItem {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.item.description',
+    display: 'whenSet',
   })
   get description(): string | undefined {
     return this.#description;
@@ -156,6 +158,7 @@ export class OrderItem {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.item.specificationId',
+    display: 'none',
     required: true,
   })
   get specificationId(): string {
@@ -168,6 +171,7 @@ export class OrderItem {
   @accessor({
     type: 'number',
     labelKey: 'entity:product-order.fields.item.specificationVersion',
+    display: 'none',
     required: true,
   })
   get specificationVersion(): number {
@@ -249,6 +253,7 @@ export class OrderItem {
   @accessor({
     type: 'number',
     labelKey: 'entity:product-order.fields.item.tierFrom',
+    display: 'whenSet',
     scaled: {
       unitMember: 'saleUnit',
       units: SALE_UNIT_SCALES,
@@ -273,6 +278,7 @@ export class OrderItem {
     references: { entity: 'product-configuration-management:product-offering' },
     type: 'string',
     labelKey: 'entity:product-order.fields.item.stockOfferingId',
+    display: 'whenSet',
   })
   get stockOfferingId(): string | undefined {
     return this.#stockOfferingId;
@@ -284,6 +290,7 @@ export class OrderItem {
   @accessor({
     type: 'enum',
     labelKey: 'entity:product-order.fields.item.stockUnit',
+    display: 'whenSet',
     enumValues: SaleUnits,
     enumLabelKey: SALE_UNIT_NAME_KEY,
   })
@@ -297,6 +304,7 @@ export class OrderItem {
   @accessor({
     type: 'number',
     labelKey: 'entity:product-order.fields.item.stockQuantity',
+    display: 'whenSet',
     scaled: {
       unitMember: 'stockUnit',
       units: SALE_UNIT_SCALES,
@@ -350,6 +358,7 @@ export class OrderItem {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.item.currency',
+    display: 'none',
     required: true,
   })
   get currency(): string {
@@ -363,6 +372,7 @@ export class OrderItem {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.item.reservationId',
+    display: 'none',
   })
   get reservationId(): string | undefined {
     return this.#reservationId;
@@ -401,6 +411,9 @@ export class OrderItem {
   @accessor({
     type: 'number',
     labelKey: 'entity:product-order.fields.item.taxRate',
+    // Basis points read as the percentage they are (#783).
+    scaled: { scale: 2 },
+    unit: 'percent',
   })
   get taxRate(): number {
     return this.#taxRate;

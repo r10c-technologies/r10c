@@ -71,6 +71,7 @@ export class PaymentEvidence {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.evidence.id',
+    display: 'none',
   })
   get id(): string {
     return this.#id;
@@ -83,6 +84,7 @@ export class PaymentEvidence {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.evidence.objectKey',
+    display: 'none',
   })
   get objectKey(): string | undefined {
     return this.#objectKey;
@@ -105,6 +107,7 @@ export class PaymentEvidence {
   @accessor({
     type: 'number',
     labelKey: 'entity:product-order.fields.evidence.byteSize',
+    unit: 'byte',
   })
   get byteSize(): number {
     return this.#byteSize;
@@ -116,6 +119,7 @@ export class PaymentEvidence {
   @accessor({
     type: 'string',
     labelKey: 'entity:product-order.fields.evidence.sha256',
+    display: 'none',
   })
   get sha256(): string {
     return this.#sha256;
@@ -149,6 +153,7 @@ export class PaymentEvidence {
   @accessor({
     type: 'date',
     labelKey: 'entity:product-order.fields.evidence.redactedAt',
+    display: 'whenSet',
   })
   get redactedAt(): Date | undefined {
     return this.#redactedAt;

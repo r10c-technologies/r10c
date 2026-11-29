@@ -1,8 +1,10 @@
 import { seedSession } from '@entifix/testing-e2e/playwright';
 
 import {
+  AWAITING_SHIPMENT_ID,
   expect,
   OFFERING_NAMES,
+  PAID_ORDER_ID,
   SERVICE_URL,
   test,
   VENDOR_NAME,
@@ -72,6 +74,27 @@ for (const path of LISTS) {
       expect(links).toHaveLength(1);
       expect(links[0]).not.toMatch(/^[\d.,\s-]*$/);
     }
+  });
+}
+
+/** A record's own page, which read as a dump of every member it held (#783). */
+const DETAILS = [
+  `/es/order/product-order/${PAID_ORDER_ID}`,
+  `/es/fulfilment/shipping-order/${AWAITING_SHIPMENT_ID}`,
+];
+
+for (const path of DETAILS) {
+  test(`${path} reads as a record, never a dump of its ids`, async ({ page }) => {
+    await page.goto(path);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading').first()).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+
+    const text = await main.innerText();
+    expect(text).not.toMatch(UUID);
+    expect(text).not.toMatch(KEY_ID);
+    // A state the record has not reached yet leaves its fields out.
+    expect(text.match(/^—$/gm) ?? []).toHaveLength(0);
   });
 }
 

@@ -355,6 +355,12 @@ const productOrders = entityBackendHandlers(ProductOrder, {
       groupId: 'group-1',
       paymentMethod: 'card',
       status: 'paid',
+      // The seller's fiscal identity and the currency, which every placed
+      // order carries (ADR 0078 §6).
+      sellerTaxId: '1234567-8',
+      sellerLegalName: 'Ferretería El Martillo, S.A.',
+      sellerEstablishmentCode: '1',
+      currency: 'GTQ',
       placedAt: '2026-11-03T10:00:00.000Z',
       items: [
         {
@@ -450,6 +456,8 @@ const shipment = (
   paymentMethod,
   amountDue: 50,
   currency: 'GTQ',
+  // What every shipment carries from its order: the seller's tax regime.
+  taxRegime: 'general',
   destination: [
     {
       name: 'Ana López',
