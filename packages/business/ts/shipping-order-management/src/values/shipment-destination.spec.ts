@@ -67,3 +67,37 @@ describe('decodeShipmentDestination', () => {
     ]);
   });
 });
+
+describe('a destination as a dispatcher reads it (#783)', () => {
+  it('names its departamento and municipio from their codes', async () => {
+    const { ShipmentDestination } = await import('./shipment-destination.js');
+    const { describeEntityColumns } = await import('@entifix/core');
+    const where = new ShipmentDestination();
+    where.departamento = '01';
+    where.municipio = '0108';
+    expect([where.departamentoName, where.municipioName]).toEqual([
+      'Guatemala',
+      'Mixco',
+    ]);
+    // A code the table does not know reads as itself.
+    where.municipio = '9999';
+    expect(where.municipioName).toBe('9999');
+    where.departamento = '99';
+    expect(where.departamentoName).toBe('99');
+
+    const drawn = new Map(
+      describeEntityColumns(ShipmentDestination).map(member => [
+        member.name,
+        member.presentation,
+      ]),
+    );
+    expect(drawn.get('departamento')).toBe('none');
+    expect(drawn.get('departamentoName')).toBeUndefined();
+    // Derived, so readonly: never sent or stored.
+    expect(
+      describeEntityColumns(ShipmentDestination).find(
+        member => member.name === 'municipioName',
+      )?.readonly,
+    ).toBe(true);
+  });
+});

@@ -95,6 +95,8 @@ for (const path of DETAILS) {
     expect(text).not.toMatch(KEY_ID);
     // A state the record has not reached yet leaves its fields out.
     expect(text.match(/^—$/gm) ?? []).toHaveLength(0);
+    // The address a dispatcher works from, by name rather than INE code.
+    if (path.includes('shipping-order')) expect(text).toContain('Mixco');
   });
 }
 
