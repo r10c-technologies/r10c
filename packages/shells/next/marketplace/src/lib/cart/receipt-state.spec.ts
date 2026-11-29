@@ -190,6 +190,41 @@ describe('receiptFromReadBack', () => {
     ]);
   });
 
+  it('marks a cancelled order refunded only when it had been paid for (#789)', () => {
+    const built = receiptFromReadBack(
+      readBack([
+        envelope({
+          id: 'o-a',
+          vendorId: 'v-1',
+          status: 'cancelled',
+          paidAt: '2026-11-27T10:00:00.000Z',
+          items: [item()],
+        }),
+        envelope({
+          id: 'o-b',
+          vendorId: 'v-1',
+          status: 'cancelled',
+          items: [item()],
+        }),
+        envelope({
+          id: 'o-c',
+          vendorId: 'v-1',
+          status: 'paid',
+          paidAt: '2026-11-27T10:00:00.000Z',
+          items: [item()],
+        }),
+      ]),
+      opened,
+      names,
+    );
+
+    expect(built?.orders.map(order => order.refunded)).toEqual([
+      true,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('keeps where the volume price a line was charged starts', () => {
     const built = receiptFromReadBack(
       readBack([

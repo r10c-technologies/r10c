@@ -523,6 +523,17 @@ async function VendorOrderCard({
             </StatusTag>
           </span>
         ) : undefined}
+        {order.refunded === true ? (
+          <Text data-testid="vendor-order-refunded">
+            {t('storefront.order.refunded')}{' '}
+            <Money
+              amount={order.total.amount}
+              currency={order.total.currency}
+              unit="minor"
+              locale={locale}
+            />
+          </Text>
+        ) : undefined}
         {tracking === undefined || order.cancelled === true ? undefined : (
           <OrderTracker locale={locale} tracking={tracking} />
         )}

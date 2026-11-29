@@ -372,6 +372,12 @@ test.describe('the receipt', () => {
         .getByTestId('vendor-order-vendor-casa-solano')
         .getByTestId('vendor-order-cancelled'),
     ).toBeVisible();
+    // Paid by card, so its share went back, and the receipt says so (#789).
+    await expect(
+      page
+        .getByTestId('vendor-order-vendor-casa-solano')
+        .getByTestId('vendor-order-refunded'),
+    ).toContainText('Reembolsado:');
     await expect(page.getByTestId('cancel-vendor-casa-solano')).toHaveCount(0);
     await expect(page.getByTestId('cancel-demo-organization')).toBeVisible();
     await expect(page.getByTestId('order-id')).toHaveText(ORDER_NUMBER);

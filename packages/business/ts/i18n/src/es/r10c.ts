@@ -476,6 +476,7 @@ export const r10c = {
         'Se cancelará este pedido y te reembolsaremos su total. Los pedidos de otros vendedores en esta compra no cambian.',
       cancelConfirm: 'Cancelar pedido y reembolsar',
       cancelKeep: 'Conservar el pedido',
+      refunded: 'Reembolsado:',
       cancelledTag: 'Cancelado',
       // Por dónde va cada pedido hasta la puerta (ADR 0081 §11). Un pago en
       // curso nunca dice que el dinero se cobró.

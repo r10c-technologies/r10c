@@ -479,6 +479,7 @@ export const r10c: EsR10c = {
         'This order will be cancelled and its total refunded to you. Orders from other sellers in this purchase do not change.',
       cancelConfirm: 'Cancel order and refund',
       cancelKeep: 'Keep the order',
+      refunded: 'Refunded:',
       cancelledTag: 'Cancelled',
       whatsapp: {
         label: 'Message the seller on WhatsApp',

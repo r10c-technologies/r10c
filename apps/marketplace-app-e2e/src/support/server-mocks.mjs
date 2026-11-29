@@ -551,6 +551,11 @@ const buyerReceiptHandler = http.get(
           )
             ? 'cancelled'
             : 'paid',
+          // Paid at checkout, as a card or link order is; cash on delivery is
+          // paid when collected, so a cancelled one gives nothing back.
+          ...(part.paymentMethod === 'cod'
+            ? {}
+            : { paidAt: '2026-11-27T10:00:00.000Z' }),
           items: part.lines,
           // The IVA the coordinator states for a general-regime seller: the
           // price includes it, so it is broken out of the gross (ADR 0078 §6).
