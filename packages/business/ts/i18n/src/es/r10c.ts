@@ -729,8 +729,6 @@ export const r10c = {
       tender: {
         cash: 'Efectivo',
         card: 'Tarjeta',
-        voucher: 'Vale',
-        transfer: 'Transferencia',
       },
       quantity: 'Cantidad',
       offering: 'Producto',
@@ -745,6 +743,9 @@ export const r10c = {
       },
       charge: 'Cobrar',
       sold: 'Venta registrada',
+      orderNumber: 'Pedido {{number}}',
+      openOrder: 'Abrir el pedido',
+      toCollect: 'Por cobrar',
       soldDetail: 'La existencia ya se descontó y el pedido quedó registrado.',
       newSale: 'Nueva venta',
       emptyLines: 'Agregue al menos un producto para cobrar.',

@@ -685,8 +685,6 @@ export const r10c: EsR10c = {
       tender: {
         cash: 'Cash',
         card: 'Card',
-        voucher: 'Voucher',
-        transfer: 'Transfer',
       },
       quantity: 'Quantity',
       offering: 'Product',
@@ -701,6 +699,9 @@ export const r10c: EsR10c = {
       },
       charge: 'Charge',
       sold: 'Sale recorded',
+      orderNumber: 'Order {{number}}',
+      openOrder: 'Open the order',
+      toCollect: 'To collect',
       soldDetail: 'The stock is already drawn down and the order is written.',
       newSale: 'New sale',
       emptyLines: 'Add at least one product to charge for.',

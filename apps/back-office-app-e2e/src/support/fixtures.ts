@@ -304,9 +304,25 @@ export const PAID_ORDER_NUMBER = '7KQ4-M2XD';
 /** A payment-link order still waiting for its payment (ADR 0081). */
 export const AWAITING_LINK_ORDER_ID = 'product-order-awaiting-link-1';
 
+/** The order a mocked till sale writes, under the checkout's own id. */
+export const TILL_ORDER_NUMBER = '7KQ4-T1LL';
+
 const productOrders = entityBackendHandlers(ProductOrder, {
   baseUrl: `${ORDER_SERVICE_URL}/product-order`,
   seed: [
+    {
+      id: 'product-order-till-1',
+      number: TILL_ORDER_NUMBER,
+      buyerId: 'e2e-organization',
+      vendorId: 'e2e-organization',
+      groupId: 'till-flow-1',
+      paymentMethod: 'cash',
+      status: 'paid',
+      placedAt: '2026-11-03T12:00:00.000Z',
+      totalAmount: 6499,
+      currency: 'GTQ',
+      items: [],
+    },
     {
       id: AWAITING_LINK_ORDER_ID,
       number: '7KQ4-M2XE',

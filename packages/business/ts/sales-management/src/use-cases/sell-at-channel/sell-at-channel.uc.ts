@@ -14,8 +14,16 @@ import { Effect, Schema } from 'effect';
 import { SalesChannel } from '../../entities/sales-channel';
 import {
   ChannelInactive,
+  ChannelNotAtCounter,
   OfferingNotYours,
 } from '../../failures/sales-failures';
+
+/**
+ * What a counter takes: card or cash. Cash on delivery and a payment link are
+ * the storefront's tenders, and nothing else is a tender an order records.
+ */
+export const COUNTER_TENDERS = ['cash', 'card'] as const;
+export type CounterTender = (typeof COUNTER_TENDERS)[number];
 
 /**
  * What a till sends: the goods and how the buyer paid. The channel is the
@@ -30,7 +38,7 @@ export const CounterSalePayload = Schema.Struct({
     }),
   ).check(Schema.isMinLength(1)),
   /** Card or cash: what a counter takes. Cash on delivery is the storefront's. */
-  paymentMethod: Schema.Literals(['card', 'cash']),
+  paymentMethod: Schema.Literals(COUNTER_TENDERS),
   /**
    * Whom the sale is documented to: a NIT or CUI the buyer gave, or consumidor
    * final when absent. Checked by {@link sellAtCounter} before any token is
@@ -83,6 +91,7 @@ export type CounterSalePayload = typeof CounterSalePayload.Type;
   errors: [
     NotFound,
     ChannelInactive,
+    ChannelNotAtCounter,
     OfferingNotYours,
     InvalidBody,
     // A line its offering's published terms refuse (ADR 0082 §3).
@@ -107,10 +116,12 @@ export class SellAtChannelUC {
    */
   static run(
     channel: SalesChannel,
-  ): Effect.Effect<SalesChannel, ChannelInactive> {
-    return channel.status === 'active'
-      ? Effect.succeed(channel)
-      : Effect.fail(new ChannelInactive({ channelId: String(channel.id) }));
+  ): Effect.Effect<SalesChannel, ChannelInactive | ChannelNotAtCounter> {
+    if (channel.status !== 'active')
+      return Effect.fail(new ChannelInactive({ channelId: String(channel.id) }));
+    return channel.type === 'storefront'
+      ? Effect.fail(new ChannelNotAtCounter({ channelId: String(channel.id) }))
+      : Effect.succeed(channel);
   }
 }
 

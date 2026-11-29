@@ -21,7 +21,11 @@ import {
   PRODUCT_SURFACE,
   ProductSetupWizard,
 } from '@r10c/shells-next-marketplace-admin';
-import { ORDER_CRUDS } from '@r10c/shells-next-order';
+import {
+  ORDER_CRUDS,
+  PRODUCT_ORDER_SURFACE,
+  readOrderOfGroup,
+} from '@r10c/shells-next-order';
 import {
   COUNTER_SALE_SURFACE,
   CounterSaleWizard,
@@ -223,7 +227,13 @@ const wizardKind = wizardTabKind({
   // entity at all, which is why it is here rather than in a `screensFor` list.
   [COUNTER_SALE_SURFACE.key]: {
     titleKey: COUNTER_SALE_SURFACE.navLabelKey,
-    render: step => <CounterSaleWizard step={step} />,
+    render: step => (
+      <CounterSaleWizard
+        step={step}
+        readSoldOrder={readOrderOfGroup}
+        orderHref={id => `${PRODUCT_ORDER_SURFACE.basePath}/${id}`}
+      />
+    ),
   },
 });
 

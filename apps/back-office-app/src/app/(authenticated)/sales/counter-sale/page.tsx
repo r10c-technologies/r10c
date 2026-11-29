@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  PRODUCT_ORDER_SURFACE,
+  readOrderOfGroup,
+} from '@r10c/shells-next-order';
 import { CounterSaleWizard } from '@r10c/shells-next-sales';
 import { useSearchParams } from 'next/navigation';
 
@@ -14,7 +18,13 @@ import { useSearchParams } from 'next/navigation';
 function CounterSalePage() {
   const step = useSearchParams().get('step') ?? undefined;
 
-  return <CounterSaleWizard step={step} />;
+  return (
+    <CounterSaleWizard
+      step={step}
+      readSoldOrder={readOrderOfGroup}
+      orderHref={id => `${PRODUCT_ORDER_SURFACE.basePath}/${id}`}
+    />
+  );
 }
 
 export default CounterSalePage;

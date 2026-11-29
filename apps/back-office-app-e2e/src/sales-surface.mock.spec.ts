@@ -4,6 +4,7 @@ import {
   salesChannelBackend,
   test,
   TILL_FLOW_ID,
+  TILL_ORDER_NUMBER,
 } from './support/fixtures';
 import { scriptStream } from './support/flow-stream';
 import { salesChannelSeed } from './support/sales-seed';
@@ -71,20 +72,17 @@ test('offers Save on a channel, because a vendor authors it', async ({
   await expect(page.getByRole('button', { name: 'Guardar' })).toBeVisible();
 });
 
-test('opens the till at its first step, with a channel already chosen', async ({
+test('never offers the storefront channel, so the seed’s one counter is chosen', async ({
   page,
 }) => {
   await page.goto('/sales/counter-sale');
 
-  // Two channels are a row of buttons, and a row of buttons always shows one
-  // as chosen — so the till chooses it, and the one it shows is the one the
-  // sale would use.
-  const channel = page.getByRole('radiogroup', { name: 'Canal' });
-  await expect(channel).toBeVisible();
-  await expect(
-    channel.getByRole('radio', { name: 'Marketplace' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: 'Continuar' })).toBeEnabled();
+  // The storefront's sales are its buyers' own checkouts, paid to the
+  // platform; sales-service refuses one rung up through it (#784). With the
+  // counter the only channel left, the till opens on the lines.
+  await expect(page.getByRole('combobox', { name: 'Producto' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Canal' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Marketplace' })).toHaveCount(0);
 });
 
 test('a vendor with one channel sells without touching a channel control', async ({
@@ -141,11 +139,6 @@ test('rings up a sale through the channel’s own sell verb, and waits on its ch
   await page.goto('/sales/counter-sale');
 
   await page
-    .getByRole('radiogroup', { name: 'Canal' })
-    .getByRole('radio', { name: 'Mostrador principal' })
-    .click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page
     .getByRole('combobox', { name: 'Producto' })
     .selectOption('product-offering-1');
   await page.getByRole('button', { name: 'Agregar producto' }).click();
@@ -163,6 +156,13 @@ test('rings up a sale through the channel’s own sell verb, and waits on its ch
   await expect(page.getByText('Venta registrada')).toHaveCount(0);
   checkout.outcome = 'flow.completed';
   await expect(page.getByText('Venta registrada')).toBeVisible();
+  // The order the sale wrote, by its number, and a way to open it (#784).
+  await expect(page.getByTestId('counter-sale-order-number')).toHaveText(
+    `Pedido ${TILL_ORDER_NUMBER}`,
+  );
+  await expect(
+    page.getByRole('link', { name: 'Abrir el pedido' }),
+  ).toHaveAttribute('href', /\/order\/product-order\/product-order-till-1$/);
   // The verb bound to the channel, under a key so a retried charge is one
   // checkout — and a body with no price in it, because the service re-prices.
   const sale = ringUps.at(-1);
@@ -174,4 +174,29 @@ test('rings up a sale through the channel’s own sell verb, and waits on its ch
     buyerTax: { idType: 'cf' },
     lines: [{ offeringId: 'product-offering-1', quantity: 1 }],
   });
+});
+
+test('a scanner puts two pieces on the sale with two scans (#784)', async ({
+  page,
+}) => {
+  await page.goto('/sales/counter-sale');
+  const search = page.getByRole('searchbox');
+
+  // A scanner types its code and Enter; a piece goes straight on the sale.
+  await search.fill('taza');
+  await search.press('Enter');
+  await expect(
+    page.getByRole('button', { name: 'Quitar Taza de cerámica' }),
+  ).toBeVisible();
+  await expect(search).toHaveValue('');
+  await search.fill('taza');
+  await search.press('Enter');
+
+  await expect(page.getByTestId('counter-sale-running-total')).toHaveText(
+    /Total: Q\s129\.98/,
+  );
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByTestId('counter-sale-to-collect')).toHaveText(
+    /Por cobrar: Q\s129\.98/,
+  );
 });

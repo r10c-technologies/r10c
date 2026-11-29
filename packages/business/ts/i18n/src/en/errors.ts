@@ -99,6 +99,8 @@ export const errors: EsErrors = {
   invalidTaxIdType: 'Choose whom to invoice.',
   invalidFiscalIdentity:
     'Check the fiscal details: the NIT, legal name, regime or establishment is not valid.',
+  channelNotAtCounter:
+    'The online store channel takes its buyers’ own checkouts, not counter sales.',
   channelInactive: 'That sales channel is retired.',
   notYours: 'That offering belongs to another vendor.',
   identifierRequired: 'An account needs at least one identifier.',

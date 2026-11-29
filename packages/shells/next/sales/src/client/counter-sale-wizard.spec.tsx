@@ -17,6 +17,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Context } from 'effect';
@@ -33,7 +34,9 @@ import {
   previewOf,
   quantityTextOf,
   readLines,
+  scanAddsOne,
   scanPick,
+  type SoldOrder,
   tillFiltering,
   withLine,
 } from './counter-sale-wizard.js';
@@ -192,6 +195,8 @@ const renderTill = ({
 }: {
   step?: string;
   onFinished?: () => void;
+  readSoldOrder?: (groupId: string) => Promise<SoldOrder | undefined>;
+  orderHref?: (orderId: string) => string;
   channels?: () => SalesChannel[];
   scope?: string;
   vendorId?: string;
@@ -1065,5 +1070,151 @@ describe('the till’s product list', () => {
     await user.type(search, 'thhn{Enter}');
 
     await waitFor(() => expect(picker).toHaveValue('cable'));
+  });
+});
+
+describe('what the till tells the cashier (#784)', () => {
+  const reachLines = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await channelChoice('Mostrador principal'));
+    await user.click(screen.getByRole('button', { name: /Continuar/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Producto' })).toBeEnabled(),
+    );
+  };
+
+  const scan = (code: string) => {
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: code } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+  };
+
+  it('never offers the storefront channel, whose sales are its buyers’ own', async () => {
+    const storefront = new SalesChannel('Marketplace', 'storefront');
+    storefront.id = 'sales-channel-storefront';
+    renderTill({ channels: () => [...twoChannels(), storefront] });
+
+    await channelChoice('Mostrador principal');
+    expect(screen.queryByRole('radio', { name: 'Marketplace' })).toBeNull();
+  });
+
+  it('puts a scanned piece straight on the sale, once per scan', async () => {
+    renderTill();
+    await reachLines(userEvent.setup());
+
+    scan('café');
+    await screen.findByRole('button', { name: 'Quitar Café de altura' });
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+    scan('café');
+
+    // Two scans of one piece are one line of two, priced and totalled.
+    await waitFor(() =>
+      expect(screen.getByTestId('counter-sale-running-total')).toHaveTextContent(
+        /129[.,]98/,
+      ),
+    );
+    expect(
+      screen.getAllByRole('button', { name: 'Quitar Café de altura' }),
+    ).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Producto' })).toHaveValue('');
+  });
+
+  it('picks a scanned measured product and asks for its quantity', async () => {
+    renderTill();
+    await reachLines(userEvent.setup());
+
+    scan('thhn');
+
+    await waitFor(() =>
+      expect(screen.getByRole('spinbutton', { name: 'Cantidad' })).toHaveFocus(),
+    );
+    expect(screen.getByRole('combobox', { name: 'Producto' })).toHaveValue(
+      'cable',
+    );
+    expect(screen.queryByTestId('counter-sale-running-total')).toBeNull();
+  });
+
+  it('says what to collect, and which way it was paid', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(accepted()));
+    const user = userEvent.setup();
+    renderTill();
+
+    await reachLines(user);
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Producto' }),
+      'product-offering-1',
+    );
+    await user.click(screen.getByRole('button', { name: 'Agregar producto' }));
+    await user.click(screen.getByRole('button', { name: /Continuar/i }));
+
+    expect(
+      await screen.findByTestId('counter-sale-to-collect'),
+    ).toHaveTextContent(/Por cobrar: .*64[.,]99/);
+    // Only what a counter is paid with: an order records no other tender.
+    const tender = screen.getByRole('combobox', { name: 'Forma de pago' });
+    expect(
+      within(tender)
+        .getAllByRole('option')
+        .map(option => option.textContent),
+    ).toEqual(['Efectivo', 'Tarjeta']);
+    await user.selectOptions(tender, 'card');
+    await user.click(screen.getByRole('button', { name: /Continuar/i }));
+
+    expect(await screen.findByText('Forma de pago: Tarjeta')).toBeVisible();
+  });
+
+  it('names the order the sale wrote, its total, and where to open it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(accepted()));
+    const readSoldOrder = vi.fn().mockResolvedValue({
+      id: 'product-order-1',
+      number: '7KQ4-M2XD',
+      totalAmount: 12998,
+      currency: 'GTQ',
+    });
+    const user = userEvent.setup();
+    renderTill({
+      readSoldOrder,
+      orderHref: id => `/order/product-order/${id}`,
+    });
+
+    await ringUp(user);
+    await user.click(screen.getByRole('button', { name: /Finalizar/i }));
+    await settle();
+
+    expect(
+      await screen.findByTestId('counter-sale-order-number'),
+    ).toHaveTextContent('Pedido 7KQ4-M2XD');
+    expect(readSoldOrder).toHaveBeenCalledWith('flow-1');
+    expect(
+      screen.getByRole('link', { name: 'Abrir el pedido' }).getAttribute('href'),
+    ).toMatch(/\/order\/product-order\/product-order-1$/);
+    expect(screen.getByText(/129[.,]98/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Nueva venta' }));
+    expect(screen.queryByTestId('counter-sale-order-number')).toBeNull();
+  });
+
+  it('says the sale was recorded when no order can be read', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(accepted()));
+    const user = userEvent.setup();
+    renderTill({ readSoldOrder: vi.fn().mockResolvedValue(undefined) });
+
+    await ringUp(user);
+    await user.click(screen.getByRole('button', { name: /Finalizar/i }));
+    await settle();
+
+    await screen.findByText('Venta registrada');
+    expect(screen.queryByTestId('counter-sale-order-number')).toBeNull();
+  });
+});
+
+describe('scanAddsOne', () => {
+  it('adds a piece sold one at a time, and asks for any other quantity', () => {
+    const terms = { saleUnit: 'UN' as const, quantityStep: 1, quantityMinimum: 1 };
+    expect(scanAddsOne(terms)).toBe(true);
+    expect(scanAddsOne({ ...terms, quantityStep: 6 })).toBe(false);
+    expect(scanAddsOne({ ...terms, quantityMinimum: 12 })).toBe(false);
+    expect(
+      scanAddsOne({ saleUnit: 'M', quantityStep: 500, quantityMinimum: 1000 }),
+    ).toBe(false);
   });
 });

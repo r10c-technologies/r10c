@@ -14,6 +14,7 @@ import {
   type WizardDefinition,
 } from '@entifix/core';
 import {
+  LocaleLink,
   useFollowWizardStepUrl,
   useWizardDraft,
   useWizardStepUrl,
@@ -40,13 +41,17 @@ import {
   usePendingFlowStore,
 } from '@entifix/react-integration';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
-import { SalesChannel } from '@r10c/business-ts-sales-management';
+import {
+  COUNTER_TENDERS,
+  SalesChannel,
+} from '@r10c/business-ts-sales-management';
 import {
   formatQuantity,
   lineTotal,
   quantityMaximum,
   SALE_UNIT_SYMBOL_KEY,
   saleLineRefusal,
+  type SaleUnit,
   saleUnitScale,
   tieredPrice,
 } from '@r10c/business-ts-sales-vocabulary';
@@ -128,8 +133,27 @@ export const lastChannelKey = (
 ): string | undefined =>
   scope === undefined ? undefined : `sales.counter-sale.last-channel:${scope}`;
 
-/** How the money arrived. The set `Payment.paymentMethod` accepts. */
-const PAYMENT_METHODS = ['cash', 'card', 'voucher', 'transfer'] as const;
+/**
+ * What a scan adds by itself: a piece sold one at a time, where a scanner's
+ * code is the whole answer. A measured offering — cable by the metre — is
+ * picked, and its quantity asked for.
+ */
+export const scanAddsOne = (offering: {
+  readonly saleUnit: SaleUnit;
+  readonly quantityStep: number;
+  readonly quantityMinimum: number;
+}): boolean =>
+  saleUnitScale(offering.saleUnit) === 0 &&
+  offering.quantityStep === 1 &&
+  offering.quantityMinimum <= 1;
+
+/** The order a till sale wrote, as its done state names it. */
+export interface SoldOrder {
+  readonly id: string;
+  readonly number: string;
+  readonly totalAmount: number;
+  readonly currency: string;
+}
 
 /**
  * How the buyer is documented: consumidor final unless they give a NIT or a
@@ -354,6 +378,14 @@ export interface CounterSaleWizardProps {
   step?: string;
   /** A host may take over what finishing means; a route returns to the list. */
   onFinished?: () => void;
+  /**
+   * The order a completed sale wrote, read by its checkout's id. The order is
+   * another slice's record, so the host composes the read (ADR 0077); without
+   * one the done state says the sale was recorded and no more.
+   */
+  readSoldOrder?: (groupId: string) => Promise<SoldOrder | undefined>;
+  /** Where an order is opened, from the host that mounts the order screens. */
+  orderHref?: (orderId: string) => string;
 }
 
 /**
@@ -375,6 +407,8 @@ export interface CounterSaleWizardProps {
 export function CounterSaleWizard({
   step,
   onFinished,
+  readSoldOrder,
+  orderHref,
 }: CounterSaleWizardProps = {}) {
   const translateKey = useTranslateKey();
   const locale = useLocale();
@@ -429,8 +463,10 @@ export function CounterSaleWizard({
 
   // A retired channel takes no sale, and the route refuses one, so offering it
   // here would be offering a dead end.
+  // A till sells through the vendor's own channels: the storefront's sales are
+  // its buyers' checkouts, and sales-service refuses one rung up through it.
   const activeChannels = channels.items.filter(
-    channel => channel.status === 'active',
+    channel => channel.status === 'active' && channel.type !== 'storefront',
   );
   const scope = useSalesScope();
   const preferenceKey = lastChannelKey(scope);
@@ -508,6 +544,12 @@ export function CounterSaleWizard({
   // the list of what was typed, picks from it, and clears the field for the
   // next code.
   const [pendingScan, setPendingScan] = useState<string | undefined>(undefined);
+  // What the last scan found. A piece goes straight on the sale — three scans,
+  // three lines — and anything measured is picked with its quantity focused.
+  // Each scan is its own object, so scanning one piece twice is two scans.
+  const [scanned, setScanned] = useState<
+    { readonly offering: PublishedOffering; readonly adds: boolean } | undefined
+  >(undefined);
   // Settled during render, as React adjusts state from what it just read:
   // once, when the list stops loading.
   if (pendingScan !== undefined && !offerings.isLoading) {
@@ -515,11 +557,19 @@ export function CounterSaleWizard({
     const found =
       pendingScan === search ? scanPick(offerings.items, search) : undefined;
     if (found !== undefined) {
-      pick(found);
+      const adds =
+        scanAddsOne(found) &&
+        saleLineRefusal(found.offeringId, 1, found, {
+          amount: tieredPrice(found, 1).amount,
+          pricePer: found.pricePer,
+        }) === undefined;
+      if (!adds) pick(found);
+      setScanned({ offering: found, adds });
       setSearch('');
     }
   }
   const [receiptId, setReceiptId] = useState<string | undefined>(undefined);
+  const [sold, setSold] = useState<SoldOrder | undefined>(undefined);
   const [charging, setCharging] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   // The checkout the till started and is waiting on: the sale is written when
@@ -538,11 +588,12 @@ export function CounterSaleWizard({
         // before the flow completed loses a basket the seller would retry.
         draft.clear();
         setReceiptId(pendingFlow);
+        void readSoldOrder?.(pendingFlow).then(setSold);
         return;
       }
       setFailure(outcome.failure?.code ?? 'unexpected');
     });
-  }, [pendingFlow, flows, draft]);
+  }, [pendingFlow, flows, draft, readSoldOrder]);
 
   const save = draft.save;
   const setChannel = (id: string) =>
@@ -643,6 +694,34 @@ export function CounterSaleWizard({
     setPendingQuantity(Number.NaN);
   };
 
+  // A scan's line is written once it is committed: the draft is the
+  // workspace's state, which a render must not write.
+  const handledScan = useRef<typeof scanned>(undefined);
+  useEffect(() => {
+    if (scanned === undefined || handledScan.current === scanned) return;
+    handledScan.current = scanned;
+    const { offering, adds } = scanned;
+    if (!adds) {
+      document.getElementById('counter-sale-quantity')?.focus();
+      return;
+    }
+    const next = withLine(lines, {
+      key: newRowKey(),
+      offeringId: offering.offeringId,
+      name: offering.name,
+      amount: offering.amount,
+      currency: offering.currency,
+      quantity: 1,
+    });
+    save({
+      ...state,
+      steps: {
+        ...state.steps,
+        lines: { kind: 'form', values: { lines: writeLines(next) } },
+      },
+    });
+  }, [scanned, lines, save, state]);
+
   // One key per sale, kept across a charge that never reached the service so
   // that pressing Finalizar again starts the same checkout rather than a second
   // one; dropped once the service has answered, because that sale is decided.
@@ -702,9 +781,33 @@ export function CounterSaleWizard({
         <Stack>
           <Text>{translateKey('r10c:sales.counterSale.sold')}</Text>
           <Text>{translateKey('r10c:sales.counterSale.soldDetail')}</Text>
+          {sold !== undefined && (
+            <Cluster>
+              <Text data-testid="counter-sale-order-number">
+                {translateKey('r10c:sales.counterSale.orderNumber', {
+                  number: sold.number,
+                })}
+              </Text>
+              <Text>
+                {translateKey('r10c:sales.counterSale.total')}:{' '}
+                <Money
+                  amount={sold.totalAmount}
+                  currency={sold.currency}
+                  unit="minor"
+                  locale={locale}
+                />
+              </Text>
+              {orderHref !== undefined && (
+                <LocaleLink href={orderHref(sold.id)}>
+                  {translateKey('r10c:sales.counterSale.openOrder')}
+                </LocaleLink>
+              )}
+            </Cluster>
+          )}
           <Button
             onClick={() => {
               setReceiptId(undefined);
+              setSold(undefined);
               goTo(ENTRY_STEP);
               onFinished?.();
             }}
@@ -885,6 +988,14 @@ export function CounterSaleWizard({
                 <Text>
                   {quantityText(line)} × {line.name}
                 </Text>
+                <Text>
+                  <Money
+                    amount={previewOf(line, known)}
+                    currency={line.currency}
+                    unit="minor"
+                    locale={locale}
+                  />
+                </Text>
                 <Button
                   variant="ghost"
                   onClick={() =>
@@ -897,8 +1008,18 @@ export function CounterSaleWizard({
                 </Button>
               </Cluster>
             ))}
-            {lines.length === 0 && (
+            {lines.length === 0 ? (
               <Text>{translateKey('r10c:sales.counterSale.emptyLines')}</Text>
+            ) : (
+              <Text data-testid="counter-sale-running-total">
+                {translateKey('r10c:sales.counterSale.total')}:{' '}
+                <Money
+                  amount={totalOf(lines, known)}
+                  currency={currencyOf(lines)}
+                  unit="minor"
+                  locale={locale}
+                />
+              </Text>
             )}
           </Stack>
         </Stack>
@@ -906,6 +1027,17 @@ export function CounterSaleWizard({
 
       {activeStep === 'payment' && (
         <Stack>
+          {lines.length > 0 && (
+            <Text data-testid="counter-sale-to-collect">
+              {translateKey('r10c:sales.counterSale.toCollect')}:{' '}
+              <Money
+                amount={totalOf(lines, known)}
+                currency={currencyOf(lines)}
+                unit="minor"
+                locale={locale}
+              />
+            </Text>
+          )}
           <label htmlFor="counter-sale-payment-method">
             {translateKey('r10c:sales.counterSale.paymentMethod')}
           </label>
@@ -916,7 +1048,7 @@ export function CounterSaleWizard({
               setPayment({ paymentMethod: event.target.value })
             }
           >
-            {PAYMENT_METHODS.map(method => (
+            {COUNTER_TENDERS.map(method => (
               <option key={method} value={method}>
                 {translateKey(`r10c:sales.counterSale.tender.${method}`)}
               </option>
@@ -981,6 +1113,10 @@ export function CounterSaleWizard({
               />
             </Text>
           ))}
+          <Text>
+            {translateKey('r10c:sales.counterSale.paymentMethod')}:{' '}
+            {translateKey(`r10c:sales.counterSale.tender.${paymentMethod}`)}
+          </Text>
           <Text>
             {translateKey('r10c:sales.counterSale.tax.billedTo')}:{' '}
             {identified

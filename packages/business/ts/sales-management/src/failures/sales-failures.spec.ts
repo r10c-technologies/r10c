@@ -1,12 +1,17 @@
 import { isFailure } from '@entifix/core';
 import { describe, expect, it } from 'vitest';
 
-import { ChannelInactive, OfferingNotYours } from './sales-failures.js';
+import {
+  ChannelInactive,
+  ChannelNotAtCounter,
+  OfferingNotYours,
+} from './sales-failures.js';
 
 describe('the counter sale refusals', () => {
   it('are typed failures with the codes the errors catalog renders', () => {
     const refusals = [
       new ChannelInactive({ channelId: 'c' }),
+      new ChannelNotAtCounter({ channelId: 'c' }),
       new OfferingNotYours({ offeringId: 'o-1' }),
     ];
 
@@ -22,6 +27,11 @@ describe('the counter sale refusals', () => {
         'channelInactive',
         'conflict',
         'a retired sales channel cannot take a sale',
+      ],
+      [
+        'channelNotAtCounter',
+        'conflict',
+        'a storefront channel takes the buyer’s own checkout, never a till sale',
       ],
       [
         'notYours',
