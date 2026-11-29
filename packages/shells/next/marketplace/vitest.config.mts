@@ -25,6 +25,12 @@ export default defineEntifixTest({
     // decisions are the codec's and the facets', covered at 100% in
     // `marketplace-catalog/next`; this file wires them to the page.
     '**/lib/catalog/offering-listing.tsx',
+    // The "bought together" strips (ADR 0087): async server components
+    // composing cell reads through the module-level runner, like the listing.
+    // What they decide is `boughtTogether` (covered in marketplace-catalog),
+    // `companions-read.ts` (covered here) and the cell reads; the storefront
+    // e2e drives the strips.
+    '**/lib/catalog/bought-together.tsx',
     // A product page's reads and each route's metadata: compositions of cell
     // reads through the module-level runner, like the pages. What they decide
     // is pure and covered here (`page-metadata`, `product-json-ld`); that they

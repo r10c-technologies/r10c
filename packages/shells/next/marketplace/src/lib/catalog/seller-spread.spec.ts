@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { spreadAcrossSellers } from './seller-spread';
 
-const card = (vendorId: string, n: number) => ({ vendorId, id: `${vendorId}-${n}` });
+const card = (vendorId: string, n: number) => ({
+  vendorId,
+  id: `${vendorId}-${n}`,
+});
 
 describe('spreadAcrossSellers (#789)', () => {
   it('takes each seller’s first before any seller’s second', () => {

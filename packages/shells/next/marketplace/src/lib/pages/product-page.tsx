@@ -37,6 +37,7 @@ import { cacheLife } from 'next/cache';
 import { notFound } from 'next/navigation';
 
 import { addToCart } from '../cart/cart-actions';
+import { BoughtTogether, readTogether } from '../catalog/bought-together';
 import { CATALOG_CACHE } from '../catalog/catalog-cache';
 import { catalogCrumbs } from '../catalog/catalog-crumbs';
 import { emptyPage, runRead } from '../catalog/catalog-reads';
@@ -80,24 +81,28 @@ const RELATED_SIZE = 4;
 async function RelatedOfferings({
   locale,
   categoryId,
-  excludeOfferingId,
+  excludeOfferingIds,
 }: {
   readonly locale: Locale;
   readonly categoryId: string | undefined;
-  readonly excludeOfferingId: string;
+  /** The offering in view, and what the strip above already shows. */
+  readonly excludeOfferingIds: readonly string[];
 }) {
   const t = getServerTFor(locale, 'r10c');
   if (!categoryId) return null;
 
   const page = await runRead(
     PublishedOffering,
-    // One more than the strip holds, so excluding the offering in view still
-    // leaves a whole row of four (#569).
-    loadOfferings({ categoryIds: [categoryId], pageSize: RELATED_SIZE + 1 }),
+    // Enough over what the strip holds that excluding the offering in view and
+    // the "bought together" cards still leaves a whole row of four (#569).
+    loadOfferings({
+      categoryIds: [categoryId],
+      pageSize: RELATED_SIZE + excludeOfferingIds.length,
+    }),
     emptyPage<PublishedOffering>(),
   );
   const related = page.items
-    .filter(item => item.offeringId !== excludeOfferingId)
+    .filter(item => !excludeOfferingIds.includes(item.offeringId))
     .slice(0, RELATED_SIZE);
 
   if (related.length === 0) return null;
@@ -190,6 +195,11 @@ async function ProductContent({
       ? []
       : [{ offering: published, quantity: component.quantity }];
   });
+
+  // What goes with it (ADR 0087), read inside this page's cache as the
+  // related strip is: a failed read is a strip one card shorter, not a page.
+  const together = await readTogether(offering);
+  const togetherNames = await loadCardNames(together);
 
   // The trail ends at the offering's own category, so it is also the
   // category line below: one vocabulary read, not two (ADR 0062).
@@ -563,10 +573,31 @@ async function ProductContent({
           )}
         </div>
 
+        {/* Above the related strip: what goes with this product, before what
+            merely resembles it (ADR 0087). One form adds it all. */}
+        <BoughtTogether
+          locale={locale}
+          offerings={together}
+          names={togetherNames}
+          idScope="together"
+          heading={t('storefront.product.together.heading')}
+          {...(ships === false
+            ? {}
+            : {
+                addAll: [
+                  offering.offeringId,
+                  ...together.map(one => one.offeringId),
+                ],
+              })}
+        />
+
         <RelatedOfferings
           locale={locale}
           categoryId={category ? String(category.id) : undefined}
-          excludeOfferingId={offering.offeringId}
+          excludeOfferingIds={[
+            offering.offeringId,
+            ...together.map(one => one.offeringId),
+          ]}
         />
       </Stack>
     </StoreShell>

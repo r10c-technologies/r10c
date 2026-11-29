@@ -136,6 +136,57 @@ export async function addToCart(formData: FormData) {
   );
 }
 
+/**
+ * Adds every product a "bought together" form names, each at what a card's
+ * add would give it — its minimum, or one step more when the cart holds it
+ * (ADR 0087). **All or nothing:** the lines are decided first and written in
+ * one cookie, so a refusal of any leaves the cart as it was and says which
+ * (ADR 0082 §3); one no longer on sale is skipped, as a card's add skips it.
+ * Lands on the cart, which says how many were added.
+ */
+export async function addAllToCart(formData: FormData) {
+  const locale = postedLocale(formData);
+  const ids = formData
+    .getAll('offeringId')
+    .map(String)
+    .filter((id, at, all) => id !== '' && all.indexOf(id) === at);
+  if (locale === undefined || ids.length === 0) return;
+
+  const offerings = await Promise.all(ids.map(publishedTerms));
+  const store = await cookies();
+  let lines = parseCart(store.get(CART_COOKIE)?.value);
+  let added = 0;
+  for (const offering of offerings) {
+    if (offering === undefined) continue;
+    const held = lines.find(
+      line => line.offeringId === offering.offeringId,
+    )?.quantity;
+    const decision = addedLine(offering, held, null, locale);
+    if ('refusal' in decision) refuse(locale, offering.offeringId, decision);
+    else {
+      lines = withLine(lines, offering.offeringId, decision.quantity);
+      added += 1;
+    }
+  }
+  if (added > 0) await writeCart(lines);
+
+  redirect(
+    cartWith(
+      locale,
+      added === 0
+        ? undefined
+        : added === 1
+          ? {
+              kind: 'added',
+              offeringId: String(
+                offerings.find(one => one !== undefined)?.offeringId,
+              ),
+            }
+          : { kind: 'addedMany', count: added },
+    ),
+  );
+}
+
 export async function removeFromCart(formData: FormData) {
   const offeringId = String(formData.get('offeringId') ?? '');
   const locale = String(formData.get('locale') ?? '');

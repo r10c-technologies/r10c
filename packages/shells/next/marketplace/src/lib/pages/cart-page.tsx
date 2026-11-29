@@ -34,6 +34,7 @@ import {
 import type { CartNotice } from '../cart/cart-notice';
 import type { CheckoutOutcome } from '../cart/checkout-action';
 import { readPricedCart } from '../cart/priced-cart';
+import { CompleteYourOrder } from '../catalog/bought-together';
 import { runRead } from '../catalog/catalog-reads';
 import { quantityLabel, saleRuleLabel } from '../catalog/price-basis';
 import { variantLabel } from '../catalog/variant-choices';
@@ -100,7 +101,7 @@ export async function CartPage({
   // The line a notice names, read like any other: a removed line is no
   // longer in the cookie, so its name is read for the notice alone.
   const noticed =
-    notice === undefined
+    notice === undefined || notice.kind === 'addedMany'
       ? undefined
       : (offerings.get(notice.offeringId) ??
         (await runRead(
@@ -142,7 +143,14 @@ export async function CartPage({
         {/* A polite status, so the outcome of an add or a remove is announced
             as well as shown (a3-27). A removal carries its way back: the
             line and its count, posted to an action, with no script (a4-6). */}
-        {notice !== undefined && noticed !== undefined ? (
+        {notice?.kind === 'addedMany' ? (
+          <Alert tone="success" data-testid="cart-added">
+            {t('storefront.cart.addedMany', { count: notice.count })}
+          </Alert>
+        ) : null}
+        {notice !== undefined &&
+        notice.kind !== 'addedMany' &&
+        noticed !== undefined ? (
           notice.kind === 'added' ? (
             <Alert tone="success" data-testid="cart-added">
               {t('storefront.cart.added', { name: noticed.name })}
@@ -378,6 +386,13 @@ export async function CartPage({
                 )}
               </Cluster>
             </Cluster>
+
+            {/* What goes with the basket, nothing it holds (ADR 0087). Sorted
+                ids, so the same basket is the same cache entry. */}
+            <CompleteYourOrder
+              locale={locale}
+              heldIds={present.map(({ line }) => line.offeringId).sort()}
+            />
           </Stack>
         )}
       </Stack>

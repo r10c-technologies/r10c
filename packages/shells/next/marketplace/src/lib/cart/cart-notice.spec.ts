@@ -42,6 +42,19 @@ describe('a cart notice', () => {
     });
   });
 
+  it('round-trips several adds in one, and reads one as no such notice', () => {
+    const query = new URLSearchParams(
+      cartNoticeQuery({ kind: 'addedMany', count: 3 }),
+    );
+
+    expect(parseCartNotice(Object.fromEntries(query))).toEqual({
+      kind: 'addedMany',
+      count: 3,
+    });
+    expect(parseCartNotice({ addedMany: '1' })).toBeUndefined();
+    expect(parseCartNotice({ addedMany: 'two' })).toBeUndefined();
+  });
+
   it('keeps a removed quantity in its scale, past what a count would hold', () => {
     expect(parseCartNotice({ removed: 'cable', quantity: '9999000' })).toEqual({
       kind: 'removed',

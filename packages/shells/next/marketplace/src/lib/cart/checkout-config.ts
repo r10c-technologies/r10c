@@ -12,11 +12,23 @@
  * addresses go through the configuration store because they are *entity* URIs an
  * adapter composes; this is one fixed path and one secret, and routing it
  * through a store would put the secret in a document `GET /api/config` reports.
+ *
+ * ⚠️ **A `*_SERVICE_URL` is the service's origin**, with no `/api` — the name and
+ * the value the cluster's `fleet-env` sets for every Next shell, and what the
+ * back office's proxies and the fleet suite read. Each root below appends the
+ * path itself, so the lab default and a deployed value cannot disagree about it.
  */
+
+/** A service's API root: its origin from the environment, or the lab's. */
+const apiRoot = (variable: string, port: number): string =>
+  `${(process.env[variable] ?? `http://localhost:${String(port)}`).replace(
+    /\/+$/,
+    '',
+  )}/api`;
 
 /** transaction-service's API root, server-side. */
 export const checkoutServiceUrl = (): string =>
-  process.env['TRANSACTION_SERVICE_URL'] ?? 'http://localhost:3103/api';
+  apiRoot('TRANSACTION_SERVICE_URL', 3103);
 
 /**
  * The token the storefront presents to start a flow on the coordinator.
@@ -58,8 +70,7 @@ export const orderLookupToken = (): string =>
  * add. The call is made from a `'use server'` action, so the address never
  * reaches the browser either way.
  */
-export const orderServiceUrl = (): string =>
-  process.env['ORDER_SERVICE_URL'] ?? 'http://localhost:3105/api';
+export const orderServiceUrl = (): string => apiRoot('ORDER_SERVICE_URL', 3105);
 
 /**
  * Where realtime-service answers a flow's status, server to server: the
@@ -67,4 +78,12 @@ export const orderServiceUrl = (): string =>
  * receipt, presenting the flow's capability (ADR 0072).
  */
 export const realtimeServiceUrl = (): string =>
-  process.env['REALTIME_SERVICE_URL'] ?? 'http://localhost:3191/api';
+  apiRoot('REALTIME_SERVICE_URL', 3191);
+
+/**
+ * marketplace-service's API root, server-side — where the learned companions
+ * of an offering are read (ADR 0087 §5). Its entity reads go through the
+ * configuration store like every adapter's; this is one fixed path.
+ */
+export const marketplaceServiceUrl = (): string =>
+  apiRoot('MARKETPLACE_SERVICE_URL', 3100);
