@@ -38,6 +38,8 @@ import {
  * ODA analogue: Agreement Management (TMFC039).
  */
 @entity({
+  // Named by the vendor it is with: a short id names nothing a person knows.
+  labelMember: 'vendorId',
   domain: 'settlement-management',
   key: 'agreement',
   labelKey: 'entity:agreement.label',

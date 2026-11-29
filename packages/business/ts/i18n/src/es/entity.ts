@@ -799,6 +799,7 @@ export const entity = {
       id: 'ID',
       periodStart: 'Inicio del periodo',
       periodEnd: 'Fin del periodo',
+      period: 'Periodo',
       status: 'Estado',
     },
     values: {
