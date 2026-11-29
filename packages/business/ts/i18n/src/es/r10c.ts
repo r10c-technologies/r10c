@@ -247,6 +247,9 @@ export const r10c = {
       brand: 'Marca',
       category: 'Categoría',
       reference: 'Referencia',
+      // Los teléfonos que un producto declara (ADR 0082 §10, #788).
+      fits: 'Le queda a',
+      fitsEveryPhone: 'Cualquier teléfono',
       related: 'También te puede interesar',
       /**
        * `availableHint` es una **pista**, y el nombre lo dice: el catálogo
@@ -308,7 +311,7 @@ export const r10c = {
     search: {
       heading: 'Buscar',
       label: 'Buscar productos',
-      placeholder: 'Lámpara, taza, manta…',
+      placeholder: 'Funda A15, cable THHN, suela…',
       submit: 'Buscar',
       resultsFor: 'Resultados para «{{term}}»',
       empty: 'No encontramos nada para «{{term}}».',
@@ -435,8 +438,7 @@ export const r10c = {
       billedTo: 'Facturado a: {{name}} · {{idType}} {{taxId}}',
       billedToCf: 'Facturado a: Consumidor final',
       statusHeading: 'Estamos registrando tu pedido',
-      pending:
-        'Estamos confirmando tu pedido con cada vendedor. Esta página se actualiza sola.',
+      pending: 'Estamos confirmando tu pedido con cada vendedor.',
       failed:
         'No se pudo registrar tu pedido y no se cobró nada. Tu carrito sigue aquí.',
       retry: 'Intentar de nuevo',
@@ -506,7 +508,8 @@ export const r10c = {
       // confirme el pago, y el comprador paga por el link que el vendedor pone.
       payment: {
         awaiting: 'Esperando el pago',
-        until: 'El vendedor te guarda este pedido hasta el {{time}}.',
+        // Sin punto final: la hora en es-GT ya termina en «p. m.» (#789).
+        until: 'El vendedor te guarda este pedido hasta el {{time}}',
         noLink:
           'El vendedor te enviará un link de pago. También aparecerá aquí.',
         pay: 'Pagar con {{provider}}',
@@ -555,7 +558,7 @@ export const r10c = {
       access: {
         heading: 'Abrir tu pedido',
         intro:
-          'Este enlace abre tu pedido en este navegador. Solo funciona una vez, y el navegador donde lo abrías antes dejará de mostrarlo.',
+          'Este enlace abre tu pedido en este navegador. Solo funciona una vez, y el navegador donde lo abriste antes dejará de mostrarlo.',
         open: 'Abrir mi pedido',
         failed:
           'Este enlace ya se usó o venció. Puedes pedir uno nuevo con el número de tu pedido y tu correo.',
@@ -616,7 +619,7 @@ export const r10c = {
     // autorización.
     payment: {
       heading: 'Link de pago',
-      due: 'Esperando el pago hasta el {{time}}. Después el pedido se cancela y su inventario vuelve a la venta.',
+      due: 'Esperando el pago hasta el {{time}}; después el pedido se cancela y su inventario vuelve a la venta.',
       linkSet: 'Link puesto ({{provider}}): {{url}}',
       confirmed: 'Pagado. Autorización {{reference}}, confirmada el {{time}}.',
       provider: 'Proveedor del link',
@@ -694,6 +697,12 @@ export const r10c = {
         'Déjalo en blanco para cobrar la comisión por defecto en ese canal. Un 0 significa que no se cobra nada.',
       channelRateDefault: 'Por defecto',
       noChannelRates: 'Sin tarifas por canal',
+      // La lista que lee el vendedor: tasas en porcentaje, nunca en puntos
+      // básicos, que son la unidad del formulario del operador (#785).
+      rate: 'Comisión',
+      channelRates: 'Comisión por canal',
+      percent: '{{value}} %',
+      channelRate: '{{channel}}: {{value}} %',
     },
   },
   sales: {

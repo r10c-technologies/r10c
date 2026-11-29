@@ -15,6 +15,7 @@ import {
   SETTLEMENT_RUN_SURFACE,
   VENDOR_PAYOUT_SURFACE,
 } from '../settlement-surfaces';
+import { AGREEMENT_COLUMNS } from './agreement-columns';
 import { AgreementSingleViewClientPage } from './agreement-single-view';
 import { useSettlementAdapters } from './settlement-context';
 import { useSettlementListView } from './settlement-reader';
@@ -83,10 +84,12 @@ const generatedAgreementCrud = makeEntityCrud(Agreement, {
   catalogKey: AGREEMENT_SURFACE.entityKey,
   repository: 'agreementRest',
   write: 'agreementWriter',
-  // The rate map is a column the table renders as an object. Hiding it from the
-  // list is cosmetic rather than load-bearing — unlike hiding it from the form,
-  // which stops a save writing `NaN` over it.
+  // Hidden from the generated form, which would write `NaN` over the rate map;
+  // the record page edits it with its own control.
   hiddenFields: ['id', 'channelCommissionBasisPoints'],
+  // The list reads both rates as percentages: the generic cell printed the
+  // map as `[object Object]` and a merchant reads 8 %, not 800 (#785).
+  columns: AGREEMENT_COLUMNS,
   metadata: 'metadata',
   useListView: () => useSettlementListView(AGREEMENT_SURFACE.entityKey),
 });

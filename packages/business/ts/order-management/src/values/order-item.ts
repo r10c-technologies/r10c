@@ -320,6 +320,7 @@ export class OrderItem {
     type: 'composition',
     childType: () => KitStockRow,
     labelKey: 'entity:product-order.fields.item.kitComponents',
+    countLabelKey: 'entity:product-order.counts.item.kitComponents',
   })
   get kitComponents(): readonly KitStock[] | undefined {
     return this.#kitComponents;

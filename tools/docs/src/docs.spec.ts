@@ -1766,6 +1766,11 @@ describe('The dashboard charts the metrics the fleet declares', () => {
       expect(read(ALERTS)).toContain(`severity: ${value}`);
     // Grafana mails through the lab's own Mailpit, never a real relay.
     expect(deployment).toMatch(/GF_SMTP_HOST\s*\n\s*value:\s*mailpit:1025/);
+    // And its links lead to Grafana, on its NodePort, never to the
+    // storefront's :3000 that Grafana assumes unset (#790).
+    expect(deployment).toMatch(
+      /GF_SERVER_ROOT_URL\s*\n\s*value:\s*http:\/\/localhost:30000\b/,
+    );
   });
 
   it('gives the cloud stack the very rules and dashboard the lab provisions', () => {

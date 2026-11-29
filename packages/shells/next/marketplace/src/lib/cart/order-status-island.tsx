@@ -109,6 +109,11 @@ export function OrderStatusIsland({
       live = false;
       off?.();
       release();
+      // The capability goes with this view, and an anonymous flow cannot be
+      // settled without it: kept, its topic would ride every later stream as
+      // one the realtime slice refuses, closing the stream for good. The flow
+      // goes on server-side; the receipt cookie is the way back to it.
+      store?.forget(flowId);
     };
   }, [
     flowId,

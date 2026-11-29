@@ -159,6 +159,7 @@ export class ShippingLine {
     type: 'composition',
     childType: () => KitStockRow,
     labelKey: 'entity:shipping-order.fields.line.kitComponents',
+    countLabelKey: 'entity:shipping-order.counts.line.kitComponents',
   })
   get kitComponents(): readonly KitStock[] | undefined {
     return this.#kitComponents;

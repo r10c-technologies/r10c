@@ -3,11 +3,7 @@ import { Context, type Effect } from 'effect';
 
 import type { Agreement } from '../entities/agreement';
 import type { MixedCurrencies } from '../failures/settlement-failures';
-import type {
-  CollectedBy,
-  PayoutEntry,
-  VendorCommission,
-} from '../values/commission';
+import type { PayoutEntry, VendorCommission } from '../values/commission';
 
 /**
  * One half of a sale, as one message contributes it. The sale itself is
@@ -21,12 +17,18 @@ export type SaleHalf =
       readonly unpriced: readonly string[];
       /** The order's tender: a cash-on-delivery order cancelled uncollected voids. */
       readonly paymentMethod: string;
+      /**
+       * The order's channel type, absent for a storefront sale. With the tender
+       * it decides who holds the money (`collectedByVendor`), so the half that
+       * carries both is the one that decides — a capture knows neither channel
+       * nor, for a counter sale, whose terminal took the card.
+       */
+      readonly channelType?: string;
     }
   | {
       readonly decidedAt: string;
       /** Minor units the capture allocated to this order. */
       readonly captured: number;
-      readonly collectedBy: CollectedBy;
     }
   | { readonly cancelledAt: string }
   | {

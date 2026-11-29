@@ -354,6 +354,7 @@ export class ProductOffering implements Entity {
     type: 'composition',
     childType: () => VariantValueEntry,
     labelKey: 'entity:product-offering.fields.variantValues',
+    countLabelKey: 'entity:product-offering.counts.variantValues',
   })
   get variantValues(): readonly VariantValue[] | undefined {
     return this.#variantValues;
@@ -378,6 +379,7 @@ export class ProductOffering implements Entity {
     type: 'composition',
     childType: () => KitComponentRow,
     labelKey: 'entity:product-offering.fields.kitComponents',
+    countLabelKey: 'entity:product-offering.counts.kitComponents',
   })
   get kitComponents(): readonly KitComponent[] | undefined {
     return this.#kitComponents;
@@ -413,6 +415,7 @@ export class ProductOffering implements Entity {
     type: 'composition',
     childType: () => MediaReference,
     labelKey: 'entity:product-offering.fields.media',
+    countLabelKey: 'entity:product-offering.counts.media',
   })
   get media(): readonly MediaReferenceValue[] | undefined {
     return this.#media;

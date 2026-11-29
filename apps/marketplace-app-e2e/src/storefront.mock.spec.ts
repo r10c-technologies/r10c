@@ -379,6 +379,22 @@ test.describe('browsing the catalog', () => {
     await expect(page.getByText('40 productos')).toBeVisible();
   });
 
+  /**
+   * #788: a buyer who lands on a product from search or a shared link reads
+   * which phones it fits on the page itself, not only through the filter.
+   */
+  test('a product page says which phones it fits', async ({ page }) => {
+    await page.goto('/es/p/offering-lino-napkins-demo');
+    await expect(page.getByTestId('product-fits')).toHaveText(
+      'Samsung Galaxy A15',
+    );
+
+    await page.goto('/es/p/offering-lino-napkins-solano');
+    await expect(page.getByTestId('product-fits')).toHaveText(
+      'Cualquier teléfono',
+    );
+  });
+
   test('a card whose seller cannot be read still renders, without a seller line', async ({
     page,
   }) => {

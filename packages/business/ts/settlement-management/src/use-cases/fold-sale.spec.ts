@@ -158,7 +158,13 @@ describe('the four folds', () => {
       ),
     );
 
-    expect(contributed[0]?.half).toMatchObject({ unpriced: [] });
+    // The channel rides the placement, which decides who holds the money
+    // (#781): a counter sale is in the vendor's till.
+    expect(contributed[0]?.half).toMatchObject({
+      unpriced: [],
+      paymentMethod: 'card',
+      channelType: 'counter',
+    });
   });
 
   it('joins the capture on its decision time, the cancellation on its event time, the refund on its own', async () => {
@@ -188,19 +194,11 @@ describe('the four folds', () => {
     );
 
     expect(contributed.map(entry => entry.half)).toEqual([
-      {
-        decidedAt: '2026-10-25T12:00:00.000Z',
-        captured: 40,
-        collectedBy: 'platform',
-      },
+      { decidedAt: '2026-10-25T12:00:00.000Z', captured: 40 },
       { cancelledAt: '2026-10-25T12:00:00.000Z' },
       { refundedAt: '2026-10-26T00:00:00.000Z', refunded: 40 },
-      // A courier's collection is cash the vendor holds.
-      {
-        decidedAt: '2026-10-25T12:00:00.000Z',
-        captured: 40,
-        collectedBy: 'vendor',
-      },
+      // A courier's collection carries no holder: the placement decides it.
+      { decidedAt: '2026-10-25T12:00:00.000Z', captured: 40 },
     ]);
   });
 

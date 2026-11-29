@@ -233,6 +233,7 @@ export class PublishedOffering implements Entity {
     type: 'composition',
     childType: () => PriceTierRow,
     labelKey: 'entity:published-offering.fields.tiers',
+    countLabelKey: 'entity:published-offering.counts.tiers',
   })
   get tiers(): readonly PriceTier[] | undefined {
     return this.#tiers;
@@ -558,6 +559,7 @@ export class PublishedOffering implements Entity {
     type: 'composition',
     childType: () => MediaReference,
     labelKey: 'entity:published-offering.fields.media',
+    countLabelKey: 'entity:published-offering.counts.media',
   })
   get media(): readonly MediaReferenceValue[] | undefined {
     return this.#media;
@@ -626,6 +628,7 @@ export class PublishedOffering implements Entity {
     type: 'composition',
     childType: () => VariantValueEntry,
     labelKey: 'entity:published-offering.fields.variantValues',
+    countLabelKey: 'entity:published-offering.counts.variantValues',
   })
   get variantValues(): readonly VariantValue[] | undefined {
     return this.#variantValues;
@@ -645,6 +648,7 @@ export class PublishedOffering implements Entity {
     type: 'composition',
     childType: () => KitStockRow,
     labelKey: 'entity:published-offering.fields.kitComponents',
+    countLabelKey: 'entity:published-offering.counts.kitComponents',
   })
   get kitComponents(): readonly KitStock[] | undefined {
     return this.#kitComponents;

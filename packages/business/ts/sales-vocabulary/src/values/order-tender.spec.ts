@@ -28,7 +28,21 @@ describe('confirmedBySeller', () => {
 });
 
 describe('collectedByVendor', () => {
-  it('is true for cash on delivery and a payment link', () => {
-    expect(OrderTenders.filter(collectedByVendor)).toEqual(['cod', 'link']);
+  it('is true for cash on delivery and a payment link on the storefront', () => {
+    expect(OrderTenders.filter(tender => collectedByVendor(tender))).toEqual([
+      'cod',
+      'link',
+    ]);
+    expect(
+      OrderTenders.filter(tender => collectedByVendor(tender, 'storefront')),
+    ).toEqual(['cod', 'link']);
+  });
+
+  it("is true for every tender on a channel of the vendor's own", () => {
+    for (const channel of ['counter', 'phone', 'external']) {
+      expect(
+        OrderTenders.filter(tender => collectedByVendor(tender, channel)),
+      ).toEqual(OrderTenders);
+    }
   });
 });

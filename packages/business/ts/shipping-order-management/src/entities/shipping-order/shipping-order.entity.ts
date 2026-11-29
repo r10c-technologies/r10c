@@ -124,6 +124,7 @@ export class ShippingOrder implements Entity {
     type: 'composition',
     childType: () => ShipmentDestination,
     labelKey: 'entity:shipping-order.fields.destination',
+    countLabelKey: 'entity:shipping-order.counts.destination',
     filterable: false,
     sortable: false,
   })
@@ -267,6 +268,7 @@ export class ShippingOrder implements Entity {
     type: 'composition',
     childType: () => ShippingLine,
     labelKey: 'entity:shipping-order.fields.lines',
+    countLabelKey: 'entity:shipping-order.counts.lines',
   })
   get lines(): readonly ShippingLine[] {
     return this.#lines;

@@ -200,6 +200,20 @@ describe('OrderStatusIsland', () => {
     expect(screen.getByTestId('order-failed')).toBeTruthy();
   });
 
+  it('forgets its flow when it leaves, so a refused topic never rides a later stream', async () => {
+    const store = makePendingFlowStore({ anonymous: true });
+    const settled = vi.fn();
+    const left = mount({ store });
+    await flush();
+    store.onSettled('f-1', settled);
+    expect(store.list().map(flow => flow.flowId)).toEqual(['f-1']);
+
+    left.unmount();
+
+    expect(store.list()).toEqual([]);
+    expect(settled).not.toHaveBeenCalled();
+  });
+
   it('ignores a catch-up read that fails or arrives after it left', async () => {
     const failing = mount({ readStatus: () => Effect.fail('down') });
     await flush();

@@ -71,7 +71,6 @@ const priced: SaleHalf = {
 const captured: SaleHalf = {
   decidedAt: '2026-10-25T12:00:00.000Z',
   captured: 150,
-  collectedBy: 'platform',
 };
 const cancelled: SaleHalf = { cancelledAt: '2026-10-26T00:00:00.000Z' };
 const refunded: SaleHalf = {
@@ -266,11 +265,7 @@ describe('settleOnce', () => {
       unpriced: [],
       paymentMethod: 'cod',
     });
-    await contribute('o-cod', {
-      ...captured,
-      captured: 100,
-      collectedBy: 'vendor',
-    });
+    await contribute('o-cod', { ...captured, captured: 100 });
 
     await run(({ runs }) => runs.settleOnce());
 

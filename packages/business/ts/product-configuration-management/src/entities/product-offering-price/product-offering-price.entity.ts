@@ -157,6 +157,7 @@ export class ProductOfferingPrice implements Entity {
     type: 'composition',
     childType: () => PriceTierRow,
     labelKey: 'entity:product-offering-price.fields.tiers',
+    countLabelKey: 'entity:product-offering-price.counts.tiers',
   })
   get tiers(): readonly PriceTier[] | undefined {
     return this.#tiers;

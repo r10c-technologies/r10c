@@ -9,6 +9,7 @@
 - Area: business
 - Read when: a buyer pays off-platform or a file is stored — the order status arbitrates
 - Revised: 2026-11-24 — Accepted on the live fleet (#691): confirm against expiry and withdrawal leaves one winner with one `Payment` or one release; attach against withdrawal leaves the file store holding exactly what the order lists, with no orphan to sweep; and the MVP flow runs end to end in the three verticals — link, card and cash on delivery, each to delivery, its FEL document and its ledger line
+- Revised: 2026-11-26 by the MVP-6 rehearsal (#781): §5's "collected by the vendor" is a property of the sale — the tender **or** a channel of the vendor's own — decided by the placement; a counter sale had been booked as the platform's, so its payout paid the vendor's own till back to it
 
 ## Context
 
@@ -224,8 +225,13 @@ A `link` payment reaches the seller's own acquirer account, so it settles as
 `cod` does ([ADR 0069](0069-a-checkout-group-of-per-vendor-orders.md)): written
 `collectedBy: 'vendor'`, and the payout debits only the platform's cut. An
 order whose payment window expired voids its join, as an uncollected `cod`
-order does. Both rules are keyed on "collected by the vendor", a property of
-the tender, and not on the literal `cod`.
+order does. Both rules are keyed on "collected by the vendor", and not on the
+literal `cod`. That property is the **sale's**, not the tender's alone: a sale
+on a channel of the vendor's own — the counter, a phone order — is collected by
+the vendor whatever its tender, since the till's cash and card terminal are the
+vendor's ([ADR 0024](0024-selling-through-a-vendors-own-channel.md)). So the
+placement, which carries both the tender and the channel, is what decides it in
+settlement's join; a capture carries neither for a counter sale.
 
 ### 6. Who may attach a receipt, and with what credential
 

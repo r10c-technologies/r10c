@@ -41,6 +41,10 @@ export const entity = {
     },
     label: 'Producto',
     plural: 'Productos',
+    counts: {
+      media_one: '{{count}} imagen',
+      media_other: '{{count}} imágenes',
+    },
     fields: {
       id: 'ID',
       code: 'Código',
@@ -409,6 +413,16 @@ export const entity = {
       // En diseño (ADR 0082): el registro de capacidades ya lo nombra.
       filterByDevice: 'Filtrar por dispositivo',
     },
+    counts: {
+      tiers_one: '{{count}} escala',
+      tiers_other: '{{count}} escalas',
+      media_one: '{{count}} imagen',
+      media_other: '{{count}} imágenes',
+      variantValues_one: '{{count}} característica',
+      variantValues_other: '{{count}} características',
+      kitComponents_one: '{{count}} componente',
+      kitComponents_other: '{{count}} componentes',
+    },
     fields: {
       id: 'ID',
       sku: 'SKU',
@@ -456,6 +470,12 @@ export const entity = {
     },
     label: 'Compra',
     plural: 'Compras',
+    counts: {
+      totals_one: '{{count}} total',
+      totals_other: '{{count}} totales',
+      contact_one: '{{count}} contacto',
+      contact_other: '{{count}} contactos',
+    },
     fields: {
       id: 'ID',
       number: 'Número',
@@ -501,6 +521,16 @@ export const entity = {
     },
     label: 'Pedido',
     plural: 'Pedidos',
+    counts: {
+      item: {
+        kitComponents_one: '{{count}} componente',
+        kitComponents_other: '{{count}} componentes',
+      },
+      items_one: '{{count}} línea',
+      items_other: '{{count}} líneas',
+      paymentEvidence_one: '{{count}} comprobante',
+      paymentEvidence_other: '{{count}} comprobantes',
+    },
     fields: {
       id: 'ID',
       number: 'Número',
@@ -841,6 +871,14 @@ export const entity = {
     },
     label: 'Oferta comercial',
     plural: 'Ofertas comerciales',
+    counts: {
+      variantValues_one: '{{count}} característica',
+      variantValues_other: '{{count}} características',
+      kitComponents_one: '{{count}} componente',
+      kitComponents_other: '{{count}} componentes',
+      media_one: '{{count}} imagen',
+      media_other: '{{count}} imágenes',
+    },
     fields: {
       id: 'ID',
       sku: 'SKU',
@@ -887,6 +925,16 @@ export const entity = {
   'catalog-import': {
     label: 'Importación de catálogo',
     plural: 'Importaciones de catálogo',
+    // A record of what a sheet did: read, never edited, so its title names
+    // it rather than offering to edit it (#786).
+    form: {
+      editTitle: 'Importación de catálogo',
+      newTitle: 'Nueva importación de catálogo',
+    },
+    counts: {
+      rejections_one: '{{count}} fila rechazada',
+      rejections_other: '{{count}} filas rechazadas',
+    },
     fields: {
       id: 'ID',
       fileName: 'Archivo',
@@ -925,6 +973,10 @@ export const entity = {
     },
     label: 'Precio de oferta',
     plural: 'Precios de oferta',
+    counts: {
+      tiers_one: '{{count}} escala',
+      tiers_other: '{{count}} escalas',
+    },
     fields: {
       id: 'ID',
       offeringId: 'Producto',
@@ -1083,6 +1135,16 @@ export const entity = {
     },
     label: 'Envío',
     plural: 'Envíos',
+    counts: {
+      line: {
+        kitComponents_one: '{{count}} componente',
+        kitComponents_other: '{{count}} componentes',
+      },
+      destination_one: '{{count}} dirección',
+      destination_other: '{{count}} direcciones',
+      lines_one: '{{count}} línea',
+      lines_other: '{{count}} líneas',
+    },
     fields: {
       id: 'ID',
       orderId: 'Pedido',
@@ -1143,6 +1205,7 @@ export const entity = {
         card: 'Tarjeta',
         cash: 'Efectivo',
         cod: 'Contra entrega',
+        link: 'Link de pago',
       },
     },
     useCases: {
