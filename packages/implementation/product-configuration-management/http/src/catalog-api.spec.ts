@@ -49,6 +49,8 @@ const world = (tiers?: { from: number; amount: number }[]) => {
   const offerings = makeInMemoryEntityRepository([
     offering('priced', 'draft'),
     offering('unpriced', 'draft'),
+    // At the revision a generic save names, as the lab's seed holds them.
+    Object.assign(offering('revised', 'draft'), { revision: 1 }),
   ]);
   const prices = makeInMemoryEntityRepository([
     Object.assign(new ProductOfferingPrice(), {
@@ -132,9 +134,10 @@ const [
   setKit,
   setVariant,
   setSuggestions,
+  setCharacteristicValues,
 ] = productOfferingApi.options.useCases;
 const [setPriceTiers] = productOfferingPriceApi.options.useCases;
-const [release, revise, retire, obsolete] =
+const [release, revise, retire, obsolete, setCharacteristics] =
   productSpecificationApi.options.useCases;
 const updating = { ...context, verb: 'update' as const };
 const selected = (...ids: string[]) => ({
@@ -519,6 +522,35 @@ describe('suggestions', () => {
     expect(set).toMatchObject({
       success: { data: { id: 'unpriced', suggestedOfferingIds: ['priced'] } },
     });
+  });
+});
+
+describe('characteristics', () => {
+  it('are declared on a version in design, and stated on an offering against its pin', async () => {
+    const run = world();
+
+    const declared = await run(
+      setCharacteristics.handler(
+        {
+          params: { id: 'spec-draft' },
+          payload: {
+            characteristics: [
+              { code: 'length', label: 'Largo', valueType: 'number', unit: 'mm' },
+            ],
+          },
+        },
+        context,
+      ),
+    );
+    expect(declared).toMatchObject({ success: { data: { id: 'spec-draft' } } });
+
+    const stated = await run(
+      setCharacteristicValues.handler(
+        { params: { id: 'revised' }, payload: { values: [] } },
+        context,
+      ),
+    );
+    expect(stated).toMatchObject({ success: { data: { id: 'revised' } } });
   });
 });
 

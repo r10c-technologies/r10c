@@ -1,5 +1,9 @@
-import type { Entity, EntityId } from '@entifix/core';
+import type { Entity, EntityId, LocalizedText } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
+import {
+  CHARACTERISTIC_VALUE_TYPES,
+  type CharacteristicValueType,
+} from '@r10c/business-ts-sales-vocabulary';
 
 /**
  * One entry in the platform-owned characteristic vocabulary: a code, the values
@@ -26,6 +30,7 @@ import { accessor, entity } from '@entifix/core';
  * the published catalog is a projection, and one store carries one `truth`.
  */
 @entity({
+  labelMember: 'code',
   domain: 'catalog-reference',
   key: 'dictionary-term',
   labelKey: 'entity:dictionary-term.label',
@@ -35,14 +40,18 @@ export class DictionaryTerm implements Entity {
   // #region properties
   #id?: EntityId;
   #code: string;
+  #label?: LocalizedText;
+  #valueType: CharacteristicValueType;
   #values: readonly string[] = [];
   #unit?: string;
+  #appliesToCategories?: readonly string[];
   #revision?: number;
   // #endregion
 
   // #region constructors
-  constructor(code = '') {
+  constructor(code = '', valueType: CharacteristicValueType = 'string') {
     this.#code = code;
+    this.#valueType = valueType;
   }
   // #endregion
 
@@ -71,12 +80,53 @@ export class DictionaryTerm implements Entity {
   }
 
   /**
+   * What a person reads, per locale: "Rosca" / "Thread". The code is identity
+   * and the label is presentation, so a term is named after the property it
+   * measures and labelled with the word a shopper looks for (ADR 0014).
+   */
+  @accessor({
+    type: 'localized',
+    label: 'Label',
+    labelKey: 'entity:dictionary-term.fields.label',
+    required: true,
+    filterable: false,
+    sortable: false,
+  })
+  get label(): LocalizedText | undefined {
+    return this.#label;
+  }
+  set label(value: LocalizedText | undefined) {
+    this.#label = value;
+  }
+
+  /**
+   * What the values are. Stated rather than inferred from an empty value set,
+   * because a characteristic resolving to this term takes its type from here
+   * and an `enum` with no values is a term nobody can use.
+   */
+  @accessor({
+    type: 'enum',
+    labelKey: 'entity:dictionary-term.fields.valueType',
+    enumValues: CHARACTERISTIC_VALUE_TYPES,
+    enumLabelKey: 'entity:characteristic.values.valueType',
+    required: true,
+    filterable: true,
+  })
+  get valueType(): CharacteristicValueType {
+    return this.#valueType;
+  }
+  set valueType(value: CharacteristicValueType) {
+    this.#valueType = value;
+  }
+
+  /**
    * The permitted value set. A **`scalarCollection`** — like
    * `Membership.roleIds` — never queryable, because member metadata is also the
    * server-side allowlist and an array compared as a scalar matches nothing.
    *
-   * Empty means an open term: a code and a unit with no enumerated values, which
-   * is the right shape for something like `weight`.
+   * Only an `enum` term has values, and it must have at least one; the
+   * storefront tokenizes only a value the term holds, so a vendor's choice
+   * outside this set stays on its detail page and never joins the facet.
    */
   @accessor({
     type: 'scalarCollection',
@@ -105,6 +155,25 @@ export class DictionaryTerm implements Entity {
   }
   set unit(value: string | undefined) {
     this.#unit = value;
+  }
+
+  /**
+   * The categories whose products the term describes, as plain ids into
+   * `ProductCategory` — the picker in the specification designer offers the
+   * term to products in one of them, and the storefront shows its facet on
+   * their listings. None means everywhere. Metadata, not hierarchy: codes stay
+   * flat and the category tree can move under them.
+   */
+  @accessor({
+    type: 'scalarCollection',
+    labelKey: 'entity:dictionary-term.fields.appliesToCategories',
+    references: { entity: 'catalog-reference:product-category' },
+  })
+  get appliesToCategories(): readonly string[] | undefined {
+    return this.#appliesToCategories;
+  }
+  set appliesToCategories(value: readonly string[] | undefined) {
+    this.#appliesToCategories = value;
   }
 
   // The revision check (ADR 0079 §4, entifix 0032): an authored record states

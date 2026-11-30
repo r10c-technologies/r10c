@@ -218,6 +218,9 @@ export const preserveOfferingLifecycle = (
       offering.kitSize = undefined;
       // Nor does it suggest anything until `set-suggestions` says so (ADR 0087).
       offering.suggestedOfferingIds = undefined;
+      // Nor states a characteristic until `set-characteristic-values` says
+      // so, against the version it pins (ADR 0014).
+      offering.characteristicValues = undefined;
     } else {
       offering.status = stored.value.status;
       offering.statusChangedAt = stored.value.statusChangedAt;
@@ -228,6 +231,10 @@ export const preserveOfferingLifecycle = (
       offering.kitComponents = stored.value.kitComponents;
       offering.kitSize = stored.value.kitSize;
       offering.suggestedOfferingIds = stored.value.suggestedOfferingIds;
+      // Kept across a re-pin: publication joins them to the pinned version's
+      // rows by code, so a value the new version does not declare is simply
+      // not published, and nothing a vendor typed is lost.
+      offering.characteristicValues = stored.value.characteristicValues;
       // A variant belongs to its product: pinning another version of the same
       // series keeps it, moving it to another product would leave a colour
       // nobody else's axes agree with (ADR 0085).

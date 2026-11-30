@@ -1,3 +1,4 @@
+export * from './characteristic';
 export * from './kit';
 export * from './kit-component-row';
 export * from './line-total';

@@ -2695,6 +2695,9 @@ importers:
       '@r10c/business-ts-common':
         specifier: workspace:*
         version: link:../common
+      '@r10c/business-ts-sales-vocabulary':
+        specifier: workspace:*
+        version: link:../sales-vocabulary
       '@swc/helpers':
         specifier: 0.5.23
         version: 0.5.23

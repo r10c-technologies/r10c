@@ -2,6 +2,8 @@ import { EntityRepositoryFactoryTag } from '@entifix/business';
 import { parseLoadRequestParams, serializeSort } from '@entifix/core';
 import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
 import {
+  DictionaryTerm,
+  DictionaryTermInvalid,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -163,5 +165,21 @@ describe('saving a category', () => {
       _tag: 'Failure',
       failure: { _tag: 'CategoryParentMissing', categoryCode: 'orphan' },
     });
+  });
+});
+
+describe('a dictionary term', () => {
+  it('is refused when it is malformed, and passes when it is not', async () => {
+    const prepare = dictionaryTermApi.options.prepare;
+    const ok = Object.assign(new DictionaryTerm('length', 'number'), {
+      unit: 'mm',
+    });
+    expect(await Effect.runPromise(prepare(ok))).toBe(ok);
+
+    const bad = Object.assign(new DictionaryTerm('material', 'enum'), {
+      values: [],
+    });
+    const refused = await Effect.runPromise(Effect.flip(prepare(bad)));
+    expect(refused).toBeInstanceOf(DictionaryTermInvalid);
   });
 });

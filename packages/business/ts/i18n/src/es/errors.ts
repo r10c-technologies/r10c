@@ -227,6 +227,14 @@ export const errors = {
     'Cada precio por volumen empieza en una cantidad que el producto vende, mayor que su mínimo y que la del anterior, y cuesta menos que el precio anterior. Un precio tiene como máximo cinco.',
   stockSourceInvalid:
     'Una presentación se vende por unidad y toma un número entero de unidades de su base. Su base es otra oferta tuya que no es a su vez una presentación, y una presentación nunca es base de otra. Un kit no toma inventario de una base ni es base de otra.',
+  characteristicsInvalid:
+    'Cada característica tiene un código en camelCase sin espacios (por ejemplo «largoTotal»), un nombre corto y un tipo. Una lista de opciones tiene al menos una, sin repetir; solo un número propio lleva unidad. Una especificación declara hasta veinte.',
+  characteristicValuesInvalid:
+    'Este valor no corresponde a la característica: un número se escribe con cifras, un sí/no se marca, y una lista solo acepta sus opciones. Las características son las de la versión de la especificación que usa la oferta.',
+  characteristicsIncomplete:
+    'Falta indicar una característica obligatoria de esta oferta. Complétala en «Indicar características» y vuelve a publicar.',
+  dictionaryTermInvalid:
+    'Un término tiene un código en camelCase sin espacios. Una lista de opciones tiene al menos una, sin repetir; los demás tipos no llevan opciones, y solo un número lleva unidad.',
   variantInvalid:
     'Una variante elige hasta tres atributos —color, talla, acabado o capacidad— con un valor corto cada uno. Todas las variantes de un producto usan los mismos atributos y ninguna repite la combinación de otra; una presentación o un kit no pueden ser variante.',
   skuInvalid:

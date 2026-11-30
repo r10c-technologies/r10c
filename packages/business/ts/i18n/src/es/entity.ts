@@ -44,6 +44,8 @@ export const entity = {
     counts: {
       media_one: '{{count}} imagen',
       media_other: '{{count}} imágenes',
+      characteristics_one: '{{count}} característica',
+      characteristics_other: '{{count}} características',
     },
     fields: {
       id: 'ID',
@@ -60,6 +62,7 @@ export const entity = {
       validFrom: 'Lanzada el',
       validTo: 'Retirada el',
       contentHash: 'Huella del contenido',
+      characteristics: 'Características',
     },
     values: {
       lifecycleStatus: {
@@ -80,6 +83,7 @@ export const entity = {
       obsolete: 'Marcar obsoleta',
       obsoleteConfirm:
         'Esta versión se conserva para los pedidos que la nombran y ya no puede usarse.',
+      setCharacteristics: 'Definir características',
     },
   },
   'price-tier': {
@@ -383,8 +387,11 @@ export const entity = {
     fields: {
       id: 'ID',
       code: 'Código',
+      label: 'Nombre',
+      valueType: 'Tipo de valor',
       values: 'Valores',
       unit: 'Unidad',
+      appliesToCategories: 'Categorías',
     },
   },
   'published-vendor': {
@@ -880,6 +887,8 @@ export const entity = {
       kitComponents_other: '{{count}} componentes',
       media_one: '{{count}} imagen',
       media_other: '{{count}} imágenes',
+      characteristicValues_one: '{{count}} valor',
+      characteristicValues_other: '{{count}} valores',
     },
     fields: {
       id: 'ID',
@@ -897,6 +906,7 @@ export const entity = {
       kitComponents: 'Contenido del kit',
       kitSize: 'Productos en el kit',
       suggestedOfferingIds: 'Se sugiere con',
+      characteristicValues: 'Características',
       media: 'Imágenes propias',
     },
     values: {
@@ -913,6 +923,7 @@ export const entity = {
       drawOnStock: 'Vender una presentación del mismo inventario',
       setKit: 'Vender como kit',
       setSuggestions: 'Sugerir con este producto',
+      setCharacteristicValues: 'Indicar características',
       setVariant: 'Definir variante',
       publishConfirm:
         'La oferta pasará a verse en la tienda con su precio actual. Volver a publicarla reemplaza por completo lo que ya se mostraba.',
@@ -993,33 +1004,29 @@ export const entity = {
       setPriceTiers: 'Definir precios por volumen',
     },
   },
-  'entity-specification': {
-    label: 'Especificación',
-    plural: 'Especificaciones',
+  characteristic: {
     fields: {
-      id: 'ID',
-      name: 'Nombre',
-      version: 'Versión',
-      lifecycleStatus: 'Estado',
-    },
-  },
-  'characteristic-specification': {
-    label: 'Característica',
-    plural: 'Características',
-    fields: {
-      id: 'ID',
-      specificationId: 'ID de especificación',
       code: 'Código',
+      label: 'Nombre',
       valueType: 'Tipo de valor',
       termId: 'Término del diccionario',
+      choices: 'Opciones',
+      unit: 'Unidad',
+      required: 'Obligatoria',
     },
     values: {
       valueType: {
         string: 'Texto',
         number: 'Número',
         boolean: 'Sí/No',
-        enum: 'Lista de valores',
+        enum: 'Lista de opciones',
       },
+    },
+  },
+  'characteristic-value': {
+    fields: {
+      code: 'Característica',
+      value: 'Valor',
     },
   },
   'sales-channel': {

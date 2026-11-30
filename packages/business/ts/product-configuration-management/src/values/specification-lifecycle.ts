@@ -88,6 +88,7 @@ export const SPECIFICATION_CONTENT = [
   'categoryId',
   'media',
   'fitsDeviceModelIds',
+  'characteristics',
 ] as const;
 
 /** Keys sorted at every depth, so equal content always prints the same. */

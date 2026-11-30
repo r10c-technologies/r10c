@@ -1,5 +1,6 @@
 import { variantKeyOf } from '@r10c/business-ts-sales-vocabulary';
 import {
+  sampleCharacteristicValues,
   sampleMediaPath,
   sampleSkuOf,
   type SeededVendor,
@@ -29,6 +30,8 @@ export interface ProductOfferingRecord {
   specificationId: string;
   status: string;
   statusChangedAt: Date;
+  /** The revision a save names (ADR 0079 §4). */
+  revision: number;
   /** How it is sold (ADR 0082), stated on every row rather than defaulted. */
   saleUnit: string;
   quantityStep: number;
@@ -47,6 +50,8 @@ export interface ProductOfferingRecord {
   variantValues?: { axis: string; value: string }[];
   /** A variant's own picture, over its specification's. */
   media?: { url: string; alt: string }[];
+  /** What it holds for its specification's characteristics (ADR 0014). */
+  characteristicValues?: { code: string; value: string }[];
 }
 
 export interface ProductOfferingPriceRecord {
@@ -56,6 +61,7 @@ export interface ProductOfferingPriceRecord {
   currency: string;
   /** How many whole units `amount` buys: 1, or 100 for the one per hundred. */
   pricePer: number;
+  revision: number;
   /** Where the price steps down by quantity; absent, never `[]`, when none. */
   tiers?: { from: number; amount: number }[];
 }
@@ -187,12 +193,18 @@ export const offeringTempDataFor = (
       // walk reports them `unstamped`, and a fresh lab still serves an empty
       // storefront.
       statusChangedAt: SEEDED_AT,
+      // At the revision a save names (ADR 0079 §4): a seeded record with
+      // none would be refused as stale by every generic save.
+      revision: 1,
       saleUnit: product.unit,
       quantityStep: product.step,
       quantityMinimum: product.minimum,
       ...stockSourceOf(vendor, product.drawsOn),
       ...kitOf(vendor, product.kit),
       ...suggestionsOf(vendor, product.suggests),
+      ...(sampleCharacteristicValues(product.key).length === 0
+        ? {}
+        : { characteristicValues: sampleCharacteristicValues(product.key) }),
       ...(product.variant === undefined
         ? {}
         : {
@@ -247,6 +259,7 @@ export const offeringPriceTempDataFor = (
     amount: product.amount,
     currency: 'GTQ',
     pricePer: product.pricePer,
+    revision: 1,
     ...(product.tiers === undefined
       ? {}
       : { tiers: product.tiers.map(tier => ({ ...tier })) }),

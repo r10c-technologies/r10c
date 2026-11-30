@@ -37,5 +37,6 @@ export * from './entities/dictionary-term';
 export * from './entities/product-brand';
 export * from './entities/product-category';
 export * from './failures/category-failures';
+export * from './failures/dictionary-term-failures';
 export * from './use-cases';
 export * from './values';

@@ -24,8 +24,10 @@ import {
   checkCategorySave,
   DeviceModel,
   DictionaryTerm,
+  DictionaryTermInvalid,
   ProductBrand,
   ProductCategory,
+  refuseDictionaryTerm,
   RestoreDeviceModelUC,
   RestoreProductBrandUC,
   RestoreProductCategoryUC,
@@ -101,12 +103,23 @@ const restoreCategories = verbEndpoint(RestoreProductCategoryUC, {
   handler: bulkStatus(ProductCategory, false, categoryRetireGuard),
 });
 
+/**
+ * The characteristic dictionary (ADR 0014), operator-authored. A term's
+ * shape — a camelCase code, values only on an enum and at least one there, a
+ * unit only on a number — is refused on every write, because a characteristic
+ * resolving to it copies its type and the storefront tokenizes its values.
+ */
 export const dictionaryTermApi = defineEntityApi(
   DictionaryTerm,
   entityKey(DictionaryTerm, 'dictionary-term'),
   {
     verbs: ['list', 'get', 'create', 'update', 'delete'],
     guard: vocabularyGuard,
+    prepare: (term: DictionaryTerm) => {
+      const refused = refuseDictionaryTerm(term);
+      return refused === undefined ? Effect.succeed(term) : Effect.fail(refused);
+    },
+    errors: [DictionaryTermInvalid],
   },
 );
 

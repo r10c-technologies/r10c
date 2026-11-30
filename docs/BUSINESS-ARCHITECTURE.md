@@ -94,9 +94,8 @@ different things by "product".
 | **Membership**            | A `Party`'s participation in an `Organization`, carrying the roles it holds there.                                                                                                                                                                                                                                                                                     | ours          |
 | **Entitlement**           | The set of business domains an `Organization` is provisioned for. The ceiling on what its tenant roles may grant.                                                                                                                                                                                                                                                      | ours          |
 | **ProductSpecification**  | What a thing _is_ — the facts common to every instance of it. Definitional, not commercial.                                                                                                                                                                                                                                                                            | SID           |
-| **EntitySpecification**   | A **vendor-authored, versioned** specification. Its released versions will be immutable, and an instance will pin the version it was written under ([ADR 0079](adr/0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md)); the entity exists, but no service serves it yet.                                                            | SID           |
-| **Characteristic**        | One spec'd member: a code, a value type, and constraints. A `CharacteristicSpecification` defines it; a `CharacteristicValue` on an instance holds it.                                                                                                                                                                                                                 | SID           |
-| **DictionaryTerm**        | A platform-owned characteristic vocabulary entry — code, value set, unit. What makes a characteristic comparable across vendors, and therefore facetable.                                                                                                                                                                                                              | ours          |
+| **Characteristic**        | One member a specification version declares: a code, a label, a value type and, for a list, its choices; frozen with the version at release ([ADR 0014](adr/0014-entity-specifications-and-the-characteristic-dictionary.md)). A `CharacteristicRow` on `ProductSpecification` declares it; a `CharacteristicValue` on an offering holds it.                           | SID           |
+| **DictionaryTerm**        | A platform-owned characteristic vocabulary entry — code, label, type, value set, unit and the categories it applies to. What makes a characteristic comparable across vendors, and therefore facetable.                                                                                                                                                                | ours          |
 | **DeviceModel**           | A phone a product can fit, such as "Samsung Galaxy A15": operator-authored in `catalog-reference` so every vendor names the same row, and retired rather than deleted. A specification names the models it fits by id, or the reserved `universal` alone, and the storefront filters by the buyer's phone (plan 1.17, #641).                                           | ours          |
 | **ProductOffering**       | The commercial packaging: what is orderable from a catalog, priced and termed.                                                                                                                                                                                                                                                                                         | SID           |
 | **ProductOfferingPrice**  | A price attached to an offering. Separable from the offering so one offering can be priced several ways.                                                                                                                                                                                                                                                               | SID           |
@@ -397,8 +396,7 @@ against it, and the plane and store come from `tools/slices/`
 ([ADR 0080](adr/0080-a-capability-register-holds-one-thin-entry-per-use-case.md)).
 What is built, per use case, is that register's `status`; the table no longer
 carries a status of its own. The exceptions inside a row are named where they
-matter: Product Configuration Management declares `EntitySpecification` and
-`CharacteristicSpecification`, which no service serves yet. Every capability
+matter. Every capability
 above owns exactly one store, and every store has one writing slice — see the
 register.
 
@@ -489,95 +487,41 @@ Design detail in [ADR 0009](adr/0009-catalog-authoring-and-publication.md).
 
 ## Vendors design their own products
 
-> **Not built yet.** `EntitySpecification` and `CharacteristicSpecification`
-> exist as entities, but no service, cell or screen serves them, an offering
-> points at a `ProductSpecification` with no version, and a vendor cannot add a
-> characteristic without code. What follows is the design
-> ([ADR 0014](adr/0014-entity-specifications-and-the-characteristic-dictionary.md),
-> Proposed; versioning in
-> [ADR 0079](adr/0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md)).
-
 Fixed entities put the operator on the critical path of every onboarding: a
-vendor's new field is a platform release. So a vendor will author an
-`EntitySpecification` — a versioned list of characteristics — and an offering
-will pin the version it was written under. Released versions are immutable, which is
-what makes February's records still readable after March's redefinition, and what
-lets a published specification be shared by content hash instead of copied per
-offering.
+vendor's new field is a platform release. So a vendor declares
+**characteristics** on a `ProductSpecification` version while it is in design —
+a thread, a length, whether a piece is galvanized — and each offering states its
+values, checked against the version it pins
+([ADR 0014](adr/0014-entity-specifications-and-the-characteristic-dictionary.md);
+versioning in
+[ADR 0079](adr/0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md)).
+Released versions are immutable, which is what makes February's records still
+readable after March's redefinition.
 
 The skeleton stays fixed. `ProductOffering` keeps its typed members, because the
 storefront prerenders and checkout prices against them; only the characteristics
-are specification-driven. None of this replaces the entifix metadata mechanism —
-the specification entities are themselves ordinary decorated entities, so the
-designer UI is `EntityTable` + `EntityForm` over them.
+are specification-driven. None of this replaces the entifix metadata mechanism:
+the back office draws an offering's characteristic fields from the pinned
+version's rows, as descriptors (entifix ADR 0035), and no class is synthesized
+at runtime.
 
 Free-form characteristics leave a vendor unblocked but not comparable: two
 vendors' `talla` and `size` cannot share a facet. Comparability comes from a
-platform-owned **dictionary** of terms — code, value set, unit — that a vendor
-characteristic may resolve to. A vendor may narrow a term's values, never widen
-them, and the vocabulary grows from the free-form codes that turn out to recur
-across tenants.
+platform-owned **dictionary** of terms — code, label, type, value set, unit —
+that a vendor characteristic may resolve to. A vendor may narrow a term's
+values, never widen them: the storefront's projection, where the dictionary
+lives, turns only a value the term holds into a facet, and the vocabulary grows
+from the free-form codes that turn out to recur across tenants.
 
-Design detail in
-[ADR 0014](adr/0014-entity-specifications-and-the-characteristic-dictionary.md),
-which also sets the order the work lands in.
-
-## Quantities, concurrency, and the buyer's promise
-
-The scenario that tests the whole design: a buyer purchases while the vendor
-receives new stock, both touching the same product's availability.
-
-**Availability is not a field on `Product`.** A product definition is owned by
-product-configuration-management; stock is a fact owned by stock-management.
-Putting a quantity on the product would make two domains write one record —
-precisely the coupling the decomposition exists to prevent.
-
-Two rules follow, and they hold regardless of how many services are deployed:
-
-1. **A quantity is never read-modify-written.** Absolute-value writes lose
-   updates even inside a single process handling two requests. Quantities move by
-   atomic in-place operators (`$inc`, `SET qty = qty + $1`) over an append-only
-   movement ledger, with the running total materialized. Audit and reconciliation
-   come free, and goods coming back are one more movement reason (`return`, ADR 0070).
-2. **A purchase reserves, it does not decrement.** Checkout takes a _conditional_
-   atomic write — increment `reserved` only where `onHand - reserved >= qty` —
-   which is itself the concurrency control: zero rows matched means out of stock,
-   answered immediately. The reservation carries a TTL; payment success converts
-   it to a sale movement, failure or expiry releases it.
-3. **A quantity is an integer in its unit's scale, and the ledger states the
-   unit.** `3500` is 3.5 m on an item counted in `M`, and the same conditional
-   write also matches the unit, so a hold or a movement in another one is
-   refused `unitMismatch` instead of added to a total that would mean nothing
-   ([ADR 0082](adr/0082-an-offering-is-sold-in-a-unit-with-a-step.md) §4). The
-   first movement fixes an item's unit; nothing defaults it.
-
-The vendor's `+50 onHand` and the buyer's guarded `+1 reserved` touch different
-fields, are both atomic, and are order-independent. There is no race to resolve
-and no distributed transaction to coordinate.
-
-> **Trap.** Do not take a distributed lock per decrement. A Redis lock per
-> product serializes every purchase of a popular item through one key, capping
-> throughput at one lock round-trip and surfacing contention to real buyers as
-> `409`. The conditional update has no such ceiling.
-
-The checkout flow's role here is the cross-plane part: order-management (platform) calls
-stock-management (tenant) synchronously to reserve — the buyer needs an answer
-now — and holds a _reservation id_, never a quantity. If the order write then
-fails, the compensation releases the reservation.
-
-This design is forced by **payment latency**, not by service topology: a database
-transaction cannot be held open across an external payment, so reservations would
-be required even with everything in one database.
-
-Full design in
-[ADR 0010](adr/0010-stock-ledger-reservations-and-concurrency.md).
+An order line keeps the characteristics and the variant it was sold with, so a
+receipt still says what was bought after the offering changes.
 
 ## How each module extends
 
 | Today                                  | Later, without a rewrite                                              |
 | -------------------------------------- | --------------------------------------------------------------------- |
 | `ProductOffering` with a one-off price | recurring price → subscriptions; usage price → metered services       |
-| `EntitySpecification` over a product   | the same pattern over a service or a resource spec                    |
+| Characteristics on a product spec      | the same pattern over a service or a resource spec                    |
 | Stock movements                        | a warehouse is a movement location                                    |
 | `PricingLogicAlgorithm` as a port      | promotions, tiered and contract pricing behind the same seam          |
 | Marketplace catalog projection         | any read model the storefront needs (search index, recommendations)   |

@@ -7,6 +7,7 @@ import {
   registerEvent,
 } from '@entifix/core';
 import {
+  isCharacteristicValueType,
   type KitStock,
   kitStockListOf,
   type PriceTier,
@@ -21,6 +22,7 @@ import {
 } from '@r10c/business-ts-sales-vocabulary';
 import { Effect, Schema } from 'effect';
 
+import type { PublishedCharacteristicValue } from './characteristic-rows';
 import { readDeviceModelIds } from './device-model-fit';
 import { readIdList } from './id-list';
 import { type MediaReferenceValue, readMedia } from './media-reference';
@@ -221,6 +223,14 @@ export interface CatalogPublication extends SaleTerms {
    * no variant.
    */
   readonly variantValues?: readonly VariantValue[];
+  /**
+   * What the offering holds for each characteristic its pinned version
+   * declares, beside the vendor's label for it and the dictionary term it
+   * resolves to, in the version's order (ADR 0014). The projection resolves
+   * the term and tokenizes only a value the term holds. Absent, never `[]`,
+   * when nothing is stated.
+   */
+  readonly characteristics?: readonly PublishedCharacteristicValue[];
 }
 
 /**
@@ -388,6 +398,40 @@ export const plainVariant = (
     value: chosen,
   }));
 
+/**
+ * The characteristic rows a payload states, each well formed, or `{}` — one
+ * malformed row is dropped rather than poisoning the whole publication
+ * (ADR 0049: a refused payload is quarantined, never retried).
+ */
+const characteristicsOf = (
+  value: unknown,
+): { characteristics?: readonly PublishedCharacteristicValue[] } => {
+  if (!Array.isArray(value)) return {};
+  const rows = value.flatMap((entry: unknown) => {
+    if (entry === null || typeof entry !== 'object') return [];
+    const row = entry as Record<string, unknown>;
+    const { code, label, value: stated, valueType, unit, termId } = row;
+    if (
+      typeof code !== 'string' ||
+      typeof label !== 'string' ||
+      typeof stated !== 'string' ||
+      !isCharacteristicValueType(valueType)
+    )
+      return [];
+    return [
+      {
+        code,
+        label,
+        value: stated,
+        valueType,
+        ...(typeof unit === 'string' && unit !== '' ? { unit } : {}),
+        ...(typeof termId === 'string' && termId !== '' ? { termId } : {}),
+      },
+    ];
+  });
+  return rows.length === 0 ? {} : { characteristics: rows };
+};
+
 const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 
@@ -431,6 +475,7 @@ export const readCatalogPublication = (
         ...stockOf(raw),
         ...kitOf(raw['kitComponents']),
         ...suggestionsOf(raw['suggestedOfferingIds']),
+        ...characteristicsOf(raw['characteristics']),
         ...terms,
       })),
     ),

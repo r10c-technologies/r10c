@@ -120,6 +120,7 @@ export const reviseSpecificationFor = (input: {
     next.categoryId = active.categoryId;
     next.media = active.media;
     next.fitsDeviceModelIds = active.fitsDeviceModelIds;
+    next.characteristics = active.characteristics;
 
     const commands = yield* SpecificationCommandsTag;
     if ((yield* commands.revise(input.organizationId, next)) === 'changed') {
@@ -162,6 +163,8 @@ const SERVER_OWNED = [
   'validFrom',
   'validTo',
   'contentHash',
+  // `set-characteristics`'s, in design: the generic form cannot pick a term.
+  'characteristics',
 ] as const;
 
 /**
@@ -177,6 +180,9 @@ export const startSpecificationSeries = (
   specification.validFrom = undefined;
   specification.validTo = undefined;
   specification.contentHash = undefined;
+  // Declared by `set-characteristics` once the version exists, never by the
+  // create's body: only that verb checks the rows.
+  specification.characteristics = undefined;
   return specification;
 };
 

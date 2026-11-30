@@ -1,9 +1,9 @@
 # 14. Vendor-authored entity specifications, pinned per instance, comparable through a platform dictionary
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-02
 - Area: business
-- Read when: letting a vendor author a product model — a released spec version is immutable, and never synthesize an `EntityConstructor` at runtime. Unbuilt
+- Read when: letting a vendor author a product model — a released spec version is immutable, and never synthesize an `EntityConstructor` at runtime
 - Revised: 2026-08-12 by [ADR 0022](0022-v1-marketplace-module-boundaries.md) —
   the dictionary is owned by `catalog-reference`, not `marketplace-catalog`.
   Trigger checked and **not** fired: `EntitySpecification`,
@@ -18,12 +18,64 @@
   `EntityForm`'s runtime `fields: EntityFieldDescriptor[]` reach the browser
   through the served `$metadata` document.
 - Revised: 2026-11-16 by [ADR 0079](0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md) — lifecycle, pinning and tenant variation are that record's: four states, `in-design → active → retired → obsolete`, a pin that is the version record's id, and `lifecycleStatus` in place of `released`; the red lines, the dictionary, storage, planes and the trigger stand
+- Revised: 2026-11-29 — **built and Accepted** (#796–#799; trigger fired: an offering carries vendor-authored characteristics). What the build changed is in "As built" below: the characteristics are a composition on `ProductSpecification` and the parallel `EntitySpecification` / `CharacteristicSpecification` entities were deleted; the form prop is `descriptors` (entifix ADR 0035); a term is one record with no `@n` versions; the subset rule is enforced where the dictionary lives, by the projection.
 
 ## Trigger
 
 The first `ProductOffering` that carries a vendor-authored characteristic, or the
 first business area onboarded whose products the current fixed entities cannot
 describe. Whichever comes first promotes this record to Accepted.
+
+## As built
+
+The decision below stands; these are the facts the build settled, in place of
+the parts of it that turned out otherwise.
+
+1. **Characteristics are a `composition` on `ProductSpecification`**, rows of
+   `CharacteristicRow { code, label, valueType, termId?, choices?, unit?,
+   required? }` (`@r10c/business-ts-catalog-contracts`). There is no separate
+   `EntitySpecification`: the versioned specification ADR 0079 built *is* the
+   product model, and two would have been two lifecycles for one thing. A
+   release freezes the rows with the version (`SPECIFICATION_CONTENT` hashes
+   them), `revise` copies them, and `writableWhen: in-design` refuses a write to
+   a released version in the same statement.
+2. **Two verbs write them, nothing else does.** `set-characteristics` declares
+   the rows on a version in design; `set-characteristic-values` states an
+   offering's values, checked against the version it pins. Both members are
+   server-owned: a generic save carries them across, because a grid cannot pick
+   a dictionary term and a value is only meaningful beside its row. The rules
+   are pure, in `@r10c/business-ts-sales-vocabulary` (`characteristicsRefusal`,
+   `characteristicValuesOf`): camelCase codes, at most twenty, choices only on
+   an enum, a unit only on a free-form number, numbers stored canonical.
+   Publishing refuses a required one left empty (`characteristicsIncomplete`);
+   the rebuild walk's restatement is never refused.
+3. **The vendor's label is one string**, as a specification's name is. The
+   term's label is localized (`DictionaryTerm.label`, `localized`), so a
+   term-backed characteristic reads in the shopper's language and a free-form
+   one in the vendor's.
+4. **A term is one record**, `code`, `label`, `valueType`, `values`, `unit`,
+   `appliesToCategories`. The `size@1` versions above were not built: a term
+   grows additively, and what a removed value does is decided where facets are
+   made, below. `appliesToCategories` holds category ids; a term applies to
+   each and to everything under it.
+5. **The subset rule is enforced where the dictionary lives.** The back office
+   offers a term-backed enum only the term's values, but the authoring slice
+   cannot read another slice's store, so the guarantee is the projection's: the
+   published catalog's fold turns a value into a facet token
+   (`characteristicTokens`, `<termCode>:<value>`) only when the term holds it,
+   and takes the unit from the term. A value outside the term stays on the
+   detail page. No characteristic enters the RSQL allowlist; the one typed
+   `scalarCollection` of tokens does.
+6. **The form draws descriptors** (`EntityForm descriptors`, `useEntityForm({
+   descriptors })`, `describeField`), entifix ADR 0035. The prop is not called
+   `fields`: `useEntityForm` already had a `fields` option that narrows.
+7. **Answered from ADR 0079:** an order line copies its characteristics as
+   sold, label and value and unit, with its variant values beside them.
+8. **Not built**, each for its own reason: the requested-terms queue (reading
+   every tenant's free-form codes is an operator crossing, ADR 0012); moving an
+   offering to a newer version (ADR 0079 open question 1); variant axes on the
+   dictionary (ADR 0085 keeps its closed list); the `business:kernel` tier
+   (`business:vocabulary` already holds the shared rules).
 
 ## Context
 

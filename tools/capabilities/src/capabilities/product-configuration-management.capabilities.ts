@@ -145,6 +145,33 @@ export const productConfigurationManagementCapabilities: readonly Capability[] =
       status: 'implemented',
       verticals: ['hardware', 'phone-accessories', 'shoemaking-supplies'],
     },
+    // ADR 0014 (#796): a vendor declares what a product of a version has, and
+    // each offering states its values, validated against the version it pins.
+    {
+      id: 'product-configuration-management:product-specification:set-characteristics',
+      oda: 'TMFC001',
+      entities: [
+        'product-configuration-management:product-specification',
+        'catalog-reference:dictionary-term',
+      ],
+      permissions: [
+        'product-configuration-management:product-specification:set-characteristics',
+      ],
+      screens: ['master:product-specification'],
+      status: 'implemented',
+      verticals: ['hardware', 'phone-accessories', 'shoemaking-supplies'],
+    },
+    {
+      id: 'product-configuration-management:product-offering:set-characteristic-values',
+      oda: 'TMFC001',
+      entities: ['product-configuration-management:product-offering'],
+      permissions: [
+        'product-configuration-management:product-offering:set-characteristic-values',
+      ],
+      screens: ['master:product-offering'],
+      status: 'implemented',
+      verticals: ['hardware', 'phone-accessories', 'shoemaking-supplies'],
+    },
     // ADR 0085 (#772): a product is sold in variants, each an offering of
     // the same specification series with its own price and stock.
     {
