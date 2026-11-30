@@ -14,7 +14,7 @@ import { DictionaryTerm } from '../../entities/dictionary-term';
  */
 export const characteristicVocabularyFor = (termIds: readonly string[]) =>
   Effect.gen(function* () {
-    const ids = [...new Set(termIds)];
+    const ids = Array.from(new Set(termIds));
     if (ids.length === 0) return new Map<string, CharacteristicTerm>();
     const factory = yield* EntityRepositoryFactoryTag;
     const terms = yield* factory.for(DictionaryTerm, {});

@@ -16,13 +16,14 @@ const NO_TERMS: CharacteristicVocabulary = new Map();
 /** The dictionary terms a publication's characteristics name, once each. */
 export const characteristicTermIdsOf = (
   publication: Pick<CatalogPublication, 'characteristics'>,
-): string[] => [
-  ...new Set(
-    (publication.characteristics ?? []).flatMap(({ termId }) =>
-      termId === undefined ? [] : [termId],
+): string[] =>
+  Array.from(
+    new Set(
+      (publication.characteristics ?? []).flatMap(({ termId }) =>
+        termId === undefined ? [] : [termId],
+      ),
     ),
-  ),
-];
+  );
 
 /**
  * The record a publication projects to, stamped `at`: every member the

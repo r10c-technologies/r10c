@@ -382,6 +382,10 @@ export const entity = {
     },
   },
   'dictionary-term': {
+    form: {
+      editTitle: 'Editar término del diccionario',
+      newTitle: 'Nuevo término del diccionario',
+    },
     label: 'Término del diccionario',
     plural: 'Términos del diccionario',
     fields: {

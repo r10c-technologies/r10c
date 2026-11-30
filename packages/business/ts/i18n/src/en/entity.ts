@@ -348,6 +348,10 @@ export const entity: EsEntity = {
     },
   },
   'dictionary-term': {
+    form: {
+      editTitle: 'Edit dictionary term',
+      newTitle: 'New dictionary term',
+    },
     label: 'Dictionary term',
     plural: 'Dictionary terms',
     fields: {

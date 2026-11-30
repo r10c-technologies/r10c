@@ -371,5 +371,5 @@ export const resolveCharacteristics = (
       termCode: term.code,
     };
   });
-  return { rows: resolved, tokens: [...new Set(tokens)] };
+  return { rows: resolved, tokens: Array.from(new Set(tokens)) };
 };

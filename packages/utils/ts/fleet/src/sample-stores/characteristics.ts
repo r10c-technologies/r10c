@@ -174,7 +174,7 @@ export const sampleCharacteristicRows = (
         ...required,
       });
     }
-  return [...rows.values()];
+  return Array.from(rows.values());
 };
 
 /** What one sample product's offering holds, in the wire shape. */

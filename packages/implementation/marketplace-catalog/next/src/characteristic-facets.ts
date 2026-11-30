@@ -31,7 +31,7 @@ export const characteristicCondition = (
   }
   return {
     operator: 'and',
-    values: [...byTerm.values()].map(tokens => ({
+    values: Array.from(byTerm.values()).map(tokens => ({
       property: 'characteristicTokens',
       operator: 'in',
       values: tokens,
@@ -150,7 +150,7 @@ export const characteristicFacets = ({
       const { value } = parseCharacteristicToken(token) as { value: string };
       if (!counted.has(value)) counted.set(value, 0);
     }
-    const values = [...counted.keys()].sort(orderOf(term));
+    const values = Array.from(counted.keys()).sort(orderOf(term));
     if (values.length === 0) return [];
     return [
       {
