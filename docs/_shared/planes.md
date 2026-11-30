@@ -173,12 +173,15 @@ boundary rule; the rest are review:
   with a service token _and_ a narrow route permission, and only for a caller
   acting on data whose owner it was handed rather than chosen
   ([ADR 0023](../adr/0023-service-to-service-tenant-crossing.md)). Every such
-  path is dispatched by a flow, into two stores: **stock** — checkout taking,
+  path is dispatched by a flow, into three stores: **stock** — checkout taking,
   releasing and converting a hold, and a cancellation putting the goods back
   ([ADR 0058](../adr/0058-the-order-after-payment.md)) — and **fulfilment** —
   a checkout opening a shipment, a cancellation holding and withdrawing it, and
   the delivery flow's dispatch step
-  ([ADR 0070](../adr/0070-fulfilment-and-cash-on-delivery.md)). Each is a named
+  ([ADR 0070](../adr/0070-fulfilment-and-cash-on-delivery.md)) — and **sales** —
+  a sale on account charged to the customer's account, and reversed on
+  compensation
+  ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md)). Each is a named
   route with its own narrow permission in `SERVICE_CROSSING_PERMISSIONS` —
   `reservation:write`, `stock-movement:restore`, `shipping-order:open` and the
   rest — never a general escape from the session rule above, and each new one is

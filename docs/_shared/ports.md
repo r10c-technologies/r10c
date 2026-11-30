@@ -165,7 +165,10 @@ engine (#490).
 ⚠️ **Both app `dev` targets start it, and every participant with it**: the
 storefront's checkout and the till's counter sale both start here, so each app's
 `dev` also starts stock-, order-, payment- and fulfilment-service — a flow whose
-participant nothing started fails at its first step.
+participant nothing started fails at its first step. sales-service is the one
+participant only the till reaches — a sale on account charges the customer's
+account there ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md))
+— so `back-office:dev` starts it and the storefront's does not need to.
 
 It holds a **crossing token per participant**, which is the concentration
 ADR 0023 recorded a residual for and ADR 0039 restated: one process that can
@@ -490,11 +493,19 @@ plane, same partitioning, three stores with three writing slices, which is what
 makes one-writer a property of the connection rather than of review
 ([ADR 0020](../adr/0020-stores-and-slices.md)).
 
-It serves `SalesChannel` CRUD, session-guarded and organization-scoped like
-every other tenant read in the fleet. Nothing here is readable anonymously and
-nothing here accepts a crossing token **inbound**: a channel is authored by a
-member of the organization that owns it, so a verified session is the only
-credential any route accepts.
+It serves `SalesChannel` and `Customer` CRUD, a customer's read-only account
+and its ledger lines, and their statement — session-guarded and
+organization-scoped like every other tenant read in the fleet. Nothing here is
+readable anonymously.
+
+⚠️ **Two routes take a crossing token inbound, and nothing else does**
+([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
+A sale on account is charged to the customer's account by the checkout flow —
+`POST /api/customer-account/charge` — and reversed by `DELETE …/charge/:id`
+when the flow compensates. Each takes this service's own
+`service.token` (the coordinator's `participant.salesToken`), the vendor named
+in `x-organization-id`, and no session. The charge is a conditional `$inc`
+within the credit limit, so two tills cannot both pass it.
 
 ⚠️ **It owns the channel and never the sale.** A counter sale is a
 `ProductOrder` with a `channel` on it, written by the checkout flow through
