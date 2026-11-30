@@ -5,6 +5,7 @@ import {
   CATALOG_UNPUBLISHED,
   type CatalogEvent,
 } from '@r10c/business-ts-catalog-contracts';
+import { CharacteristicsIncomplete } from '@r10c/business-ts-sales-vocabulary';
 import { Cause, Effect, Exit, Option } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -1056,5 +1057,96 @@ describe('a kit', () => {
 
     expect(event.name).toBe(CATALOG_UNPUBLISHED);
     expect('kitComponents' in event.data).toBe(false);
+  });
+});
+
+describe('characteristics', () => {
+  // ADR 0014: the snapshot carries each stated value beside the row that
+  // declares it, and a required one left unstated keeps the offering off sale.
+  const declared = (required: boolean) => {
+    const one = specification('spec-1');
+    one.characteristics = [
+      {
+        code: 'threadDesignation',
+        label: ' Rosca ',
+        valueType: 'enum',
+        termId: 'term-thread',
+        choices: 'M6, M8',
+        required,
+      },
+      { code: 'length', label: 'Largo', valueType: 'number', unit: 'mm' },
+      { code: 'finish', label: 'Acabado', valueType: 'string', unit: ' ' },
+    ];
+    return one;
+  };
+  const stated = (values: ProductOffering['characteristicValues']) => {
+    const one = offering('1', 'draft');
+    one.characteristicValues = values;
+    return one;
+  };
+
+  it('publishes each stated value with its label, unit and term, in the version order', () => {
+    const event = publicationOf(
+      run(
+        [
+          stated([
+            { code: 'finish', value: 'zincado' },
+            { code: 'length', value: '50' },
+            { code: 'threadDesignation', value: 'M8' },
+            { code: 'gone', value: 'x' },
+          ]),
+        ],
+        '1',
+        'publish',
+        [price('1')],
+        [declared(true)],
+      ).exit,
+    );
+
+    expect(event.data.characteristics).toEqual([
+      {
+        code: 'threadDesignation',
+        label: 'Rosca',
+        value: 'M8',
+        valueType: 'enum',
+        termId: 'term-thread',
+      },
+      {
+        code: 'length',
+        label: 'Largo',
+        value: '50',
+        valueType: 'number',
+        unit: 'mm',
+      },
+      { code: 'finish', label: 'Acabado', value: 'zincado', valueType: 'string' },
+    ]);
+  });
+
+  it('omits the member when nothing is stated', () => {
+    const event = publicationOf(
+      run([stated(undefined)], '1', 'publish', [price('1')], [declared(false)])
+        .exit,
+    );
+
+    expect(Object.keys(event.data)).not.toContain('characteristics');
+  });
+
+  it('refuses a publication with a required characteristic unstated, but never a restatement', () => {
+    const failure = failureOf(
+      run([stated([])], '1', 'publish', [price('1')], [declared(true)]).exit,
+    ) as unknown as CharacteristicsIncomplete;
+
+    expect(failure).toBeInstanceOf(CharacteristicsIncomplete);
+    expect(failure.codes).toEqual(['threadDesignation']);
+
+    const restated = run(
+      [stated(undefined)],
+      '1',
+      'publish',
+      [price('1')],
+      [declared(true)],
+      true,
+    ).exit;
+    expect(Exit.isSuccess(restated)).toBe(true);
   });
 });

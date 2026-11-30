@@ -58,6 +58,7 @@ const port: CatalogImportPort = {
       brands: [{ id: 'b-1', name: 'Truper' }],
       categories: [],
       deviceModels: [],
+      terms: [],
     }),
   submit: (key, payload) => {
     submitted.push({ key, payload });

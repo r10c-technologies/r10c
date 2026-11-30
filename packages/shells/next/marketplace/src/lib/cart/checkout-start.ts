@@ -10,7 +10,9 @@ import type {
   KitStock,
   PricePer,
   SaleUnit,
+  SoldCharacteristic,
   StockSource,
+  VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import { Option, Schema } from 'effect';
 
@@ -81,6 +83,12 @@ export interface PricedLine extends Partial<StockSource> {
   readonly pricePer: PricePer;
   /** Where that volume price starts, when the line reached one. */
   readonly tierFrom?: number;
+  /**
+   * What it is sold as, copied from the publication so the order line keeps
+   * it (ADR 0079 open question 2): its characteristics and its variant.
+   */
+  readonly characteristics?: readonly SoldCharacteristic[];
+  readonly variantValues?: readonly VariantValue[];
   /**
    * The preview of what the line costs, by `lineTotal`. The coordinator
    * computes it again and its figure is the one charged (ADR 0082 §6).

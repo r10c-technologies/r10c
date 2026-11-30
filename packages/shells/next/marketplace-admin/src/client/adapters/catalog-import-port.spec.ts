@@ -1,5 +1,6 @@
 import { EntityRepositoryTag } from '@entifix/business';
 import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
+import { DictionaryTerm } from '@r10c/business-ts-catalog-reference';
 import { Context } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +44,16 @@ const portWith = (fetcher: typeof fetch) =>
     ]),
     categories: listOf([]),
     deviceModels: listOf([{ id: 'd-1', name: 'iPhone 15', status: 'active' }]),
+    terms: Context.make(
+      EntityRepositoryTag,
+      makeInMemoryEntityRepository([
+        Object.assign(new DictionaryTerm('threadDesignation', 'enum'), {
+          id: 'term-thread',
+          label: { es: 'Rosca', en: 'Thread' },
+          values: ['M6', 'M8'],
+        }),
+      ] as never),
+    ),
     fetcher,
   });
 
@@ -85,12 +96,22 @@ describe('reading a sheet', () => {
 
 describe('the reference names', () => {
   it('lists only the active ones, by id and name', async () => {
-    const references = await portWith(respond(200, {})).references();
+    const references = await portWith(respond(200, {})).references('en');
 
     expect(references).toEqual({
       brands: [{ id: 'b-1', name: 'Truper' }],
       categories: [],
       deviceModels: [{ id: 'd-1', name: 'iPhone 15' }],
+      // The dictionary, labelled in the sheet's language (ADR 0014).
+      terms: [
+        {
+          id: 'term-thread',
+          code: 'threadDesignation',
+          label: 'Thread',
+          valueType: 'enum',
+          values: ['M6', 'M8'],
+        },
+      ],
     });
   });
 
@@ -110,9 +131,10 @@ describe('the reference names', () => {
         ] as never),
       ),
       deviceModels: listOf([]),
+      terms: listOf([]),
     });
 
-    const references = await port.references();
+    const references = await port.references('en');
 
     expect(references.brands).toHaveLength(501);
     // A record with no name is cited by nothing.
@@ -161,6 +183,7 @@ describe('submitting an import', () => {
       brands: listOf([]),
       categories: listOf([]),
       deviceModels: listOf([]),
+      terms: listOf([]),
     });
 
     expect(await port.submit('k', payload)).toEqual({

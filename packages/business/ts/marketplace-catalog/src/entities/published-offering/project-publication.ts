@@ -1,7 +1,29 @@
 import type { CatalogPublication } from '@r10c/business-ts-catalog-contracts';
-import { amountPerThousand } from '@r10c/business-ts-sales-vocabulary';
+import {
+  amountPerThousand,
+  type CharacteristicTerm,
+  resolveCharacteristics,
+} from '@r10c/business-ts-sales-vocabulary';
 
+import { publishedCharacteristicOf } from './published-characteristic';
 import { PublishedOffering } from './published-offering.entity';
+
+/** The dictionary terms a publication's characteristics name, by id. */
+export type CharacteristicVocabulary = ReadonlyMap<string, CharacteristicTerm>;
+
+const NO_TERMS: CharacteristicVocabulary = new Map();
+
+/** The dictionary terms a publication's characteristics name, once each. */
+export const characteristicTermIdsOf = (
+  publication: Pick<CatalogPublication, 'characteristics'>,
+): string[] =>
+  Array.from(
+    new Set(
+      (publication.characteristics ?? []).flatMap(({ termId }) =>
+        termId === undefined ? [] : [termId],
+      ),
+    ),
+  );
 
 /**
  * The record a publication projects to, stamped `at`: every member the
@@ -15,6 +37,7 @@ import { PublishedOffering } from './published-offering.entity';
 export const projectPublication = (
   publication: CatalogPublication,
   at: Date,
+  vocabulary: CharacteristicVocabulary = NO_TERMS,
 ): PublishedOffering => {
   const projected = new PublishedOffering(
     publication.offeringId,
@@ -51,6 +74,18 @@ export const projectPublication = (
   projected.kitComponents = publication.kitComponents;
   projected.kitSize = publication.kitComponents?.length;
   projected.suggestedOfferingIds = publication.suggestedOfferingIds;
+  // Resolved here, where the dictionary lives: only a value its term holds
+  // becomes a facet, whatever the vendor declared (ADR 0014).
+  const characteristics = resolveCharacteristics(
+    publication.characteristics ?? [],
+    vocabulary,
+  );
+  projected.characteristics =
+    characteristics.rows.length === 0
+      ? undefined
+      : characteristics.rows.map(publishedCharacteristicOf);
+  projected.characteristicTokens =
+    characteristics.tokens.length === 0 ? undefined : characteristics.tokens;
   projected.searchText = searchTextOf(publication);
   return projected;
 };
@@ -65,6 +100,8 @@ export const searchTextOf = (publication: CatalogPublication): string =>
     publication.sku,
     publication.code,
     ...(publication.variantValues ?? []).map(({ value }) => value),
+    // "tornillo m8" finds the screw whose name says only "tornillo".
+    ...(publication.characteristics ?? []).map(({ value }) => value),
     publication.description,
   ]
     .filter(part => part !== undefined && part !== '')

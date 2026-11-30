@@ -14,8 +14,6 @@ const CATALOG_AUTHORED = [
   'product-specification',
   'product-offering',
   'product-offering-price',
-  'entity-specification',
-  'characteristic-specification',
 ] as const;
 export const CATALOG_REFERENCE_DOMAIN = 'catalog-reference';
 export const SALES_DOMAIN = 'sales-management';
@@ -128,6 +126,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${CATALOG_DOMAIN}:product-offering:set-kit`,
     // What to suggest buying with an offering (ADR 0087).
     `${CATALOG_DOMAIN}:product-offering:set-suggestions`,
+    // What an offering holds for each characteristic its version declares,
+    // and what a version in design declares (ADR 0014).
+    `${CATALOG_DOMAIN}:product-offering:set-characteristic-values`,
+    `${CATALOG_DOMAIN}:product-specification:set-characteristics`,
     // Which colour, size, finish or capacity of its product it is (ADR 0085).
     `${CATALOG_DOMAIN}:product-offering:set-variant`,
     // Where a price steps down by quantity (ADR 0082 §8).

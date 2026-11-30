@@ -4,8 +4,8 @@
  * Where a vendor authors its own catalog: what a thing *is*
  * (`ProductSpecification`), how it is sold (`ProductOffering` +
  * `ProductOfferingPrice`), and — because a vendor's new field must not be a
- * platform release — the versioned product model itself
- * (`EntitySpecification` + `CharacteristicSpecification`).
+ * platform release — the characteristics a specification version declares
+ * and each offering's values for them (ADR 0014).
  *
  * Everything here is **per organization**, physically `tenant_<organizationId>`.
  * The storefront cannot read it: publication projects the approved subset into
@@ -24,8 +24,6 @@
  * ODA analogue: Product Catalog Management (TMFC001), Product Configurator (TMFC027)
  */
 export * from './entities/catalog-import';
-export * from './entities/characteristic-specification';
-export * from './entities/entity-specification';
 export * from './entities/product-offering';
 export * from './entities/product-offering-price';
 export * from './entities/product-specification';

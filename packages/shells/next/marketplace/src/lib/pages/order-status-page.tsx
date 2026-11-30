@@ -50,6 +50,7 @@ import { readReceipt } from '../cart/receipt-write';
 import { refreshCheckout, settleCheckout } from '../cart/settle-action';
 import { settleCancellation } from '../cart/settle-cancel-action';
 import { runRead } from '../catalog/catalog-reads';
+import { characteristicValueText } from '../catalog/characteristics';
 import { quantityLabel } from '../catalog/price-basis';
 import { storePaths } from '../routing/paths';
 import { OrderTracker } from './order-tracker';
@@ -562,6 +563,27 @@ async function VendorOrderCard({
                   )(line.quantity, line.unit),
                 })}
               </Text>
+              {/* What it was sold as, copied onto the line (ADR 0079): the
+                  variant, then each characteristic, after the offering
+                  changes as before. */}
+              {line.variant === undefined ? null : (
+                <Text muted data-testid="vendor-order-line-variant">
+                  {line.variant}
+                </Text>
+              )}
+              {line.characteristics === undefined ? null : (
+                <Text muted data-testid="vendor-order-line-characteristics">
+                  {line.characteristics
+                    .map(
+                      one =>
+                        `${one.label}: ${characteristicValueText(one, locale, {
+                          yes: t('storefront.characteristics.yes'),
+                          no: t('storefront.characteristics.no'),
+                        })}`,
+                    )
+                    .join(' · ')}
+                </Text>
+              )}
               {/* The volume price the line was charged, as placed: the
                   order copied it, so a later change to the tiers does not
                   rewrite it (ADR 0082 §8). */}

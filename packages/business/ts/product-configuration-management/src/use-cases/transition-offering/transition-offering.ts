@@ -6,15 +6,18 @@ import {
   catalogPublishedEvent,
   catalogUnpublishedEvent,
   plainVariant,
+  publishedCharacteristicsOf,
   readDeviceModelIds,
   readMedia,
 } from '@r10c/business-ts-catalog-contracts';
 import {
+  CharacteristicsIncomplete,
   isStockFactor,
   KitInvalid,
   kitShapeRefusal,
   type KitStock,
   kitStockOf,
+  missingCharacteristics,
   PRESENTATION_UNIT,
   priceTiersRefusal,
   type StockSource,
@@ -240,6 +243,12 @@ const merchandisingOf = (
   const fitsDeviceModelIds = readDeviceModelIds(
     specification?.fitsDeviceModelIds,
   );
+  // Each stated value beside the row that declares it, in the version's
+  // order; a value the pinned version does not declare is not published.
+  const characteristics = publishedCharacteristicsOf(
+    specification?.characteristics,
+    offering.characteristicValues,
+  );
   return {
     ...Object.fromEntries(
       MERCHANDISING.map(member => [member, specification?.[member]]).filter(
@@ -253,6 +262,7 @@ const merchandisingOf = (
     ...(fitsDeviceModelIds === undefined ? {} : { fitsDeviceModelIds }),
     ...(specKey === undefined ? {} : { specKey }),
     ...(variantValues === undefined ? {} : { variantValues }),
+    ...(characteristics === undefined ? {} : { characteristics }),
   };
 };
 
@@ -540,6 +550,19 @@ export const transitionOffering = Effect.gen(function* () {
       specificationId: offering.specificationId,
       standing: String(specification.lifecycleStatus),
     });
+  }
+
+  // A required characteristic left unstated would publish a product missing
+  // what its own specification says it always has (ADR 0014). Publication
+  // only, and never on a restatement: the rebuild walk re-announces what was
+  // already on sale.
+  if (specification !== undefined && next === 'published' && restating !== true) {
+    const missing = missingCharacteristics(
+      specification.characteristics ?? [],
+      offering.characteristicValues,
+    );
+    if (missing.length > 0)
+      return yield* new CharacteristicsIncomplete({ codes: missing });
   }
 
   const prices = yield* OfferingPriceRepositoryTag;

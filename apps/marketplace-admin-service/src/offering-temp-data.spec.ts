@@ -1,8 +1,14 @@
 import {
+  characteristicsRefusal,
+  characteristicValuesOf,
   priceTiersRefusal,
   SaleUnits,
 } from '@r10c/business-ts-sales-vocabulary';
-import { SEEDED_VENDORS } from '@r10c/utils-ts-fleet';
+import {
+  SAMPLE_CHARACTERISTICS,
+  SAMPLE_TERMS,
+  SEEDED_VENDORS,
+} from '@r10c/utils-ts-fleet';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -198,5 +204,40 @@ describe('the seeded catalog', () => {
       ],
     } as typeof phones;
     expect(() => offeringTempDataFor(broken)).toThrow(/no product nothing/);
+  });
+});
+
+describe('the seeded characteristics (ADR 0014)', () => {
+  it('declare well-formed rows, and every value fits the version its offering pins', () => {
+    for (const specification of specifications)
+      expect(
+        characteristicsRefusal(specification.characteristics ?? []),
+      ).toBeUndefined();
+    for (const offering of offerings) {
+      const pinned = specifications.find(
+        one => one.id === offering.specificationId,
+      );
+      const checked = characteristicValuesOf(
+        pinned?.characteristics ?? [],
+        offering.characteristicValues ?? [],
+      );
+      expect(checked).toEqual({ values: offering.characteristicValues ?? [] });
+    }
+  });
+
+  it('name sample products that exist, and give every vertical a facet', () => {
+    const keys = new Set(
+      SEEDED_VENDORS.flatMap(vendor => vendor.products.map(one => one.key)),
+    );
+    for (const key of Object.keys(SAMPLE_CHARACTERISTICS))
+      expect(keys.has(key)).toBe(true);
+    const stated = offerings.filter(one => one.characteristicValues);
+    expect(stated.length).toBeGreaterThan(10);
+    const terms = new Set(SAMPLE_TERMS.map(term => term.code));
+    expect(
+      stated.some(one =>
+        one.characteristicValues?.some(({ code }) => terms.has(code)),
+      ),
+    ).toBe(true);
   });
 });

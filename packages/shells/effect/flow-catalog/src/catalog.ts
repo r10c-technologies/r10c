@@ -16,6 +16,8 @@ import {
   SalesChannelTypes,
   type SaleUnit,
   SaleUnits,
+  SoldCharacteristic,
+  VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import { FULFILMENT_FRAGMENTS } from '@r10c/business-ts-shipping-order-management';
 import { STOCK_FRAGMENTS } from '@r10c/business-ts-stock-management';
@@ -128,6 +130,10 @@ const Line = openStruct({
   // The `from` of the volume price `amount` was taken at, when one was: the
   // caller chose it by `tieredPrice` over the published tiers (ADR 0082 §8).
   tierFrom: Schema.optionalKey(Schema.Int),
+  // What it was sold as, copied from the publication the caller priced from,
+  // so the order line keeps it (ADR 0079 open question 2, ADR 0085).
+  characteristics: Schema.optionalKey(Schema.Array(SoldCharacteristic)),
+  variantValues: Schema.optionalKey(Schema.Array(VariantValue)),
   ...StockTaken,
   // Stated by the coordinator, never the caller (ADR 0078 §6, ADR 0082 §6).
   lineTotal: Schema.Int,

@@ -30,10 +30,6 @@ import {
  * `409` from the first and real answers from the other two, which is why the
  * fan-out reports a degraded source rather than failing the search.
  *
- * `DictionaryTerm` is deliberately absent, though it is served from the same
- * place: the back office has no screen for it, so there is no `href` to declare
- * and a result would have nowhere to go — which is why it declares no surface.
- *
  * Derived from the surfaces rather than written out, so a source cannot go
  * missing for an entity the sidebar already offers. The `href`s are built from
  * the very `basePath` the screens are generated at, which closes the drift this

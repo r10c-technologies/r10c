@@ -335,6 +335,7 @@ describe('the payload and the record it is written into', () => {
       variantValues: true,
       kitComponents: true,
       suggestedOfferingIds: true,
+      characteristics: true,
     };
 
     for (const member of Object.keys(publication)) {

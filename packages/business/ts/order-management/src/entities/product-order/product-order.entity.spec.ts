@@ -3,6 +3,10 @@ import {
   deserializeSingleEntity,
   serializeEntity,
 } from '@entifix/core';
+import {
+  SoldCharacteristicRow,
+  SoldVariantRow,
+} from '@r10c/business-ts-sales-vocabulary';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
@@ -122,6 +126,44 @@ describe('ProductOrder', () => {
 
     expect(read.items[0]?.tierFrom).toBe(10);
     expect(anOrder().items[0]?.tierFrom).toBeUndefined();
+  });
+
+  it('keeps on a line the characteristics and the variant it was sold as', async () => {
+    const sold = Object.assign(anOrder(), {
+      items: [
+        Object.assign(
+          new OrderItem('off-1', 'Tornillo', 1, 100, 'GTQ', 'res-1'),
+          {
+            saleUnit: 'UN' as const,
+            pricePer: 1 as const,
+            lineTotal: 100,
+            characteristics: [
+              Object.assign(new SoldCharacteristicRow('Largo', '50', 'number'), {
+                unit: 'mm',
+              }),
+            ],
+            variantValues: [new SoldVariantRow('color', 'Negro')],
+          },
+        ),
+      ],
+    });
+
+    const read = (await Effect.runPromise(
+      deserializeSingleEntity(ProductOrder, serializeEntity(ProductOrder, sold)),
+    )) as ProductOrder;
+
+    const [line] = read.items;
+    expect(
+      line?.characteristics?.map(({ label, value, valueType, unit }) => [
+        label,
+        value,
+        valueType,
+        unit,
+      ]),
+    ).toEqual([['Largo', '50', 'number', 'mm']]);
+    expect(line?.variantValues?.map(({ axis, value }) => [axis, value])).toEqual([
+      ['color', 'Negro'],
+    ]);
   });
 
   it('keeps on each line the description and the version it was sold as', () => {

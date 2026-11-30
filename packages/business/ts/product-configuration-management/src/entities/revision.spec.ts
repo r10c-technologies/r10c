@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CharacteristicSpecification,
-  EntitySpecification,
   ProductOffering,
   ProductOfferingPrice,
   ProductSpecification,
@@ -15,8 +13,6 @@ import {
 describe.each([
   ['ProductOffering', ProductOffering],
   ['ProductOfferingPrice', ProductOfferingPrice],
-  ['EntitySpecification', EntitySpecification],
-  ['CharacteristicSpecification', CharacteristicSpecification],
   ['ProductSpecification', ProductSpecification],
 ] as const)('%s', (_name, entityConstructor) => {
   it('carries the revision it was read at', () => {

@@ -20,6 +20,7 @@ import { UNIVERSAL_DEVICE_MODEL } from '@r10c/business-ts-catalog-contracts';
 import {
   categoryName,
   DeviceModel,
+  DictionaryTerm,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
@@ -31,6 +32,7 @@ import {
 import {
   loadCategoryTrail,
   loadDeviceModels,
+  loadDictionaryTerms,
 } from '@r10c/implementation-catalog-reference-next';
 import { loadOfferings } from '@r10c/implementation-marketplace-catalog-next';
 import { cacheLife } from 'next/cache';
@@ -41,6 +43,7 @@ import { BoughtTogether, readTogether } from '../catalog/bought-together';
 import { CATALOG_CACHE } from '../catalog/catalog-cache';
 import { catalogCrumbs } from '../catalog/catalog-crumbs';
 import { emptyPage, runRead } from '../catalog/catalog-reads';
+import { characteristicLines } from '../catalog/characteristics';
 import { DeliveryFacts } from '../catalog/delivery-facts';
 import { loadCardNames, OfferingGrid } from '../catalog/offering-grid';
 import {
@@ -227,6 +230,23 @@ async function ProductContent({
         ).items
           .filter(model => fitIds.includes(String(model.id)))
           .map(model => model.name);
+  // What it has (ADR 0014): a term-backed row is labelled by the dictionary
+  // in the shopper's language, so the terms are read only when one names a
+  // term. A failed read labels them by the vendor's own words.
+  const characteristics = offering.characteristics ?? [];
+  const terms = characteristics.some(one => one.termCode !== undefined)
+    ? (
+        await runRead(
+          DictionaryTerm,
+          loadDictionaryTerms(),
+          emptyPage<DictionaryTerm>(),
+        )
+      ).items
+    : [];
+  const characteristicRows = characteristicLines(characteristics, terms, locale, {
+    yes: t('storefront.characteristics.yes'),
+    no: t('storefront.characteristics.no'),
+  });
   const media = offering.media ?? [];
   // i18next 27's `TFunction` is not assignable to a plain translate
   // signature, so the labels get the call they declare.
@@ -470,6 +490,27 @@ async function ProductContent({
               <Text muted className="max-w-(--measure)">
                 {offering.description}
               </Text>
+            ) : null}
+
+            {characteristicRows.length > 0 ? (
+              <Card>
+                <Stack gap="2xs">
+                  <Text weight="semibold" as="h2">
+                    {t('storefront.characteristics.heading')}
+                  </Text>
+                  <dl
+                    data-testid="product-characteristics"
+                    className="grid grid-cols-[auto_1fr] gap-x-s gap-y-3xs"
+                  >
+                    {characteristicRows.map(row => (
+                      <div key={row.label} className="contents">
+                        <dt className="text-content-muted">{row.label}</dt>
+                        <dd>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Stack>
+              </Card>
             ) : null}
 
             <Card>

@@ -9,6 +9,7 @@ import {
   kitStockListOf,
   lineTotal,
   saleTermsOf,
+  soldAsOf,
   stockSourceOf,
 } from '@r10c/business-ts-sales-vocabulary';
 import { configSourceFor, SEEDED_VENDORS } from '@r10c/utils-ts-fleet';
@@ -363,6 +364,8 @@ const pinOf = async (offeringId: string) => {
     ...(published === null
       ? undefined
       : { kitComponents: kitStockListOf(published['kitComponents']) }),
+    // What it is sold as, kept by the order line (ADR 0079, ADR 0085).
+    ...soldAsOf(published ?? undefined),
   };
 };
 

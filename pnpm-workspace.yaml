@@ -55,32 +55,32 @@ packages:
 catalog:
   # Read by the @effect/platform-node-shared override below.
   '@effect/platform-node-shared': 4.0.7
-  '@entifix/amqp': 0.23.20
-  '@entifix/authz': 0.23.20
-  '@entifix/business': 0.23.20
-  '@entifix/core': 0.23.20
-  '@entifix/docs-engine': 0.23.20
-  '@entifix/i18n': 0.23.20
-  '@entifix/jwt': 0.23.20
-  '@entifix/mongo': 0.23.20
-  '@entifix/next-i18n': 0.23.20
-  '@entifix/next-shell': 0.23.20
-  '@entifix/posthog': 0.23.20
-  '@entifix/react-controls': 0.23.20
-  '@entifix/react-integration': 0.23.20
-  '@entifix/redis': 0.23.20
-  '@entifix/rest': 0.23.20
-  '@entifix/service-shell': 0.23.20
-  '@entifix/sql': 0.23.20
-  '@entifix/static': 0.23.20
-  '@entifix/style': 0.23.20
-  '@entifix/testing-auth': 0.23.20
-  '@entifix/testing-e2e': 0.23.20
-  '@entifix/testing-unit': 0.23.20
-  '@entifix/tooling': 0.23.20
-  '@entifix/transactions': 0.23.20
-  '@entifix/workflow': 0.23.20
-  '@entifix/zitadel': 0.23.20
+  '@entifix/amqp': 0.23.21
+  '@entifix/authz': 0.23.21
+  '@entifix/business': 0.23.21
+  '@entifix/core': 0.23.21
+  '@entifix/docs-engine': 0.23.21
+  '@entifix/i18n': 0.23.21
+  '@entifix/jwt': 0.23.21
+  '@entifix/mongo': 0.23.21
+  '@entifix/next-i18n': 0.23.21
+  '@entifix/next-shell': 0.23.21
+  '@entifix/posthog': 0.23.21
+  '@entifix/react-controls': 0.23.21
+  '@entifix/react-integration': 0.23.21
+  '@entifix/redis': 0.23.21
+  '@entifix/rest': 0.23.21
+  '@entifix/service-shell': 0.23.21
+  '@entifix/sql': 0.23.21
+  '@entifix/static': 0.23.21
+  '@entifix/style': 0.23.21
+  '@entifix/testing-auth': 0.23.21
+  '@entifix/testing-e2e': 0.23.21
+  '@entifix/testing-unit': 0.23.21
+  '@entifix/tooling': 0.23.21
+  '@entifix/transactions': 0.23.21
+  '@entifix/workflow': 0.23.21
+  '@entifix/zitadel': 0.23.21
 allowBuilds:
   '@nestjs/core': false
   '@parcel/watcher': false

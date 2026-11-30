@@ -41,9 +41,6 @@ const ALWAYS_WRITABLE: Readonly<Record<string, string>> = {
     'retiring withdraws it from new choices; a retired one is still corrected',
   DictionaryTerm: 'holds no state',
   ProductOfferingPrice: 'holds no state',
-  EntitySpecification:
-    'no route writes it yet (ADR 0014, Proposed); decide when one is mounted',
-  CharacteristicSpecification: 'holds no state',
   SalesChannel:
     'an inactive channel is still renamed and reactivated; only selling needs it active',
   Agreement: 'holds no state',

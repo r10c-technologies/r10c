@@ -1,9 +1,11 @@
 import { Entity, EntityId } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
 import {
+  CharacteristicRow,
   MediaReference,
   type MediaReferenceValue,
 } from '@r10c/business-ts-catalog-contracts';
+import type { Characteristic } from '@r10c/business-ts-sales-vocabulary';
 
 import {
   type SpecificationLifecycleStatus,
@@ -58,6 +60,7 @@ export class ProductSpecification implements Entity {
   #categoryId?: string;
   #media?: readonly MediaReferenceValue[];
   #fitsDeviceModelIds?: readonly string[];
+  #characteristics?: readonly Characteristic[];
   #specKey?: string;
   #version?: number;
   #lifecycleStatus?: SpecificationLifecycleStatus;
@@ -254,6 +257,34 @@ export class ProductSpecification implements Entity {
   }
   set fitsDeviceModelIds(value: readonly string[] | undefined) {
     this.#fitsDeviceModelIds = value;
+  }
+
+  /**
+   * What this version says a product of it **has**, beyond the fixed skeleton
+   * — a thread, a length, whether it is galvanized — declared by the vendor
+   * while the version is in design and frozen with it at release
+   * ([ADR 0014](../../../../../../docs/adr/0014-entity-specifications-and-the-characteristic-dictionary.md),
+   * ADR 0079 §5). An offering pinning this version states its values.
+   *
+   * A `composition`: a row has no life outside its version, so the content
+   * hash covers it and `revise` copies it.
+   *
+   * ⚠️ **Server-owned.** Only `set-characteristics` writes it, in design; a
+   * save carries the stored rows across, and the generic form hides it,
+   * because a row names a dictionary term the grid cannot pick. Absent is
+   * none, never `[]`.
+   */
+  @accessor({
+    type: 'composition',
+    childType: () => CharacteristicRow,
+    labelKey: 'entity:product-specification.fields.characteristics',
+    countLabelKey: 'entity:product-specification.counts.characteristics',
+  })
+  get characteristics(): readonly Characteristic[] | undefined {
+    return this.#characteristics;
+  }
+  set characteristics(value: readonly Characteristic[] | undefined) {
+    this.#characteristics = value;
   }
 
   /**

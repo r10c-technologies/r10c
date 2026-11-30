@@ -13,6 +13,7 @@ import {
   type CatalogPublication,
 } from '@r10c/business-ts-catalog-contracts';
 import {
+  type CharacteristicVocabulary,
   projectPublication,
   PublishedCatalogTag,
   PublishedOffering,
@@ -41,8 +42,15 @@ const momentOf = (stamp: { publishedAt?: unknown } | null): number =>
  * skips `readonly` accessors, which is why the spec asserts the document
  * against the payload's own members.
  */
-const recordOf = (publication: CatalogPublication, at: Date) =>
-  serializeEntity(PublishedOffering, projectPublication(publication, at));
+const recordOf = (
+  publication: CatalogPublication,
+  at: Date,
+  vocabulary: CharacteristicVocabulary | undefined,
+) =>
+  serializeEntity(
+    PublishedOffering,
+    projectPublication(publication, at, vocabulary),
+  );
 
 /** The stamp's unique index: one ordering document per offering. */
 export const ensurePublishedCatalogIndexes = (db: Db) =>
@@ -79,7 +87,7 @@ export const MongoPublishedCatalogLayer = Layer.effect(
     yield* ensurePublishedCatalogIndexes(db);
 
     return {
-      apply: (eventName, publication) =>
+      apply: (eventName, publication, vocabulary) =>
         Effect.gen(function* () {
           const at = new Date(publication.publishedAt);
           const key = { offeringId: publication.offeringId };
@@ -103,7 +111,7 @@ export const MongoPublishedCatalogLayer = Layer.effect(
                   { upsert: true, session },
                 );
                 await (eventName === CATALOG_PUBLISHED
-                  ? records.replaceOne(key, recordOf(publication, at), {
+                  ? records.replaceOne(key, recordOf(publication, at, vocabulary), {
                       upsert: true,
                       session,
                     })

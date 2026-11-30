@@ -1,11 +1,16 @@
 import { generateKeyPairSync } from 'node:crypto';
 
-import { makeRecordingEventBus } from '@entifix/testing-unit';
+import { EntityRepositoryFactoryTag } from '@entifix/business';
+import {
+  makeInMemoryEntityRepository,
+  makeRecordingEventBus,
+} from '@entifix/testing-unit';
 import { EventBusTag } from '@entifix/transactions';
 import {
   type CatalogPublication,
   catalogPublishedEvent,
 } from '@r10c/business-ts-catalog-contracts';
+import { DictionaryTerm } from '@r10c/business-ts-catalog-reference';
 import {
   type PublishedCatalog,
   PublishedCatalogTag,
@@ -81,9 +86,9 @@ describe('the two projections', () => {
     const bus = makeRecordingEventBus();
     const applied: unknown[] = [];
     const catalog = {
-      apply: (name: string, publication: unknown) =>
+      apply: (name: string, publication: unknown, vocabulary: unknown) =>
         Effect.sync(() => {
-          applied.push([name, publication]);
+          applied.push([name, publication, vocabulary]);
         }),
     } as unknown as PublishedCatalog;
     const vendors = {
@@ -106,7 +111,23 @@ describe('the two projections', () => {
       quantityStep: 1,
       quantityMinimum: 1,
       pricePer: 1,
+      characteristics: [
+        {
+          code: 'rosca',
+          label: 'Rosca',
+          value: 'M8',
+          valueType: 'enum',
+          termId: 'term-thread',
+        },
+        { code: 'calibre', label: 'Calibre', value: '12', valueType: 'string' },
+      ],
     };
+    const terms = makeInMemoryEntityRepository([
+      Object.assign(new DictionaryTerm('threadDesignation', 'enum'), {
+        id: 'term-thread',
+        values: ['M6', 'M8'],
+      }),
+    ]);
     const announcement = {
       organizationId: 'org-1',
       displayName: 'Demo Vendor',
@@ -139,6 +160,9 @@ describe('the two projections', () => {
         Effect.provideService(EventBusTag, bus),
         Effect.provideService(PublishedCatalogTag, catalog),
         Effect.provideService(PublishedVendorsTag, vendors),
+        Effect.provideService(EntityRepositoryFactoryTag, {
+          for: () => Effect.succeed(terms),
+        }),
       ),
     );
 
@@ -146,6 +170,19 @@ describe('the two projections', () => {
       [
         'catalog.published',
         expect.objectContaining({ offeringId: 'offering-1' }),
+        // The terms its characteristics name, read from this slice's own
+        // dictionary for the projection to tokenize against (ADR 0014).
+        new Map([
+          [
+            'term-thread',
+            {
+              id: 'term-thread',
+              code: 'threadDesignation',
+              valueType: 'enum',
+              values: ['M6', 'M8'],
+            },
+          ],
+        ]),
       ],
       expect.objectContaining({ organizationId: 'org-1' }),
     ]);

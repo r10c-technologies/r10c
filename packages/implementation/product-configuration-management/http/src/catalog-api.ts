@@ -25,6 +25,8 @@ import { InvalidBody } from '@r10c/business-ts-common';
 import {
   CatalogImport,
   CatalogImportLimitTag,
+  type CharacteristicsPayload,
+  type CharacteristicValuesPayload,
   type ImportCatalogPayload,
   ImportCatalogUC,
   ImportTooLarge,
@@ -48,6 +50,8 @@ import {
   ReviseProductSpecificationUC,
   reviseSpecificationFor,
   type SaleUnitPayload,
+  SetCharacteristicsUC,
+  SetCharacteristicValuesUC,
   SetKitUC,
   SetPriceTiersUC,
   SetSaleUnitUC,
@@ -99,6 +103,27 @@ const retire = verbEndpoint(RetireProductSpecificationUC, {
 
 const obsolete = verbEndpoint(ObsoleteProductSpecificationUC, {
   handler: moveOne('obsolete'),
+});
+
+/**
+ * `POST /api/product-specification/:id/set-characteristics` — what a version
+ * in design declares a product of it has (ADR 0014). Answered with the record
+ * at its new revision.
+ */
+const setCharacteristics = verbEndpoint(SetCharacteristicsUC, {
+  handler: (request: EntityApiRequest, context: EntityApiContext) =>
+    Effect.gen(function* () {
+      const specification = yield* SetCharacteristicsUC.run({
+        organizationId: organizationOf(context),
+        id: request.params?.id as string,
+        payload: request.payload as CharacteristicsPayload,
+      });
+      return makeEntityEnvelope(
+        ProductSpecification,
+        specification,
+        context.links.record(specification.id),
+      );
+    }),
 });
 
 /** The next version, in design — answered as the **new** record. */
@@ -154,7 +179,7 @@ export const productSpecificationApi = defineEntityApi(
         specification,
       ),
     errors: [MediaNotHttps, MediaAltMissing, DeviceModelUniversalNotAlone],
-    useCases: [release, revise, retire, obsolete],
+    useCases: [release, revise, retire, obsolete, setCharacteristics],
     override: {
       create: {
         idempotent: 'unit',
@@ -352,6 +377,27 @@ const setSuggestions = verbEndpoint(SetSuggestionsUC, {
 });
 
 /**
+ * `POST /api/product-offering/:id/set-characteristic-values` — what the
+ * offering holds for each characteristic its pinned version declares
+ * (ADR 0014). Answered with the record at its new revision.
+ */
+const setCharacteristicValues = verbEndpoint(SetCharacteristicValuesUC, {
+  handler: (request: EntityApiRequest, context: EntityApiContext) =>
+    Effect.gen(function* () {
+      const offering = yield* SetCharacteristicValuesUC.run({
+        organizationId: organizationOf(context),
+        id: request.params?.id as string,
+        payload: request.payload as CharacteristicValuesPayload,
+      });
+      return makeEntityEnvelope(
+        ProductOffering,
+        offering,
+        context.links.record(offering.id),
+      );
+    }),
+});
+
+/**
  * `POST /api/product-offering/:id/set-variant` — the vendor says which colour,
  * size, finish or capacity of its product this offering is (ADR 0085).
  * Answered with the record at its new revision.
@@ -402,6 +448,7 @@ export const productOfferingApi = defineEntityApi(
       setKit,
       setVariant,
       setSuggestions,
+      setCharacteristicValues,
     ],
   },
 );

@@ -13,6 +13,7 @@ import {
 } from '@entifix/rest';
 import {
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -83,6 +84,11 @@ const productCategoryRest = createRestRepositoryContext(
 );
 const deviceModelRest = createRestRepositoryContext(
   DeviceModel,
+  REFERENCE_SERVICE,
+);
+/** The characteristic dictionary (ADR 0014), operator vocabulary. */
+const dictionaryTermRest = createRestRepositoryContext(
+  DictionaryTerm,
   REFERENCE_SERVICE,
 );
 const productBrandRest = createRestRepositoryContext(
@@ -183,6 +189,10 @@ const deviceModelWriter = buildEntityRestAdapterWrite(
   DeviceModel,
   REFERENCE_SERVICE,
 );
+const dictionaryTermWriter = buildEntityRestAdapterWrite(
+  DictionaryTerm,
+  REFERENCE_SERVICE,
+);
 const productBrandWriter = buildEntityRestAdapterWrite(
   ProductBrand,
   REFERENCE_SERVICE,
@@ -214,11 +224,13 @@ const catalogImport = makeCatalogImportPort({
   brands: productBrandRest,
   categories: productCategoryRest,
   deviceModels: deviceModelRest,
+  terms: dictionaryTermRest,
 });
 
 export function createClientAdapters(): MarketplaceAdminAdapters {
   return {
     deviceModelWriter,
+    dictionaryTermWriter,
     productBrandWriter,
     productCategoryWriter,
     productWriter,
@@ -226,6 +238,7 @@ export function createClientAdapters(): MarketplaceAdminAdapters {
     productOfferingPriceWriter,
     productCategoryRest,
     deviceModelRest,
+    dictionaryTermRest,
     productBrandRest,
     productRest,
     productOfferingRest,

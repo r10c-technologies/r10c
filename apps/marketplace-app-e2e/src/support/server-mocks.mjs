@@ -67,7 +67,7 @@ const fixture = name =>
   }).then(module => module.default);
 
 const [
-  { DeviceModel, ProductBrand, ProductCategory },
+  { DeviceModel, DictionaryTerm, ProductBrand, ProductCategory },
   { PublishedOffering, searchTextOf },
   { PublishedVendor },
   { configurationHandler, entityBackendHandlers, http, HttpResponse },
@@ -205,6 +205,55 @@ const JOURNEY_OFFERINGS = [
     // What its seller suggests beside it (ADR 0087): the strip's authored
     // card, ahead of anything learned.
     suggestedOfferingIds: ['offering-lino-napkins-demo'],
+    // What it has (ADR 0014): a term-backed material, a term-backed gauge in
+    // millimetres, and one of the seller's own, as the projection resolves
+    // them. Only the first two are facets.
+    characteristics: [
+      {
+        code: 'material',
+        label: 'Material',
+        value: 'Cobre',
+        valueType: 'enum',
+        termCode: 'material',
+      },
+      {
+        code: 'grosor',
+        label: 'Grosor',
+        value: '1.5',
+        valueType: 'number',
+        unit: 'mm',
+        termCode: 'thickness',
+      },
+      {
+        code: 'blindado',
+        label: 'Blindado',
+        value: 'true',
+        valueType: 'boolean',
+      },
+    ],
+    characteristicTokens: ['material:Cobre', 'thickness:1.5'],
+  },
+];
+
+/**
+ * The characteristic dictionary (ADR 0014), as marketplace-service serves it:
+ * the coax cable's two terms, applying everywhere.
+ */
+const DICTIONARY_TERMS = [
+  {
+    id: 'term-material',
+    code: 'material',
+    label: { es: 'Material', en: 'Material' },
+    valueType: 'enum',
+    values: ['Acero', 'Cobre'],
+  },
+  {
+    id: 'term-thickness',
+    code: 'thickness',
+    label: { es: 'Grosor', en: 'Thickness' },
+    valueType: 'number',
+    values: [],
+    unit: 'mm',
   },
 ];
 
@@ -246,6 +295,10 @@ const collections = [
   entityBackendHandlers(DeviceModel, {
     baseUrl: `${SERVICE_URL}/device-model`,
     seed: DEVICE_MODELS,
+  }),
+  entityBackendHandlers(DictionaryTerm, {
+    baseUrl: `${SERVICE_URL}/dictionary-term`,
+    seed: DICTIONARY_TERMS,
   }),
   entityBackendHandlers(ProductCategory, {
     baseUrl: `${SERVICE_URL}/product-category`,

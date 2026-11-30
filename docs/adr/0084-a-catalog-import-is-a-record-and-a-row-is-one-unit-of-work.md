@@ -10,6 +10,8 @@
   record as a rejection (§2, #786)
 - Revised: 2026-11-29 — a row sets a variant, a kit and suggestions by SKU
   (§9, #794)
+- Revised: 2026-11-30 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) —
+  a `característica:<code>` column states a characteristic (§9, #799)
 - Area: business
 - Read when: bulk-loading records — a row is one claimed unit
 
@@ -207,6 +209,19 @@ cell keeps what the offering has, as §8 keeps sale terms. Its variant cells
 may only state what the offering already is: which product an offering
 belongs to, and which variant of it, is `set-variant`'s to change
 (`importSpecificationChanged`).
+
+**A characteristic is a column of its own**, `característica:<code>` or
+`characteristic:<code>`, the prefix read folded and the code kept as typed
+(ADR 0014); a code that is not camelCase is an unknown column. The browser
+resolves a code the dictionary holds to its term — label in the sheet's
+language, type, values — and any other to the vendor's own text. A row that
+creates its product declares those characteristics on its new specification
+and states their values; a variant row, or a row naming a SKU, only states
+values, checked against the version it pins, and an update keeps the values
+its row leaves empty. A refusal is the save's own code
+(`characteristicsInvalid`, `characteristicValuesInvalid`), and a publishing
+row with a required characteristic empty is refused
+`characteristicsIncomplete`, as `publish` refuses it.
 
 ## Consequences
 

@@ -10,6 +10,7 @@
 - Revised: 2026-11-24 — §4 is built (#649): every entity a person saves through `PUT` declares `revision`. That covers brand, category, dictionary term, device model, configuration, product specification, offering, offering price, sales channel and agreement. Each save is conditional on it in every adapter, so no authored save is an unconditional `replaceOne`. entifix's revision check is Accepted as its ADR 0032.
 - Revised: 2026-11-24 — Accepted on the live fleet (#695): a released version refuses a `PUT` with `409`, two racing releases and two racing revises each land exactly once, and an order line carries the version it was sold under (`specification-versioning.live.spec.ts`)
 - Revised: 2026-11-24 by [entifix ADR 0029](https://github.com/r10c-technologies/entifix/blob/main/docs/adr/0029-a-verb-declares-the-states-it-is-legal-from.md) §6–§7 (#767) — §1's "edit and delete only in design" is declared on `ProductSpecification` (`writableWhen`, `deletableWhen`) instead of checked in a `prepare`: the store refuses a `PUT` or `DELETE` of a released version `409 unavailableInState` in the write itself, the form renders it read-only with the reason, and New version opens the draft it wrote. `specificationReleased` is gone.
+- Revised: 2026-11-29 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) — §5's data half is built (#796–#799): a tenant declares a `CharacteristicRow` on its own `ProductSpecification` version in design, not a `CharacteristicSpecification`; an offering's values are checked against its pin and drawn as descriptors. Open question 2 is answered: an order line copies them as sold. §1 no longer names `EntitySpecification` or `CharacteristicSpecification`, both deleted.
 
 ## Context
 
@@ -90,11 +91,13 @@ release landing between a read and a save still loses nothing (`409
 unavailableInState`). The same declaration renders a released version
 read-only, with the reason the form states (#767).
 
-It binds `ProductSpecification`, `EntitySpecification` and
-`CharacteristicSpecification`, and it is the only lifecycle on file:
+It binds `ProductSpecification` — and with it the characteristics a version
+declares, which are rows on it rather than an entity of their own — and it is
+the only lifecycle on file:
 [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md)'s
-five states are revised to these four, and `EntitySpecification`'s `released`
-boolean is replaced by `lifecycleStatus`.
+five states are revised to these four. `EntitySpecification` and
+`CharacteristicSpecification`, which it also bound when written, were deleted
+when ADR 0014 was built.
 
 It does **not** bind `ProductOffering` or its price. "Published specification"
 means specifications only: an offering is republished and its price replaced,
@@ -184,8 +187,9 @@ is not an event's `meta.version` and feeds none of the existing ones.
 
 ### 5. A tenant varies data through characteristics and process through configuration
 
-**Data, with no code.** A tenant adds a `CharacteristicSpecification` to its own
-specification while it is `in-design`. Values live on the instance, validated
+**Data, with no code.** A tenant declares a characteristic on its own
+specification version while it is `in-design` (`set-characteristics`, a
+`CharacteristicRow` in the version's `characteristics`). Values live on the instance, validated
 against the pinned version, and the form renders them from the pinned version's
 descriptors. ADR 0014's four red lines stand: no entity class synthesized at
 runtime, no spec-aware branch in entifix, characteristics never in the RSQL
@@ -296,7 +300,10 @@ this record supersedes nothing.
 
 1. **Moving an offering to a newer version**: the verb's name, whether a
    published offering may take it, and what a breaking version does to values.
-2. **Characteristic values on the order line**, as sold.
+2. ~~**Characteristic values on the order line**, as sold.~~
+   _Answered 2026-11-29 (#798):_ yes — the line copies each characteristic's
+   label, value and unit as it was published, with its variant values beside
+   them, so a receipt says what was bought after the offering changes.
 3. ~~**`obsolete`**: a person's verb, or automatic when the last pin is gone.~~
    _Answered 2026-11-19:_ a person's verb, `retired → obsolete`, refused
    `specificationStillPinned` while any **published** offering pins the

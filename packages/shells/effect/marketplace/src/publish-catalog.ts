@@ -1,6 +1,11 @@
+import { EntityRepositoryFactoryTag } from '@entifix/business';
 import { EventBusTag, type Subscription } from '@entifix/transactions';
 import { readCatalogPublication } from '@r10c/business-ts-catalog-contracts';
-import { PublishedCatalogTag } from '@r10c/business-ts-marketplace-catalog';
+import { characteristicVocabularyFor } from '@r10c/business-ts-catalog-reference';
+import {
+  characteristicTermIdsOf,
+  PublishedCatalogTag,
+} from '@r10c/business-ts-marketplace-catalog';
 import { Effect } from 'effect';
 
 /**
@@ -22,14 +27,25 @@ export const catalogSubscription: Subscription = {
   maxAttempts: 5,
 };
 
-/** Feed every publication into the projection, which orders them (#357). */
+/**
+ * Feed every publication into the projection, which orders them (#357), with
+ * the dictionary terms its characteristics name read from this slice's own
+ * `catalog-reference` store — the vocabulary that decides which values become
+ * facets (ADR 0014). Composed here, because the projection's cell may not
+ * read another store.
+ */
 export const startProjecting = Effect.gen(function* () {
   const bus = yield* EventBusTag;
   const catalog = yield* PublishedCatalogTag;
+  const factory = yield* EntityRepositoryFactoryTag;
 
   yield* bus.subscribe(catalogSubscription, event =>
-    Effect.flatMap(readCatalogPublication(event.data), publication =>
-      catalog.apply(event.name, publication),
-    ),
+    Effect.gen(function* () {
+      const publication = yield* readCatalogPublication(event.data);
+      const vocabulary = yield* characteristicVocabularyFor(
+        characteristicTermIdsOf(publication),
+      ).pipe(Effect.provideService(EntityRepositoryFactoryTag, factory));
+      return yield* catalog.apply(event.name, publication, vocabulary);
+    }),
   );
 });

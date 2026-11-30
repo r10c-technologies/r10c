@@ -26,8 +26,6 @@ const AUTHORED = [
   'ProductSpecification',
   'ProductOffering',
   'ProductOfferingPrice',
-  'EntitySpecification',
-  'CharacteristicSpecification',
   'SalesChannel',
   'Agreement',
   'Configuration',

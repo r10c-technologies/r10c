@@ -11,8 +11,11 @@ import {
   categoryName,
   categorySubtree,
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
+  termAppliesTo,
+  termLabel,
 } from '@r10c/business-ts-catalog-reference';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 import { PublishedVendor } from '@r10c/business-ts-marketplace-vendor';
@@ -20,10 +23,13 @@ import {
   loadBrands,
   loadCategories,
   loadDeviceModels,
+  loadDictionaryTerms,
 } from '@r10c/implementation-catalog-reference-next';
 import {
+  characteristicFacets,
   type CountedFacet,
   defaultSort,
+  loadCharacteristicCounts,
   loadOfferingFacetCounts,
   type OfferingFacetCounts,
   offeringFacets,
@@ -31,6 +37,7 @@ import {
   SEARCH_PAGE_SIZE,
   searchHref,
   searchOfferings,
+  searchRequest,
   type SearchSort,
   type SearchState,
   sortsFor,
@@ -42,6 +49,7 @@ import { cacheLife } from 'next/cache';
 import { CATALOG_CACHE } from './catalog-cache';
 import { emptyPage, runRead, runReadOutcome } from './catalog-reads';
 import { CatalogUnavailable } from './catalog-unavailable';
+import { characteristicValueText } from './characteristics';
 import { MyPhone } from './my-phone';
 import { loadCardNames, OfferingGrid } from './offering-grid';
 
@@ -105,7 +113,7 @@ export async function OfferingListing({
   const t = getServerTFor(locale, 'r10c');
   const controls = getServerTFor(locale, 'controls');
 
-  const [categories, brands, vendors, deviceModels] = await Promise.all([
+  const [categories, brands, vendors, deviceModels, terms] = await Promise.all([
     runRead(
       ProductCategory,
       loadCategories(locale),
@@ -116,6 +124,8 @@ export async function OfferingListing({
     // A failed read leaves the listing without "my phone", never without
     // products.
     runRead(DeviceModel, loadDeviceModels(), emptyPage<DeviceModel>()),
+    // Nor without characteristics to filter by (ADR 0014).
+    runRead(DictionaryTerm, loadDictionaryTerms(), emptyPage<DictionaryTerm>()),
   ]);
 
   const term = state.q[0];
@@ -145,10 +155,41 @@ export async function OfferingListing({
     ...(vendorId === undefined ? (['seller'] as const) : []),
   ];
 
-  // Two reads in parallel: the page, and the counts beside its filters. A
+  // The dictionary terms that describe what this listing holds: those naming
+  // its category or one above it, or none (ADR 0014). A listing with no
+  // category — a search, a seller — offers every term, and shows the ones
+  // its results hold.
+  const listed = searched.category[0];
+  const trail =
+    listed === undefined
+      ? undefined
+      : [
+          listed,
+          ...categories.items
+            .filter(one =>
+              categorySubtree(categories.items, String(one.id)).includes(
+                listed,
+              ),
+            )
+            .map(one => String(one.id)),
+        ];
+  const facetTerms = terms.items
+    .filter(one => trail === undefined || termAppliesTo(one, trail))
+    .map(one => ({
+      code: one.code,
+      label: termLabel(one, locale),
+      valueType: one.valueType,
+      ...(one.unit === undefined ? {} : { unit: one.unit }),
+    }));
+  const withChoices = (choices: readonly string[]) =>
+    searchRequest({ ...searched, ch: [...choices], page: [], sort: [] }, context)
+      .filtering;
+
+  // Three reads in parallel: the page, and the counts beside its filters. A
   // failed count renders the panel without numbers, never the page without
   // products.
-  const [{ value: result, failed }, counts] = await Promise.all([
+  const [{ value: result, failed }, counts, characteristicCounts] =
+    await Promise.all([
     runReadOutcome(
       PublishedOffering,
       searchOfferings(searched, context),
@@ -158,6 +199,15 @@ export async function OfferingListing({
       PublishedOffering,
       loadOfferingFacetCounts(searched, context, counted),
       {} as OfferingFacetCounts,
+    ),
+    runRead(
+      PublishedOffering,
+      loadCharacteristicCounts(
+        searched.ch,
+        facetTerms.map(one => one.code),
+        withChoices,
+      ),
+      new Map(),
     ),
   ]);
 
@@ -177,6 +227,10 @@ export async function OfferingListing({
   const href = localeHref(locale, path);
   const current = Number(state.page[0] ?? '1');
 
+  const words = {
+    yes: t('storefront.characteristics.yes'),
+    no: t('storefront.characteristics.no'),
+  };
   const facets = offeringFacets({
     path: href,
     state,
@@ -231,7 +285,20 @@ export async function OfferingListing({
       max: t('storefront.listing.facets.max'),
       apply: t('storefront.listing.facets.apply'),
     },
-  });
+  }).concat(
+    characteristicFacets({
+      terms: facetTerms,
+      chosen: state.ch,
+      counts: characteristicCounts,
+      hrefWith: choices => searchHref(href, state, { ch: choices }),
+      valueLabel: (one, value) =>
+        characteristicValueText(
+          { valueType: one.valueType, value, unit: one.unit },
+          locale,
+          words,
+        ),
+    }),
+  );
 
   // What the folded panel's summary counts: each facet in force once, the
   // price once whichever bounds it has, and no category on a category page,
@@ -242,7 +309,8 @@ export async function OfferingListing({
     state.model.length +
     (categoryId === undefined ? state.category.length : 0) +
     (state.min.length + state.max.length > 0 ? 1 : 0) +
-    state.available.length;
+    state.available.length +
+    state.ch.length;
 
   return (
     <div className="grid grid-cols-1 gap-s sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-l">

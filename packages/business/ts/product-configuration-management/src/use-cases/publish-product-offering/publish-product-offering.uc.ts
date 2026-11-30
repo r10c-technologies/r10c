@@ -2,6 +2,7 @@ import { permissionForUseCase } from '@entifix/authz';
 import { useCase } from '@entifix/core';
 import { InvalidBody, SelectionTooLarge } from '@r10c/business-ts-common';
 import {
+  CharacteristicsIncomplete,
   KitInvalid,
   PriceTiersInvalid,
   StockSourceInvalid,
@@ -61,6 +62,7 @@ import {
     OfferingHasNoPrice,
     OfferingHasNoSpecification,
     SpecificationNotActive,
+    CharacteristicsIncomplete,
     PriceTiersInvalid,
     StockSourceInvalid,
     KitInvalid,

@@ -224,6 +224,46 @@ describe('readCatalogPublication', () => {
       ).not.toHaveProperty('suggestedOfferingIds');
   });
 
+  it('reads the well-formed characteristic rows and drops the rest', () => {
+    const read = Effect.runSync(
+      readCatalogPublication({
+        ...PUBLICATION,
+        characteristics: [
+          {
+            code: 'length',
+            label: 'Largo',
+            value: '50',
+            valueType: 'number',
+            unit: 'mm',
+            termId: 'term-length',
+          },
+          { code: 'finish', label: 'Acabado', value: 'mate', valueType: 'string', unit: '', termId: '' },
+          { code: 'x', label: 'X', value: 1, valueType: 'string' },
+          { code: 'y', label: 'Y', value: 'v', valueType: 'date' },
+          null,
+          'row',
+        ],
+      }),
+    );
+    expect(read.characteristics).toEqual([
+      {
+        code: 'length',
+        label: 'Largo',
+        value: '50',
+        valueType: 'number',
+        unit: 'mm',
+        termId: 'term-length',
+      },
+      { code: 'finish', label: 'Acabado', value: 'mate', valueType: 'string' },
+    ]);
+    for (const characteristics of [[], 'length', [{ code: 1 }]])
+      expect(
+        Effect.runSync(
+          readCatalogPublication({ ...PUBLICATION, characteristics }),
+        ),
+      ).not.toHaveProperty('characteristics');
+  });
+
   it('survives the round trip through JSON, which is how it actually arrives', () => {
     const wire: unknown = JSON.parse(JSON.stringify(PUBLICATION));
 

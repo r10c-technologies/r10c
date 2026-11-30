@@ -408,3 +408,86 @@ export const sampleCategory = (key: string): SampleCategory => {
   if (row === undefined) throw new Error(`No sample category '${key}'`);
   return row[1];
 };
+
+/** A dictionary term the sample stores' characteristics resolve to (ADR 0014). */
+export interface SampleTerm {
+  readonly code: string;
+  readonly label: { readonly es: string; readonly en: string };
+  readonly valueType: 'string' | 'number' | 'boolean' | 'enum';
+  readonly values?: readonly string[];
+  readonly unit?: string;
+  /** Category keys; a term applies to each and to everything under it. */
+  readonly appliesTo?: readonly string[];
+}
+
+/**
+ * The starter characteristic vocabulary, one handful per vertical. Named after
+ * the property, never the UI word (ADR 0014): `threadDesignation`, not
+ * `size`. Deliberately small — the dictionary grows from the free-form codes
+ * vendors turn out to share.
+ */
+export const SAMPLE_TERMS: readonly SampleTerm[] = [
+  {
+    code: 'threadDesignation',
+    label: { es: 'Rosca', en: 'Thread' },
+    valueType: 'enum',
+    values: ['M4', 'M5', 'M6', 'M8', 'M10', 'M12'],
+    appliesTo: ['fasteners'],
+  },
+  {
+    code: 'headType',
+    label: { es: 'Tipo de cabeza', en: 'Head type' },
+    valueType: 'enum',
+    values: ['Hexagonal', 'Phillips', 'Torx', 'Plana'],
+    appliesTo: ['screws'],
+  },
+  {
+    code: 'length',
+    label: { es: 'Largo', en: 'Length' },
+    valueType: 'number',
+    unit: 'mm',
+    appliesTo: ['fasteners', 'cables', 'charging'],
+  },
+  {
+    code: 'material',
+    label: { es: 'Material', en: 'Material' },
+    valueType: 'enum',
+    values: ['Acero', 'Acero inoxidable', 'Galvanizado', 'Latón', 'PVC', 'Cobre'],
+    appliesTo: ['hardware'],
+  },
+  {
+    code: 'connectorType',
+    label: { es: 'Conector', en: 'Connector' },
+    valueType: 'enum',
+    values: ['USB-C', 'Lightning', 'Micro USB', 'USB-A', 'Jack 3.5 mm'],
+    appliesTo: ['charging', 'audio'],
+  },
+  {
+    code: 'power',
+    label: { es: 'Potencia', en: 'Power' },
+    valueType: 'number',
+    unit: 'W',
+    appliesTo: ['charging'],
+  },
+  {
+    code: 'leatherType',
+    label: { es: 'Tipo de cuero', en: 'Leather type' },
+    valueType: 'enum',
+    values: ['Vaqueta', 'Napa', 'Gamuza', 'Charol', 'Sintético'],
+    appliesTo: ['materials'],
+  },
+  {
+    code: 'thickness',
+    label: { es: 'Grosor', en: 'Thickness' },
+    valueType: 'number',
+    unit: 'mm',
+    appliesTo: ['materials', 'soles', 'glass'],
+  },
+];
+
+/** A sample term's id in `catalog-reference`, by code. */
+export const sampleTermId = (code: string): string => {
+  if (!SAMPLE_TERMS.some(term => term.code === code))
+    throw new Error(`No sample term '${code}'`);
+  return `term-${code}`;
+};

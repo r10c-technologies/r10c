@@ -1,7 +1,10 @@
 import type { CatalogPublication } from '@r10c/business-ts-catalog-contracts';
 import { describe, expect, it } from 'vitest';
 
-import { projectPublication } from './project-publication.js';
+import {
+  characteristicTermIdsOf,
+  projectPublication,
+} from './project-publication.js';
 
 const PUBLICATION: CatalogPublication = {
   offeringId: 'o-1',
@@ -126,5 +129,58 @@ describe('projectPublication', () => {
     expect(
       projectPublication(PUBLICATION, AT).suggestedOfferingIds,
     ).toBeUndefined();
+  });
+});
+
+describe('characteristics on the projection (ADR 0014)', () => {
+  const AT = new Date('2026-11-22T10:00:01.000Z');
+  const WITH: CatalogPublication = {
+    ...PUBLICATION,
+    characteristics: [
+      { code: 'rosca', label: 'Rosca', value: 'm8', valueType: 'enum', termId: 'term-thread' },
+      { code: 'rosca2', label: 'Rosca 2', value: 'M8', valueType: 'enum', termId: 'term-thread' },
+      { code: 'calibre', label: 'Calibre', value: '12 AWG', valueType: 'string' },
+    ],
+  };
+  const VOCABULARY = new Map([
+    [
+      'term-thread',
+      { id: 'term-thread', code: 'threadDesignation', valueType: 'enum' as const, values: ['M6', 'M8'] },
+    ],
+  ]);
+  const plain = (rows: readonly object[] | undefined) =>
+    rows?.map(row =>
+      Object.fromEntries(
+        ['code', 'label', 'value', 'valueType', 'unit', 'termCode']
+          .map(key => [key, (row as Record<string, unknown>)[key]])
+          .filter(([, value]) => value !== undefined),
+      ),
+    );
+
+  it('resolves each against its term, and tokenizes only what a term holds', () => {
+    const projected = projectPublication(WITH, AT, VOCABULARY);
+
+    expect(plain(projected.characteristics)).toEqual([
+      { code: 'rosca', label: 'Rosca', value: 'M8', valueType: 'enum', termCode: 'threadDesignation' },
+      { code: 'rosca2', label: 'Rosca 2', value: 'M8', valueType: 'enum', termCode: 'threadDesignation' },
+      { code: 'calibre', label: 'Calibre', value: '12 AWG', valueType: 'string' },
+    ]);
+    expect(projected.characteristicTokens).toEqual(['threadDesignation:M8']);
+    expect(projected.searchText).toContain('m8');
+  });
+
+  it('projects details with no tokens when no vocabulary is given, and nothing when none is stated', () => {
+    const detailed = projectPublication(WITH, AT);
+    expect(detailed.characteristicTokens).toBeUndefined();
+    expect(detailed.characteristics).toHaveLength(3);
+
+    const bare = projectPublication(PUBLICATION, AT);
+    expect(bare.characteristics).toBeUndefined();
+    expect(bare.characteristicTokens).toBeUndefined();
+  });
+
+  it('names each term a publication needs once', () => {
+    expect(characteristicTermIdsOf(WITH)).toEqual(['term-thread']);
+    expect(characteristicTermIdsOf(PUBLICATION)).toEqual([]);
   });
 });

@@ -5,6 +5,8 @@ import {
   UNIVERSAL_DEVICE_MODEL,
 } from '@r10c/business-ts-catalog-contracts';
 import {
+  type CharacteristicValue,
+  type CharacteristicValueType,
   DEFAULT_PRICE_PER,
   DEFAULT_SALE_UNIT,
   isPricePer,
@@ -312,12 +314,30 @@ export interface ImportRow {
   readonly kit?: readonly { readonly sku: string; readonly quantity: number }[];
   /** What to suggest beside this product, by SKU, in order (ADR 0087). */
   readonly suggests?: readonly string[];
+  /**
+   * The characteristics its `característica:` cells state, each with the
+   * row a new specification would declare for it — resolved to a dictionary
+   * term by code when one has it, the vendor's own text otherwise. A row on
+   * an existing product only states values; the service checks them against
+   * the version it pins (ADR 0084 §9).
+   */
+  readonly characteristics?: readonly ImportCharacteristic[];
+}
+
+/** One characteristic cell, read: its value and the row that declares it. */
+export interface ImportCharacteristic extends CharacteristicValue {
+  readonly label: string;
+  readonly valueType: CharacteristicValueType;
+  readonly termId?: string;
+  readonly choices?: string;
 }
 
 /** One row of the sheet, its cells keyed by column, before anything is read. */
 export interface ImportSheetRow {
   readonly rowNumber: number;
   readonly cells: Readonly<Partial<Record<ImportColumn, string>>>;
+  /** The `característica:<code>` cells it fills, by code (ADR 0084 §9). */
+  readonly characteristics?: Readonly<Record<string, string>>;
 }
 
 /** A name a sheet may cite, and the id it stands for. */
@@ -331,7 +351,37 @@ export interface ImportReferences {
   readonly brands: readonly ImportReference[];
   readonly categories: readonly ImportReference[];
   readonly deviceModels: readonly ImportReference[];
+  /**
+   * The dictionary terms a characteristic column may resolve to, by code,
+   * labelled in the sheet's language (ADR 0014).
+   */
+  readonly terms: readonly ImportTerm[];
 }
+
+/** A dictionary term as the sheet resolves a characteristic column to it. */
+export interface ImportTerm {
+  readonly id: string;
+  readonly code: string;
+  readonly label: string;
+  readonly valueType: CharacteristicValueType;
+  readonly values: readonly string[];
+}
+
+/**
+ * A column that names a characteristic rather than a template column:
+ * `característica:<code>` or `characteristic:<code>`, the prefix read
+ * folded so `Caracteristica:` is the same column. The code is kept as typed,
+ * since it is camelCase.
+ */
+const CHARACTERISTIC_PREFIXES = ['caracteristica:', 'characteristic:'];
+
+const characteristicColumnOf = (text: string): string | undefined => {
+  const folded = foldText(text);
+  const prefix = CHARACTERISTIC_PREFIXES.find(one => folded.startsWith(one));
+  if (prefix === undefined) return undefined;
+  const code = text.slice(prefix.length).trim();
+  return /^[a-z][a-zA-Z0-9]{0,39}$/.test(code) ? code : undefined;
+};
 
 const cellText = (value: unknown): string =>
   value === null || value === undefined ? '' : String(value).trim();
@@ -359,13 +409,16 @@ export const readImportSheet = (
 } => {
   const [header = [], ...body] = table;
   const problems: ImportProblem[] = [];
-  const columns = header.map(cell => {
+  const characteristicColumns = new Map<number, string>();
+  const columns = header.map((cell, position) => {
     const text = cellText(cell);
     if (text === '') return undefined;
     const column = HEADER_COLUMNS.get(foldText(text));
-    if (column === undefined)
-      problems.push({ rowNumber: 1, code: IMPORT_COLUMN_UNKNOWN });
-    return column;
+    if (column !== undefined) return column;
+    const code = characteristicColumnOf(text);
+    if (code !== undefined) characteristicColumns.set(position, code);
+    else problems.push({ rowNumber: 1, code: IMPORT_COLUMN_UNKNOWN });
+    return undefined;
   });
   for (const required of REQUIRED_IMPORT_COLUMNS) {
     if (!columns.includes(required))
@@ -382,8 +435,18 @@ export const readImportSheet = (
       const text = cellText(line[position]);
       if (column !== undefined && text !== '') cells[column] = text;
     }
-    if (Object.keys(cells).length > 0)
-      rows.push({ rowNumber: index + 2, cells });
+    const characteristics: Record<string, string> = {};
+    for (const [position, code] of characteristicColumns) {
+      const text = cellText(line[position]);
+      if (text !== '') characteristics[code] = text;
+    }
+    const stated = Object.keys(characteristics).length > 0;
+    if (Object.keys(cells).length > 0 || stated)
+      rows.push({
+        rowNumber: index + 2,
+        cells,
+        ...(stated ? { characteristics } : {}),
+      });
   }
   if (problems.length === 0 && rows.length === 0)
     problems.push({ rowNumber: 1, code: IMPORT_EMPTY });
@@ -609,6 +672,36 @@ const readRow = (
     ...(cells.suggests === undefined
       ? {}
       : { suggests: skuList(cells.suggests) }),
+    ...characteristicsIn(row.characteristics, references.terms),
+  };
+};
+
+/**
+ * The characteristic cells, each resolved: a code the dictionary has takes
+ * the term's label, type and values; any other is the vendor's own text,
+ * labelled by its code until they rename it.
+ */
+const characteristicsIn = (
+  cells: ImportSheetRow['characteristics'],
+  terms: readonly ImportTerm[],
+): { characteristics?: ImportCharacteristic[] } => {
+  if (cells === undefined) return {};
+  return {
+    characteristics: Object.entries(cells).map(([code, value]) => {
+      const term = terms.find(one => one.code === code);
+      return term === undefined
+        ? { code, value, label: code, valueType: 'string' as const }
+        : {
+            code,
+            value,
+            label: term.label,
+            valueType: term.valueType,
+            termId: term.id,
+            ...(term.values.length === 0
+              ? {}
+              : { choices: term.values.join(', ') }),
+          };
+    }),
   };
 };
 

@@ -51,6 +51,8 @@ export const marketplaceAdminSlice: SliceDeclaration = {
     'POST /api/product-specification/:id/revise',
     'POST /api/product-specification/:id/retire',
     'POST /api/product-specification/:id/obsolete',
+    // What a version in design declares a product of it has (ADR 0014).
+    'POST /api/product-specification/:id/set-characteristics',
     'GET|POST /api/product-offering',
     'GET|PUT|DELETE /api/product-offering/:id',
     'GET /api/product-offering/$metadata',
@@ -69,6 +71,8 @@ export const marketplaceAdminSlice: SliceDeclaration = {
     'POST /api/product-offering/:id/set-variant',
     // What an offering suggests buying with it (ADR 0087).
     'POST /api/product-offering/:id/set-suggestions',
+    // What an offering holds for each characteristic (ADR 0014).
+    'POST /api/product-offering/:id/set-characteristic-values',
     // The same two verbs over a selection, under the same two permissions
     // (#216). One segment where the per-id routes have two, so neither shadows
     // the other.

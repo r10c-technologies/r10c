@@ -2,6 +2,8 @@ import type { StoreFailure } from '@entifix/core';
 import type { CatalogPublication } from '@r10c/business-ts-catalog-contracts';
 import { Context, type Effect } from 'effect';
 
+import type { CharacteristicVocabulary } from '../entities/published-offering/project-publication';
+
 /**
  * The published catalog as its projector writes it: one publication or
  * unpublication applied, **ordered on its own `publishedAt`** (ADR 0048).
@@ -16,6 +18,8 @@ export interface PublishedCatalog {
   readonly apply: (
     eventName: string,
     publication: CatalogPublication,
+    /** The terms its characteristics name, which decide its facets. */
+    vocabulary?: CharacteristicVocabulary,
   ) => Effect.Effect<'applied' | 'stale', StoreFailure>;
 }
 

@@ -196,6 +196,14 @@ export const errors: EsErrors = {
     'Each volume price starts at a quantity the product sells, above its minimum and above the one before, and costs less than the price before it. A price holds at most five.',
   stockSourceInvalid:
     "A presentation is sold by the unit and takes a whole number of its base's units. Its base is another offering of yours that is not itself a presentation, and a presentation is never another one's base. A kit neither draws on a base nor is one.",
+  characteristicsInvalid:
+    'Each characteristic has a camelCase code with no spaces (for example "overallLength"), a short name and a type. A list of choices has at least one, none repeated; only a free-form number takes a unit. A specification declares up to twenty.',
+  characteristicValuesInvalid:
+    'This value does not fit the characteristic: a number is written in digits, a yes/no is ticked, and a list takes only its choices. The characteristics are those of the specification version the offering uses.',
+  characteristicsIncomplete:
+    'A required characteristic of this offering has no value. Fill it in under "State characteristics" and publish again.',
+  dictionaryTermInvalid:
+    'A term has a camelCase code with no spaces. A list of choices has at least one, none repeated; other types take no choices, and only a number takes a unit.',
   variantInvalid:
     "A variant picks up to three attributes —colour, size, finish or capacity— with a short value each. Every variant of a product uses the same attributes and none repeats another one's combination; a presentation or a kit cannot be a variant.",
   skuInvalid: 'A SKU is 1 to 40 letters, digits or . _ / -, with no spaces.',

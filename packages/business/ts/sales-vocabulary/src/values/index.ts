@@ -1,3 +1,4 @@
+export * from './characteristic';
 export * from './kit';
 export * from './kit-component-row';
 export * from './line-total';
@@ -10,5 +11,6 @@ export * from './sale-rule';
 export * from './sale-terms';
 export * from './sale-unit';
 export * from './sales-channel-type';
+export * from './sold-rows';
 export * from './stock-source';
 export * from './variant';

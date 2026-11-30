@@ -139,6 +139,11 @@ export const r10c = {
     },
   },
   storefront: {
+    characteristics: {
+      heading: 'Características',
+      yes: 'Sí',
+      no: 'No',
+    },
     missing: {
       heading: 'No encontramos esa página',
       body: 'El producto o la categoría que buscas no existe, o ya no está disponible.',
@@ -774,6 +779,7 @@ export const r10c = {
       products: 'Productos',
       brands: 'Marcas',
       deviceModels: 'Modelos de teléfono',
+      dictionaryTerms: 'Términos del diccionario',
       categories: 'Categorías',
       offerings: 'Ofertas comerciales',
       offeringPrices: 'Precios de oferta',
@@ -816,6 +822,15 @@ export const r10c = {
         remove: 'Quitar producto {{position}}',
         notCounted:
           'Un kit se vende por unidad. Primero define la unidad de esta oferta en piezas.',
+      },
+      characteristicValues: {
+        hint: 'Lo que tiene este producto en cada característica que declara su especificación. Los compradores filtran por las del diccionario. Se aplica en la próxima publicación.',
+        loading: 'Cargando la especificación…',
+        none: 'La especificación de esta oferta no declara características.',
+        noSpecification: 'Esta oferta no fija ninguna especificación.',
+        requiredToPublish: '{{label}} (obligatoria para publicar)',
+        withUnit: '{{label}} ({{unit}})',
+        boolean: { true: 'Sí', false: 'No' },
       },
       suggestions: {
         hint: 'Se muestran primero junto a este producto, en su página, en el carrito y en el mostrador, antes de lo que otros compradores llevaron juntos. Hasta cuatro de tus otros productos.',
@@ -864,6 +879,15 @@ export const r10c = {
     },
     /** La página de una especificación: sus ofertas, y cómo ofertarla. */
     product: {
+      characteristics: {
+        hint: 'Lo que tiene un producto de esta versión: su rosca, su largo, si es galvanizado. Elige un término del diccionario para que los compradores filtren por él junto a otras tiendas, o declara uno propio. Al lanzar la versión quedan fijas.',
+        loading: 'Cargando el diccionario…',
+        none: 'Esta versión no declara características.',
+        row: 'Característica {{position}}',
+        own: 'Propia (sin término)',
+        add: 'Agregar una característica',
+        remove: 'Quitar característica {{position}}',
+      },
       regions: {
         offerings: 'Ofertas de este producto',
       },

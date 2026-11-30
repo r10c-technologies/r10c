@@ -3,6 +3,7 @@ import type {
   EntityMetadataSource,
   EntityUseCaseRunner,
   EntityWriter,
+  Locale,
 } from '@entifix/core';
 import type {
   ImportCatalogPayload,
@@ -28,7 +29,8 @@ export interface CatalogImportPort {
   /** The cells of a `.csv` or the first sheet of an `.xlsx`; fails on neither. */
   readTable(file: File): Promise<ImportTable>;
   /** Every active brand, category and phone model a sheet may name. */
-  references(): Promise<ImportReferences>;
+  /** The vocabulary a sheet's names resolve against, labelled in `locale`. */
+  references(locale: Locale): Promise<ImportReferences>;
   submit(
     key: string,
     payload: ImportCatalogPayload,
@@ -37,6 +39,7 @@ export interface CatalogImportPort {
 
 export interface MarketplaceAdminAdapters {
   deviceModelWriter: EntityWriter;
+  dictionaryTermWriter: EntityWriter;
   productBrandWriter: EntityWriter;
   productCategoryWriter: EntityWriter;
   productWriter: EntityWriter;
@@ -44,6 +47,7 @@ export interface MarketplaceAdminAdapters {
   productOfferingPriceWriter: EntityWriter;
   productCategoryRest: Context<EntityRepositoryTag>;
   deviceModelRest: Context<EntityRepositoryTag>;
+  dictionaryTermRest: Context<EntityRepositoryTag>;
   productBrandRest: Context<EntityRepositoryTag>;
   productRest: Context<EntityRepositoryTag>;
   productOfferingRest: Context<EntityRepositoryTag>;

@@ -132,6 +132,11 @@ export const r10c: EsR10c = {
     },
   },
   storefront: {
+    characteristics: {
+      heading: 'Characteristics',
+      yes: 'Yes',
+      no: 'No',
+    },
     missing: {
       heading: 'We could not find that page',
       body: 'The product or category you are looking for does not exist, or is no longer available.',
@@ -727,6 +732,7 @@ export const r10c: EsR10c = {
       products: 'Products',
       brands: 'Brands',
       deviceModels: 'Phone models',
+      dictionaryTerms: 'Dictionary terms',
       categories: 'Categories',
       offerings: 'Product offerings',
       offeringPrices: 'Offering prices',
@@ -763,6 +769,15 @@ export const r10c: EsR10c = {
         remove: 'Remove product {{position}}',
         notCounted:
           'A kit is sold by the unit. Set this offering’s unit to pieces first.',
+      },
+      characteristicValues: {
+        hint: 'What this product has for each characteristic its specification declares. Buyers filter by the dictionary ones. Effective at the next publication.',
+        loading: 'Loading the specification…',
+        none: 'This offering’s specification declares no characteristics.',
+        noSpecification: 'This offering pins no specification.',
+        requiredToPublish: '{{label}} (required to publish)',
+        withUnit: '{{label}} ({{unit}})',
+        boolean: { true: 'Yes', false: 'No' },
       },
       suggestions: {
         hint: 'Shown first beside this product, on its page, in the cart and at the till, before what buyers bought together. Up to four of your other products.',
@@ -811,6 +826,15 @@ export const r10c: EsR10c = {
     },
     /** A specification's page: its offerings, and how to offer it. */
     product: {
+      characteristics: {
+        hint: 'What a product of this version has: its thread, its length, whether it is galvanized. Pick a dictionary term so buyers filter by it across stores, or declare your own. Releasing the version freezes them.',
+        loading: 'Loading the dictionary…',
+        none: 'This version declares no characteristics.',
+        row: 'Characteristic {{position}}',
+        own: 'Your own (no term)',
+        add: 'Add a characteristic',
+        remove: 'Remove characteristic {{position}}',
+      },
       regions: {
         offerings: 'Offerings of this product',
       },

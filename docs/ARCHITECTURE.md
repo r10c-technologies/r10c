@@ -975,8 +975,8 @@ register of stores is in [\_shared/planes.md](./_shared/planes.md).
 
 - `business-ts-product-configuration-management` — `ProductSpecification`,
   `ProductOffering` (with its lifecycle, publish and unpublish use cases),
-  `ProductOfferingPrice`, and `EntitySpecification` and
-  `CharacteristicSpecification`, which no service serves yet
+  `ProductOfferingPrice`, and the characteristics a specification version
+  declares with each offering's values for them
   ([ADR 0014](adr/0014-entity-specifications-and-the-characteristic-dictionary.md)).
   **Tenant plane.**
 - `business-ts-catalog-reference` — `ProductBrand`, `ProductCategory` (a tree,

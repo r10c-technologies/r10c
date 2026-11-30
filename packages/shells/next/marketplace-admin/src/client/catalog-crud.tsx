@@ -16,6 +16,7 @@ import {
 import { entityQueryScope, useDataLoading } from '@entifix/react-integration';
 import {
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -30,6 +31,7 @@ import type { ReactNode } from 'react';
 import {
   CATALOG_IMPORT_LIST_SURFACE,
   DEVICE_MODEL_SURFACE,
+  DICTIONARY_TERM_SURFACE,
   PRODUCT_BRAND_SURFACE,
   PRODUCT_CATEGORY_SURFACE,
   PRODUCT_OFFERING_PRICE_SURFACE,
@@ -41,6 +43,14 @@ import {
   PRODUCT_SETUP_SURFACE,
   type WizardSurface,
 } from '../wizard-surfaces';
+import {
+  CHARACTERISTIC_VALUES_FORM,
+  CharacteristicValuesForm,
+} from './characteristic-values-form';
+import {
+  CHARACTERISTICS_FORM,
+  CharacteristicsForm,
+} from './characteristics-form';
 import type { MarketplaceAdminAdapters } from './client-types';
 import { KIT_FORM, KitForm } from './kit-form';
 import { useMarketplaceAdminAdapters } from './marketplace-admin-context';
@@ -97,6 +107,30 @@ export const deviceModelCrud = makeEntityCrud(DeviceModel, {
   hiddenFields: ['id', 'code'],
   metadata: 'referenceMetadata',
   useCases: 'deviceModelUseCases',
+});
+
+/**
+ * The characteristic dictionary (ADR 0014): operator vocabulary, like a
+ * brand. `appliesToCategories` is a list of category references edited by
+ * name, so the designer's picker offers a term to the products it describes.
+ */
+export const dictionaryTermCrud = makeEntityCrud(DictionaryTerm, {
+  useAdapters: useMarketplaceAdminAdapters,
+  basePath: DICTIONARY_TERM_SURFACE.basePath,
+  catalogKey: DICTIONARY_TERM_SURFACE.entityKey,
+  repository: 'dictionaryTermRest',
+  write: 'dictionaryTermWriter',
+  hiddenFields: ['id'],
+  metadata: 'referenceMetadata',
+  links: [
+    {
+      field: 'appliesToCategories',
+      entityConstructor: ProductCategory,
+      repository: 'productCategoryRest',
+      labelProperty: 'name',
+      searchProperty: 'name',
+    },
+  ],
 });
 
 /**
@@ -228,7 +262,10 @@ export const productCrud = makeEntityCrud(ProductSpecification, {
     'validFrom',
     'validTo',
     'contentHash',
+    // `set-characteristics`'s, which picks a dictionary term (ADR 0014).
+    'characteristics',
   ],
+  verbForms: { [CHARACTERISTICS_FORM]: CharacteristicsForm },
   // Without these two the form offers none of a version's four verbs.
   metadata: 'catalogMetadata',
   useCases: 'productUseCases',
@@ -383,6 +420,8 @@ export const productOfferingCrudWith = ({
       'kitSize',
       // Server-owned: only `set-suggestions` writes it (ADR 0087).
       'suggestedOfferingIds',
+      // `set-characteristic-values`'s, drawn from the pinned version.
+      'characteristicValues',
     ],
     // `specificationId` is a plain `string` into the same store, and the picker
     // treats it exactly as it treats a cross-store id: `PICKABLE_TYPES` admits
@@ -410,6 +449,7 @@ export const productOfferingCrudWith = ({
       [KIT_FORM]: KitForm,
       [VARIANT_FORM]: VariantForm,
       [SUGGESTIONS_FORM]: SuggestionsForm,
+      [CHARACTERISTIC_VALUES_FORM]: CharacteristicValuesForm,
     },
     related: [...OFFERING_RELATED_COLUMNS, ...related],
     regions: offering => [
@@ -484,6 +524,9 @@ export const catalogImportCrud = makeEntityCrud(CatalogImport, {
 });
 
 export const DeviceModelListClientPage = deviceModelCrud.ListPage;
+export const DictionaryTermListClientPage = dictionaryTermCrud.ListPage;
+export const DictionaryTermSingleViewClientPage =
+  dictionaryTermCrud.SingleViewPage;
 export const DeviceModelSingleViewClientPage = deviceModelCrud.SingleViewPage;
 export const ProductBrandListClientPage = productBrandCrud.ListPage;
 export const ProductBrandSingleViewClientPage = productBrandCrud.SingleViewPage;
@@ -523,5 +566,6 @@ export const MARKETPLACE_ADMIN_CRUDS = [
   productBrandCrud,
   productCategoryCrud,
   deviceModelCrud,
+  dictionaryTermCrud,
   catalogImportCrud,
 ] as const;

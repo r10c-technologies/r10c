@@ -8,6 +8,10 @@ import {
   SALE_UNIT_SYMBOL_KEY,
   type SaleUnit,
   SaleUnits,
+  type SoldCharacteristic,
+  SoldCharacteristicRow,
+  SoldVariantRow,
+  type VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import {
   type ItemKind,
@@ -76,6 +80,8 @@ export class OrderItem {
   #stockUnit?: SaleUnit;
   #stockQuantity?: number;
   #kitComponents?: readonly KitStock[];
+  #characteristics?: readonly SoldCharacteristic[];
+  #variantValues?: readonly VariantValue[];
   #lineTotal = 0;
   #currency: string;
   #reservationId?: string;
@@ -335,6 +341,43 @@ export class OrderItem {
   }
   set kitComponents(value: readonly KitStock[] | undefined) {
     this.#kitComponents = value;
+  }
+
+  /**
+   * What the line's offering had when it was sold — its characteristics,
+   * label, value and unit as published (ADR 0079 open question 2, ADR 0014).
+   * Copied at checkout, so the receipt still says "M8, 50 mm" after the
+   * vendor revises the specification. Absent when it had none.
+   */
+  @accessor({
+    type: 'composition',
+    childType: () => SoldCharacteristicRow,
+    labelKey: 'entity:product-order.fields.item.characteristics',
+    countLabelKey: 'entity:product-order.counts.item.characteristics',
+  })
+  get characteristics(): readonly SoldCharacteristic[] | undefined {
+    return this.#characteristics;
+  }
+  set characteristics(value: readonly SoldCharacteristic[] | undefined) {
+    this.#characteristics = value;
+  }
+
+  /**
+   * Which variant of its product the line sold — the colour, the size —
+   * copied at checkout like its characteristics (ADR 0085). Absent on a line
+   * that sold no variant.
+   */
+  @accessor({
+    type: 'composition',
+    childType: () => SoldVariantRow,
+    labelKey: 'entity:product-order.fields.item.variantValues',
+    countLabelKey: 'entity:product-order.counts.item.variantValues',
+  })
+  get variantValues(): readonly VariantValue[] | undefined {
+    return this.#variantValues;
+  }
+  set variantValues(value: readonly VariantValue[] | undefined) {
+    this.#variantValues = value;
   }
 
   /**

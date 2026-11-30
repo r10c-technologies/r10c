@@ -47,6 +47,7 @@ describe('parseSearch', () => {
       min: ['100'],
       max: ['250.5'],
       available: ['1'],
+      ch: [],
       sort: ['price-asc'],
       page: ['3'],
     });

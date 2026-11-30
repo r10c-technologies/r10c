@@ -1,4 +1,5 @@
 export * from './catalog-reference.js';
+export * from './characteristics.js';
 export * from './hardware.js';
 export * from './phone-accessories.js';
 export * from './shoemaking-supplies.js';

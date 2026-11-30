@@ -6,8 +6,11 @@ import {
   priceTiersOf,
   type SaleTerms,
   saleTermsOf,
+  soldAsOf,
+  type SoldCharacteristic,
   type StockSource,
   stockSourceOf,
+  type VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import { Context, type Effect } from 'effect';
 
@@ -35,6 +38,9 @@ export interface PublishedPrice extends SaleTerms, Partial<StockSource> {
   readonly specificationVersion: number;
   /** A kit's components and what one kit takes from each (ADR 0086). */
   readonly kitComponents?: readonly KitStock[];
+  /** What it is sold as, which the sale's line keeps (ADR 0079, ADR 0085). */
+  readonly characteristics?: readonly SoldCharacteristic[];
+  readonly variantValues?: readonly VariantValue[];
 }
 
 /**
@@ -111,6 +117,7 @@ export const publishedPriceOf = (
         ...(tiers === undefined ? {} : { tiers }),
         ...stock,
         ...(kitComponents === undefined ? {} : { kitComponents }),
+        ...soldAsOf(record),
         ...(typeof description === 'string' && description !== ''
           ? { description }
           : {}),

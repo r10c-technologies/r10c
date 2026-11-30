@@ -341,7 +341,7 @@ function FileStep({
     try {
       const [table, references] = await Promise.all([
         adapters.catalogImport.readTable(file),
-        adapters.catalogImport.references(),
+        adapters.catalogImport.references(locale),
       ]);
       const parsed = readImportSheet(table);
       const { rows, problems, readable, unread } = toImportRows(

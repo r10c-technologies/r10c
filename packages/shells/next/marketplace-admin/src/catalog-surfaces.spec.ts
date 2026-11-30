@@ -16,7 +16,7 @@ import {
 } from './catalog-surfaces';
 
 describe('the catalog surfaces', () => {
-  it('declares the seven the back office serves, in nav order', () => {
+  it('declares the eight the back office serves, in nav order', () => {
     expect(MARKETPLACE_ADMIN_CATALOG_SURFACES.map(s => s.entityKey)).toEqual([
       'product-specification',
       'product-offering',
@@ -25,6 +25,7 @@ describe('the catalog surfaces', () => {
       'product-brand',
       'product-category',
       'device-model',
+      'dictionary-term',
     ]);
   });
 

@@ -13,8 +13,14 @@ import {
   SAMPLE_BRANDS,
   SAMPLE_CATEGORIES,
   SAMPLE_CATEGORY_IDS,
+  SAMPLE_TERMS,
   sampleCategory,
+  sampleTermId,
 } from './catalog-reference.js';
+import {
+  sampleCharacteristicRows,
+  sampleCharacteristicValues,
+} from './characteristics.js';
 import { product } from './product.js';
 
 const everyProduct = SEEDED_VENDORS.flatMap(vendor =>
@@ -262,5 +268,52 @@ describe('the sample vocabulary', () => {
 
   it('refuses a category key nobody declared', () => {
     expect(() => sampleCategory('nothing')).toThrow(/nothing/);
+  });
+});
+
+describe('the sample dictionary (ADR 0014)', () => {
+  it('names each term after a property, with values only on an enum and a unit only on a number', () => {
+    for (const term of SAMPLE_TERMS) {
+      expect(term.code).toMatch(/^[a-z][a-zA-Z0-9]*$/);
+      expect((term.values ?? []).length > 0).toBe(term.valueType === 'enum');
+      if (term.unit !== undefined) expect(term.valueType).toBe('number');
+      for (const key of term.appliesTo ?? []) expect(sampleCategory(key)).toBeDefined();
+    }
+    expect(sampleTermId('length')).toBe('term-length');
+    expect(() => sampleTermId('size')).toThrow(/No sample term/);
+  });
+
+  it('derives a product’s rows from what its rows state, term-backed or its own', () => {
+    expect(sampleCharacteristicRows(['cable-thhn-12'])).toEqual([
+      {
+        code: 'material',
+        label: 'Material',
+        valueType: 'enum',
+        termId: 'term-material',
+        choices: 'Acero, Acero inoxidable, Galvanizado, Latón, PVC, Cobre',
+      },
+      { code: 'gauge', label: 'Calibre', valueType: 'string' },
+    ]);
+    expect(sampleCharacteristicRows(['bateria-10000', 'cargador-usb-c-20w'])).toEqual([
+      expect.objectContaining({ code: 'connectorType' }),
+      { code: 'capacity', label: 'Capacidad', valueType: 'number', unit: 'mAh' },
+      expect.objectContaining({ code: 'power', termId: 'term-power' }),
+    ]);
+    expect(
+      sampleCharacteristicRows(['cargador-usb-c-20w'])[0],
+    ).toMatchObject({ required: true });
+    expect(sampleCharacteristicRows(['no-such-product'])).toEqual([]);
+    expect(
+      sampleCharacteristicRows(['x'], {
+        x: [{ code: 'own', value: 'v', required: true, own: { label: 'Own', valueType: 'string' } }],
+      }),
+    ).toEqual([{ code: 'own', label: 'Own', valueType: 'string', required: true }]);
+    expect(() =>
+      sampleCharacteristicRows(['x'], { x: [{ code: 'loose', value: 'v' }] }),
+    ).toThrow(/declares no label/);
+    expect(sampleCharacteristicValues('vidrio-a15')).toEqual([
+      { code: 'thickness', value: '0.33' },
+    ]);
+    expect(sampleCharacteristicValues('no-such-product')).toEqual([]);
   });
 });

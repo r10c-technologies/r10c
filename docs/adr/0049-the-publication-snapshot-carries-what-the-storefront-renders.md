@@ -6,6 +6,7 @@
 - Read when: adding a member to the publication snapshot — optional is a safety property, and an absent member is written absent, never `undefined`
 - Revised: 2026-10-20 — Effect 4 (entifix 0.2.0): `Effect.catchAll` is `Effect.catch` and ports are `Context.Service`s; the decision is unchanged.
 - Revised: 2026-10-23 by [ADR 0061](0061-the-snapshot-carries-media-and-the-vendor-is-a-projection.md) — the snapshot gains an optional `media` member, and the vendor's name stays off it as a projection of its own.
+- Revised: 2026-11-29 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) — the snapshot gains an optional `characteristics` member, and `EntitySpecification`, named below, was deleted rather than built.
 - Amends: [ADR 0048](0048-announcing-a-publication.md) — the announced payload is
   eleven members, not seven, and a publication now has a second precondition.
 - Revised: 2026-10-28 by [ADR 0064](0064-failures-reach-the-slice-shell.md) — a rejected publication payload is quarantined because its failure is in the business family or `protocol`, not because of its class; the zero-attempt quarantine is unchanged
@@ -94,7 +95,7 @@ constructor's `''`. There is no `preserveSpecificationCode` analogue to
 > **Revised 2026-11-16 by [ADR 0079](0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md)**
 > (Proposed). ADR 0079 §1 gives a specification a lifecycle — `lifecycleStatus`,
 > `in-design → active → retired → obsolete`, in place of the `released` boolean
-> `EntitySpecification` carries — and makes `update` and `delete` legal from
+> `EntitySpecification` carried (deleted when ADR 0014 was built) — and makes `update` and `delete` legal from
 > `in-design` only, by a conditional write in the handler. Publishing requires
 > the offering's pin to be `active` (§2), so the specification a publication
 > reads is frozen and this `PUT` cannot reach it. Until ADR 0079 is built, the

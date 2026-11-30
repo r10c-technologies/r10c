@@ -1,11 +1,13 @@
 import type { Entity, EntityId } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
 import {
+  CharacteristicValueEntry,
   MediaReference,
   type MediaReferenceValue,
   VariantValueEntry,
 } from '@r10c/business-ts-catalog-contracts';
 import {
+  type CharacteristicValue,
   DEFAULT_SALE_UNIT,
   type KitComponent,
   KitComponentRow,
@@ -35,15 +37,13 @@ import {
  * subscription) without redefining the thing itself.
  *
  * The skeleton stays **typed**. The storefront prerenders against these members
- * and checkout prices against them, so only *characteristics* are meant to be
- * specification-driven. Today `specificationId` names a `ProductSpecification`
- * with no version: the offering pins nothing, and an edit to the specification
- * reaches every offering that names it. The design — an immutable, versioned
- * specification an offering is authored under, so February's records stay
- * readable after March's redefinition — is
+ * and checkout prices against them, so only *characteristics* are
+ * specification-driven: `characteristicValues`, checked against the version
+ * `specificationId` pins. That id names one `ProductSpecification` **version**,
+ * immutable once released, so February's records stay readable after March's
+ * redefinition —
  * [ADR 0014](../../../../../../../docs/adr/0014-entity-specifications-and-the-characteristic-dictionary.md)
- * and, for versioning, [ADR 0079](../../../../../../../docs/adr/0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md)
- * (both Proposed).
+ * and, for versioning, [ADR 0079](../../../../../../../docs/adr/0079-a-published-specification-is-versioned-and-a-save-names-the-revision-it-read.md).
  *
  * Price is deliberately elsewhere: see `ProductOfferingPrice`.
  *
@@ -76,6 +76,7 @@ export class ProductOffering implements Entity {
   #kitComponents?: readonly KitComponent[];
   #kitSize?: number;
   #suggestedOfferingIds?: readonly string[];
+  #characteristicValues?: readonly CharacteristicValue[];
   #media?: readonly MediaReferenceValue[];
   #revision?: number;
   // #endregion
@@ -143,14 +144,9 @@ export class ProductOffering implements Entity {
    * The `ProductSpecification` this offering sells — the product model, in the
    * same store and the same slice.
    *
-   * ⚠️ It is **not** an `EntitySpecification` id. This comment used to say so,
-   * and every producer and consumer disagreed with it: the seed derives it from
-   * `productTempData`, the authoring form's picker names `ProductSpecification`,
-   * and the publication reads it to copy a description, a brand and a category.
-   * ADR 0014's versioned, content-hashed specification is a different member
-   * this entity does not carry yet, and reading the two as one wires a publish
-   * against a store that holds nothing — a `409` for every offering, with every
-   * test green.
+   * It names one **version** record (ADR 0079 §2), and that version's
+   * characteristics are what `characteristicValues` is checked against
+   * (ADR 0014).
    *
    * A plain id rather than a link, like `ProductSpecification`'s own brand and
    * category: nothing enforces it, so a deleted specification leaves this
@@ -427,6 +423,31 @@ export class ProductOffering implements Entity {
   }
   set suggestedOfferingIds(value: readonly string[] | undefined) {
     this.#suggestedOfferingIds = value;
+  }
+
+  /**
+   * What this offering holds for each characteristic the specification
+   * version it pins declares — `threadDesignation` = `M8`, `length` = `50`
+   * ([ADR 0014](../../../../../../../docs/adr/0014-entity-specifications-and-the-characteristic-dictionary.md)).
+   * Values, not a class: their codes are business data, so the form draws
+   * them from the pinned version's rows (entifix ADR 0035) and nothing here
+   * names one.
+   *
+   * ⚠️ **Server-owned.** Only `set-characteristic-values` writes it, checked
+   * against the pinned version; a save carries the stored value across, and
+   * the generic form hides it. Absent is none, never `[]`.
+   */
+  @accessor({
+    type: 'composition',
+    childType: () => CharacteristicValueEntry,
+    labelKey: 'entity:product-offering.fields.characteristicValues',
+    countLabelKey: 'entity:product-offering.counts.characteristicValues',
+  })
+  get characteristicValues(): readonly CharacteristicValue[] | undefined {
+    return this.#characteristicValues;
+  }
+  set characteristicValues(value: readonly CharacteristicValue[] | undefined) {
+    this.#characteristicValues = value;
   }
 
   /**

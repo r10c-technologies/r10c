@@ -89,6 +89,19 @@ export const productSeed = [
     // shapes a `link` could take — and nothing joins them now.
     brandId: 'product-brand-1',
     categoryId: 'product-category-1',
+    // What an offering of it states a value for (ADR 0014): one dictionary
+    // term with choices, required to publish, and one measured in its unit.
+    characteristics: [
+      {
+        code: 'threadDesignation',
+        label: 'Rosca',
+        valueType: 'enum',
+        termId: 'term-thread',
+        choices: 'M6, M8',
+        required: true,
+      },
+      { code: 'length', label: 'Largo', valueType: 'number', termId: 'term-length' },
+    ],
     // What the offering list's thumbnail and the product workspace's gallery
     // show (#558, #564). Served by the mock below, so no picture is fetched
     // from anywhere real.
@@ -154,6 +167,32 @@ export const deviceModelSeed = [
     name: 'Nokia 3310',
     maker: 'Nokia',
     status: 'retired',
+  },
+];
+
+/**
+ * The characteristic dictionary (ADR 0014): one term for the category the
+ * seeded products sit in, and one for no category, so the designer offers
+ * both to a product there.
+ */
+export const dictionaryTermSeed = [
+  {
+    id: 'term-thread',
+    code: 'threadDesignation',
+    label: { es: 'Rosca', en: 'Thread' },
+    valueType: 'enum',
+    values: ['M6', 'M8'],
+    appliesToCategories: ['product-category-1'],
+    revision: 1,
+  },
+  {
+    id: 'term-length',
+    code: 'length',
+    label: { es: 'Largo', en: 'Length' },
+    valueType: 'number',
+    values: [],
+    unit: 'mm',
+    revision: 1,
   },
 ];
 

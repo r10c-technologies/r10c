@@ -33,6 +33,8 @@ export const entity: EsEntity = {
     counts: {
       media_one: '{{count}} image',
       media_other: '{{count}} images',
+      characteristics_one: '{{count}} characteristic',
+      characteristics_other: '{{count}} characteristics',
     },
     fields: {
       id: 'ID',
@@ -49,6 +51,7 @@ export const entity: EsEntity = {
       validFrom: 'Released at',
       validTo: 'Withdrawn at',
       contentHash: 'Content hash',
+      characteristics: 'Characteristics',
     },
     values: {
       lifecycleStatus: {
@@ -69,6 +72,7 @@ export const entity: EsEntity = {
       obsolete: 'Mark obsolete',
       obsoleteConfirm:
         'This version is kept for the orders that name it, and can no longer be used.',
+      setCharacteristics: 'Set characteristics',
     },
   },
   'price-tier': {
@@ -344,13 +348,20 @@ export const entity: EsEntity = {
     },
   },
   'dictionary-term': {
+    form: {
+      editTitle: 'Edit dictionary term',
+      newTitle: 'New dictionary term',
+    },
     label: 'Dictionary term',
     plural: 'Dictionary terms',
     fields: {
       id: 'ID',
       code: 'Code',
+      label: 'Name',
+      valueType: 'Value type',
       values: 'Values',
       unit: 'Unit',
+      appliesToCategories: 'Categories',
     },
   },
   'published-vendor': {
@@ -380,6 +391,8 @@ export const entity: EsEntity = {
       filterByDevice: 'Filter by device',
     },
     counts: {
+      characteristics_one: '{{count}} characteristic',
+      characteristics_other: '{{count}} characteristics',
       tiers_one: '{{count}} tier',
       tiers_other: '{{count}} tiers',
       media_one: '{{count}} image',
@@ -411,6 +424,8 @@ export const entity: EsEntity = {
       kitComponents: 'Kit contents',
       kitSize: 'Products in the kit',
       suggestedOfferingIds: 'Suggested with it',
+      characteristics: 'Characteristics',
+      characteristicTokens: 'Characteristic filters',
       searchText: 'Search text',
       stockUnit: 'Base unit',
       availableHint: 'Availability hint',
@@ -489,6 +504,10 @@ export const entity: EsEntity = {
     plural: 'Orders',
     counts: {
       item: {
+        characteristics_one: '{{count}} characteristic',
+        characteristics_other: '{{count}} characteristics',
+        variantValues_one: '{{count}} attribute',
+        variantValues_other: '{{count}} attributes',
         kitComponents_one: '{{count}} component',
         kitComponents_other: '{{count}} components',
       },
@@ -521,6 +540,8 @@ export const entity: EsEntity = {
         saleUnit: 'Unit',
         pricePer: 'Price per',
         tierFrom: 'Volume price from',
+        characteristics: 'Characteristics',
+        variantValues: 'Variant',
         stockOfferingId: 'Taken from',
         stockUnit: 'Base unit',
         stockQuantity: 'Taken from stock',
@@ -834,6 +855,8 @@ export const entity: EsEntity = {
       kitComponents_other: '{{count}} components',
       media_one: '{{count}} image',
       media_other: '{{count}} images',
+      characteristicValues_one: '{{count}} value',
+      characteristicValues_other: '{{count}} values',
     },
     fields: {
       id: 'ID',
@@ -851,6 +874,7 @@ export const entity: EsEntity = {
       kitComponents: 'Kit contents',
       kitSize: 'Products in the kit',
       suggestedOfferingIds: 'Suggested with it',
+      characteristicValues: 'Characteristics',
       media: 'Own pictures',
     },
     values: {
@@ -867,6 +891,7 @@ export const entity: EsEntity = {
       drawOnStock: 'Sell a presentation from the same stock',
       setKit: 'Sell as a kit',
       setSuggestions: 'Suggest with it',
+      setCharacteristicValues: 'State characteristics',
       setVariant: 'Set the variant',
       publishConfirm:
         'The offering becomes visible in the storefront at its current price. Publishing again replaces what was shown before, in full.',
@@ -947,33 +972,29 @@ export const entity: EsEntity = {
       setPriceTiers: 'Set volume prices',
     },
   },
-  'entity-specification': {
-    label: 'Specification',
-    plural: 'Specifications',
+  characteristic: {
     fields: {
-      id: 'ID',
-      name: 'Name',
-      version: 'Version',
-      lifecycleStatus: 'Status',
-    },
-  },
-  'characteristic-specification': {
-    label: 'Characteristic',
-    plural: 'Characteristics',
-    fields: {
-      id: 'ID',
-      specificationId: 'Specification ID',
       code: 'Code',
+      label: 'Name',
       valueType: 'Value type',
       termId: 'Dictionary term',
+      choices: 'Choices',
+      unit: 'Unit',
+      required: 'Required',
     },
     values: {
       valueType: {
         string: 'Text',
         number: 'Number',
         boolean: 'Yes/No',
-        enum: 'Value list',
+        enum: 'List of choices',
       },
+    },
+  },
+  'characteristic-value': {
+    fields: {
+      code: 'Characteristic',
+      value: 'Value',
     },
   },
   'sales-channel': {

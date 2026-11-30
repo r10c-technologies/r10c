@@ -1,6 +1,8 @@
 import {
   SAMPLE_BRAND_IDS,
   SAMPLE_CATEGORY_IDS,
+  type SampleCharacteristicRow,
+  sampleCharacteristicRows,
   sampleMediaPath,
   type SeededVendor,
 } from '@r10c/utils-ts-fleet';
@@ -37,6 +39,8 @@ export interface ProductSpecificationRecord {
   version: number;
   lifecycleStatus: 'active';
   validFrom: Date;
+  /** The revision a save names (ADR 0079 §4). */
+  revision: number;
   name: string;
   description: string;
   brandId: string;
@@ -44,6 +48,8 @@ export interface ProductSpecificationRecord {
   media: { url: string; alt: string }[];
   /** What a phone accessory is made for (#641); absent elsewhere. */
   fitsDeviceModelIds?: string[];
+  /** What a product of it has (ADR 0014); absent when it declares none. */
+  characteristics?: SampleCharacteristicRow[];
 }
 
 /** When the seed released every product: one fixed moment, so a reset repeats it. */
@@ -78,6 +84,9 @@ export const productTempDataFor = (
       version: 1,
       lifecycleStatus: 'active',
       validFrom: SEEDED_RELEASE,
+      // At the revision a save names (ADR 0079 §4): a seeded record with
+      // none would be refused as stale by every generic save.
+      revision: 1,
       name: product.name,
       description: product.description,
       brandId: SAMPLE_BRAND_IDS[product.brand],
@@ -86,5 +95,23 @@ export const productTempDataFor = (
       ...(product.fits === undefined
         ? {}
         : { fitsDeviceModelIds: [...product.fits] }),
+      ...characteristicsOf(vendor, product.key),
     };
   });
+
+/**
+ * The rows a product declares: every code its own row or one of its variants
+ * states, so each variant's values fit the version they all pin.
+ */
+const characteristicsOf = (
+  vendor: Pick<SeededVendor, 'products'>,
+  key: string,
+): { characteristics?: SampleCharacteristicRow[] } => {
+  const rows = sampleCharacteristicRows([
+    key,
+    ...vendor.products
+      .filter(one => one.variant?.of === key)
+      .map(one => one.key),
+  ]);
+  return rows.length === 0 ? {} : { characteristics: rows };
+};
