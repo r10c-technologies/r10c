@@ -33,6 +33,7 @@ const url = (variable: string, port: number) =>
   );
 
 export const FLEET = {
+  marketplace: url('MARKETPLACE_SERVICE_URL', 3100),
   marketplaceAdmin: url('MARKETPLACE_ADMIN_SERVICE_URL', 3101),
   transaction: url('TRANSACTION_SERVICE_URL', 3103),
   order: url('ORDER_SERVICE_URL', 3105),

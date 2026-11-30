@@ -201,3 +201,26 @@ test('a scanner puts two pieces on the sale with two scans (#784)', async ({
     /Por cobrar: Q\s129\.98/,
   );
 });
+
+test('offers what the vendor suggests beside the line just scanned, and adds it (ADR 0087)', async ({
+  page,
+}) => {
+  await page.goto('/sales/counter-sale');
+  const search = page.getByRole('searchbox');
+  await search.fill('taza');
+  await search.press('Enter');
+
+  const suggestions = page.getByTestId('counter-sale-suggestions');
+  await expect(suggestions).toContainText('Sugerido con Taza de cerámica');
+  await suggestions
+    .getByRole('button', { name: 'Agregar Plato de cerámica' })
+    .click();
+
+  await expect(
+    page.getByRole('button', { name: 'Quitar Plato de cerámica' }),
+  ).toBeVisible();
+  await expect(page.getByTestId('counter-sale-running-total')).toHaveText(
+    /Total: Q\s109\.99/,
+  );
+  await expect(suggestions).toBeHidden();
+});

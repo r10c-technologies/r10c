@@ -188,3 +188,62 @@ it('serves an import read-only: no Save or Delete is ever offered', async () => 
     'import',
   ]);
 });
+
+it('builds a product’s variants, a kit and its suggestions from one sheet, by SKU (§9)', async () => {
+  const run = randomUUID().slice(0, 8).toUpperCase();
+  const row = (rowNumber: number, sku: string, extra: object = {}) => ({
+    ...rowsOf(run, 1)[0],
+    rowNumber,
+    sku: `${sku}-${run}`,
+    name: `Importado ${run} ${sku}`,
+    ...extra,
+  });
+  const answered = await importSheet(randomUUID(), 'publish', [
+    row(2, 'NEG', { variantValues: [{ axis: 'color', value: 'negro' }] }),
+    row(3, 'AZU', {
+      variantOf: `NEG-${run}`,
+      variantValues: [{ axis: 'color', value: 'azul' }],
+    }),
+    // The same colour again: the store's claim decides, nothing is written.
+    row(4, 'AZ2', {
+      variantOf: `NEG-${run}`,
+      variantValues: [{ axis: 'color', value: 'Azul' }],
+    }),
+    row(5, 'VID'),
+    row(6, 'KIT', {
+      kit: [
+        { sku: `NEG-${run}`, quantity: 1 },
+        { sku: `VID-${run}`, quantity: 2 },
+      ],
+      suggests: [`VID-${run}`],
+    }),
+  ]);
+
+  expect(answered.status).toBe(200);
+  expect(answered.body['data']).toMatchObject({
+    createdCount: 4,
+    rejectedCount: 1,
+    rejections: [{ rowNumber: 4, code: 'variantInvalid', column: 'color' }],
+  });
+
+  const offerings = (await tenant()).collection('product-offering');
+  const black = await offerings.findOne({ sku: `NEG-${run}` });
+  const blue = await offerings.findOne({ sku: `AZU-${run}` });
+  const film = await offerings.findOne({ sku: `VID-${run}` });
+  // One product, one specification: the blue case pins the black one's.
+  expect(blue?.['specificationId']).toBe(black?.['specificationId']);
+  expect(await named(`Importado ${run} AZU`)).toBe(0);
+
+  const kit = await eventually(
+    async () =>
+      (await mongo('marketplace'))
+        .collection('published-offering')
+        .findOne({ sku: `KIT-${run}` }),
+    found => found !== null,
+    { what: 'the imported kit on the storefront' },
+  );
+  expect(kit).toMatchObject({
+    kitSize: 2,
+    suggestedOfferingIds: [film?.['id']],
+  });
+});

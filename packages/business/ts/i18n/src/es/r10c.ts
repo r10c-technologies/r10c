@@ -224,7 +224,7 @@ export const r10c = {
       buy: 'Comprar',
       together: {
         heading: 'Se compra junto con',
-        addAll: 'Agregar los {{count}} al carrito',
+        addAll: 'Añadir los {{count}} al carrito',
       },
       kit: {
         chip: 'Kit',

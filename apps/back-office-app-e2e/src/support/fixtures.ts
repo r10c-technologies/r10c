@@ -800,6 +800,57 @@ const bulkPublishHandlers = [
  * form sends for a box of twelve plates is refused, so a form that dropped
  * the base or the factor fails the journey.
  */
+/**
+ * `set-suggestions` (ADR 0087): the mock takes only the plate beside the cup,
+ * so the spec proves the form sends the id it picked.
+ */
+/**
+ * What buyers bought together (ADR 0087): nothing learned in the mock, so a
+ * till chip comes from the vendor's own suggestion alone.
+ */
+const purchaseAffinityHandlers = [
+  http.get(`${REFERENCE_SERVICE_URL}/purchase-affinity/:id`, () =>
+    HttpResponse.json({ items: [] }),
+  ),
+];
+
+const setSuggestionsHandlers = [
+  http.post(
+    `${SERVICE_URL}/product-offering/:id/set-suggestions`,
+    async ({ params, request }) => {
+      const body = (await request.json().catch(() => undefined)) as
+        { readonly offeringIds?: unknown } | undefined;
+      const ids = body?.offeringIds;
+      if (!Array.isArray(ids) || ids.join(',') !== 'offering-unpriced')
+        return HttpResponse.json(
+          problemOf(
+            new InvalidBody({
+              reason: 'set-suggestions names the plate beside the cup',
+            }),
+          ),
+          {
+            status: 400,
+            headers: { 'content-type': 'application/problem+json' },
+          },
+        );
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'product-offering' },
+        data: {
+          id: String(params['id']),
+          name: 'Taza esmaltada',
+          specificationId: 'product-1',
+          status: 'draft',
+          saleUnit: 'UN',
+          quantityStep: 1,
+          quantityMinimum: 1,
+          suggestedOfferingIds: ['offering-unpriced'],
+          revision: 1,
+        },
+      });
+    },
+  ),
+];
+
 const drawOnStockHandlers = [
   http.post(
     `${SERVICE_URL}/product-offering/:id/draw-on-stock`,
@@ -1376,6 +1427,8 @@ const base = defineEntifixE2eTest({
     ...bulkPublishHandlers,
     ...setSaleUnitHandlers,
     ...drawOnStockHandlers,
+    ...setSuggestionsHandlers,
+    ...purchaseAffinityHandlers,
     ...priceMetadataHandlers,
     ...setPriceTiersHandlers,
     ...sellHandlers,

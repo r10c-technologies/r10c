@@ -50,5 +50,25 @@ export const publishedOfferingSeed = [
     // line (ADR 0079 §3).
     specificationId: 'product-1',
     specificationVersion: 1,
+    // What the vendor suggests beside it, which the till offers as a chip
+    // once the cup is on the sale (ADR 0087).
+    suggestedOfferingIds: ['product-offering-2'],
+  },
+  {
+    id: 'published-offering-2',
+    offeringId: 'product-offering-2',
+    vendorId: 'e2e-organization',
+    name: 'Plato de cerámica',
+    searchText: 'Plato de cerámica',
+    amount: 4500,
+    currency: 'GTQ',
+    pricePer: 1,
+    amountPerThousand: 4_500_000,
+    saleUnit: 'UN',
+    quantityStep: 1,
+    quantityMinimum: 1,
+    availableHint: true,
+    specificationId: 'product-1',
+    specificationVersion: 1,
   },
 ];
