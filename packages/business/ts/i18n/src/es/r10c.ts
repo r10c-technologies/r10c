@@ -870,6 +870,15 @@ export const r10c = {
     },
     /** La página de una especificación: sus ofertas, y cómo ofertarla. */
     product: {
+      characteristics: {
+        hint: 'Lo que tiene un producto de esta versión: su rosca, su largo, si es galvanizado. Elige un término del diccionario para que los compradores filtren por él junto a otras tiendas, o declara uno propio. Al lanzar la versión quedan fijas.',
+        loading: 'Cargando el diccionario…',
+        none: 'Esta versión no declara características.',
+        row: 'Característica {{position}}',
+        own: 'Propia (sin término)',
+        add: 'Agregar una característica',
+        remove: 'Quitar característica {{position}}',
+      },
       regions: {
         offerings: 'Ofertas de este producto',
       },

@@ -817,6 +817,15 @@ export const r10c: EsR10c = {
     },
     /** A specification's page: its offerings, and how to offer it. */
     product: {
+      characteristics: {
+        hint: 'What a product of this version has: its thread, its length, whether it is galvanized. Pick a dictionary term so buyers filter by it across stores, or declare your own. Releasing the version freezes them.',
+        loading: 'Loading the dictionary…',
+        none: 'This version declares no characteristics.',
+        row: 'Characteristic {{position}}',
+        own: 'Your own (no term)',
+        add: 'Add a characteristic',
+        remove: 'Remove characteristic {{position}}',
+      },
       regions: {
         offerings: 'Offerings of this product',
       },

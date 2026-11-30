@@ -43,6 +43,10 @@ import {
   PRODUCT_SETUP_SURFACE,
   type WizardSurface,
 } from '../wizard-surfaces';
+import {
+  CHARACTERISTICS_FORM,
+  CharacteristicsForm,
+} from './characteristics-form';
 import type { MarketplaceAdminAdapters } from './client-types';
 import { KIT_FORM, KitForm } from './kit-form';
 import { useMarketplaceAdminAdapters } from './marketplace-admin-context';
@@ -254,7 +258,10 @@ export const productCrud = makeEntityCrud(ProductSpecification, {
     'validFrom',
     'validTo',
     'contentHash',
+    // `set-characteristics`'s, which picks a dictionary term (ADR 0014).
+    'characteristics',
   ],
+  verbForms: { [CHARACTERISTICS_FORM]: CharacteristicsForm },
   // Without these two the form offers none of a version's four verbs.
   metadata: 'catalogMetadata',
   useCases: 'productUseCases',
@@ -409,6 +416,8 @@ export const productOfferingCrudWith = ({
       'kitSize',
       // Server-owned: only `set-suggestions` writes it (ADR 0087).
       'suggestedOfferingIds',
+      // `set-characteristic-values`'s, drawn from the pinned version.
+      'characteristicValues',
     ],
     // `specificationId` is a plain `string` into the same store, and the picker
     // treats it exactly as it treats a cross-store id: `PICKABLE_TYPES` admits
