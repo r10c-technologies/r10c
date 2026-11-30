@@ -260,4 +260,14 @@ export const errors = {
   importSpecificationChanged:
     'Esta fila cambia la descripción, la marca, la categoría, la compatibilidad o la imagen del producto, y eso se cambia revisando el producto, no desde la hoja. Deja esa celda vacía o como está para actualizar el precio y la forma de venta.',
   importEmpty: 'La hoja no tiene ningún producto bajo sus encabezados.',
+  creditLimitExceeded:
+    'Esta venta pasa el límite de crédito del cliente. Cobra una parte con otra forma de pago o registra un abono antes.',
+  paymentExceedsBalance:
+    'El abono es mayor que lo que el cliente debe. Registra como mucho el saldo pendiente.',
+  customerRetired: 'Ese cliente está retirado y ya no compra a su nombre.',
+  customerRequired:
+    'Una venta al crédito necesita un cliente. Elige uno antes de cobrar.',
+  accountCurrencyMismatch: 'La cuenta del cliente se lleva en otra moneda.',
+  customerPricesInvalid:
+    'La lista de precios no se puede guardar: un producto se repite, no está publicado o no es tuyo, o la lista es demasiado larga.',
 };

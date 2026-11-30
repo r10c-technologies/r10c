@@ -75,6 +75,83 @@ export const entity: EsEntity = {
       setCharacteristics: 'Set characteristics',
     },
   },
+  customer: {
+    form: {
+      editTitle: 'Edit customer',
+      newTitle: 'New customer',
+    },
+    label: 'Customer',
+    plural: 'Customers',
+    counts: {
+      prices_one: '{{count}} price',
+      prices_other: '{{count}} prices',
+    },
+    fields: {
+      id: 'ID',
+      name: 'Name',
+      taxIdType: 'Tax document',
+      taxId: 'NIT or CUI',
+      phone: 'Phone',
+      email: 'Email',
+      status: 'Status',
+      prices: 'Customer prices',
+    },
+    values: {
+      taxIdType: {
+        nit: 'NIT',
+        cui: 'CUI (DPI)',
+        cf: 'Final consumer (CF)',
+      },
+      status: {
+        active: 'Active',
+        retired: 'Retired',
+      },
+    },
+    useCases: {
+      setPrices: 'Set prices',
+      setCreditLimit: 'Set credit limit',
+      recordPayment: 'Record payment',
+    },
+  },
+  'customer-price': {
+    fields: {
+      offeringId: 'Product',
+      amount: 'Price',
+    },
+  },
+  'customer-account': {
+    label: 'Customer account',
+    plural: 'Customer accounts',
+    fields: {
+      id: 'Customer',
+      balance: 'Balance',
+      creditLimit: 'Credit limit',
+      currency: 'Currency',
+      version: 'Version',
+    },
+  },
+  'account-movement': {
+    label: 'Account movement',
+    plural: 'Account movements',
+    fields: {
+      id: 'ID',
+      customerId: 'Customer',
+      kind: 'Kind',
+      amount: 'Amount',
+      currency: 'Currency',
+      orderId: 'Order',
+      orderNumber: 'Order number',
+      reference: 'Reference',
+      recordedAt: 'Date',
+    },
+    values: {
+      kind: {
+        charge: 'Sale on account',
+        'charge-reversal': 'Sale undone',
+        payment: 'Payment',
+      },
+    },
+  },
   'price-tier': {
     fields: {
       from: 'From',
@@ -540,6 +617,7 @@ export const entity: EsEntity = {
         saleUnit: 'Unit',
         pricePer: 'Price per',
         tierFrom: 'Volume price from',
+        priceSource: 'Price from',
         characteristics: 'Characteristics',
         variantValues: 'Variant',
         stockOfferingId: 'Taken from',
@@ -570,6 +648,8 @@ export const entity: EsEntity = {
         redactedAt: 'Deleted on',
       },
       channel: 'Sales channel',
+      customerId: 'Customer ID',
+      customerName: 'Customer',
       placedAt: 'Placed at',
       paidAt: 'Paid at',
       paymentDueAt: 'Payment due by',
@@ -638,6 +718,12 @@ export const entity: EsEntity = {
         cash: 'Cash',
         cod: 'Cash on delivery',
         link: 'Payment link',
+        account: 'On account',
+      },
+      priceSource: {
+        list: 'List price',
+        tier: 'Volume price',
+        customer: 'Customer price',
       },
     },
     useCases: {
@@ -676,6 +762,7 @@ export const entity: EsEntity = {
         transfer: 'Transfer',
         cod: 'Cash on delivery',
         link: 'Payment link',
+        account: 'On account',
       },
     },
   },
@@ -1185,6 +1272,7 @@ export const entity: EsEntity = {
         cash: 'Cash',
         cod: 'Cash on delivery',
         link: 'Payment link',
+        account: 'On account',
       },
     },
     useCases: {

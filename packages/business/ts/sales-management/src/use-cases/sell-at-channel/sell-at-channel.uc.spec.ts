@@ -64,7 +64,7 @@ describe('SellAtChannelUC', () => {
   });
 
   it('takes only what a counter is paid with', () => {
-    expect(COUNTER_TENDERS).toEqual(['cash', 'card']);
+    expect(COUNTER_TENDERS).toEqual(['cash', 'card', 'account']);
   });
 
   it('declares the till body it takes and every refusal its endpoint answers', () => {
@@ -80,6 +80,8 @@ describe('SellAtChannelUC', () => {
       'ChannelInactive',
       'ChannelNotAtCounter',
       'OfferingNotYours',
+      'CustomerRequired',
+      'CustomerRetired',
       'InvalidBody',
       'QuantityUnreadable',
       'QuantityBelowMinimum',

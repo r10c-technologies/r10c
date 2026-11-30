@@ -8,4 +8,8 @@ export * from './sales-channel-status';
  * A caller holding this package still gets everything its entity's members are
  * typed in.
  */
+export * from './account-movement-kind';
+export * from './aging';
+export * from './customer-price';
+export * from './customer-status';
 export * from '@r10c/business-ts-sales-vocabulary';

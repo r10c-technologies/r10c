@@ -11,6 +11,7 @@ describe('PaymentMethods', () => {
       'transfer',
       'cod',
       'link',
+      'account',
     ]);
   });
 

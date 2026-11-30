@@ -154,6 +154,47 @@ export const paymentRecordConfirmation = defineFragment({
 });
 
 /**
+ * Record a counter sale carried on the customer's account, once the charge
+ * landed: an `account` payment for that one order, its provider reference the
+ * charge's account movement (ADR 0088 §4). Past the commit point —
+ * `flow.commit` — so retried rather than undone, idempotent on its key; it
+ * calls the collection route under the same crossing permission, and its
+ * `payment.captured` is what lets the order be paid, documented and settled
+ * like any counter sale.
+ */
+export const paymentRecordAccount = defineFragment({
+  id: 'payment.record-account',
+  version: 1,
+  module: 'payment-management',
+  kind: 'retriable',
+  participant: PARTICIPANT,
+  call: { method: 'POST', path: '/api/collection' },
+  cardinality: 'perVendor',
+  isolation: 'commutative',
+  consumes: {
+    orderId: Schema.String,
+    paymentReference: Schema.String,
+  },
+  contract: {
+    input: openStruct({
+      groupId: Schema.NonEmptyString,
+      orderId: Schema.NonEmptyString,
+      vendorId: Schema.NonEmptyString,
+      amount: Schema.Number,
+      taxableBase: Schema.Number,
+      taxAmount: Schema.Number,
+      taxRegime: Schema.String,
+      currency: Schema.NonEmptyString,
+      tender: Schema.Literal('account'),
+      // The charge's movement id, bound from `sales.charge-account`.
+      paymentReference: Schema.NonEmptyString,
+    }),
+    output: PAYMENT,
+    failure: participantRefusal(['invalidBody']),
+  },
+});
+
+/**
  * May this seller's order be paid cash on delivery? A read before the commit
  * point with nothing to undo, so `readOnly`: over the limit, or a seller who
  * does not ship it, refuses the checkout before anything was held.
@@ -205,5 +246,6 @@ export const PAYMENT_FRAGMENTS = [
   paymentRefundAfterDelivery,
   paymentRecordCollection,
   paymentRecordConfirmation,
+  paymentRecordAccount,
   paymentCodEligible,
 ] as const;

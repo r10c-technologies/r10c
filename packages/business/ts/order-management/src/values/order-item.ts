@@ -3,6 +3,8 @@ import {
   type KitStock,
   KitStockRow,
   type PricePer,
+  type PriceSource,
+  PriceSources,
   SALE_UNIT_NAME_KEY,
   SALE_UNIT_SCALES,
   SALE_UNIT_SYMBOL_KEY,
@@ -76,6 +78,7 @@ export class OrderItem {
   #saleUnit?: SaleUnit;
   #pricePer?: PricePer;
   #tierFrom?: number;
+  #priceSource?: PriceSource;
   #stockOfferingId?: string;
   #stockUnit?: SaleUnit;
   #stockQuantity?: number;
@@ -271,6 +274,25 @@ export class OrderItem {
   }
   set tierFrom(value: number | undefined) {
     this.#tierFrom = value;
+  }
+
+  /**
+   * Where the line's price came from — the list, a volume tier, or the
+   * customer's own (ADR 0088 §2) — so a receipt can say why a customer paid
+   * less. Absent on a line priced before it was recorded.
+   */
+  @accessor({
+    type: 'enum',
+    labelKey: 'entity:product-order.fields.item.priceSource',
+    enumValues: PriceSources,
+    enumLabelKey: 'entity:product-order.values.priceSource',
+    display: 'whenSet',
+  })
+  get priceSource(): PriceSource | undefined {
+    return this.#priceSource;
+  }
+  set priceSource(value: PriceSource | undefined) {
+    this.#priceSource = value;
   }
 
   /**

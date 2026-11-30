@@ -4,6 +4,7 @@ export * from './kit-component-row';
 export * from './line-total';
 export * from './order-tender';
 export * from './price-basis';
+export * from './price-source';
 export * from './price-tier';
 export * from './sale-line-refusal';
 export * from './sale-quantity-failures';

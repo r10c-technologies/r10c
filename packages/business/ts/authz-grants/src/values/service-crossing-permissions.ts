@@ -6,6 +6,7 @@ import {
 import {
   ORDER_DOMAIN,
   PAYMENT_DOMAIN,
+  SALES_DOMAIN,
   SHIPPING_ORDER_DOMAIN,
   STOCK_DOMAIN,
 } from './role-permissions';
@@ -132,6 +133,11 @@ export const SERVICE_CROSSING_PERMISSIONS: readonly Permission[] = [
   `${SHIPPING_ORDER_DOMAIN}:shipping-order:hold`,
   `${SHIPPING_ORDER_DOMAIN}:shipping-order:withdraw`,
   `${SHIPPING_ORDER_DOMAIN}:shipping-order:dispatch-step`,
+  // A sale on account and its undoing (ADR 0088 §4): the checkout charges the
+  // customer's account before its commit point, and reverses the charge when
+  // it compensates — a pair, as a hold and its release are.
+  `${SALES_DOMAIN}:customer-account:charge`,
+  `${SALES_DOMAIN}:customer-account:reverse-charge`,
 ];
 
 /**

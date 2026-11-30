@@ -34,6 +34,7 @@ export const r10c: EsR10c = {
       cod: 'Cash on delivery',
       cash: 'Cash',
       link: 'Payment link',
+      account: 'On account',
     },
   },
   auth: {
@@ -682,8 +683,46 @@ export const r10c: EsR10c = {
     nav: {
       sales: 'Sales',
       channels: 'Sales channels',
+      customers: 'Customers',
       guided: 'Sales',
       counterSale: 'Sell at the counter',
+    },
+    customer: {
+      noCurrency:
+        'There is no currency to keep this account in yet: publish a product first.',
+      prices: {
+        hint: 'This customer’s price for each product. Where the volume price comes out cheaper, they pay that.',
+        none: 'This customer pays list prices.',
+        row: 'Price {{position}}',
+        pick: 'Pick a product',
+        listPrice: 'List price:',
+        add: 'Add price',
+        remove: 'Remove price {{position}}',
+      },
+      creditLimit: {
+        hint: 'The most this customer may owe. A limit below their balance sells them nothing more on account.',
+      },
+      payment: {
+        owed: 'Owes:',
+      },
+      statement: {
+        title: 'Statement',
+        loading: 'Loading the statement…',
+        failed: 'The statement could not be loaded.',
+        retry: 'Retry',
+        closed:
+          'This customer has no account yet. Set their credit limit to open one.',
+        available: 'Available credit',
+        aging: 'Age of the balance',
+        buckets: {
+          current: 'Up to 30 days',
+          days31to60: '31 to 60 days',
+          days61to90: '61 to 90 days',
+          over90: 'Over 90 days',
+        },
+        movements: 'Movements',
+        empty: 'No movements yet.',
+      },
     },
     counterSale: {
       search: 'Search or scan a product',
@@ -702,11 +741,16 @@ export const r10c: EsR10c = {
       tender: {
         cash: 'Cash',
         card: 'Card',
+        account: 'On account',
       },
       quantity: 'Quantity',
       offering: 'Product',
       total: 'Total',
       paymentMethod: 'Payment method',
+      customer: 'Customer',
+      customerSearch: 'Search customers',
+      noCustomer: 'No customer',
+      available: 'Available credit',
       tax: {
         idType: 'Bill to',
         idTypes: { cf: 'Final consumer (CF)', nit: 'NIT', cui: 'CUI' },

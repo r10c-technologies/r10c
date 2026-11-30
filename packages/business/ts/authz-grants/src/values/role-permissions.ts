@@ -49,6 +49,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // the authority sales-service checks before presenting that token on a
     // seller's behalf (ADR 0056).
     `${SALES_DOMAIN}:sales-channel:sell`,
+    // Taking a payment on a customer's account is the cashier's job, as the
+    // sale on account it pays for is (ADR 0088 §5).
+    `${SALES_DOMAIN}:customer:record-payment`,
     // Confirming that a buyer paid a payment link, with its authorization
     // number — staff work at the counter, as `sell` is (ADR 0081). A verb on
     // the order rather than a `write`, narrowed to the vendor's own orders.
@@ -166,6 +169,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // left to the wildcards above, which cover the three CRUD actions and not a
     // declared verb.
     `${SALES_DOMAIN}:sales-channel:sell`,
+    // A customer's prices and how much they may owe are the owner's decisions;
+    // a payment on account is anyone's at the till (ADR 0088).
+    `${SALES_DOMAIN}:customer:set-prices`,
+    `${SALES_DOMAIN}:customer:set-credit-limit`,
+    `${SALES_DOMAIN}:customer:record-payment`,
     // A vendor's own stock. ⚠️ **Named per entity, deliberately not
     // `stock-management:*:write`.** A wildcard here would also grant
     // `stock-management:reservation:write`, which is the one permission in this

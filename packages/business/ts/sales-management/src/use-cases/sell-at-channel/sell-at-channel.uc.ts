@@ -15,14 +15,17 @@ import { SalesChannel } from '../../entities/sales-channel';
 import {
   ChannelInactive,
   ChannelNotAtCounter,
+  CustomerRequired,
+  CustomerRetired,
   OfferingNotYours,
 } from '../../failures/sales-failures';
 
 /**
- * What a counter takes: card or cash. Cash on delivery and a payment link are
- * the storefront's tenders, and nothing else is a tender an order records.
+ * What a counter takes: card, cash, or the customer's account with the vendor
+ * (ADR 0088 §4). Cash on delivery and a payment link are the storefront's
+ * tenders, and nothing else is a tender an order records.
  */
-export const COUNTER_TENDERS = ['cash', 'card'] as const;
+export const COUNTER_TENDERS = ['cash', 'card', 'account'] as const;
 export type CounterTender = (typeof COUNTER_TENDERS)[number];
 
 /**
@@ -37,8 +40,13 @@ export const CounterSalePayload = Schema.Struct({
       quantity: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
     }),
   ).check(Schema.isMinLength(1)),
-  /** Card or cash: what a counter takes. Cash on delivery is the storefront's. */
+  /** What a counter takes. Cash on delivery is the storefront's. */
   paymentMethod: Schema.Literals(COUNTER_TENDERS),
+  /**
+   * The vendor's own customer, when the till named one: their prices apply,
+   * their NIT documents the sale, and `account` charges them (ADR 0088).
+   */
+  customerId: Schema.optional(Schema.String.check(Schema.isMinLength(1))),
   /**
    * Whom the sale is documented to: a NIT or CUI the buyer gave, or consumidor
    * final when absent. Checked by {@link sellAtCounter} before any token is
@@ -93,6 +101,8 @@ export type CounterSalePayload = typeof CounterSalePayload.Type;
     ChannelInactive,
     ChannelNotAtCounter,
     OfferingNotYours,
+    CustomerRequired,
+    CustomerRetired,
     InvalidBody,
     // A line its offering's published terms refuse (ADR 0082 §3).
     QuantityUnreadable,
@@ -118,7 +128,9 @@ export class SellAtChannelUC {
     channel: SalesChannel,
   ): Effect.Effect<SalesChannel, ChannelInactive | ChannelNotAtCounter> {
     if (channel.status !== 'active')
-      return Effect.fail(new ChannelInactive({ channelId: String(channel.id) }));
+      return Effect.fail(
+        new ChannelInactive({ channelId: String(channel.id) }),
+      );
     return channel.type === 'storefront'
       ? Effect.fail(new ChannelNotAtCounter({ channelId: String(channel.id) }))
       : Effect.succeed(channel);

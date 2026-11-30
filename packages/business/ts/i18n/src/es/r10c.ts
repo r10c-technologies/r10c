@@ -40,6 +40,7 @@ export const r10c = {
       cod: 'Contra entrega',
       cash: 'Efectivo',
       link: 'Link de pago',
+      account: 'Al crédito',
     },
   },
   auth: {
@@ -726,8 +727,46 @@ export const r10c = {
     nav: {
       sales: 'Ventas',
       channels: 'Canales de venta',
+      customers: 'Clientes',
       guided: 'Ventas',
       counterSale: 'Vender en mostrador',
+    },
+    customer: {
+      noCurrency:
+        'Todavía no hay en qué moneda llevar esta cuenta: publica un producto primero.',
+      prices: {
+        hint: 'El precio de este cliente para cada producto. Si el precio por volumen le sale más barato, paga ese.',
+        none: 'Este cliente paga los precios de lista.',
+        row: 'Precio {{position}}',
+        pick: 'Elija un producto',
+        listPrice: 'Precio de lista:',
+        add: 'Agregar precio',
+        remove: 'Quitar precio {{position}}',
+      },
+      creditLimit: {
+        hint: 'Lo más que este cliente puede deber. Con un límite menor que su saldo no se le vende más al crédito.',
+      },
+      payment: {
+        owed: 'Debe:',
+      },
+      statement: {
+        title: 'Estado de cuenta',
+        loading: 'Cargando el estado de cuenta…',
+        failed: 'No se pudo cargar el estado de cuenta.',
+        retry: 'Reintentar',
+        closed:
+          'Este cliente todavía no tiene cuenta. Define su límite de crédito para abrirla.',
+        available: 'Crédito disponible',
+        aging: 'Antigüedad del saldo',
+        buckets: {
+          current: 'Hasta 30 días',
+          days31to60: 'De 31 a 60 días',
+          days61to90: 'De 61 a 90 días',
+          over90: 'Más de 90 días',
+        },
+        movements: 'Movimientos',
+        empty: 'Sin movimientos todavía.',
+      },
     },
     counterSale: {
       search: 'Buscar o escanear un producto',
@@ -746,11 +785,16 @@ export const r10c = {
       tender: {
         cash: 'Efectivo',
         card: 'Tarjeta',
+        account: 'Al crédito',
       },
       quantity: 'Cantidad',
       offering: 'Producto',
       total: 'Total',
       paymentMethod: 'Forma de pago',
+      customer: 'Cliente',
+      customerSearch: 'Buscar cliente',
+      noCustomer: 'Sin cliente',
+      available: 'Crédito disponible',
       tax: {
         idType: 'Facturar a',
         idTypes: { cf: 'Consumidor final', nit: 'NIT', cui: 'CUI' },
@@ -816,7 +860,7 @@ export const r10c = {
       kit: {
         hint: 'Un kit vende varios de tus productos juntos a un solo precio. Cada kit vendido toma cada producto de su propio inventario.',
         loading: 'Cargando tus ofertas…',
-        pick: 'Elige un producto',
+        pick: 'Elija un producto',
         unavailable: '{{name}} (ya no puede ir en un kit)',
         add: 'Agregar un producto',
         remove: 'Quitar producto {{position}}',
@@ -835,7 +879,7 @@ export const r10c = {
       suggestions: {
         hint: 'Se muestran primero junto a este producto, en su página, en el carrito y en el mostrador, antes de lo que otros compradores llevaron juntos. Hasta cuatro de tus otros productos.',
         loading: 'Cargando tus ofertas…',
-        pick: 'Elige un producto',
+        pick: 'Elija un producto',
         add: 'Agregar una sugerencia',
         remove: 'Quitar sugerencia {{position}}',
         missing: '{{name}} (ya no está en tu catálogo)',

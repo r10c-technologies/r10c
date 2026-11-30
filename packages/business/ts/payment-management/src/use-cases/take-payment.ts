@@ -211,7 +211,7 @@ export const capturePayment = (input: {
   });
 
 /** The tenders a vendor collects outside the platform's own capture. */
-export const CollectedTenders = ['cod', 'link'] as const;
+export const CollectedTenders = ['cod', 'link', 'account'] as const;
 export type CollectedTender = (typeof CollectedTenders)[number];
 
 /**
@@ -244,6 +244,11 @@ export const recordCollection = (input: {
     if (tender === 'link' && providerReference === '') {
       return yield* new InvalidBody({
         reason: 'a payment link is recorded with its authorization number',
+      });
+    }
+    if (tender === 'account' && providerReference === '') {
+      return yield* new InvalidBody({
+        reason: 'a sale on account is recorded with the charge it made',
       });
     }
     const payment = Object.assign(
