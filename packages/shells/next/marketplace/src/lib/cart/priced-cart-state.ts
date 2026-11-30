@@ -2,6 +2,7 @@ import type { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 import {
   kitTakenOf,
   lineTotal,
+  soldCharacteristicsOf,
   stockSourceOf,
   tieredPrice,
 } from '@r10c/business-ts-sales-vocabulary';
@@ -81,6 +82,25 @@ const pricedLineOf = (
     }),
     // A kit holds each component's stock, as published (ADR 0086).
     ...kitTakenOf(offering),
+    // What it is sold as, kept by the order line (ADR 0079, ADR 0085).
+    ...soldAsOf(offering),
+  };
+};
+
+/** The characteristics and the variant a line is sold as, as published. */
+const soldAsOf = (
+  offering: Pick<PublishedOffering, 'characteristics' | 'variantValues'>,
+): Pick<PricedLine, 'characteristics' | 'variantValues'> => {
+  const characteristics = soldCharacteristicsOf(offering.characteristics);
+  const variantValues = offering.variantValues?.map(({ axis, value }) => ({
+    axis,
+    value,
+  }));
+  return {
+    ...(characteristics === undefined ? {} : { characteristics }),
+    ...(variantValues === undefined || variantValues.length === 0
+      ? {}
+      : { variantValues }),
   };
 };
 

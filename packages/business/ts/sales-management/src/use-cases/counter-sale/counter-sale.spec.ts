@@ -112,6 +112,9 @@ const prices: Record<string, PublishedPrice> = {
         stockQuantity: 2,
       },
     ],
+    // What it is sold as, which the line keeps (ADR 0079).
+    characteristics: [{ label: 'Peso', value: '2', valueType: 'number', unit: 'kg' }],
+    variantValues: [{ axis: 'color', value: 'Rojo' }],
     ...ONE_PIECE,
   },
   theirs: {
@@ -303,6 +306,8 @@ describe('sellAtCounter', () => {
     expect(input.vendors[0]?.lines[0]).toMatchObject({
       offeringId: 'kit',
       kitComponents: [{ offeringId: 'tiered', stockQuantity: 2 }],
+      characteristics: [{ label: 'Peso', value: '2', valueType: 'number', unit: 'kg' }],
+      variantValues: [{ axis: 'color', value: 'Rojo' }],
     });
   });
 

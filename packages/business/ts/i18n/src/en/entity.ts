@@ -500,6 +500,10 @@ export const entity: EsEntity = {
     plural: 'Orders',
     counts: {
       item: {
+        characteristics_one: '{{count}} characteristic',
+        characteristics_other: '{{count}} characteristics',
+        variantValues_one: '{{count}} attribute',
+        variantValues_other: '{{count}} attributes',
         kitComponents_one: '{{count}} component',
         kitComponents_other: '{{count}} components',
       },
@@ -532,6 +536,8 @@ export const entity: EsEntity = {
         saleUnit: 'Unit',
         pricePer: 'Price per',
         tierFrom: 'Volume price from',
+        characteristics: 'Characteristics',
+        variantValues: 'Variant',
         stockOfferingId: 'Taken from',
         stockUnit: 'Base unit',
         stockQuantity: 'Taken from stock',

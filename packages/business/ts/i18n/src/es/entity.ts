@@ -535,6 +535,10 @@ export const entity = {
     plural: 'Pedidos',
     counts: {
       item: {
+        characteristics_one: '{{count}} característica',
+        characteristics_other: '{{count}} características',
+        variantValues_one: '{{count}} atributo',
+        variantValues_other: '{{count}} atributos',
         kitComponents_one: '{{count}} componente',
         kitComponents_other: '{{count}} componentes',
       },
@@ -567,6 +571,8 @@ export const entity = {
         saleUnit: 'Unidad',
         pricePer: 'Precio por',
         tierFrom: 'Precio por volumen desde',
+        characteristics: 'Características',
+        variantValues: 'Variante',
         stockOfferingId: 'Tomado de',
         stockUnit: 'Unidad base',
         stockQuantity: 'Tomado del inventario',

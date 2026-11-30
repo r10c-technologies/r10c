@@ -114,6 +114,28 @@ describe('pricedCartOf', () => {
     expect(priced).toMatchObject({ kitComponents });
   });
 
+  it('copies what each line is sold as: its characteristics and its variant', () => {
+    const screw = Object.assign(offering('o-1', 'v-1', 500), {
+      characteristics: [
+        { code: 'length', label: 'Largo', value: '50', valueType: 'number' as const, unit: 'mm', termCode: 'length' },
+      ],
+      variantValues: [{ axis: 'color' as const, value: 'Negro' }],
+    });
+    const plain = offering('o-2', 'v-1', 500);
+
+    const [sold, bare] = pricedCartOf([
+      { line: { offeringId: 'o-1', quantity: 1 }, offering: screw },
+      { line: { offeringId: 'o-2', quantity: 1 }, offering: Object.assign(plain, { variantValues: [] }) },
+    ]).priced;
+
+    expect(sold).toMatchObject({
+      characteristics: [{ label: 'Largo', value: '50', valueType: 'number', unit: 'mm' }],
+      variantValues: [{ axis: 'color', value: 'Negro' }],
+    });
+    expect(bare).not.toHaveProperty('characteristics');
+    expect(bare).not.toHaveProperty('variantValues');
+  });
+
   it('copies the description and the version each line is sold under', () => {
     const pinned = Object.assign(offering('o-1', 'v-1', 500), {
       description: 'Esmaltada a mano.',

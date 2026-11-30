@@ -15,8 +15,10 @@ import {
   type PricePer,
   saleLineRefusal,
   type SaleUnit,
+  type SoldCharacteristic,
   type StockSource,
   tieredPrice,
+  type VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import {
   type BuyerTax,
@@ -82,6 +84,9 @@ interface PricedLine extends Partial<StockSource> {
   /** Where that volume price starts, when the line reached one. */
   readonly tierFrom?: number;
   readonly currency: string;
+  /** What it is sold as, copied from the published price (ADR 0079). */
+  readonly characteristics?: readonly SoldCharacteristic[];
+  readonly variantValues?: readonly VariantValue[];
 }
 
 /**
@@ -238,6 +243,13 @@ export const sellAtCounter = (input: {
             }),
         // A kit holds each component's stock, as published (ADR 0086).
         ...kitTakenOf(price),
+        // What it is sold as, kept by the order line (ADR 0079, ADR 0085).
+        ...(price.characteristics === undefined
+          ? {}
+          : { characteristics: price.characteristics }),
+        ...(price.variantValues === undefined
+          ? {}
+          : { variantValues: price.variantValues }),
       });
     }
 

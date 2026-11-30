@@ -1,4 +1,9 @@
-import { isSaleUnit, type SaleUnit } from '@r10c/business-ts-sales-vocabulary';
+import {
+  isCharacteristicValueType,
+  isSaleUnit,
+  type SaleUnit,
+  type SoldCharacteristic,
+} from '@r10c/business-ts-sales-vocabulary';
 
 import { type MoneyTotal, totalsByCurrency } from '../catalog/money';
 
@@ -64,6 +69,12 @@ export interface ReceiptLine {
   /** Where the volume price the line was charged starts, when it reached one (ADR 0082 §8). */
   readonly tierFrom?: number;
   readonly currency: string;
+  /**
+   * What it was sold as, copied onto the line at checkout: the variant and
+   * the characteristics (ADR 0079 open question 2). Absent when it had none.
+   */
+  readonly variant?: string;
+  readonly characteristics?: readonly SoldCharacteristic[];
 }
 
 export type ReceiptTotal = MoneyTotal;
@@ -103,10 +114,41 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const filled = (value: unknown): value is string =>
   typeof value === 'string' && value !== '';
 
+/** The well-formed sold characteristics a line carries, or none. */
+const soldOf = (value: unknown): SoldCharacteristic[] =>
+  Array.isArray(value)
+    ? value.flatMap((row: unknown) =>
+        isRecord(row) &&
+        filled(row['label']) &&
+        filled(row['value']) &&
+        isCharacteristicValueType(row['valueType'])
+          ? [
+              {
+                label: row['label'],
+                value: row['value'],
+                valueType: row['valueType'],
+                ...(filled(row['unit']) ? { unit: row['unit'] } : {}),
+              },
+            ]
+          : [],
+      )
+    : [];
+
+/** The variant a line sold, its values joined: "Negro · M". */
+const variantOf = (value: unknown): string | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const values = value.flatMap((row: unknown) =>
+    isRecord(row) && filled(row['value']) ? [row['value']] : [],
+  );
+  return values.length === 0 ? undefined : values.join(' · ');
+};
+
 const readLine = (value: unknown): ReceiptLine | undefined => {
   if (!isRecord(value)) return undefined;
   const { offeringId, saleUnit, quantity, lineTotal, currency, tierFrom } =
     value;
+  const characteristics = soldOf(value['characteristics']);
+  const variant = variantOf(value['variantValues']);
   return filled(offeringId) &&
     isSaleUnit(saleUnit) &&
     typeof quantity === 'number' &&
@@ -119,6 +161,8 @@ const readLine = (value: unknown): ReceiptLine | undefined => {
         lineTotal,
         currency,
         ...(typeof tierFrom === 'number' ? { tierFrom } : {}),
+        ...(variant === undefined ? {} : { variant }),
+        ...(characteristics.length === 0 ? {} : { characteristics }),
       }
     : undefined;
 };

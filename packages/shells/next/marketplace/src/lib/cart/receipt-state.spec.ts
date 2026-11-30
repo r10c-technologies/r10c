@@ -243,6 +243,46 @@ describe('receiptFromReadBack', () => {
     ]);
   });
 
+  it('keeps what a line was sold as, dropping what is not well formed', () => {
+    const built = receiptFromReadBack(
+      readBack([
+        envelope({
+          id: 'o-a',
+          vendorId: 'v-1',
+          items: [
+            {
+              ...item('o-1', 12, 1080),
+              characteristics: [
+                { label: 'Largo', value: '50', valueType: 'number', unit: 'mm' },
+                { label: 'Rosca', value: 'M8', valueType: 'enum', unit: '' },
+                { label: '', value: 'x', valueType: 'string' },
+                'row',
+              ],
+              variantValues: [{ axis: 'color', value: 'Negro' }, { value: '' }, 7],
+            },
+            { ...item('o-2', 1, 90), characteristics: 'none', variantValues: [{ value: '' }] },
+            { ...item('o-3', 1, 90), variantValues: 'none' },
+          ],
+        }),
+      ]),
+      opened,
+      names,
+    );
+
+    expect(built?.orders[0]?.lines).toEqual([
+      {
+        ...shown('o-1', 12, 1080),
+        variant: 'Negro',
+        characteristics: [
+          { label: 'Largo', value: '50', valueType: 'number', unit: 'mm' },
+          { label: 'Rosca', value: 'M8', valueType: 'enum' },
+        ],
+      },
+      shown('o-2', 1, 90),
+      shown('o-3', 1, 90),
+    ]);
+  });
+
   it('drops a line it cannot read and keeps the rest', () => {
     const built = receiptFromReadBack(
       readBack([
