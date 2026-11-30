@@ -100,7 +100,8 @@ export const DOMAINS: readonly DomainRow[] = [
     domain: 'sales-management',
     capability: 'Sales Management',
     oda: null,
-    odaAnalog: '— (no ODA analog); SID Market/Sales, Sales Channel ABE',
+    odaAnalog:
+      '— (no ODA analog); SID Market/Sales, Sales Channel ABE; Customer (TMF629) and its account (TMF666)',
     packageName: 'business-ts-sales-management',
   },
   {

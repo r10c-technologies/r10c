@@ -27,6 +27,7 @@ const AUTHORED = [
   'ProductOffering',
   'ProductOfferingPrice',
   'SalesChannel',
+  'Customer',
   'Agreement',
   'Configuration',
 ];
@@ -37,6 +38,9 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   StockItem: 'a quantity',
   StockMovement: 'an append-only ledger',
   Reservation: 'a hold, moved by conditional verbs',
+  // A customer's balance and its lines: `$inc` over movements (ADR 0088 §3).
+  CustomerAccount: 'a balance',
+  AccountMovement: 'an append-only ledger',
   // Status moves: each keeps its one conditional write on the status it leaves.
   ProductOrder: 'a status move',
   CheckoutGroup: 'a receipt written by a flow',

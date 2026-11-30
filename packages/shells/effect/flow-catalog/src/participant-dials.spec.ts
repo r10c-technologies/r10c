@@ -9,6 +9,7 @@ describe('the participants a flow calls', () => {
       'fulfilment-service',
       'order-service',
       'payment-service',
+      'sales-service',
       'stock-service',
     ]);
     expect(flowParticipants(defineCatalog([flowCommit]))).toEqual([]);

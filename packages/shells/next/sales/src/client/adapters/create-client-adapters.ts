@@ -9,12 +9,13 @@ import {
   BuildEntityRestOptions,
   ConfigurationClientRestClient,
   makeEntityMetadataSource,
+  makeEntityRestUseCaseRunner,
 } from '@entifix/rest';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
-import { SalesChannel } from '@r10c/business-ts-sales-management';
+import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
 import { Context } from 'effect';
 
-import type { SalesAdapters } from '../client-types';
+import type { CustomerStatement, SalesAdapters } from '../client-types';
 
 /**
  * Where every adapter below resolves its URL, bound when each is built — the
@@ -128,6 +129,21 @@ const salesChannelWriter = buildEntityRestAdapterWrite(
   SALES_SERVICE,
 );
 
+const customerRest = createRestRepositoryContext(Customer, SALES_SERVICE);
+const customerWriter = buildEntityRestAdapterWrite(Customer, SALES_SERVICE);
+/** The customer's verbs — prices, credit limit, a payment on account. */
+const customerUseCases = makeEntityRestUseCaseRunner(Customer, SALES_SERVICE);
+
+/** One customer's statement, through the host's sales proxy. */
+const statementOf = (
+  customerId: string,
+): Promise<CustomerStatement | undefined> =>
+  fetch(`/api/sales/customer/${encodeURIComponent(customerId)}/statement`)
+    .then(async response =>
+      response.ok ? ((await response.json()) as CustomerStatement) : undefined,
+    )
+    .catch(() => undefined);
+
 export function createClientAdapters(): SalesAdapters {
   return {
     salesChannelWriter,
@@ -135,5 +151,9 @@ export function createClientAdapters(): SalesAdapters {
     publishedOfferingRest,
     companionsOf,
     metadata,
+    customerRest,
+    customerWriter,
+    customerUseCases,
+    statementOf,
   };
 }

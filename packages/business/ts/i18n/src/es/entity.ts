@@ -86,6 +86,83 @@ export const entity = {
       setCharacteristics: 'Definir características',
     },
   },
+  customer: {
+    form: {
+      editTitle: 'Editar cliente',
+      newTitle: 'Nuevo cliente',
+    },
+    label: 'Cliente',
+    plural: 'Clientes',
+    counts: {
+      prices_one: '{{count}} precio',
+      prices_other: '{{count}} precios',
+    },
+    fields: {
+      id: 'ID',
+      name: 'Nombre',
+      taxIdType: 'Documento fiscal',
+      taxId: 'NIT o CUI',
+      phone: 'Teléfono',
+      email: 'Correo',
+      status: 'Estado',
+      prices: 'Precios del cliente',
+    },
+    values: {
+      taxIdType: {
+        nit: 'NIT',
+        cui: 'CUI (DPI)',
+        cf: 'Consumidor final (CF)',
+      },
+      status: {
+        active: 'Activo',
+        retired: 'Retirado',
+      },
+    },
+    useCases: {
+      setPrices: 'Definir precios',
+      setCreditLimit: 'Definir límite de crédito',
+      recordPayment: 'Registrar abono',
+    },
+  },
+  'customer-price': {
+    fields: {
+      offeringId: 'Producto',
+      amount: 'Precio',
+    },
+  },
+  'customer-account': {
+    label: 'Cuenta del cliente',
+    plural: 'Cuentas de clientes',
+    fields: {
+      id: 'Cliente',
+      balance: 'Saldo',
+      creditLimit: 'Límite de crédito',
+      currency: 'Moneda',
+      version: 'Versión',
+    },
+  },
+  'account-movement': {
+    label: 'Movimiento de cuenta',
+    plural: 'Movimientos de cuenta',
+    fields: {
+      id: 'ID',
+      customerId: 'Cliente',
+      kind: 'Tipo',
+      amount: 'Importe',
+      currency: 'Moneda',
+      orderId: 'Pedido',
+      orderNumber: 'Número de pedido',
+      reference: 'Referencia',
+      recordedAt: 'Fecha',
+    },
+    values: {
+      kind: {
+        charge: 'Venta al crédito',
+        'charge-reversal': 'Venta anulada',
+        payment: 'Abono',
+      },
+    },
+  },
   'price-tier': {
     fields: {
       from: 'Desde',
@@ -575,6 +652,7 @@ export const entity = {
         saleUnit: 'Unidad',
         pricePer: 'Precio por',
         tierFrom: 'Precio por volumen desde',
+        priceSource: 'Origen del precio',
         characteristics: 'Características',
         variantValues: 'Variante',
         stockOfferingId: 'Tomado de',
@@ -605,6 +683,8 @@ export const entity = {
         redactedAt: 'Borrado el',
       },
       channel: 'Canal de venta',
+      customerId: 'ID del cliente',
+      customerName: 'Cliente',
       placedAt: 'Fecha del pedido',
       paidAt: 'Fecha de pago',
       paymentDueAt: 'Pago esperado hasta',
@@ -674,6 +754,12 @@ export const entity = {
         cash: 'Efectivo',
         cod: 'Contra entrega',
         link: 'Link de pago',
+        account: 'Al crédito',
+      },
+      priceSource: {
+        list: 'Precio de lista',
+        tier: 'Precio por volumen',
+        customer: 'Precio del cliente',
       },
     },
     useCases: {
@@ -712,6 +798,7 @@ export const entity = {
         transfer: 'Transferencia',
         cod: 'Contra entrega',
         link: 'Enlace de pago',
+        account: 'Al crédito',
       },
     },
   },
@@ -1231,6 +1318,7 @@ export const entity = {
         cash: 'Efectivo',
         cod: 'Contra entrega',
         link: 'Link de pago',
+        account: 'Al crédito',
       },
     },
     useCases: {

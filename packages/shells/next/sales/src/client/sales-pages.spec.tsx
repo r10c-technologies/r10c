@@ -57,6 +57,15 @@ const adapters = (): SalesAdapters => ({
   ),
   companionsOf: () => Promise.resolve([]),
   metadata: real.metadata,
+  customerRest: Context.make(
+    EntityRepositoryTag,
+    makeInMemoryEntityRepository([]),
+  ),
+  customerWriter: settledWriter(
+    Context.make(EntityRepositoryTag, makeInMemoryEntityRepository([])),
+  ),
+  customerUseCases: real.customerUseCases,
+  statementOf: () => Promise.resolve(undefined),
 });
 
 const renderPage = (page: ReactElement) =>
@@ -76,7 +85,10 @@ beforeEach(() => {
 
 describe('the sales descriptors', () => {
   it('exposes the screen the workspace registry derives its tab from', () => {
-    expect(SALES_CRUDS.map(crud => crud.entityKey)).toEqual(['sales-channel']);
+    expect(SALES_CRUDS.map(crud => crud.entityKey)).toEqual([
+      'sales-channel',
+      'customer',
+    ]);
   });
 
   it('names the screen from the entity`s own decorator', () => {

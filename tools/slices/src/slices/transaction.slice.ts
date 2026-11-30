@@ -85,6 +85,9 @@ export const transactionSlice: SliceDeclaration = {
     'POST /api/shipping-order/:id/withdrawal',
     'POST /api/shipping-order/:id/dispatch-step',
     'GET /api/shipping-order/:id',
+    // A sale on account's charge, and its reversal (ADR 0088 §4).
+    'POST /api/customer-account/charge',
+    'DELETE /api/customer-account/charge/:id',
   ],
   // What the durable engine announces through the `workflow` store's outbox
   // (ADR 0066): a flow's outcome, which the realtime slice pushes to the flow's

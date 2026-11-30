@@ -6,7 +6,7 @@ import {
 import type { Entity, EntityConstructor } from '@entifix/core';
 import { extractMetaEntity } from '@entifix/core';
 import type { EntityCatalogKey } from '@entifix/next-shell';
-import { SalesChannel } from '@r10c/business-ts-sales-management';
+import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
 
 /**
  * One sales screen, declared once, for everything that has to name it.
@@ -100,8 +100,22 @@ export const SALES_CHANNEL_SURFACE = salesSurface(SalesChannel, {
   sublabelProperty: 'type',
 });
 
+/** A vendor's own customers, their prices and their account (ADR 0088). */
+export const CUSTOMER_SURFACE = salesSurface(Customer, {
+  entityKey: 'customer',
+  basePath: '/sales/customer',
+  icon: '◐',
+  navLabelKey: 'r10c:sales.nav.customers',
+  searchProperty: 'name',
+  labelProperty: 'name',
+  sublabelProperty: 'taxId',
+});
+
 /** Every sales surface this shell contributes, in the order they appear. */
-export const SALES_SURFACES: readonly SalesSurface[] = [SALES_CHANNEL_SURFACE];
+export const SALES_SURFACES: readonly SalesSurface[] = [
+  SALES_CHANNEL_SURFACE,
+  CUSTOMER_SURFACE,
+];
 
 /**
  * The till, which is not a `SalesSurface` and could not be one.

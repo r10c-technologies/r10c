@@ -24,7 +24,12 @@ const dialsOf = (forcedState: ForcedState): ParticipantDials => ({
   breaker: DEFAULT_BREAKER_DIALS,
   forcedState,
   bulkheadPermits: 2,
-  bounds: { attemptTimeoutMs: 10, stepTimeoutMs: 20 },
+  bounds: {
+    attemptTimeoutMs: 10,
+    stepTimeoutMs: 20,
+    stepBoundMs: 40,
+    resumeAfterMs: 5,
+  },
 });
 
 describe('a runner’s port', () => {
@@ -103,6 +108,8 @@ describe('the interpreter’s options', () => {
     expect(options.dialsFor?.('stock-service')).toEqual({
       attemptTimeoutMs: 10,
       stepTimeoutMs: 20,
+      stepBoundMs: 40,
+      resumeAfterMs: 5,
     });
     expect(options.dialsFor?.('courier-service')).toBeUndefined();
   });

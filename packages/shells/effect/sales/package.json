@@ -44,6 +44,7 @@
     "@entifix/mongo": "catalog:",
     "@entifix/service-shell": "catalog:",
     "@r10c/implementation-sales-management-http": "workspace:*",
+    "@r10c/implementation-sales-mongo": "workspace:*",
     "@r10c/shells-effect-flow-catalog": "workspace:*",
     "@r10c/shells-effect-service": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*",

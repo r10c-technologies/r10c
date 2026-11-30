@@ -1,0 +1,90 @@
+import { EntityRepositoryFactoryTag } from '@entifix/business';
+import { type Invalid, NotFound, type TechnicalFailure } from '@entifix/core';
+import { Effect, Option } from 'effect';
+
+import type { AccountMovement } from '../../entities/account-movement';
+import { Customer } from '../../entities/customer';
+import type { CustomerAccount } from '../../entities/customer-account';
+import { CustomerRetired } from '../../failures/sales-failures';
+import {
+  type ChargeRequest,
+  CustomerLedgerTag,
+} from '../../ports/customer-ledger';
+import { type Aging, agingOf } from '../../values/aging';
+
+/** A customer of this organization, or `undefined` — never another's. */
+export const customerOf = (organizationId: string, customerId: string) =>
+  Effect.gen(function* () {
+    const factory = yield* EntityRepositoryFactoryTag;
+    const customers = yield* factory.for(Customer, { organizationId });
+    return yield* customers.get<Customer>(customerId).pipe(
+      Effect.map(Option.some),
+      Effect.catch(failure =>
+        failure instanceof NotFound
+          ? Effect.succeed(Option.none<Customer>())
+          : // A tenant read is refused only for an organization the resolver
+            // does not know, or fails as the store does.
+            Effect.fail(failure as Invalid | TechnicalFailure),
+      ),
+    );
+  }).pipe(Effect.map(Option.getOrUndefined));
+
+/**
+ * Charge a sale on account, as the checkout flow's `sales.charge-account`
+ * dispatches it — before the commit point, so a refusal undoes the sale
+ * (ADR 0088 §4). The customer is checked **here**, where the vendor's store
+ * is: the coordinator cannot read it, and the till's word is not proof.
+ */
+export const chargeAccount = (
+  organizationId: string,
+  request: ChargeRequest,
+  commandId: string | undefined,
+) =>
+  Effect.gen(function* () {
+    const customer = yield* customerOf(organizationId, request.customerId);
+    if (customer === undefined)
+      return yield* new NotFound({ entity: 'customer' });
+    if (customer.status !== 'active')
+      return yield* new CustomerRetired({ customerId: request.customerId });
+    const ledger = yield* CustomerLedgerTag;
+    return (yield* ledger.charge(organizationId, request, commandId)).movement;
+  });
+
+/** Undo a charge whose checkout compensated; idempotent (`sales.charge-account`). */
+export const reverseAccountCharge = (
+  organizationId: string,
+  chargeId: string,
+) =>
+  Effect.flatMap(CustomerLedgerTag, ledger =>
+    ledger.reverseCharge(organizationId, chargeId),
+  );
+
+/** A customer's statement: the account, every movement, and how old the debt is. */
+export interface AccountStatement {
+  readonly customerId: string;
+  readonly account: CustomerAccount | undefined;
+  readonly movements: readonly AccountMovement[];
+  readonly aging: Aging;
+  readonly asOf: Date;
+}
+
+export const statementOf = (
+  organizationId: string,
+  customerId: string,
+  asOf: Date,
+) =>
+  Effect.gen(function* () {
+    const customer = yield* customerOf(organizationId, customerId);
+    if (customer === undefined)
+      return yield* new NotFound({ entity: 'customer' });
+    const ledger = yield* CustomerLedgerTag;
+    const account = yield* ledger.account(organizationId, customerId);
+    const movements = yield* ledger.movements(organizationId, customerId);
+    return {
+      customerId,
+      account,
+      movements,
+      aging: agingOf(movements, asOf),
+      asOf,
+    } satisfies AccountStatement;
+  });

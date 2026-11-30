@@ -25,6 +25,7 @@ export const PARTICIPANT_DIALS = [
   'forcedState',
   'bulkheadPermits',
   'attemptTimeoutMs',
+  'runBoundMs',
   'stepBoundMs',
 ] as const;
 export type ParticipantDial = (typeof PARTICIPANT_DIALS)[number];

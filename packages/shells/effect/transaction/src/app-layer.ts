@@ -28,6 +28,7 @@ const STOCK_PARTICIPANT = 'stock-service';
 const ORDER_PARTICIPANT = 'order-service';
 const PAYMENT_PARTICIPANT = 'payment-service';
 const FULFILMENT_PARTICIPANT = 'fulfilment-service';
+const SALES_PARTICIPANT = 'sales-service';
 
 /**
  * Where each participant is reached, and the crossing token it takes.
@@ -60,6 +61,12 @@ const readParticipants = ({ store }: FleetConfiguration) =>
       [FULFILMENT_PARTICIPANT]: {
         baseUrl: yield* participant.getString('fulfilmentUrl'),
         crossingToken: yield* participant.getString('fulfilmentToken'),
+      },
+      // A sale on account's participant (ADR 0088 §4): charging the
+      // customer's account in the vendor's `sales` store.
+      [SALES_PARTICIPANT]: {
+        baseUrl: yield* participant.getString('salesUrl'),
+        crossingToken: yield* participant.getString('salesToken'),
       },
     } satisfies Readonly<Record<string, Participant>>;
   });

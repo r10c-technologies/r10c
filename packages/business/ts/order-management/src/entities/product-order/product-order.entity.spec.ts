@@ -128,6 +128,38 @@ describe('ProductOrder', () => {
     expect(anOrder().items[0]?.tierFrom).toBeUndefined();
   });
 
+  it('keeps the vendor’s customer a counter sale was made to, and where each line’s price came from', async () => {
+    const sold = Object.assign(anOrder(), {
+      customerId: 'customer-1',
+      customerName: 'Constructora Sol',
+      items: [
+        Object.assign(
+          new OrderItem('off-1', 'Lámpara Aurora', 1, 520, 'GTQ', 'res-1'),
+          {
+            saleUnit: 'UN' as const,
+            pricePer: 1 as const,
+            priceSource: 'customer' as const,
+            lineTotal: 520,
+          },
+        ),
+      ],
+    });
+
+    const read = (await Effect.runPromise(
+      deserializeSingleEntity(
+        ProductOrder,
+        serializeEntity(ProductOrder, sold),
+      ),
+    )) as ProductOrder;
+
+    expect([read.customerId, read.customerName]).toEqual([
+      'customer-1',
+      'Constructora Sol',
+    ]);
+    expect(read.items[0]?.priceSource).toBe('customer');
+    expect(anOrder().customerId).toBeUndefined();
+  });
+
   it('keeps on a line the characteristics and the variant it was sold as', async () => {
     const sold = Object.assign(anOrder(), {
       items: [
@@ -138,9 +170,12 @@ describe('ProductOrder', () => {
             pricePer: 1 as const,
             lineTotal: 100,
             characteristics: [
-              Object.assign(new SoldCharacteristicRow('Largo', '50', 'number'), {
-                unit: 'mm',
-              }),
+              Object.assign(
+                new SoldCharacteristicRow('Largo', '50', 'number'),
+                {
+                  unit: 'mm',
+                },
+              ),
             ],
             variantValues: [new SoldVariantRow('color', 'Negro')],
           },
@@ -149,7 +184,10 @@ describe('ProductOrder', () => {
     });
 
     const read = (await Effect.runPromise(
-      deserializeSingleEntity(ProductOrder, serializeEntity(ProductOrder, sold)),
+      deserializeSingleEntity(
+        ProductOrder,
+        serializeEntity(ProductOrder, sold),
+      ),
     )) as ProductOrder;
 
     const [line] = read.items;
@@ -161,9 +199,9 @@ describe('ProductOrder', () => {
         unit,
       ]),
     ).toEqual([['Largo', '50', 'number', 'mm']]);
-    expect(line?.variantValues?.map(({ axis, value }) => [axis, value])).toEqual([
-      ['color', 'Negro'],
-    ]);
+    expect(
+      line?.variantValues?.map(({ axis, value }) => [axis, value]),
+    ).toEqual([['color', 'Negro']]);
   });
 
   it('keeps on each line the description and the version it was sold as', () => {

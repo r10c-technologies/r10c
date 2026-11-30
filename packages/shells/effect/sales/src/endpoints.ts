@@ -1,5 +1,11 @@
-import { entityApi } from '@entifix/service-shell';
-import { salesChannelApi } from '@r10c/implementation-sales-management-http';
+import { endpointGroup, entityApi } from '@entifix/service-shell';
+import {
+  accountMovementApi,
+  customerAccountApi,
+  customerAccountEndpoints,
+  customerApi,
+  salesChannelApi,
+} from '@r10c/implementation-sales-management-http';
 import { FLOW_RECIPES, flowCatalog } from '@r10c/shells-effect-flow-catalog';
 import {
   fleetFailurePolicy,
@@ -12,15 +18,21 @@ import {
  * Health, `$service` and `$openapi` are added by the service runtime.
  *
  * **Every endpoint is authenticated and organization-scoped.** A vendor's
- * channel list is tenant storage: one vendor's counter means nothing to
- * another, and no reader outside the owning organization has any use for it
+ * channels, customers and their accounts are tenant storage: no reader outside
+ * the owning organization has any use for them
  * ([ADR 0024](../../../../../docs/adr/0024-selling-through-a-vendors-own-channel.md)).
+ * The two account routes the checkout dispatches are crossings and accept no
+ * session ([ADR 0088](../../../../../docs/adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
  */
 export const endpoints = [
   serviceBaseGroup({ service: '@r10c/sales-service', store: 'mongo' }),
   entityApi(salesChannelApi, {
     compositions: { recipes: FLOW_RECIPES, catalog: flowCatalog },
   }),
+  entityApi(customerApi),
+  entityApi(customerAccountApi),
+  entityApi(accountMovementApi),
+  endpointGroup('customer-accounts', ...customerAccountEndpoints),
 ] as const;
 
 /** How this slice's endpoints answer and log a failure (ADR 0064). */

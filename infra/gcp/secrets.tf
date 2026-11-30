@@ -19,6 +19,7 @@ locals {
     "order-crossing-token",
     "payment-crossing-token",
     "fulfilment-crossing-token",
+    "sales-crossing-token",
     "storefront-lookup-token",
     "redis-password",
     "sql-postgres-password",

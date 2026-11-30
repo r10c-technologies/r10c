@@ -1,8 +1,10 @@
 /**
  * How a buyer pays one vendor's order: a card captured at checkout, cash at a
- * vendor's counter, cash handed to a courier on delivery, or a payment link the
+ * vendor's counter, cash handed to a courier on delivery, a payment link the
  * seller sends and confirms once the money reached them
- * ([ADR 0081](../../../../../docs/adr/0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md)).
+ * ([ADR 0081](../../../../../docs/adr/0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md)),
+ * or the customer's account with the vendor, paid later
+ * ([ADR 0088](../../../../../docs/adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md)).
  *
  * Chosen **per seller** rather than per basket, because a checkout group holds
  * one order per vendor and only some vendors ship cash on delivery
@@ -18,7 +20,7 @@
  * record describes money however it arrived; this is only what a buyer can
  * pick.
  */
-export const OrderTenders = ['card', 'cash', 'cod', 'link'] as const;
+export const OrderTenders = ['card', 'cash', 'cod', 'link', 'account'] as const;
 
 export type OrderTender = (typeof OrderTenders)[number];
 
@@ -34,6 +36,13 @@ export const isOrderTender = (value: unknown): value is OrderTender =>
  * branch (ADR 0081 §1).
  */
 export const confirmedBySeller = (tender: string): boolean => tender === 'link';
+
+/**
+ * Whether a tender is owed to the seller on the customer's account rather
+ * than paid at the sale: `account` (ADR 0088 §4). No capture and no wait —
+ * the charge to the account is the sale's last step before its commit point.
+ */
+export const onAccount = (tender: string): boolean => tender === 'account';
 
 /**
  * Whether the money for a sale reaches the seller rather than the platform:

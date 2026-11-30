@@ -1,5 +1,7 @@
 import type { MongoClientTag } from '@entifix/mongo';
+import { MongoCustomerLedgerLayer } from '@r10c/implementation-sales-mongo';
 import {
+  crossingTokenLayer,
   type FleetConfiguration,
   fleetIdempotencyLayer,
   fleetSecurityLayer,
@@ -29,10 +31,10 @@ export const SALES_IDEMPOTENCY_DB = 'sales-idempotency';
  * `tenant_` or `stock_` row here would merge two stores silently: every read
  * would work, every write would land, and two domains would own one database.
  *
- * No Redis, no AMQP, and no crossing token **inbound**. Nothing in the fleet
- * calls this service on another organization's behalf: a channel is authored by
- * a member of the organization that owns it, so a verified session is the only
- * credential any route here accepts.
+ * No Redis and no AMQP. One crossing token **inbound**, its own: the
+ * checkout charges a sale on account to a vendor's customer here, and
+ * reverses the charge when it compensates (ADR 0088 §4). Every other route takes the
+ * session of a member of the organization that owns the record.
  */
 /**
  * What the service brings to its slice's composition: the demo seed is the
@@ -73,6 +75,10 @@ export const salesComposition =
       const connections = Layer.mergeAll(
         yield* fleetTenantMongoLayer(configuration, ['sales']),
         yield* fleetSecurityLayer(configuration),
+        // ⚠️ **This service's own crossing secret** — the coordinator's
+        // `participant.salesToken`, never `CONFIG_SERVICE_TOKEN` — for the
+        // charge and its reversal (ADR 0023, ADR 0088 §4).
+        yield* crossingTokenLayer(configuration),
         httpFlowStarterLayer({
           url: coordinatorUrl,
           crossingToken: coordinatorToken,
@@ -106,7 +112,10 @@ export const salesComposition =
             { discard: true },
           ),
         ),
-        Layer.provideMerge(idempotency, connections),
+        Layer.provideMerge(
+          Layer.mergeAll(MongoCustomerLedgerLayer, idempotency),
+          connections,
+        ),
       );
     });
 

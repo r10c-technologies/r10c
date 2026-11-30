@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COUNTER_SALE_SURFACE,
+  CUSTOMER_SURFACE,
   permissionForSalesSurface,
   SALES_CHANNEL_SURFACE,
   SALES_SURFACES,
@@ -13,8 +14,12 @@ import {
 } from './sales-surfaces.js';
 
 describe('the sales surfaces', () => {
-  it('declares the channel screen once, for everything that names it', () => {
-    expect(SALES_SURFACES).toEqual([SALES_CHANNEL_SURFACE]);
+  it('declares each sales screen once, for everything that names it', () => {
+    expect(SALES_SURFACES).toEqual([SALES_CHANNEL_SURFACE, CUSTOMER_SURFACE]);
+    expect(CUSTOMER_SURFACE.basePath).toBe('/sales/customer');
+    expect(permissionForSalesSurface(CUSTOMER_SURFACE)).toBe(
+      'sales-management:customer:read',
+    );
     expect(SALES_CHANNEL_SURFACE.entityKey).toBe('sales-channel');
     expect(SALES_CHANNEL_SURFACE.basePath).toBe('/sales/sales-channel');
   });

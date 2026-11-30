@@ -377,6 +377,7 @@ const seedInputs = (io: Io, env: Environment): string => {
       'order-crossing-token': value(env, 'order-crossing-token'),
       'payment-crossing-token': value(env, 'payment-crossing-token'),
       'fulfilment-crossing-token': value(env, 'fulfilment-crossing-token'),
+      'sales-crossing-token': value(env, 'sales-crossing-token'),
       'storefront-lookup-token': value(env, 'storefront-lookup-token'),
       'rabbitmq-uri': rabbit,
       'redis-uri': `redis://:${encodeURIComponent(value(env, 'redis-password'))}@redis.${NAMESPACE}.svc.cluster.local:6379`,

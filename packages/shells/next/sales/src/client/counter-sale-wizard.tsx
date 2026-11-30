@@ -48,6 +48,9 @@ import {
 } from '@r10c/business-ts-marketplace-catalog';
 import {
   COUNTER_TENDERS,
+  Customer,
+  type CustomerPrice,
+  customerPriceOf,
   SalesChannel,
 } from '@r10c/business-ts-sales-management';
 import {
@@ -208,7 +211,8 @@ const writeLines = (lines: readonly Line[]): EntityRowDraft[] =>
 
 /**
  * What a line will cost, previewed by `lineTotal` over the offering's live
- * published terms at the volume price its quantity reaches (ADR 0082 §8) —
+ * published terms at the volume price its quantity reaches (ADR 0082 §8), or
+ * the customer's own price where it is lower (ADR 0088 §2) —
  * never the draft's, which is not trusted (ADR 0032), and never a price times
  * a quantity here. sales-service prices it again from the
  * projection, and its figure is the one charged (ADR 0082 §6). A line whose
@@ -217,6 +221,7 @@ const writeLines = (lines: readonly Line[]): EntityRowDraft[] =>
 export const previewOf = (
   line: Line,
   offerings: readonly PublishedOffering[],
+  prices?: readonly CustomerPrice[],
 ): number => {
   const offering = offerings.find(
     candidate => candidate.offeringId === line.offeringId,
@@ -224,7 +229,12 @@ export const previewOf = (
   return offering === undefined
     ? 0
     : lineTotal({
-        amount: tieredPrice(offering, line.quantity).amount,
+        amount: customerPriceOf(
+          offering,
+          line.quantity,
+          prices,
+          line.offeringId,
+        ).amount,
         pricePer: offering.pricePer,
         quantity: line.quantity,
         saleUnit: offering.saleUnit,
@@ -255,7 +265,9 @@ export const quantityTextOf = (
 const totalOf = (
   lines: readonly Line[],
   offerings: readonly PublishedOffering[],
-): number => lines.reduce((sum, line) => sum + previewOf(line, offerings), 0);
+  prices?: readonly CustomerPrice[],
+): number =>
+  lines.reduce((sum, line) => sum + previewOf(line, offerings, prices), 0);
 
 /**
  * What the till's product list reads: the vendor's own published offerings,
@@ -288,6 +300,34 @@ export const tillFiltering = (
   ];
   return values.length === 0 ? undefined : { operator: 'and', values };
 };
+
+/** How many customers the till lists for what was typed. */
+export const CUSTOMER_CHOICES = 20;
+
+/** The vendor's active customers whose name holds every word typed. */
+export const customerFiltering = (search: string): FilterGroup<Customer> => ({
+  operator: 'and',
+  values: [
+    { property: 'status', operator: 'eq', value: 'active' },
+    ...search
+      .trim()
+      .split(/\s+/)
+      .filter(word => word !== '')
+      .map(word => ({
+        property: 'name' as const,
+        operator: 'like' as const,
+        value: word,
+      })),
+  ],
+});
+
+/** The one customer a sale already names, read by its id. */
+export const chosenCustomerFiltering = (
+  customerId: string | undefined,
+): FilterGroup<Customer> => ({
+  operator: 'and',
+  values: [{ property: 'id', operator: 'eq', value: customerId ?? '' }],
+});
 
 /** How many suggestions the till offers beside the line last added. */
 export const TILL_SUGGESTIONS = 3;
@@ -529,9 +569,87 @@ export function CounterSaleWizard({
     (readStepDraft(state, 'lines')['lines'] ?? []) as readonly EntityRowDraft[],
   );
   const payment = readStepDraft(state, 'payment') as Partial<
-    Record<'paymentMethod' | 'taxIdType' | 'taxId' | 'taxName', string>
+    Record<
+      'paymentMethod' | 'taxIdType' | 'taxId' | 'taxName' | 'customerId',
+      string
+    >
   >;
-  const paymentMethod = payment.paymentMethod ?? 'cash';
+  // The vendor's own customers, for prices and a sale on account (ADR 0088).
+  // An id in the draft, the record beside it (ADR 0032): a customer retired
+  // or gone since is simply not found, and the sale is a walk-in's again.
+  // Searched on the server, active ones only, so a vendor with hundreds of
+  // customers finds any of them; the one already chosen is read by its id
+  // beside the search, so typing the next name never drops it.
+  const [customerSearch, setCustomerSearch] = useState('');
+  const customers = useDataLoading<Customer, EntityRepositoryTag>({
+    uc: loadUCFactory<Customer>(),
+    ctx: adapters.customerRest,
+    initialPageSize: CUSTOMER_CHOICES,
+    baseFiltering: customerFiltering(customerSearch),
+    queryKey: ['customer', 'counter-sale', customerSearch],
+  });
+  const chosen = useDataLoading<Customer, EntityRepositoryTag>({
+    uc: loadUCFactory<Customer>(),
+    ctx: adapters.customerRest,
+    initialPageSize: 1,
+    enabled: payment.customerId !== undefined && payment.customerId !== '',
+    baseFiltering: chosenCustomerFiltering(payment.customerId),
+    queryKey: ['customer', 'counter-sale', 'chosen', payment.customerId],
+  });
+  const customer = chosen.items.find(
+    candidate =>
+      String(candidate.id) === payment.customerId &&
+      candidate.status === 'active',
+  );
+  const customerChoices = [
+    ...(customer === undefined ? [] : [customer]),
+    ...customers.items.filter(
+      candidate => String(candidate.id) !== String(customer?.id),
+    ),
+  ];
+  const customerId = customer === undefined ? undefined : String(customer.id);
+  const prices = customer?.prices;
+  // On account needs a customer; with none, the tender falls back to cash
+  // rather than offering a sale the service refuses.
+  const tenders = COUNTER_TENDERS.filter(
+    tender => tender !== 'account' || customer !== undefined,
+  );
+  const paymentMethod = tenders.includes(
+    (payment.paymentMethod ?? 'cash') as (typeof tenders)[number],
+  )
+    ? (payment.paymentMethod ?? 'cash')
+    : 'cash';
+  // What the customer may still buy on account, read when the tender is
+  // chosen; kept with the customer it was read for, so a switch shows nothing
+  // stale. A hint: the charge decides (ADR 0088 §4).
+  // Read again after every sale this till sends, which may have moved it.
+  const [credit, setCredit] = useState<
+    | {
+        readonly customerId: string;
+        readonly available: number;
+        readonly currency: string;
+      }
+    | undefined
+  >();
+  const [creditEpoch, setCreditEpoch] = useState(0);
+  const onAccount = paymentMethod === 'account';
+  useEffect(() => {
+    if (customerId === undefined || !onAccount) return;
+    let live = true;
+    void adapters.statementOf(customerId).then(statement => {
+      if (live && statement !== undefined && statement.currency !== '')
+        setCredit({
+          customerId,
+          available: statement.available,
+          currency: statement.currency,
+        });
+    });
+    return () => {
+      live = false;
+    };
+  }, [adapters, customerId, onAccount, creditEpoch]);
+  const available =
+    onAccount && credit?.customerId === customerId ? credit : undefined;
   const taxIdType = payment.taxIdType ?? 'cf';
   const taxId = payment.taxId ?? '';
   const taxName = payment.taxName ?? '';
@@ -787,7 +905,14 @@ export function CounterSaleWizard({
         ...state.steps,
         payment: {
           kind: 'form',
-          values: { paymentMethod, taxIdType, taxId, taxName, ...patch },
+          values: {
+            paymentMethod,
+            taxIdType,
+            taxId,
+            taxName,
+            ...(customerId === undefined ? {} : { customerId }),
+            ...patch,
+          },
         },
       },
     });
@@ -859,9 +984,14 @@ export function CounterSaleWizard({
         },
         body: JSON.stringify({
           paymentMethod,
-          buyerTax: identified
-            ? { idType: taxIdType, taxId, name: taxName }
-            : { idType: 'cf' },
+          ...(customerId === undefined ? {} : { customerId }),
+          // A named customer is documented to their own NIT unless the
+          // cashier typed another (ADR 0088 §2): the till sends none then.
+          ...(identified
+            ? { buyerTax: { idType: taxIdType, taxId, name: taxName } }
+            : customer === undefined
+              ? { buyerTax: { idType: 'cf' } }
+              : {}),
           lines: lines.map(line => ({
             offeringId: line.offeringId,
             quantity: line.quantity,
@@ -877,6 +1007,7 @@ export function CounterSaleWizard({
     // with the button still busy.
     if (response?.status === 202 && typeof body?.data?.flowId === 'string') {
       setPendingFlow(body.data.flowId);
+      setCreditEpoch(epoch => epoch + 1);
       if (preferenceKey !== undefined) lastChannel.setValue(String(channelId));
       return;
     }
@@ -1142,7 +1273,7 @@ export function CounterSaleWizard({
                 </Text>
                 <Text>
                   <Money
-                    amount={previewOf(line, known)}
+                    amount={previewOf(line, known, prices)}
                     currency={line.currency}
                     unit="minor"
                     locale={locale}
@@ -1166,7 +1297,7 @@ export function CounterSaleWizard({
               <Text data-testid="counter-sale-running-total">
                 {translateKey('r10c:sales.counterSale.total')}:{' '}
                 <Money
-                  amount={totalOf(lines, known)}
+                  amount={totalOf(lines, known, prices)}
                   currency={currencyOf(lines)}
                   unit="minor"
                   locale={locale}
@@ -1183,13 +1314,39 @@ export function CounterSaleWizard({
             <Text data-testid="counter-sale-to-collect">
               {translateKey('r10c:sales.counterSale.toCollect')}:{' '}
               <Money
-                amount={totalOf(lines, known)}
+                amount={totalOf(lines, known, prices)}
                 currency={currencyOf(lines)}
                 unit="minor"
                 locale={locale}
               />
             </Text>
           )}
+          <label htmlFor="counter-sale-customer-search">
+            {translateKey('r10c:sales.counterSale.customerSearch')}
+          </label>
+          <TextInput
+            id="counter-sale-customer-search"
+            value={customerSearch}
+            autoComplete="off"
+            onChange={event => setCustomerSearch(event.target.value)}
+          />
+          <label htmlFor="counter-sale-customer">
+            {translateKey('r10c:sales.counterSale.customer')}
+          </label>
+          <Select
+            id="counter-sale-customer"
+            value={customerId ?? ''}
+            onChange={event => setPayment({ customerId: event.target.value })}
+          >
+            <option value="">
+              {translateKey('r10c:sales.counterSale.noCustomer')}
+            </option>
+            {customerChoices.map(candidate => (
+              <option key={String(candidate.id)} value={String(candidate.id)}>
+                {candidate.name}
+              </option>
+            ))}
+          </Select>
           <label htmlFor="counter-sale-payment-method">
             {translateKey('r10c:sales.counterSale.paymentMethod')}
           </label>
@@ -1200,12 +1357,23 @@ export function CounterSaleWizard({
               setPayment({ paymentMethod: event.target.value })
             }
           >
-            {COUNTER_TENDERS.map(method => (
+            {tenders.map(method => (
               <option key={method} value={method}>
                 {translateKey(`r10c:sales.counterSale.tender.${method}`)}
               </option>
             ))}
           </Select>
+          {paymentMethod === 'account' && available !== undefined ? (
+            <Text data-testid="counter-sale-available">
+              {translateKey('r10c:sales.counterSale.available')}:{' '}
+              <Money
+                amount={available.available}
+                currency={available.currency}
+                unit="minor"
+                locale={locale}
+              />
+            </Text>
+          ) : null}
           <label htmlFor="counter-sale-tax-id-type">
             {translateKey('r10c:sales.counterSale.tax.idType')}
           </label>
@@ -1258,13 +1426,18 @@ export function CounterSaleWizard({
             <Text key={line.key}>
               {quantityText(line)} × {line.name} —{' '}
               <Money
-                amount={previewOf(line, known)}
+                amount={previewOf(line, known, prices)}
                 currency={line.currency}
                 unit="minor"
                 locale={locale}
               />
             </Text>
           ))}
+          {customer === undefined ? null : (
+            <Text data-testid="counter-sale-summary-customer">
+              {translateKey('r10c:sales.counterSale.customer')}: {customer.name}
+            </Text>
+          )}
           <Text>
             {translateKey('r10c:sales.counterSale.paymentMethod')}:{' '}
             {translateKey(`r10c:sales.counterSale.tender.${paymentMethod}`)}
@@ -1273,12 +1446,14 @@ export function CounterSaleWizard({
             {translateKey('r10c:sales.counterSale.tax.billedTo')}:{' '}
             {identified
               ? `${taxId} — ${taxName}`
-              : translateKey('r10c:sales.counterSale.tax.idTypes.cf')}
+              : customer !== undefined && customer.taxIdType !== 'cf'
+                ? `${customer.taxId ?? ''} — ${customer.name}`
+                : translateKey('r10c:sales.counterSale.tax.idTypes.cf')}
           </Text>
           <Text>
             {translateKey('r10c:sales.counterSale.total')}:{' '}
             <Money
-              amount={totalOf(lines, known)}
+              amount={totalOf(lines, known, prices)}
               currency={currencyOf(lines)}
               unit="minor"
               locale={locale}

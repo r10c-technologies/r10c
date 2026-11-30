@@ -3,8 +3,12 @@ import { revised, seedCollection } from '@r10c/shells-effect-service';
 import type { SeededVendor } from '@r10c/utils-ts-fleet';
 import { Effect } from 'effect';
 
-import { SALES_CHANNEL_COLLECTION } from './sales-channel-index';
-import { salesChannelTempData } from './sales-temp-data';
+import {
+  CUSTOMER_ACCOUNT_COLLECTION,
+  CUSTOMER_COLLECTION,
+  SALES_CHANNEL_COLLECTION,
+} from './sales-channel-index';
+import { CUSTOMER_TEMP_DATA, salesChannelTempData } from './sales-temp-data';
 
 /**
  * Seeds the demo vendor's channels on first boot.
@@ -22,9 +26,9 @@ import { salesChannelTempData } from './sales-temp-data';
  * difference between this seed and stock's: stock's makes the lab *useful*,
  * this one makes a whole screen reachable.
  */
-// The vendor is not read: every seeded vendor gets the same two channels, and
-// their ids are private to each vendor's own `sales_<organizationId>`.
-export const seedSales = (tenantDbName: string, _vendor: SeededVendor) =>
+// Every seeded vendor gets the same two channels, their ids private to each
+// vendor's own `sales_<organizationId>`; its customers are its own vertical's.
+export const seedSales = (tenantDbName: string, vendor: SeededVendor) =>
   Effect.gen(function* () {
     const client = yield* MongoClientTag;
     const db = client.db(tenantDbName);
@@ -33,5 +37,30 @@ export const seedSales = (tenantDbName: string, _vendor: SeededVendor) =>
       db,
       SALES_CHANNEL_COLLECTION,
       revised(salesChannelTempData),
+    );
+    const customers = CUSTOMER_TEMP_DATA[vendor.organizationId] ?? [];
+    yield* seedCollection(
+      db,
+      CUSTOMER_COLLECTION,
+      revised(customers.map(({ customer }) => customer)),
+    );
+    // An account opened at its limit and owing nothing: a balance is moved by
+    // the ledger alone, so the seed never writes one above zero.
+    yield* seedCollection(
+      db,
+      CUSTOMER_ACCOUNT_COLLECTION,
+      customers.flatMap(({ customer, creditLimit }) =>
+        creditLimit === undefined
+          ? []
+          : [
+              {
+                id: customer['id'],
+                balance: 0,
+                creditLimit,
+                currency: 'GTQ',
+                version: 0,
+              },
+            ],
+      ),
     );
   });

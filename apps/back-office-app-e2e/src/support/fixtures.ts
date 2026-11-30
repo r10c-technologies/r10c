@@ -38,7 +38,7 @@ import {
   ProductOfferingPrice,
   ProductSpecification,
 } from '@r10c/business-ts-product-configuration-management';
-import { SalesChannel } from '@r10c/business-ts-sales-management';
+import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
 import { PriceTiersInvalid } from '@r10c/business-ts-sales-vocabulary';
 import {
   Agreement,
@@ -64,7 +64,12 @@ import {
   dictionaryTermSeed,
   productSeed,
 } from './catalog-seed';
-import { publishedOfferingSeed, salesChannelSeed } from './sales-seed';
+import {
+  customerSeed,
+  customerStatementSeed,
+  publishedOfferingSeed,
+  salesChannelSeed,
+} from './sales-seed';
 import {
   agreementSeed,
   commissionEntrySeed,
@@ -187,6 +192,70 @@ const salesChannels = entityBackendHandlers(SalesChannel, {
   seed: salesChannelSeed,
 });
 
+const customers = entityBackendHandlers(Customer, {
+  baseUrl: `${SALES_SERVICE_URL}/customer`,
+  seed: customerSeed,
+});
+
+/** What each customer verb was sent, in order, for a journey to assert. */
+export const customerVerbs: Array<{
+  readonly verb: string;
+  readonly body: unknown;
+}> = [];
+
+/**
+ * The customer's verbs and statement as sales-service answers them
+ * (ADR 0088): a price list saved at its next revision, a limit and a payment
+ * recorded, and the statement the record page reads through the app's own
+ * proxy.
+ */
+const customerHandlers = [
+  http.post(
+    `${SALES_SERVICE_URL}/customer/:id/:verb`,
+    async ({ params, request }) => {
+      const verb = String(params['verb']);
+      const body = await request.json().catch(() => undefined);
+      customerVerbs.push({ verb, body });
+      const [seeded] = customerSeed;
+      if (verb === 'set-prices')
+        return HttpResponse.json({
+          meta: { type: 'entity', entity: 'customer' },
+          data: {
+            ...seeded,
+            prices: (body as { prices?: unknown } | undefined)?.prices,
+            revision: 2,
+          },
+        });
+      if (verb === 'set-credit-limit')
+        return HttpResponse.json({
+          meta: { type: 'entity', entity: 'customer-account' },
+          data: {
+            id: String(params['id']),
+            balance: customerStatementSeed.balance,
+            creditLimit: (body as { creditLimit?: number } | undefined)
+              ?.creditLimit,
+            currency: 'GTQ',
+            version: 1,
+          },
+        });
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'account-movement' },
+        data: {
+          id: 'movement-3',
+          customerId: String(params['id']),
+          kind: 'payment',
+          amount: -((body as { amount?: number } | undefined)?.amount ?? 0),
+          currency: 'GTQ',
+          recordedAt: '2026-11-30T15:00:00.000Z',
+        },
+      });
+    },
+  ),
+  http.get(`${APP_URL}/api/sales/customer/:id/statement`, () =>
+    HttpResponse.json(customerStatementSeed),
+  ),
+];
+
 /**
  * The affordance documents the stock screens read, **captured verbatim from the
  * running service** rather than invented.
@@ -298,6 +367,16 @@ const salesMetadataHandlers = [
     HttpResponse.json({
       meta: { type: 'entityMetadata', entity: 'sales-channel' },
       data: { actions: ['read', 'write', 'delete'], useCases: [] },
+    }),
+  ),
+  // A customer is saved and never deleted, and carries its three verbs.
+  http.get(`${APP_URL}/api/sales/customer/$metadata`, () =>
+    HttpResponse.json({
+      meta: { type: 'entityMetadata', entity: 'customer' },
+      data: {
+        actions: ['read', 'write'],
+        useCases: describeEntityUseCases(Customer),
+      },
     }),
   ),
 ];
@@ -835,8 +914,7 @@ const setCharacteristicValuesHandlers = [
     async ({ params, request }) => {
       const id = String(params['id']);
       const body = (await request.json().catch(() => undefined)) as
-        | { readonly values?: ReadonlyArray<{ value: string }> }
-        | undefined;
+        { readonly values?: ReadonlyArray<{ value: string }> } | undefined;
       characteristicValueWrites.push({ id, body });
       return HttpResponse.json({
         meta: { type: 'entity', entity: 'product-offering' },
@@ -1215,26 +1293,29 @@ export const nextVersionId = (id: string) => `${id}-v2`;
 const productVersionHandlers = [
   // `set-characteristics` (ADR 0014): a version in design takes the rows the
   // designer sent; one released is refused as the store refuses it.
-  http.post(`${PRODUCT_URL}/:id/set-characteristics`, async ({ params, request }) => {
-    const id = String(params['id']);
-    const rows = products.backend.rows();
-    const stored = rows.find(row => row['id'] === id);
-    if (stored === undefined) return new HttpResponse(null, { status: 404 });
-    const body = (await request.json().catch(() => ({}))) as {
-      readonly characteristics?: unknown;
-    };
-    characteristicWrites.push({ id, characteristics: body.characteristics });
-    const next = {
-      ...stored,
-      characteristics: body.characteristics,
-      revision: Number(stored['revision'] ?? 0) + 1,
-    };
-    products.backend.seed(rows.map(row => (row['id'] === id ? next : row)));
-    return HttpResponse.json({
-      meta: { type: 'entity', entity: 'product-specification' },
-      data: next,
-    });
-  }),
+  http.post(
+    `${PRODUCT_URL}/:id/set-characteristics`,
+    async ({ params, request }) => {
+      const id = String(params['id']);
+      const rows = products.backend.rows();
+      const stored = rows.find(row => row['id'] === id);
+      if (stored === undefined) return new HttpResponse(null, { status: 404 });
+      const body = (await request.json().catch(() => ({}))) as {
+        readonly characteristics?: unknown;
+      };
+      characteristicWrites.push({ id, characteristics: body.characteristics });
+      const next = {
+        ...stored,
+        characteristics: body.characteristics,
+        revision: Number(stored['revision'] ?? 0) + 1,
+      };
+      products.backend.seed(rows.map(row => (row['id'] === id ? next : row)));
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'product-specification' },
+        data: next,
+      });
+    },
+  ),
   http.post(`${PRODUCT_URL}/:id/revise`, ({ params }) => {
     const id = String(params['id']);
     const rows = products.backend.rows();
@@ -1490,6 +1571,8 @@ const base = defineEntifixE2eTest({
     ...stockMovements.handlers,
     ...reservations.handlers,
     ...salesChannels.handlers,
+    ...customers.handlers,
+    ...customerHandlers,
     ...agreements.handlers,
     ...commissionEntries.handlers,
     ...settlementRuns.handlers,

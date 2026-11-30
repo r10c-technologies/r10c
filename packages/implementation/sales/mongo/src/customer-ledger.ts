@@ -1,0 +1,425 @@
+import {
+  type TenantDatabaseResolver,
+  TenantDatabaseResolverTag,
+} from '@entifix/business';
+import {
+  deserializeSingleEntity,
+  type Entity,
+  type EntityConstructor,
+  envelopeEntityName,
+  serializeEntity,
+  Unavailable,
+} from '@entifix/core';
+import { MongoClientTag } from '@entifix/mongo';
+import {
+  isDuplicateKey,
+  makeMongoUnitsOfWork,
+  mongoUnitFault,
+} from '@entifix/mongo/transactions';
+import {
+  AccountCurrencyMismatch,
+  AccountMovement,
+  type AccountMovementKind,
+  CreditLimitExceeded,
+  CustomerAccount,
+  CustomerLedgerTag,
+  type MovementOutcome,
+  PaymentExceedsBalance,
+} from '@r10c/business-ts-sales-management';
+import { Effect, Layer, Option } from 'effect';
+import type { ClientSession, Db } from 'mongodb';
+
+export const CUSTOMER_ACCOUNT_COLLECTION = envelopeEntityName(CustomerAccount);
+export const ACCOUNT_MOVEMENT_COLLECTION = envelopeEntityName(AccountMovement);
+
+const storeUnavailable = () => new Unavailable({ dependency: 'mongo' });
+
+/**
+ * One account per customer, and one movement per id — the unique index that
+ * makes a reversal happen once, whatever races it.
+ */
+export const ensureCustomerLedgerIndexes = (db: Db) =>
+  Effect.tryPromise({
+    try: async () => {
+      await db
+        .collection(CUSTOMER_ACCOUNT_COLLECTION)
+        .createIndex({ id: 1 }, { unique: true, name: 'id_1' });
+      await db
+        .collection(ACCOUNT_MOVEMENT_COLLECTION)
+        .createIndex({ id: 1 }, { unique: true, name: 'id_1' });
+      await db
+        .collection(ACCOUNT_MOVEMENT_COLLECTION)
+        .createIndex({ customerId: 1, recordedAt: 1 }, { name: 'customer_1' });
+    },
+    catch: storeUnavailable,
+  });
+
+/** The conditional write matched nothing: what to answer is read after. */
+class Refused {
+  readonly _tag = 'Refused';
+}
+
+/** A movement whose id is already written: a reversal that already ran. */
+class AlreadyWritten {
+  readonly _tag = 'AlreadyWritten';
+}
+
+/**
+ * The `sales` store's customer ledger, one `sales_<organizationId>` database
+ * per call (ADR 0088 §3).
+ *
+ * Every write is one unit of work over the organization's own database: the
+ * balance moves by `$inc` beside the movement that explains it, a charge is a
+ * conditional write that matches only while the balance plus the charge stays
+ * within the limit, and a payment one that matches only while the balance
+ * covers it — so two tills cannot both pass a limit, or both take the last of
+ * a debt. A reversal carries an id derived from the charge it undoes, which
+ * the unique index makes happen once.
+ *
+ * Nothing here is announced: no slice subscribes to a customer's account
+ * (ADR 0068).
+ */
+export const MongoCustomerLedgerLayer = Layer.effect(
+  CustomerLedgerTag,
+  Effect.gen(function* () {
+    const client = yield* MongoClientTag;
+    const resolver =
+      (yield* TenantDatabaseResolverTag) as TenantDatabaseResolver<Db>;
+    const units = makeMongoUnitsOfWork(client);
+    const ensured = new Set<string>();
+
+    const databaseOf = (organizationId: string) =>
+      Effect.gen(function* () {
+        const db = yield* resolver.forOrganization(organizationId);
+        if (!ensured.has(db.databaseName)) {
+          yield* ensureCustomerLedgerIndexes(db);
+          ensured.add(db.databaseName);
+        }
+        return db;
+      });
+
+    const revive = <T extends Entity>(
+      entity: EntityConstructor<T>,
+      record: unknown,
+    ) =>
+      Effect.map(
+        deserializeSingleEntity(entity, record).pipe(
+          Effect.mapError(storeUnavailable),
+        ),
+        found => found as T,
+      );
+
+    const accountRecord = (db: Db, customerId: string) =>
+      Effect.tryPromise({
+        try: () =>
+          db
+            .collection(CUSTOMER_ACCOUNT_COLLECTION)
+            .findOne({ id: customerId }, { projection: { _id: 0 } }),
+        catch: storeUnavailable,
+      });
+
+    const accountOf = (db: Db, customerId: string) =>
+      Effect.flatMap(accountRecord(db, customerId), record =>
+        record === null
+          ? Effect.succeed(undefined)
+          : revive(CustomerAccount, record),
+      );
+
+    const movementOf = (
+      customerId: string,
+      kind: AccountMovementKind,
+      amount: number,
+      currency: string,
+      extra: {
+        readonly id?: string;
+        readonly orderId?: string | undefined;
+        readonly orderNumber?: string | undefined;
+        readonly reference?: string | undefined;
+      },
+    ) => {
+      const movement = new AccountMovement(
+        customerId,
+        kind,
+        amount,
+        currency,
+        new Date(),
+      );
+      movement.id = extra.id ?? globalThis.crypto.randomUUID();
+      if (extra.orderId !== undefined) movement.orderId = extra.orderId;
+      if (extra.orderNumber !== undefined)
+        movement.orderNumber = extra.orderNumber;
+      if (extra.reference !== undefined) movement.reference = extra.reference;
+      return movement;
+    };
+
+    /** The movement inserted and the balance moved by its amount, in one unit. */
+    const post = (
+      handle: { readonly db: Db; readonly session: ClientSession },
+      movement: AccountMovement,
+      filter: Record<string, unknown>,
+    ) =>
+      Effect.gen(function* () {
+        const moved = yield* Effect.tryPromise({
+          try: () =>
+            handle.db
+              .collection(CUSTOMER_ACCOUNT_COLLECTION)
+              .findOneAndUpdate(
+                { id: movement.customerId, ...filter },
+                { $inc: { balance: movement.amount, version: 1 } },
+                { returnDocument: 'after', session: handle.session },
+              ),
+          catch: mongoUnitFault,
+        });
+        if (moved === null) return yield* Effect.fail(new Refused());
+        yield* Effect.tryPromise({
+          try: () =>
+            handle.db.collection(ACCOUNT_MOVEMENT_COLLECTION).insertOne(
+              {
+                ...serializeEntity(AccountMovement, movement),
+                id: movement.id,
+              },
+              { session: handle.session },
+            ),
+          catch: error =>
+            isDuplicateKey(error)
+              ? new AlreadyWritten()
+              : mongoUnitFault(error),
+        });
+        return movement;
+      });
+
+    /** A command's earlier answer, from its claim. */
+    const remembered = (db: Db, commandId: string) =>
+      Effect.flatMap(units.forDatabase(db).replay(commandId), earlier =>
+        Option.isNone(earlier)
+          ? Effect.fail(storeUnavailable())
+          : revive(
+              AccountMovement,
+              (earlier.value as { record: unknown }).record,
+            ),
+      );
+
+    /**
+     * Run `movement` as one claimed unit. `refused` decides what a filter that
+     * matched nothing means, read after the unit gave up; a movement whose
+     * random id is already written means the store misbehaved.
+     */
+    const claimedPost = <E>(
+      db: Db,
+      movement: AccountMovement,
+      filter: Record<string, unknown>,
+      commandId: string | undefined,
+      refused: () => Effect.Effect<never, E | Unavailable>,
+    ) =>
+      Effect.gen(function* () {
+        const outcome = yield* units
+          .forDatabase(db)
+          .run(unit => post(unit.handle, movement, filter), {
+            ...(commandId === undefined
+              ? {}
+              : { claim: { kind: 'command' as const, commandId } }),
+            replay: () => ({
+              record: serializeEntity(AccountMovement, movement),
+            }),
+          });
+        if (outcome._tag === 'committed')
+          return { _tag: 'recorded', movement } as MovementOutcome;
+        if (outcome._tag === 'aborted')
+          return outcome.reason._tag === 'Refused'
+            ? yield* refused()
+            : yield* Effect.fail(storeUnavailable());
+        return {
+          _tag: 'replayed',
+          movement: yield* remembered(db, commandId as string),
+        } as MovementOutcome;
+      });
+
+    /** The account in another currency, if that is why a write was refused. */
+    const mismatchOf = (
+      account: CustomerAccount | undefined,
+      customerId: string,
+      currency: string,
+    ) =>
+      account !== undefined && account.currency !== currency
+        ? Option.some(
+            new AccountCurrencyMismatch({
+              customerId,
+              currency,
+              account: account.currency,
+            }),
+          )
+        : Option.none();
+
+    return {
+      account: (organizationId, customerId) =>
+        Effect.flatMap(databaseOf(organizationId), db =>
+          accountOf(db, customerId),
+        ),
+
+      setLimit: (organizationId, customerId, creditLimit, currency) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const mismatch = mismatchOf(
+            yield* accountOf(db, customerId),
+            customerId,
+            currency,
+          );
+          if (Option.isSome(mismatch)) return yield* mismatch.value;
+          const opened = new CustomerAccount(customerId, currency);
+          // Everything but the limit, which `$set` writes whether or not the
+          // account already existed.
+          const onInsert = Object.fromEntries(
+            Object.entries(
+              serializeEntity(CustomerAccount, opened) as Record<
+                string,
+                unknown
+              >,
+            ).filter(([member]) => member !== 'creditLimit'),
+          );
+          yield* Effect.tryPromise({
+            try: () =>
+              db.collection(CUSTOMER_ACCOUNT_COLLECTION).updateOne(
+                { id: customerId },
+                {
+                  $set: { creditLimit },
+                  $setOnInsert: { ...onInsert, id: customerId },
+                },
+                { upsert: true },
+              ),
+            catch: storeUnavailable,
+          }).pipe(
+            // Two first limits racing: the loser finds the account and sets it.
+            Effect.retry({ times: 1 }),
+          );
+          return (yield* accountOf(db, customerId)) as CustomerAccount;
+        }),
+
+      charge: (organizationId, request, commandId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const movement = movementOf(
+            request.customerId,
+            'charge',
+            request.amount,
+            request.currency,
+            { orderId: request.orderId, orderNumber: request.orderNumber },
+          );
+          return yield* claimedPost(
+            db,
+            movement,
+            {
+              currency: request.currency,
+              $expr: {
+                $lte: [{ $add: ['$balance', request.amount] }, '$creditLimit'],
+              },
+            },
+            commandId,
+            () =>
+              Effect.gen(function* () {
+                const account = yield* accountOf(db, request.customerId);
+                const mismatch = mismatchOf(
+                  account,
+                  request.customerId,
+                  request.currency,
+                );
+                if (Option.isSome(mismatch)) return yield* mismatch.value;
+                return yield* new CreditLimitExceeded({
+                  customerId: request.customerId,
+                  requested: request.amount,
+                  available:
+                    account === undefined
+                      ? 0
+                      : Math.max(0, account.creditLimit - account.balance),
+                });
+              }),
+          );
+        }),
+
+      reverseCharge: (organizationId, chargeId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const record = yield* Effect.tryPromise({
+            try: () =>
+              db
+                .collection(ACCOUNT_MOVEMENT_COLLECTION)
+                .findOne(
+                  { id: chargeId, kind: 'charge' },
+                  { projection: { _id: 0 } },
+                ),
+            catch: storeUnavailable,
+          });
+          if (record === null) return 'not-charged' as const;
+          const charge = yield* revive<AccountMovement>(
+            AccountMovement,
+            record,
+          );
+          const reversal = movementOf(
+            charge.customerId,
+            'charge-reversal',
+            -charge.amount,
+            charge.currency,
+            {
+              id: `${chargeId}:reversal`,
+              orderId: charge.orderId,
+              orderNumber: charge.orderNumber,
+              reference: chargeId,
+            },
+          );
+          const outcome = yield* units
+            .forDatabase(db)
+            .run(unit => post(unit.handle, reversal, {}), {});
+          if (outcome._tag === 'committed') return 'reversed' as const;
+          return 'not-charged' as const;
+        }),
+
+      pay: (organizationId, request, commandId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const movement = movementOf(
+            request.customerId,
+            'payment',
+            -request.amount,
+            request.currency,
+            { reference: request.reference },
+          );
+          return yield* claimedPost(
+            db,
+            movement,
+            { currency: request.currency, balance: { $gte: request.amount } },
+            commandId,
+            () =>
+              Effect.gen(function* () {
+                const account = yield* accountOf(db, request.customerId);
+                const mismatch = mismatchOf(
+                  account,
+                  request.customerId,
+                  request.currency,
+                );
+                if (Option.isSome(mismatch)) return yield* mismatch.value;
+                return yield* new PaymentExceedsBalance({
+                  customerId: request.customerId,
+                  balance: account?.balance ?? 0,
+                });
+              }),
+          );
+        }),
+
+      movements: (organizationId, customerId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const records = yield* Effect.tryPromise({
+            try: () =>
+              db
+                .collection(ACCOUNT_MOVEMENT_COLLECTION)
+                .find({ customerId }, { projection: { _id: 0 } })
+                .sort({ recordedAt: 1 })
+                .toArray(),
+            catch: storeUnavailable,
+          });
+          return yield* Effect.forEach(records, record =>
+            revive(AccountMovement, record),
+          );
+        }),
+    };
+  }),
+);

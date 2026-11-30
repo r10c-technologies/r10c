@@ -72,3 +72,46 @@ export const publishedOfferingSeed = [
     specificationVersion: 1,
   },
 ];
+
+/**
+ * The vendor's one regular customer, as sales-service seeds the hardware
+ * store's: a contractor with their own price for the cup and an account
+ * (ADR 0088). Owing Q120, Q20 of it over ninety days old.
+ */
+export const customerSeed = [
+  {
+    id: 'customer-constructora-sol',
+    name: 'Constructora Sol',
+    taxIdType: 'nit',
+    taxId: '12345679',
+    status: 'active',
+    revision: 1,
+    prices: [{ offeringId: 'product-offering-1', amount: 5000 }],
+  },
+];
+
+export const customerStatementSeed = {
+  balance: 12_000,
+  creditLimit: 500_000,
+  available: 488_000,
+  currency: 'GTQ',
+  aging: { current: 10_000, days31to60: 0, days61to90: 0, over90: 2_000 },
+  movements: [
+    {
+      id: 'movement-1',
+      kind: 'charge',
+      amount: 2_000,
+      currency: 'GTQ',
+      orderNumber: 'AB12-CD34',
+      recordedAt: '2026-07-01T15:00:00.000Z',
+    },
+    {
+      id: 'movement-2',
+      kind: 'charge',
+      amount: 10_000,
+      currency: 'GTQ',
+      orderNumber: 'EF56-GH78',
+      recordedAt: '2026-11-25T15:00:00.000Z',
+    },
+  ],
+};

@@ -9,7 +9,7 @@ import {
 } from '@entifix/react-integration';
 import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
-import { SalesChannel } from '@r10c/business-ts-sales-management';
+import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
 import { settledWriter } from '@r10c/testing-cells/writer';
 import {
   act,
@@ -26,10 +26,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createClientAdapters } from './adapters/create-client-adapters.js';
 import type { SalesAdapters } from './client-types.js';
 import {
+  chosenCustomerFiltering,
   compatibleFiltering,
   COUNTER_SALE_WIZARD,
   CounterSaleWizard,
   currencyOf,
+  customerFiltering,
   lastChannelKey,
   linesFiltering,
   previewOf,
@@ -188,6 +190,8 @@ const beans = () =>
 const adapters = (
   channels: () => SalesChannel[] = twoChannels,
   companions: readonly string[] = [],
+  customers: () => Customer[] = () => [],
+  statementOf: SalesAdapters['statementOf'] = () => Promise.resolve(undefined),
 ): SalesAdapters => ({
   salesChannelRest: Context.make(
     EntityRepositoryTag,
@@ -213,6 +217,15 @@ const adapters = (
   ),
   companionsOf: () => Promise.resolve(companions),
   metadata: real.metadata,
+  customerRest: Context.make(
+    EntityRepositoryTag,
+    makeInMemoryEntityRepository(customers() as Entity[]),
+  ),
+  customerWriter: settledWriter(
+    Context.make(EntityRepositoryTag, makeInMemoryEntityRepository([])),
+  ),
+  customerUseCases: real.customerUseCases,
+  statementOf,
 });
 
 /** The till's pending flows: what a `202` hands off to, and settles from. */
@@ -221,6 +234,8 @@ let flows: PendingFlowStore;
 const renderTill = ({
   channels,
   companions,
+  customers,
+  statementOf,
   scope,
   vendorId = 'demo-organization',
   ...props
@@ -231,6 +246,8 @@ const renderTill = ({
   readSoldOrder?: (groupId: string) => Promise<SoldOrder | undefined>;
   orderHref?: (orderId: string) => string;
   channels?: () => SalesChannel[];
+  customers?: () => Customer[];
+  statementOf?: SalesAdapters['statementOf'];
   scope?: string;
   vendorId?: string;
 } = {}) =>
@@ -238,7 +255,7 @@ const renderTill = ({
     <EntifixQueryProvider>
       <PendingFlowStoreProvider store={flows}>
         <SalesProvider
-          adapters={adapters(channels, companions)}
+          adapters={adapters(channels, companions, customers, statementOf)}
           scope={scope}
           vendorId={vendorId}
         >
@@ -853,6 +870,164 @@ describe('charging', () => {
     expect(JSON.parse(String(init.body)).paymentMethod).toBe('card');
   });
 
+  describe('to a named customer (ADR 0088)', () => {
+    const sol = () => [
+      Object.assign(new Customer('Ferretería Sol'), {
+        id: 'k-1',
+        status: 'active',
+        taxIdType: 'nit',
+        taxId: '12345679',
+        // Q50 where the list says Q64.99.
+        prices: [{ offeringId: 'product-offering-1', amount: 5000 }],
+      }),
+      Object.assign(new Customer('Taller Luna'), {
+        id: 'k-gone',
+        status: 'retired',
+      }),
+    ];
+
+    const toPayment = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await channelChoice('Mostrador principal'));
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('combobox', { name: 'Producto' }),
+        ).toBeEnabled(),
+      );
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Producto' }),
+        'product-offering-1',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Agregar producto' }),
+      );
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+    };
+
+    it('offers on account only with an active customer, at their prices, and names them on the sale', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(accepted());
+      vi.stubGlobal('fetch', fetchMock);
+      const user = userEvent.setup();
+      renderTill({
+        customers: sol,
+        statementOf: () =>
+          Promise.resolve({
+            balance: 0,
+            creditLimit: 100_000,
+            available: 100_000,
+            currency: 'GTQ',
+            aging: { current: 0, days31to60: 0, days61to90: 0, over90: 0 },
+            movements: [],
+          }),
+      });
+      await toPayment(user);
+
+      const tender = await screen.findByRole('combobox', {
+        name: 'Forma de pago',
+      });
+      expect(
+        Array.from((tender as HTMLSelectElement).options).map(o => o.value),
+      ).toEqual(['cash', 'card']);
+      const customer = screen.getByRole('combobox', { name: 'Cliente' });
+      expect(
+        Array.from((customer as HTMLSelectElement).options).map(o => o.value),
+      ).toEqual(['', 'k-1']);
+
+      await user.selectOptions(customer, 'k-1');
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Forma de pago' }),
+        'account',
+      );
+      expect(
+        await screen.findByTestId('counter-sale-available'),
+      ).toHaveTextContent(/1[,.]?000/);
+      expect(screen.getByTestId('counter-sale-to-collect')).toHaveTextContent(
+        /50[.,]00/,
+      );
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+      expect(
+        await screen.findByTestId('counter-sale-summary-customer'),
+      ).toHaveTextContent('Ferretería Sol');
+      expect(screen.getByText(/12345679 — Ferretería Sol/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /Finalizar/i }));
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const sell = fetchMock.mock.calls.find(([url]) =>
+        String(url).endsWith('/sell'),
+      ) as [string, RequestInit];
+      const body = JSON.parse(String(sell[1].body));
+      expect(body).toMatchObject({
+        paymentMethod: 'account',
+        customerId: 'k-1',
+      });
+      // Documented to the customer's own NIT: the till sends none.
+      expect(body.buyerTax).toBeUndefined();
+    });
+
+    it('bills a customer kept with a NIT but no number by their name alone', async () => {
+      const user = userEvent.setup();
+      renderTill({
+        customers: () => [
+          Object.assign(new Customer('Taller Luna'), {
+            id: 'k-2',
+            status: 'active',
+            taxIdType: 'nit',
+          }),
+        ],
+      });
+      await toPayment(user);
+      await user.selectOptions(
+        await screen.findByRole('combobox', { name: 'Cliente' }),
+        'k-2',
+      );
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+
+      expect(await screen.findByText(/— Taller Luna/)).toBeInTheDocument();
+    });
+
+    it('finds a customer by what is typed, and keeps the one chosen', async () => {
+      const user = userEvent.setup();
+      renderTill({ customers: sol });
+      await toPayment(user);
+      await user.selectOptions(
+        await screen.findByRole('combobox', { name: 'Cliente' }),
+        'k-1',
+      );
+
+      await user.type(
+        screen.getByRole('textbox', { name: 'Buscar cliente' }),
+        'nadie',
+      );
+
+      expect(screen.getByRole('combobox', { name: 'Cliente' })).toHaveValue(
+        'k-1',
+      );
+    });
+
+    it('falls back to cash when the customer is cleared', async () => {
+      const user = userEvent.setup();
+      renderTill({ customers: sol });
+      await toPayment(user);
+
+      await user.selectOptions(
+        await screen.findByRole('combobox', { name: 'Cliente' }),
+        'k-1',
+      );
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Forma de pago' }),
+        'account',
+      );
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Cliente' }),
+        '',
+      );
+
+      expect(
+        screen.getByRole('combobox', { name: 'Forma de pago' }),
+      ).toHaveValue('cash');
+    });
+  });
+
   it('bills a NIT the seller typed, and waits for both its number and name', async () => {
     const fetchMock = vi.fn().mockResolvedValue(accepted());
     vi.stubGlobal('fetch', fetchMock);
@@ -1321,6 +1496,22 @@ describe('compatibleFiltering', () => {
     });
     expect(compatibleFiltering(undefined, ['a15'], undefined).values).toEqual([
       { property: 'fitsDeviceModelIds', operator: 'in', values: ['a15'] },
+    ]);
+  });
+});
+
+describe('the till’s customer search', () => {
+  it('asks for the active customers whose name holds every word typed', () => {
+    expect(customerFiltering(' sol  norte ')).toEqual({
+      operator: 'and',
+      values: [
+        { property: 'status', operator: 'eq', value: 'active' },
+        { property: 'name', operator: 'like', value: 'sol' },
+        { property: 'name', operator: 'like', value: 'norte' },
+      ],
+    });
+    expect(chosenCustomerFiltering(undefined).values).toEqual([
+      { property: 'id', operator: 'eq', value: '' },
     ]);
   });
 });

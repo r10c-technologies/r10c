@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-28
 - Revised: 2026-11-04 — ten concurrent checkouts on a cold coordinator lost a third of their stock reservations to `overloaded` and then `breakerOpen`: the retry budget's adaptive throttling counted requests at admission and accepts at answer, so a burst read as a dependency accepting nothing (entifix ADR 0014, fixed), and stock's counter answered contention as `Unavailable`, which opened the breaker (ADR 0064). Measured after: ten of ten (#492)
+- Revised: 2026-11-30 by [ADR 0088](0088-a-vendors-customer-a-price-list-and-a-credit-account.md) and entifix #356 — the promise below that a post-pivot step resumes was not built: nothing resumed or stranded it. It now holds (slip grammar 3): the step waits `waitInOpenMs` on a durable clock and is dispatched again, and strands once `stepBoundMs` is spent; a run's own bound is the new `runBoundMs` row. sales-service is a participant
 - Area: messaging
 - Read when: a participant is down and its callers pile up, or a consumer quarantines during an outage — one breaker and bulkhead per participant per process, every dial a config row
 
@@ -43,6 +44,7 @@ a `429` or `503` carrying `Retry-After`.
 | `halfOpenPermits`      | 3       | probe calls allowed while half-open          |
 | `bulkheadPermits`      | 16      | concurrent calls per participant             |
 | `attemptTimeoutMs`     | 5000    | per-attempt bound                            |
+| `runBoundMs`           | 30000   | one run of a step, its retries included      |
 | `stepBoundMs`          | 60000   | whole-step bound, past which a flow strands  |
 
 ### What an open breaker means, by phase
@@ -50,8 +52,11 @@ a `429` or `503` carrying `Retry-After`.
 - **Before the commit point**: the call fails fast as `unavailable`, and the
   flow compensates.
 - **At the pivot**: the dispatch is refused, so no money moves.
-- **After it**: the step suspends and resumes when the breaker half-opens; past
-  `stepBoundMs` the flow strands with `flow.suspended`, and that alerts.
+- **After it**: the step suspends (`flow.suspended`), waits `waitInOpenMs` on a
+  durable clock — no sooner than its breaker would let a probe through — and is
+  dispatched again under the same idempotency key, as often as fits in
+  `stepBoundMs`; then the flow strands with `flow.stranded`, and that alerts. A
+  business refusal there strands it at once.
 
 A full bulkhead is `exhausted`. A consumer whose handler calls a participant
 pauses its prefetch while that participant's breaker is open, so an outage

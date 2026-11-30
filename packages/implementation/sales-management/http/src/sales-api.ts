@@ -1,19 +1,58 @@
+import { permissionForEntity } from '@entifix/authz';
 import {
   defineEntityApi,
   type EntityApiContext,
   type EntityApiRequest,
   IdempotencyKeyTag,
+  OrganizationIdTag,
   verbEndpoint,
 } from '@entifix/business';
-import { entityKey, makeEnvelope } from '@entifix/core';
 import {
+  defineEndpoint,
+  DuplicateKey,
+  entityKey,
+  implement,
+  Invalid,
+  makeEntityEnvelope,
+  makeEnvelope,
+  NotFound,
+  StaleRevision,
+} from '@entifix/core';
+import { InvalidBody } from '@r10c/business-ts-common';
+import {
+  AccountCurrencyMismatch,
+  AccountMovement,
+  type AccountPaymentPayload,
+  chargeAccount,
   type CounterSalePayload,
+  CreditLimitExceeded,
+  type CreditLimitPayload,
+  Customer,
+  CustomerAccount,
+  type CustomerPricesPayload,
+  CustomerRetired,
+  prepareCustomer,
+  RecordAccountPaymentUC,
+  reverseAccountCharge,
   SalesChannel,
   SellAtChannelUC,
   sellAtCounter,
+  SetCreditLimitUC,
+  SetCustomerPricesUC,
+  statementOf,
   validateSalesChannel,
 } from '@r10c/business-ts-sales-management';
-import { Effect } from 'effect';
+import { Effect, Option, Schema } from 'effect';
+
+/** The organization guard always names one. */
+const organizationOf = (context: EntityApiContext) =>
+  context.organizationId as string;
+
+/** The `Idempotency-Key` a write is claimed on, in its unit of work. */
+const commandId = Effect.map(
+  Effect.serviceOption(IdempotencyKeyTag),
+  Option.getOrUndefined,
+);
 
 /**
  * sales-service's records: a vendor's channels, authored by a member of the
@@ -55,3 +94,251 @@ export const salesChannelApi = defineEntityApi(
     ],
   },
 );
+
+/**
+ * A customer's name, fiscal identity and contacts are authored like a
+ * channel, behind the vendor's session. A customer is never deleted — every
+ * order and movement written for them names them — so there is no `DELETE`;
+ * one the vendor stops dealing with is saved `retired` (ADR 0088 §1).
+ *
+ * The verbs carry what a plain save must not: the price list, checked against
+ * what the vendor publishes; the credit limit, a decision of its own; and a
+ * payment on account, which moves the ledger rather than this record.
+ */
+export const customerApi = defineEntityApi(
+  Customer,
+  entityKey(Customer, 'customer'),
+  {
+    verbs: ['list', 'get', 'create', 'update'],
+    guard: { kind: 'organization' },
+    // Prices are set-prices' alone, and the fiscal identity is checked as a
+    // sale checks it (ADR 0088 §2).
+    prepare: (customer, context) =>
+      prepareCustomer(customer, organizationOf(context)),
+    useCases: [
+      verbEndpoint(SetCustomerPricesUC, {
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.map(
+            SetCustomerPricesUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: request.payload as CustomerPricesPayload,
+            }),
+            customer =>
+              makeEntityEnvelope(
+                Customer,
+                customer,
+                context.links.record(customer.id),
+              ),
+          ),
+      }),
+      verbEndpoint(SetCreditLimitUC, {
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.map(
+            SetCreditLimitUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: request.payload as CreditLimitPayload,
+            }),
+            account => makeEntityEnvelope(CustomerAccount, account, []),
+          ),
+      }),
+      // Idempotent on the till's key, so a retried payment is taken once.
+      verbEndpoint(RecordAccountPaymentUC, {
+        idempotent: 'unit',
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.gen(function* () {
+            const movement = yield* RecordAccountPaymentUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: request.payload as AccountPaymentPayload,
+              idempotencyKey: yield* commandId,
+            });
+            return makeEntityEnvelope(AccountMovement, movement, []);
+          }),
+      }),
+    ],
+  },
+);
+
+/**
+ * What a customer owes, read-only: a balance moves by the ledger alone, never
+ * by a save (ADR 0088 §3).
+ */
+export const customerAccountApi = defineEntityApi(
+  CustomerAccount,
+  entityKey(CustomerAccount, 'customer-account'),
+  { verbs: ['list', 'get'], guard: { kind: 'organization' } },
+);
+
+/** The ledger's lines, read-only: a correction is a movement of its own. */
+export const accountMovementApi = defineEntityApi(
+  AccountMovement,
+  entityKey(AccountMovement, 'account-movement'),
+  { verbs: ['list', 'get'], guard: { kind: 'organization' } },
+);
+
+/** One line of a statement, as the screen reads it. */
+const StatementLine = Schema.Struct({
+  id: Schema.String,
+  kind: Schema.String,
+  amount: Schema.Number,
+  currency: Schema.String,
+  orderNumber: Schema.optionalKey(Schema.String),
+  reference: Schema.optionalKey(Schema.String),
+  recordedAt: Schema.String,
+});
+
+const Aging = Schema.Struct({
+  current: Schema.Number,
+  days31to60: Schema.Number,
+  days61to90: Schema.Number,
+  over90: Schema.Number,
+});
+
+/**
+ * `GET /api/customer/:id/statement` — the account, every movement and how
+ * old the debt is, as of now: one read for the statement screen, behind the
+ * vendor's session like every other read here.
+ */
+const statement = defineEndpoint({
+  name: 'customer-statement',
+  method: 'GET',
+  path: '/api/customer/:id/statement',
+  params: { id: Schema.String },
+  success: Schema.Struct({
+    customerId: Schema.String,
+    balance: Schema.Number,
+    creditLimit: Schema.Number,
+    available: Schema.Number,
+    currency: Schema.String,
+    aging: Aging,
+    movements: Schema.Array(StatementLine),
+    asOf: Schema.String,
+  }),
+  errors: [NotFound, Invalid, DuplicateKey, StaleRevision],
+  guard: {
+    kind: 'organization',
+    permission: permissionForEntity(AccountMovement, 'read'),
+  },
+});
+
+/**
+ * `POST /api/customer-account/charge` — the checkout's `sales.charge-account`
+ * step (ADR 0088 §4): a crossing token and **no session**, the vendor named in
+ * `x-organization-id`, like stock's reservation. Within the limit or refused
+ * `creditLimitExceeded`, claimed on the step's key.
+ */
+const charge = defineEndpoint({
+  name: 'customer-account-charge',
+  method: 'POST',
+  path: '/api/customer-account/charge',
+  payload: Schema.Struct({
+    customerId: Schema.NonEmptyString,
+    orderId: Schema.NonEmptyString,
+    orderNumber: Schema.optionalKey(Schema.String),
+    amount: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
+    currency: Schema.NonEmptyString,
+  }),
+  // The charge's movement id, which the flow binds as the payment's reference
+  // and names again to reverse it.
+  success: Schema.Struct({ id: Schema.String }),
+  errors: [
+    InvalidBody,
+    NotFound,
+    CreditLimitExceeded,
+    CustomerRetired,
+    AccountCurrencyMismatch,
+    Invalid,
+    DuplicateKey,
+    StaleRevision,
+  ],
+  guard: {
+    kind: 'crossing',
+    permission: 'sales-management:customer-account:charge',
+    organization: true,
+  },
+  idempotent: 'unit',
+});
+
+/**
+ * `DELETE /api/customer-account/charge/:id` — the charge's compensation.
+ * Answers `200` when there was nothing to reverse: a compensation is
+ * delivered at least once, and one that errored on its second delivery would
+ * strand a flow that had in fact been reversed.
+ */
+const reverse = defineEndpoint({
+  name: 'customer-account-reverse-charge',
+  method: 'DELETE',
+  path: '/api/customer-account/charge/:id',
+  params: { id: Schema.String },
+  success: Schema.Struct({
+    id: Schema.String,
+    outcome: Schema.Literals(['reversed', 'not-charged']),
+  }),
+  errors: [Invalid, DuplicateKey, StaleRevision],
+  guard: {
+    kind: 'crossing',
+    permission: 'sales-management:customer-account:reverse-charge',
+    organization: true,
+  },
+  idempotent: 'edge',
+});
+
+/** The statement, and the two routes the checkout reaches a customer's account by. */
+export const customerAccountEndpoints = [
+  implement(statement, ({ params }) =>
+    Effect.gen(function* () {
+      const organizationId = yield* OrganizationIdTag;
+      const read = yield* statementOf(organizationId, params.id, new Date());
+      return {
+        customerId: read.customerId,
+        balance: read.account?.balance ?? 0,
+        creditLimit: read.account?.creditLimit ?? 0,
+        available: read.account?.available ?? 0,
+        currency: read.account?.currency ?? '',
+        aging: read.aging,
+        movements: read.movements.map(movement => ({
+          id: String(movement.id),
+          kind: movement.kind,
+          amount: movement.amount,
+          currency: movement.currency,
+          ...(movement.orderNumber === undefined
+            ? {}
+            : { orderNumber: movement.orderNumber }),
+          ...(movement.reference === undefined
+            ? {}
+            : { reference: movement.reference }),
+          recordedAt: movement.recordedAt.toISOString(),
+        })),
+        asOf: read.asOf.toISOString(),
+      };
+    }),
+  ),
+  implement(charge, ({ payload }) =>
+    Effect.gen(function* () {
+      const movement = yield* chargeAccount(
+        yield* OrganizationIdTag,
+        {
+          customerId: payload.customerId,
+          orderId: payload.orderId,
+          amount: payload.amount,
+          currency: payload.currency,
+          ...(payload.orderNumber === undefined
+            ? {}
+            : { orderNumber: payload.orderNumber }),
+        },
+        yield* commandId,
+      );
+      return { id: String(movement.id) };
+    }),
+  ),
+  implement(reverse, ({ params }) =>
+    Effect.map(
+      Effect.flatMap(OrganizationIdTag, organizationId =>
+        reverseAccountCharge(organizationId, params.id),
+      ),
+      outcome => ({ id: params.id, outcome }),
+    ),
+  ),
+] as const;

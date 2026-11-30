@@ -12,12 +12,12 @@ import {
   type KitStock,
   kitTakenOf,
   lineTotal,
+  onAccount,
   type PricePer,
   saleLineRefusal,
   type SaleUnit,
   type SoldCharacteristic,
   type StockSource,
-  tieredPrice,
   type VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import {
@@ -29,9 +29,20 @@ import {
 } from '@r10c/business-ts-tax-policy';
 import { Effect } from 'effect';
 
+import type { Customer } from '../../entities/customer';
 import { SalesChannel } from '../../entities/sales-channel';
-import { OfferingNotYours } from '../../failures/sales-failures';
-import { isSalesChannelStatus, isSalesChannelType } from '../../values';
+import {
+  CustomerRequired,
+  CustomerRetired,
+  OfferingNotYours,
+} from '../../failures/sales-failures';
+import {
+  customerPriceOf,
+  isSalesChannelStatus,
+  isSalesChannelType,
+  type PriceSource,
+} from '../../values';
+import { customerOf } from '../customer-account/account-flows';
 import { type CounterSalePayload, SellAtChannelUC } from '../sell-at-channel';
 
 /**
@@ -83,6 +94,8 @@ interface PricedLine extends Partial<StockSource> {
   readonly pricePer: PricePer;
   /** Where that volume price starts, when the line reached one. */
   readonly tierFrom?: number;
+  /** Whether the line was priced from the list, a tier or the customer's own. */
+  readonly priceSource: PriceSource;
   readonly currency: string;
   /** What it is sold as, copied from the published price (ADR 0079). */
   readonly characteristics?: readonly SoldCharacteristic[];
@@ -107,8 +120,21 @@ const totalsOf = (lines: readonly PricedLine[]) => {
 /**
  * The buyer's fiscal identity as the till gave it, or the typed refusal the
  * storefront and the coordinator answer the same input with. Absent is a
- * consumidor final.
+ * consumidor final — unless the sale names a customer, whose own NIT
+ * documents it when the till gave none (ADR 0088 §2).
  */
+export const customerBuyerTax = (
+  input: CounterSalePayload['buyerTax'],
+  customer: Customer | undefined,
+): CounterSalePayload['buyerTax'] =>
+  input !== undefined || customer === undefined || customer.taxIdType === 'cf'
+    ? input
+    : {
+        idType: customer.taxIdType,
+        ...(customer.taxId === undefined ? {} : { taxId: customer.taxId }),
+        name: customer.name,
+      };
+
 export const counterBuyerTax = (
   input: CounterSalePayload['buyerTax'],
 ): Effect.Effect<
@@ -192,7 +218,22 @@ export const sellAtCounter = (input: {
       return yield* new NotFound({ entity: 'sales-channel' });
     }
     const channel = yield* SellAtChannelUC.run(found);
-    const buyerTax = yield* counterBuyerTax(sale.buyerTax);
+    // The customer is read from this vendor's own store, so a till naming
+    // another vendor's customer finds nobody (ADR 0088 §2). The charge reads
+    // it again where it writes, since this read is not the decision.
+    const customer =
+      sale.customerId === undefined
+        ? undefined
+        : yield* customerOf(organizationId, sale.customerId);
+    if (sale.customerId !== undefined && customer === undefined)
+      return yield* new NotFound({ entity: 'customer' });
+    if (customer !== undefined && customer.status !== 'active')
+      return yield* new CustomerRetired({ customerId: String(customer.id) });
+    if (onAccount(sale.paymentMethod) && customer === undefined)
+      return yield* new CustomerRequired({});
+    const buyerTax = yield* counterBuyerTax(
+      customerBuyerTax(sale.buyerTax, customer),
+    );
 
     const prices = yield* PublishedPriceReaderTag;
     const priced: PricedLine[] = [];
@@ -208,9 +249,16 @@ export const sellAtCounter = (input: {
       if (price.vendorId !== organizationId) {
         return yield* new OfferingNotYours({ offeringId: line.offeringId });
       }
-      // The volume price this quantity reaches, chosen here from what the
-      // projection publishes — never from what the till sent (ADR 0082 §8).
-      const charged = tieredPrice(price, line.quantity);
+      // The volume price this quantity reaches, or the customer's own when
+      // it is lower, chosen here from what the projection publishes and the
+      // customer's stored terms — never from what the till sent (ADR 0082 §8,
+      // ADR 0088 §2).
+      const charged = customerPriceOf(
+        price,
+        line.quantity,
+        customer?.prices,
+        line.offeringId,
+      );
       // The decision (ADR 0082 §3): checked against the terms the projection
       // publishes, refused rather than rounded — whatever the till showed.
       const refused = saleLineRefusal(line.offeringId, line.quantity, price, {
@@ -233,6 +281,7 @@ export const sellAtCounter = (input: {
         ...(charged.tierFrom === undefined
           ? {}
           : { tierFrom: charged.tierFrom }),
+        priceSource: charged.priceSource,
         currency: price.currency,
         ...(price.stockOfferingId === undefined
           ? {}
@@ -270,6 +319,11 @@ export const sellAtCounter = (input: {
           taxId: buyerTax.taxId,
           name: buyerTax.name,
         },
+        // Copied, never linked: the order is platform plane and the customer
+        // is the vendor's tenant record (ADR 0088 §2).
+        ...(customer === undefined
+          ? {}
+          : { customer: { id: String(customer.id), name: customer.name } }),
         vendors: [
           {
             vendorId: organizationId,

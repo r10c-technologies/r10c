@@ -32,7 +32,12 @@
  * [BUSINESS-ARCHITECTURE.md](../../../../docs/BUSINESS-ARCHITECTURE.md).
  */
 export { SALES_DOMAIN } from './domain';
+export * from './entities/account-movement';
+export * from './entities/customer';
+export * from './entities/customer-account';
 export * from './entities/sales-channel';
 export * from './failures/sales-failures';
+export * from './fragments';
+export * from './ports';
 export * from './use-cases';
 export * from './values';

@@ -20,6 +20,11 @@
  * `link` is a payment link the buyer paid into the seller's own acquirer
  * account: recorded once the seller confirms it, with their authorization
  * number as the provider reference, for the one order it paid (ADR 0081 §2).
+ *
+ * `account` is a counter sale the vendor carried on their customer's account:
+ * recorded once the charge landed, with the account movement as its provider
+ * reference. No money moved through a provider, so nothing is sent to one
+ * (ADR 0088 §4).
  */
 export const PaymentMethods = [
   'cash',
@@ -28,6 +33,7 @@ export const PaymentMethods = [
   'transfer',
   'cod',
   'link',
+  'account',
 ] as const;
 
 export type PaymentMethod = (typeof PaymentMethods)[number];

@@ -327,6 +327,42 @@ describe('recordCollection', () => {
     ]);
   });
 
+  it('records a sale on account under its charge, and refuses one with none', async () => {
+    const account = (providerReference: string) =>
+      recordCollection({
+        groupId: 'group-1',
+        share: {
+          orderId: 'order-6',
+          vendorId: 'vendor-6',
+          amount: 40,
+          taxableBase: 36,
+          taxAmount: 4,
+          taxRegime: 'general',
+        },
+        currency: 'GTQ',
+        tender: 'account',
+        providerReference,
+        commandId: undefined,
+      });
+
+    expect(
+      await run(Effect.flip(account(' ')), {
+        ledger: makeInMemoryPaymentLedger(),
+      }),
+    ).toMatchObject({ code: 'invalidBody' });
+    expect(
+      await run(account('account-movement-1'), {
+        ledger: makeInMemoryPaymentLedger(),
+      }),
+    ).toMatchObject({
+      _tag: 'captured',
+      payment: {
+        paymentMethod: 'account',
+        providerReference: 'account-movement-1',
+      },
+    });
+  });
+
   it('refuses a payment link with no authorization number', async () => {
     const refused = await run(
       Effect.flip(

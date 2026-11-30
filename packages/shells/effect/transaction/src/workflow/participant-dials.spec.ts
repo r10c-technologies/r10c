@@ -24,6 +24,7 @@ const ROWS: Readonly<Record<string, string>> = {
   forcedState: 'closed',
   bulkheadPermits: '16',
   attemptTimeoutMs: '5000',
+  runBoundMs: '30000',
   stepBoundMs: '60000',
 };
 
@@ -57,7 +58,14 @@ describe('a participant’s dials', () => {
       },
       forcedState: 'closed',
       bulkheadPermits: 16,
-      bounds: { attemptTimeoutMs: 5000, stepTimeoutMs: 60_000 },
+      // A run is bounded by its own row; past the commit point a step comes
+      // round every time its breaker would probe, until the step's bound.
+      bounds: {
+        attemptTimeoutMs: 5000,
+        stepTimeoutMs: 30_000,
+        stepBoundMs: 60_000,
+        resumeAfterMs: 10_000,
+      },
     });
   });
 

@@ -83,6 +83,8 @@ export class ProductOrder implements Entity {
   #buyerTaxIdType: BuyerTaxIdType = 'cf';
   #buyerTaxId = '';
   #buyerTaxName = '';
+  #customerId?: string;
+  #customerName?: string;
   #netAmount = 0;
   #taxAmount = 0;
   #totalAmount = 0;
@@ -489,6 +491,40 @@ export class ProductOrder implements Entity {
   }
   set buyerTaxName(value: string) {
     this.#buyerTaxName = value;
+  }
+
+  /**
+   * The vendor's own customer a counter sale was made to, copied rather than
+   * linked: the customer is the vendor's tenant record and this order is
+   * platform plane (ADR 0088 §2). Absent for a walk-in and every storefront
+   * order. Filterable, so a vendor reads one customer's orders.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:product-order.fields.customerId',
+    // Not `hidden`: a hidden member is dropped from serialization, and the
+    // order write would never store it.
+    display: 'whenSet',
+    filterable: true,
+  })
+  get customerId(): string | undefined {
+    return this.#customerId;
+  }
+  set customerId(value: string | undefined) {
+    this.#customerId = value;
+  }
+
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:product-order.fields.customerName',
+    display: 'whenSet',
+    filterable: false,
+  })
+  get customerName(): string | undefined {
+    return this.#customerName;
+  }
+  set customerName(value: string | undefined) {
+    this.#customerName = value;
   }
 
   /** The document's taxable base, its tax and its total, stated by the coordinator from `taxDocument` and stored as told. */

@@ -42,3 +42,93 @@ export class OfferingNotYours extends Failure.forbidden<OfferingNotYours>()(
       `the offering "${offeringId}" is not this organization's to sell`,
   },
 ) {}
+
+/**
+ * A sale on account that would take a customer past their credit limit
+ * (ADR 0088 §4). Refused before the checkout's commit point, so the flow
+ * undoes its holds; `available` is what was free when it was refused — a hint,
+ * since another till may already have moved it.
+ */
+export class CreditLimitExceeded extends Failure.conflict<CreditLimitExceeded>()(
+  'CreditLimitExceeded',
+  'creditLimitExceeded',
+  {
+    customerId: Schema.String,
+    requested: Schema.Number,
+    available: Schema.Number,
+  },
+  {
+    message: ({ customerId, requested, available }) =>
+      `${String(requested)} on account for ${customerId}, ${String(available)} available`,
+  },
+) {}
+
+/**
+ * A payment on account larger than what the customer owes. There is no
+ * advance credit in v1 (ADR 0088 §5): money paid ahead is a deposit, and a
+ * deposit is a different promise.
+ */
+export class PaymentExceedsBalance extends Failure.conflict<PaymentExceedsBalance>()(
+  'PaymentExceedsBalance',
+  'paymentExceedsBalance',
+  { customerId: Schema.String, balance: Schema.Number },
+  {
+    message: ({ balance }) =>
+      `a payment on account cannot exceed the ${String(balance)} owed`,
+  },
+) {}
+
+/** A sale to, or a price list for, a customer the vendor retired. */
+export class CustomerRetired extends Failure.conflict<CustomerRetired>()(
+  'CustomerRetired',
+  'customerRetired',
+  { customerId: Schema.String },
+  { message: () => 'a retired customer takes no sale' },
+) {}
+
+/** A sale on account with nobody named to owe it. */
+export class CustomerRequired extends Failure.invalid<CustomerRequired>()(
+  'CustomerRequired',
+  'customerRequired',
+  {},
+  { message: () => 'a sale on account names the customer who owes it' },
+) {}
+
+/**
+ * A movement in another currency than the account's. The account's currency
+ * is fixed by its limit; adding quetzales to dollars would add nonsense.
+ */
+export class AccountCurrencyMismatch extends Failure.conflict<AccountCurrencyMismatch>()(
+  'AccountCurrencyMismatch',
+  'accountCurrencyMismatch',
+  {
+    customerId: Schema.String,
+    currency: Schema.String,
+    account: Schema.String,
+  },
+  {
+    message: ({ currency, account }) =>
+      `the account is kept in ${account}, not ${currency}`,
+  },
+) {}
+
+/** Why a customer's price list was refused, and at which offering. */
+export const CustomerPricesProblems = [
+  'tooMany',
+  'duplicate',
+  'unpublished',
+  'notYours',
+] as const;
+
+export class CustomerPricesInvalid extends Failure.invalid<CustomerPricesInvalid>()(
+  'CustomerPricesInvalid',
+  'customerPricesInvalid',
+  {
+    problem: Schema.Literals(CustomerPricesProblems),
+    offeringId: Schema.optional(Schema.String),
+  },
+  {
+    message: ({ problem, offeringId }) =>
+      `the price list is refused (${problem}${offeringId === undefined ? '' : ` at ${offeringId}`})`,
+  },
+) {}

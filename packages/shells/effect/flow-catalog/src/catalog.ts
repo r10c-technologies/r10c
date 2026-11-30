@@ -9,8 +9,10 @@ import { openStruct } from '@entifix/core';
 import { BuyerContactSchema } from '@r10c/business-ts-order-contracts';
 import { ORDER_FRAGMENTS } from '@r10c/business-ts-order-management';
 import { PAYMENT_FRAGMENTS } from '@r10c/business-ts-payment-management';
+import { SALES_FRAGMENTS } from '@r10c/business-ts-sales-management';
 import {
   confirmedBySeller,
+  onAccount,
   OrderTenders,
   PricePers,
   SalesChannelTypes,
@@ -33,6 +35,7 @@ export const flowCatalog = defineCatalog([
   ...ORDER_FRAGMENTS,
   ...PAYMENT_FRAGMENTS,
   ...FULFILMENT_FRAGMENTS,
+  ...SALES_FRAGMENTS,
   flowCommit,
 ]);
 
@@ -231,6 +234,15 @@ export const CheckoutStart = openStruct({
       name: Schema.String,
     }),
   ),
+  /**
+   * The vendor's own customer a counter sale was made to, as sales-service
+   * read it from the vendor's store (ADR 0088 §2). The coordinator cannot
+   * read that store, so the charge step checks the customer again where it
+   * writes; a start naming one the vendor does not have is refused there.
+   */
+  customer: Schema.optionalKey(
+    openStruct({ id: Schema.NonEmptyString, name: Schema.String }),
+  ),
 }).check(
   Schema.makeFilter(
     start => start.channel.type !== 'storefront' || start.contact !== undefined,
@@ -242,6 +254,19 @@ export const CheckoutStart = openStruct({
       (start.paymentWindowMs !== undefined &&
         start.paymentGraceMs !== undefined),
     { message: 'a checkout paying by link states its payment window' },
+  ),
+  Schema.makeFilter(
+    start =>
+      !start.vendors.some(part => onAccount(part.paymentMethod)) ||
+      (start.channel.type !== 'storefront' && start.customer !== undefined),
+    { message: 'a sale on account is made at a counter, to a named customer' },
+  ),
+  // A vendor's customer is named at the vendor's own counter, never by a
+  // storefront buyer: the order would carry a tenant id nothing checked.
+  Schema.makeFilter(
+    start =>
+      start.customer === undefined || start.channel.type !== 'storefront',
+    { message: 'a storefront checkout names no vendor’s customer' },
   ),
 );
 export type CheckoutStart = typeof CheckoutStart.Type;
@@ -263,7 +288,13 @@ const partOf = (
  * outside the platform and confirmed by its seller.
  */
 const paysNow = (part: VendorPart) =>
-  part.paymentMethod !== 'cod' && !confirmedBySeller(part.paymentMethod);
+  part.paymentMethod !== 'cod' &&
+  !confirmedBySeller(part.paymentMethod) &&
+  !onAccount(part.paymentMethod);
+
+/** A segment carried on the customer's account (ADR 0088 §4). */
+const charged = (segment: SlipSegment | undefined) =>
+  segment?.paymentMethod !== undefined && onAccount(segment.paymentMethod);
 
 /** A segment paid by a link its seller confirms (ADR 0081). */
 const byLink = (segment: SlipSegment | undefined) =>
@@ -526,6 +557,28 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
                 ? {}
                 : { buyerId: start.buyerId }),
               ...(atCounter(start) ? { channel: start.channel } : {}),
+              ...(start.customer === undefined
+                ? {}
+                : {
+                    customerId: start.customer.id,
+                    customerName: start.customer.name,
+                  }),
+            };
+          },
+        },
+        // The sale on account is charged once its order exists, so the
+        // statement names the order — and before the commit point, so a
+        // customer past their limit undoes the sale (ADR 0088 §4).
+        {
+          ref: 'sales.charge-account@1',
+          when: (_context, _start, segment) => charged(segment),
+          parameters: (_context, start, segment) => {
+            const part = partOf(start.vendors, segment);
+            return {
+              organizationId: part.vendorId,
+              customerId: start.customer?.id,
+              amount: totalOf(part.lines),
+              currency: part.lines[0]?.currency,
             };
           },
         },
@@ -571,6 +624,26 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
           parameters: (_context, _start, segment) => ({
             organizationId: segment?.vendor,
           }),
+        },
+        // Recorded before the order is confirmed, as a counter capture is:
+        // its `payment.captured` pays the order, documents it and settles it
+        // as money the vendor holds (ADR 0088 §4).
+        {
+          ref: 'payment.record-account@1',
+          when: (_context, _start, segment) => charged(segment),
+          parameters: (_context, start, segment) => {
+            const part = partOf(start.vendors, segment);
+            return {
+              groupId: start.groupId,
+              vendorId: part.vendorId,
+              amount: totalOf(part.lines),
+              taxableBase: part.netAmount,
+              taxAmount: part.taxAmount,
+              taxRegime: part.sellerTax?.taxRegime,
+              currency: part.lines[0]?.currency,
+              tender: 'account',
+            };
+          },
         },
         {
           ref: 'order.confirm@2',

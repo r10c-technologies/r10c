@@ -13,9 +13,11 @@ import {
 import { Effect, Layer } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { Customer } from '../../entities/customer/index.js';
 import { SalesChannel } from '../../entities/sales-channel/index.js';
 import {
   counterBuyerTax,
+  customerBuyerTax,
   mergedLines,
   sellAtCounter,
   validateSalesChannel,
@@ -113,7 +115,9 @@ const prices: Record<string, PublishedPrice> = {
       },
     ],
     // What it is sold as, which the line keeps (ADR 0079).
-    characteristics: [{ label: 'Peso', value: '2', valueType: 'number', unit: 'kg' }],
+    characteristics: [
+      { label: 'Peso', value: '2', valueType: 'number', unit: 'kg' },
+    ],
     variantValues: [{ axis: 'color', value: 'Rojo' }],
     ...ONE_PIECE,
   },
@@ -129,22 +133,44 @@ const prices: Record<string, PublishedPrice> = {
   },
 };
 
+const customerOf = (
+  id: string,
+  status: 'active' | 'retired' = 'active',
+  prices?: Customer['prices'],
+) =>
+  Object.assign(new Customer(`Cliente ${id}`), {
+    id,
+    status,
+    taxIdType: 'nit',
+    taxId: '12345679',
+    ...(prices === undefined ? {} : { prices }),
+  });
+
+const CUSTOMERS = [
+  // Q3 a cup where the list says Q5; Q4.50 a nail, dearer than its tier.
+  customerOf('k-1', 'active', [
+    { offeringId: 'mine', amount: 300 },
+    { offeringId: 'tiered', amount: 450 },
+  ]),
+  customerOf('k-gone', 'retired'),
+];
+
 const world = (
   answer:
     | NonNullable<ReturnType<FlowCoordinatorScript>>
     | 'unreachable' = acceptedAnswer('flow-1'),
 ) => {
   const started: { recipe: string; input: unknown; key: string }[] = [];
+  const channels = makeInMemoryEntityRepository([
+    channelOf('c-open', 'active'),
+    channelOf('c-shut', 'inactive'),
+  ]);
+  const customers = makeInMemoryEntityRepository(CUSTOMERS);
   const layer = Layer.mergeAll(
     Layer.succeed(EntityRepositoryFactoryTag, {
-      for: () =>
-        Effect.succeed(
-          makeInMemoryEntityRepository([
-            channelOf('c-open', 'active'),
-            channelOf('c-shut', 'inactive'),
-          ]),
-        ),
-    }),
+      for: (entity: unknown) =>
+        Effect.succeed(entity === Customer ? customers : channels),
+    } as never),
     Layer.succeed(PublishedPriceReaderTag, {
       priceOf: offeringId => Effect.succeed(prices[offeringId]),
     }),
@@ -156,18 +182,43 @@ const world = (
       }),
     ),
   );
-  const sale = (channelId: string, offeringId = 'mine') =>
+  const sale = (
+    channelId: string,
+    offeringId = 'mine',
+    terms: {
+      readonly paymentMethod?: 'cash' | 'card' | 'account';
+      readonly customerId?: string;
+      readonly buyerTax?: {
+        readonly idType: string;
+        readonly taxId?: string;
+        readonly name?: string;
+      };
+    } = {},
+  ) =>
     sellAtCounter({
       organizationId: 'org-1',
       channelId,
       idempotencyKey: 'sale-1',
-      sale: { paymentMethod: 'cash', lines: [{ offeringId, quantity: 2 }] },
+      sale: {
+        paymentMethod: terms.paymentMethod ?? 'cash',
+        lines: [{ offeringId, quantity: 2 }],
+        ...(terms.customerId === undefined
+          ? {}
+          : { customerId: terms.customerId }),
+        ...(terms.buyerTax === undefined ? {} : { buyerTax: terms.buyerTax }),
+      },
     }).pipe(Effect.provide(layer));
   /** The failure a sale ends in. */
-  const sell = (channelId: string, offeringId = 'mine') =>
-    Effect.runPromise(Effect.flip(sale(channelId, offeringId)));
-  const sold = (channelId: string, offeringId = 'mine') =>
-    Effect.runPromise(sale(channelId, offeringId));
+  const sell = (
+    channelId: string,
+    offeringId = 'mine',
+    terms: Parameters<typeof sale>[2] = {},
+  ) => Effect.runPromise(Effect.flip(sale(channelId, offeringId, terms)));
+  const sold = (
+    channelId: string,
+    offeringId = 'mine',
+    terms: Parameters<typeof sale>[2] = {},
+  ) => Effect.runPromise(sale(channelId, offeringId, terms));
   return { sell, sold, started };
 };
 
@@ -251,6 +302,7 @@ describe('sellAtCounter', () => {
                   quantity: 2,
                   amount: 500,
                   pricePer: 1,
+                  priceSource: 'list',
                   currency: 'GTQ',
                 },
               ],
@@ -280,6 +332,101 @@ describe('sellAtCounter', () => {
     expect(input.totals).toEqual([{ currency: 'GTQ', amount: 800 }]);
   });
 
+  describe('to a named customer (ADR 0088)', () => {
+    type Started = {
+      readonly customer?: unknown;
+      readonly buyerTax: unknown;
+      readonly vendors: readonly {
+        readonly paymentMethod: string;
+        readonly lines: readonly Record<string, unknown>[];
+      }[];
+    };
+
+    it('charges the customer’s own price where it is lower, documented to their NIT', async () => {
+      const { sold, started } = world();
+
+      await sold('c-open', 'mine', {
+        paymentMethod: 'account',
+        customerId: 'k-1',
+      });
+
+      const input = started[0]?.input as Started;
+      expect(input.customer).toEqual({ id: 'k-1', name: 'Cliente k-1' });
+      expect(input.buyerTax).toEqual({
+        idType: 'nit',
+        taxId: '12345679',
+        name: 'Cliente k-1',
+      });
+      expect(input.vendors[0]?.paymentMethod).toBe('account');
+      expect(input.vendors[0]?.lines[0]).toMatchObject({
+        amount: 300,
+        priceSource: 'customer',
+      });
+    });
+
+    it('keeps the volume price where it beats the customer’s own', async () => {
+      const { sold, started } = world();
+
+      await sold('c-open', 'tiered', { customerId: 'k-1' });
+
+      expect((started[0]?.input as Started).vendors[0]?.lines[0]).toMatchObject(
+        {
+          amount: 400,
+          tierFrom: 2,
+          priceSource: 'tier',
+        },
+      );
+    });
+
+    it('leaves a customer kept as consumidor final, or with no NIT, to the default', () => {
+      const cf = Object.assign(new Customer('A'), { taxIdType: 'cf' as const });
+      const bare = Object.assign(new Customer('B'), {
+        taxIdType: 'cui' as const,
+      });
+
+      expect(customerBuyerTax(undefined, cf)).toBeUndefined();
+      expect(customerBuyerTax(undefined, undefined)).toBeUndefined();
+      expect(customerBuyerTax(undefined, bare)).toEqual({
+        idType: 'cui',
+        name: 'B',
+      });
+    });
+
+    it('documents the sale to the NIT the till gave over the customer’s', async () => {
+      const { sold, started } = world();
+
+      await sold('c-open', 'mine', {
+        customerId: 'k-1',
+        buyerTax: { idType: 'cf' },
+      });
+
+      expect((started[0]?.input as Started).buyerTax).toMatchObject({
+        idType: 'cf',
+      });
+    });
+
+    it('refuses a sale on account with nobody named, a stranger, and a retired customer', async () => {
+      const { sell, started } = world();
+
+      expect(
+        await sell('c-open', 'mine', { paymentMethod: 'account' }),
+      ).toMatchObject({
+        code: 'customerRequired',
+      });
+      expect(
+        await sell('c-open', 'mine', { customerId: 'k-other' }),
+      ).toMatchObject({
+        _tag: 'NotFound',
+      });
+      expect(
+        await sell('c-open', 'mine', { customerId: 'k-gone' }),
+      ).toMatchObject({
+        code: 'customerRetired',
+      });
+      expect(started).toEqual([]);
+    });
+  });
+
   it('sells a repeated offering as one line of the summed quantity', async () => {
     expect(
       mergedLines([
@@ -306,7 +453,9 @@ describe('sellAtCounter', () => {
     expect(input.vendors[0]?.lines[0]).toMatchObject({
       offeringId: 'kit',
       kitComponents: [{ offeringId: 'tiered', stockQuantity: 2 }],
-      characteristics: [{ label: 'Peso', value: '2', valueType: 'number', unit: 'kg' }],
+      characteristics: [
+        { label: 'Peso', value: '2', valueType: 'number', unit: 'kg' },
+      ],
       variantValues: [{ axis: 'color', value: 'Rojo' }],
     });
   });

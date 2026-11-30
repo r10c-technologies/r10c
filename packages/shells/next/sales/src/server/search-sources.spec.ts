@@ -14,9 +14,10 @@ import { SALES_SERVICE_URL } from './service-urls.js';
  * term against an enum answers `400` on every keystroke short of a whole value.
  */
 describe('SALES_SEARCH_SOURCES', () => {
-  it('declares the one searchable sales record', () => {
+  it('declares the searchable sales records', () => {
     expect(SALES_SEARCH_SOURCES.map(source => source.key)).toEqual([
       'sales-channel',
+      'customer',
     ]);
   });
 

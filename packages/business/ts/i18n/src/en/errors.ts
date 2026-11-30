@@ -228,4 +228,16 @@ export const errors: EsErrors = {
   importSpecificationChanged:
     "This row changes the product's description, brand, category, fit or picture, which is changed by revising the product, not from the sheet. Leave that cell empty or as it is to update the price and the way it is sold.",
   importEmpty: 'The sheet has no products under its headers.',
+  creditLimitExceeded:
+    'This sale passes the customer’s credit limit. Take part of it another way, or record a payment first.',
+  paymentExceedsBalance:
+    'The payment is more than the customer owes. Record at most the balance.',
+  customerRetired:
+    'That customer is retired and buys nothing more on their name.',
+  customerRequired:
+    'A sale on account needs a customer. Pick one before charging.',
+  accountCurrencyMismatch:
+    'The customer’s account is kept in another currency.',
+  customerPricesInvalid:
+    'The price list cannot be saved: a product repeats, is not published or is not yours, or the list is too long.',
 };

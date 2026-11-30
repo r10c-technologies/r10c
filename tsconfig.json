@@ -383,6 +383,9 @@
     },
     {
       "path": "./packages/implementation/purchase-affinity/mongo"
+    },
+    {
+      "path": "./packages/implementation/sales/mongo"
     }
   ],
   "compilerOptions": {

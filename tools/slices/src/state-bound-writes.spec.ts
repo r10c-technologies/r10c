@@ -43,6 +43,8 @@ const ALWAYS_WRITABLE: Readonly<Record<string, string>> = {
   ProductOfferingPrice: 'holds no state',
   SalesChannel:
     'an inactive channel is still renamed and reactivated; only selling needs it active',
+  Customer:
+    'a retired customer is still corrected and reactivated; only selling and pricing need them active',
   Agreement: 'holds no state',
   Configuration: 'holds no state',
 };

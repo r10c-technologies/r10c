@@ -63,6 +63,26 @@ export const salesSlice: SliceDeclaration = {
     // starts the checkout saga, which reserves, writes the order and captures
     // through the slices that own those stores (ADR 0056).
     'POST /api/sales-channel/:id/sell',
+    // A vendor's own customers, their prices and their account (ADR 0088).
+    // No `DELETE`: a customer every order names is retired, never removed.
+    'GET|POST /api/customer',
+    'GET|PUT /api/customer/:id',
+    'GET /api/customer/$metadata',
+    'POST /api/customer/:id/set-prices',
+    'POST /api/customer/:id/set-credit-limit',
+    'POST /api/customer/:id/record-payment',
+    'GET /api/customer/:id/statement',
+    // Read-only: a balance moves by the ledger, never by a save.
+    'GET /api/customer-account',
+    'GET /api/customer-account/:id',
+    'GET /api/customer-account/$metadata',
+    'GET /api/account-movement',
+    'GET /api/account-movement/:id',
+    'GET /api/account-movement/$metadata',
+    // The checkout's two crossings into a customer's account: a sale on
+    // account charged and, on compensation, reversed.
+    'POST /api/customer-account/charge',
+    'DELETE /api/customer-account/charge/:id',
   ],
   dependantAPIs: [
     'GET /api/config/:service',
