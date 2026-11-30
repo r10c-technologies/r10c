@@ -1,6 +1,31 @@
 import type { EntityRepositoryTag } from '@entifix/business';
-import type { EntityMetadataSource, EntityWriter } from '@entifix/core';
+import type {
+  EntityMetadataSource,
+  EntityUseCaseRunner,
+  EntityWriter,
+} from '@entifix/core';
 import type { Context } from 'effect/Context';
+
+/** One customer's statement as sales-service states it (ADR 0088 §6). */
+export interface CustomerStatement {
+  readonly balance: number;
+  readonly creditLimit: number;
+  readonly available: number;
+  /** `''` while the account was never opened. */
+  readonly currency: string;
+  readonly aging: Readonly<
+    Record<'current' | 'days31to60' | 'days61to90' | 'over90', number>
+  >;
+  readonly movements: readonly {
+    readonly id: string;
+    readonly kind: string;
+    readonly amount: number;
+    readonly currency: string;
+    readonly orderNumber?: string;
+    readonly reference?: string;
+    readonly recordedAt: string;
+  }[];
+}
 
 export interface SalesAdapters {
   salesChannelWriter: EntityWriter;
@@ -21,4 +46,13 @@ export interface SalesAdapters {
   companionsOf: (offeringId: string) => Promise<readonly string[]>;
   /** The served affordance document, through the host's same-origin proxy. */
   metadata: EntityMetadataSource;
+  /** A vendor's own customers (ADR 0088), and their verbs. */
+  customerRest: Context<EntityRepositoryTag>;
+  customerWriter: EntityWriter;
+  customerUseCases: EntityUseCaseRunner;
+  /**
+   * One customer's statement, or `undefined` when it cannot be read — a
+   * region that cannot load says so and offers a retry.
+   */
+  statementOf: (customerId: string) => Promise<CustomerStatement | undefined>;
 }

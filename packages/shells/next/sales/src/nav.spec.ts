@@ -12,7 +12,7 @@ describe('the sales navigation', () => {
     ]);
   });
 
-  it('derives every channel item from the surface that declares it', () => {
+  it('derives every item from the surface that declares it', () => {
     const [channels] = SALES_NAV;
 
     expect(channels?.items).toEqual([
@@ -22,6 +22,14 @@ describe('the sales navigation', () => {
         icon: '⌗',
         workspace: 'master:sales-channel',
         permission: 'sales-management:sales-channel:read',
+        entitled: true,
+      },
+      {
+        label: 'r10c:sales.nav.customers',
+        href: '/sales/customer',
+        icon: '◐',
+        workspace: 'master:customer',
+        permission: 'sales-management:customer:read',
         entitled: true,
       },
     ]);

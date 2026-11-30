@@ -26,6 +26,15 @@ const stubAdapters = (): SalesAdapters => ({
   ),
   companionsOf: () => Promise.resolve([]),
   metadata: real.metadata,
+  customerRest: Context.make(
+    EntityRepositoryTag,
+    makeInMemoryEntityRepository([]),
+  ),
+  customerWriter: settledWriter(
+    Context.make(EntityRepositoryTag, makeInMemoryEntityRepository([])),
+  ),
+  customerUseCases: real.customerUseCases,
+  statementOf: () => Promise.resolve(undefined),
 });
 
 function Reader() {
@@ -43,7 +52,7 @@ describe('SalesProvider', () => {
 
     expect(
       screen.getByText(
-        'salesChannelRest,salesChannelWriter,publishedOfferingRest,companionsOf,metadata',
+        'salesChannelRest,salesChannelWriter,publishedOfferingRest,companionsOf,metadata,customerRest,customerWriter,customerUseCases,statementOf',
       ),
     ).toBeInTheDocument();
   });
@@ -93,5 +102,24 @@ describe('the learned companions the till reads', () => {
     answering(respond);
 
     expect(await real.companionsOf('case')).toEqual([]);
+  });
+});
+
+describe('a customer’s statement, as the screens read it', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads it through the host’s sales proxy, and nothing when it cannot', async () => {
+    const fetch = vi.fn(() => Promise.resolve(Response.json({ balance: 1 })));
+    vi.stubGlobal('fetch', fetch);
+
+    expect(await real.statementOf('k/1')).toEqual({ balance: 1 });
+    expect(fetch).toHaveBeenCalledWith('/api/sales/customer/k%2F1/statement');
+
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response('', { status: 404 })),
+    );
+    expect(await real.statementOf('k')).toBeUndefined();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    expect(await real.statementOf('k')).toBeUndefined();
   });
 });
