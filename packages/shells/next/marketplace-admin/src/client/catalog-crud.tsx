@@ -16,6 +16,7 @@ import {
 import { entityQueryScope, useDataLoading } from '@entifix/react-integration';
 import {
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -30,6 +31,7 @@ import type { ReactNode } from 'react';
 import {
   CATALOG_IMPORT_LIST_SURFACE,
   DEVICE_MODEL_SURFACE,
+  DICTIONARY_TERM_SURFACE,
   PRODUCT_BRAND_SURFACE,
   PRODUCT_CATEGORY_SURFACE,
   PRODUCT_OFFERING_PRICE_SURFACE,
@@ -97,6 +99,30 @@ export const deviceModelCrud = makeEntityCrud(DeviceModel, {
   hiddenFields: ['id', 'code'],
   metadata: 'referenceMetadata',
   useCases: 'deviceModelUseCases',
+});
+
+/**
+ * The characteristic dictionary (ADR 0014): operator vocabulary, like a
+ * brand. `appliesToCategories` is a list of category references edited by
+ * name, so the designer's picker offers a term to the products it describes.
+ */
+export const dictionaryTermCrud = makeEntityCrud(DictionaryTerm, {
+  useAdapters: useMarketplaceAdminAdapters,
+  basePath: DICTIONARY_TERM_SURFACE.basePath,
+  catalogKey: DICTIONARY_TERM_SURFACE.entityKey,
+  repository: 'dictionaryTermRest',
+  write: 'dictionaryTermWriter',
+  hiddenFields: ['id'],
+  metadata: 'referenceMetadata',
+  links: [
+    {
+      field: 'appliesToCategories',
+      entityConstructor: ProductCategory,
+      repository: 'productCategoryRest',
+      labelProperty: 'name',
+      searchProperty: 'name',
+    },
+  ],
 });
 
 /**
@@ -484,6 +510,9 @@ export const catalogImportCrud = makeEntityCrud(CatalogImport, {
 });
 
 export const DeviceModelListClientPage = deviceModelCrud.ListPage;
+export const DictionaryTermListClientPage = dictionaryTermCrud.ListPage;
+export const DictionaryTermSingleViewClientPage =
+  dictionaryTermCrud.SingleViewPage;
 export const DeviceModelSingleViewClientPage = deviceModelCrud.SingleViewPage;
 export const ProductBrandListClientPage = productBrandCrud.ListPage;
 export const ProductBrandSingleViewClientPage = productBrandCrud.SingleViewPage;
@@ -523,5 +552,6 @@ export const MARKETPLACE_ADMIN_CRUDS = [
   productBrandCrud,
   productCategoryCrud,
   deviceModelCrud,
+  dictionaryTermCrud,
   catalogImportCrud,
 ] as const;

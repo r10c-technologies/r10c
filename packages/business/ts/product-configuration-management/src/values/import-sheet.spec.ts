@@ -25,6 +25,22 @@ const references = {
     { id: 'd-1', name: 'iPhone 15' },
     { id: 'd-2', name: 'Galaxy A15' },
   ],
+  terms: [
+    {
+      id: 'term-thread',
+      code: 'threadDesignation',
+      label: 'Rosca',
+      valueType: 'enum' as const,
+      values: ['M6', 'M8'],
+    },
+    {
+      id: 'term-length',
+      code: 'length',
+      label: 'Largo',
+      valueType: 'number' as const,
+      values: [],
+    },
+  ],
 };
 
 const options = { locale: 'es', defaultCurrency: 'GTQ' } as const;
@@ -453,6 +469,7 @@ describe('turning rows into what the service takes', () => {
       },
       categories: [],
       deviceModels: [],
+      terms: [],
     };
 
     expect(() =>
@@ -558,6 +575,49 @@ describe('the refusals an import adds', () => {
         "row 6: 'brand' differs from the product's, which only a revision changes",
       ],
       ['importEmpty', 'the sheet has no products'],
+    ]);
+  });
+});
+
+describe('characteristic columns (ADR 0084 §9)', () => {
+  it('reads a característica: column by code, term-backed when the dictionary has it', () => {
+    const { sheet, rows } = read([
+      ['nombre', 'precio', 'Característica:threadDesignation', 'characteristic: length', 'caracteristica:acabado'],
+      ['Tornillo', '1.50', 'M8', '50', 'Zincado'],
+      ['Clavo', '0.50', '', '', ''],
+    ]);
+
+    expect(sheet.problems).toEqual([]);
+    expect(rows[0]?.characteristics).toEqual([
+      {
+        code: 'threadDesignation',
+        value: 'M8',
+        label: 'Rosca',
+        valueType: 'enum',
+        termId: 'term-thread',
+        choices: 'M6, M8',
+      },
+      { code: 'length', value: '50', label: 'Largo', valueType: 'number', termId: 'term-length' },
+      { code: 'acabado', value: 'Zincado', label: 'acabado', valueType: 'string' },
+    ]);
+    expect(rows[1]).not.toHaveProperty('characteristics');
+  });
+
+  it('refuses a característica: column whose code is not camelCase', () => {
+    const { sheet } = read([
+      ['nombre', 'precio', 'característica:Rosca Fina'],
+      ['Tornillo', '1.50', 'M8'],
+    ]);
+    expect(sheet.problems).toEqual([{ rowNumber: 1, code: 'importColumnUnknown' }]);
+  });
+
+  it('keeps a row that states only characteristics, for the read to refuse', () => {
+    const { sheet } = read([
+      ['nombre', 'precio', 'característica:length'],
+      ['', '', '50'],
+    ]);
+    expect(sheet.rows).toEqual([
+      { rowNumber: 2, cells: {}, characteristics: { length: '50' } },
     ]);
   });
 });

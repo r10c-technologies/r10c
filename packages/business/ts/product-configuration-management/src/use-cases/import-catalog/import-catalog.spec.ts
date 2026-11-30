@@ -1309,3 +1309,240 @@ describe('the variant, kit and suggestion columns (ADR 0084 §9)', () => {
     });
   });
 });
+
+describe('the characteristic columns (ADR 0084 §9)', () => {
+  const plain = (rows: readonly object[] | undefined) =>
+    rows?.map(row =>
+      Object.fromEntries(
+        ['code', 'label', 'valueType', 'termId', 'choices', 'unit', 'required', 'value']
+          .map(key => [key, (row as Record<string, unknown>)[key]])
+          .filter(([, value]) => value !== undefined),
+      ),
+    );
+  const thread = {
+    code: 'threadDesignation',
+    value: 'm8',
+    label: 'Rosca',
+    valueType: 'enum' as const,
+    termId: 'term-thread',
+    choices: 'M6, M8',
+  };
+  const declared = (required = false) =>
+    Object.assign(new ProductSpecification('PRD-T', 'Tornillo'), {
+      id: 'sp-t',
+      specKey: 'PRD-T',
+      version: 1,
+      lifecycleStatus: 'active' as const,
+      characteristics: [
+        {
+          code: 'threadDesignation',
+          label: 'Rosca',
+          valueType: 'enum' as const,
+          choices: 'M6, M8',
+          required,
+        },
+        { code: 'length', label: 'Largo', valueType: 'number' as const },
+      ],
+    });
+  const base = (overrides: Partial<ProductOffering> = {}) =>
+    Object.assign(new ProductOffering('Tornillo M6', 'sp-t'), {
+      id: 'o-t',
+      sku: 'TOR-6',
+      revision: 1,
+      variantValues: [{ axis: 'size' as const, value: 'corto' }],
+      characteristicValues: [
+        { code: 'threadDesignation', value: 'M6' },
+        { code: 'length', value: '25' },
+      ],
+      ...overrides,
+    });
+
+  it('declares a new product’s characteristics from its cells and states their values', async () => {
+    const { commands, run } = world();
+
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            characteristics: [
+              thread,
+              { code: 'acabado', value: ' zincado ', label: 'acabado', valueType: 'string' },
+            ],
+          }),
+          row(3, { characteristics: [] }),
+        ],
+      }),
+    );
+
+    expect(record).toMatchObject({ createdCount: 2, rejectedCount: 0 });
+    const [first, second] = commands.state.rows;
+    expect(plain(first?.specification.characteristics)).toEqual([
+      { code: 'threadDesignation', label: 'Rosca', valueType: 'enum', termId: 'term-thread', choices: 'M6, M8' },
+      { code: 'acabado', label: 'acabado', valueType: 'string' },
+    ]);
+    expect(plain(first?.offering.characteristicValues)).toEqual([
+      { code: 'threadDesignation', value: 'M8' },
+      { code: 'acabado', value: 'zincado' },
+    ]);
+    expect(second?.specification.characteristics).toBeUndefined();
+    expect(second?.offering.characteristicValues).toBeUndefined();
+  });
+
+  it('refuses a row whose characteristics or values a save would refuse', async () => {
+    const { run } = world();
+
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            characteristics: [{ ...thread, choices: undefined, valueType: 'enum' }],
+          }),
+          row(3, {
+            characteristics: [
+              { code: 'length', value: 'largo', label: 'Largo', valueType: 'number' },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(record.rejections).toEqual([
+      { rowNumber: 2, code: 'characteristicsInvalid', column: 'name' },
+      { rowNumber: 3, code: 'characteristicValuesInvalid', column: 'name' },
+    ]);
+  });
+
+  it('states a variant’s values against the version it joins, refusing a code it does not declare', async () => {
+    const { commands, run } = world([declared()], { offerings: [base()] });
+
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            sku: 'TOR-8',
+            variantOf: 'TOR-6',
+            variantValues: [{ axis: 'size', value: 'largo' }],
+            characteristics: [{ ...thread, code: 'threadDesignation' }],
+          }),
+          row(3, {
+            sku: 'TOR-10',
+            variantOf: 'TOR-6',
+            variantValues: [{ axis: 'size', value: 'extra' }],
+            characteristics: [
+              { code: 'gauge', value: '12', label: 'gauge', valueType: 'string' },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(record.rejections).toEqual([
+      { rowNumber: 3, code: 'characteristicValuesInvalid', column: 'name' },
+    ]);
+    const [written] = commands.state.rows;
+    expect(plain(written?.offering.characteristicValues)).toEqual([
+      { code: 'threadDesignation', value: 'M8' },
+    ]);
+  });
+
+  it('refuses to put on sale a product missing a required characteristic', async () => {
+    const { run } = world([Object.assign(declared(true), { characteristics: [{ code: 'threadDesignation', label: 'Rosca', valueType: 'enum' as const, choices: 'M6, M8', required: true }] })], {
+      offerings: [base({ characteristicValues: undefined })],
+    });
+
+    const record = valueOf(
+      await run({
+        mode: 'publish',
+        rows: [
+          row(2, {
+            sku: 'TOR-8',
+            variantOf: 'TOR-6',
+            variantValues: [{ axis: 'size', value: 'largo' }],
+          }),
+        ],
+      }),
+    );
+
+    expect(record.rejections).toEqual([
+      { rowNumber: 2, code: 'characteristicsIncomplete', column: 'name' },
+    ]);
+  });
+
+  it('updates the values a row states and keeps the rest, refusing one the version does not allow', async () => {
+    const { commands, run } = world([declared()], {
+      offerings: [base({ variantValues: undefined })],
+    });
+
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            sku: 'TOR-6',
+            name: 'Tornillo M6',
+            characteristics: [
+              { code: 'length', value: '30', label: 'Largo', valueType: 'number' },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(record).toMatchObject({ updatedCount: 1, rejectedCount: 0 });
+    const [written] = commands.state.updated;
+    expect(plain(written?.offering.characteristicValues)).toEqual([
+      { code: 'threadDesignation', value: 'M6' },
+      { code: 'length', value: '30' },
+    ]);
+
+    const refused = world([declared()], {
+      offerings: [base({ variantValues: undefined, characteristicValues: undefined })],
+    });
+    const second = valueOf(
+      await refused.run({
+        rows: [
+          row(2, {
+            sku: 'TOR-6',
+            name: 'Tornillo M6',
+            characteristics: [{ ...thread, value: 'M12' }],
+          }),
+        ],
+      }),
+    );
+    expect(second.rejections).toEqual([
+      { rowNumber: 2, code: 'characteristicValuesInvalid', column: 'name' },
+    ]);
+  });
+
+  it('refuses a variant stating a value its version, declaring none, does not know', async () => {
+    const bare = Object.assign(declared(), { characteristics: undefined });
+    const { run } = world([bare], { offerings: [base()] });
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            sku: 'TOR-8',
+            variantOf: 'TOR-6',
+            variantValues: [{ axis: 'size', value: 'largo' }],
+            characteristics: [thread],
+          }),
+        ],
+      }),
+    );
+    expect(record.rejections).toEqual([
+      { rowNumber: 2, code: 'characteristicValuesInvalid', column: 'name' },
+    ]);
+  });
+
+  it('clears an update’s values when the version declares none and nothing is stated', async () => {
+    const bare = Object.assign(declared(), { characteristics: undefined });
+    const { commands, run } = world([bare], {
+      offerings: [base({ variantValues: undefined, characteristicValues: undefined })],
+    });
+    valueOf(
+      await run({
+        rows: [row(2, { sku: 'TOR-6', name: 'Tornillo M6', characteristics: [] })],
+      }),
+    );
+    const [written] = commands.state.updated;
+    expect(written?.offering.characteristicValues).toBeUndefined();
+  });
+});

@@ -6,11 +6,19 @@ import {
 import { Failure, useCase } from '@entifix/core';
 import {
   catalogPublishedEvent,
+  characteristicRowOf,
+  characteristicValueEntryOf,
   MediaReference,
 } from '@r10c/business-ts-catalog-contracts';
 import {
+  type Characteristic,
+  CHARACTERISTIC_VALUE_TYPES,
+  characteristicsRefusal,
+  type CharacteristicValue,
+  characteristicValuesOf,
   isSellableRule,
   type KitComponent,
+  missingCharacteristics,
   normalizedVariant,
   type PricePer,
   priceTiersRefusal,
@@ -90,6 +98,18 @@ export const ImportRowSchema = Schema.Struct({
     Schema.Array(Schema.Struct({ sku: Schema.String, quantity: Schema.Int })),
   ),
   suggests: Schema.optional(Schema.Array(Schema.String)),
+  characteristics: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        code: Schema.String,
+        value: Schema.String,
+        label: Schema.String,
+        valueType: Schema.Literals(CHARACTERISTIC_VALUE_TYPES),
+        termId: Schema.optional(Schema.String),
+        choices: Schema.optional(Schema.String),
+      }),
+    ),
+  ),
 });
 
 /**
@@ -148,6 +168,48 @@ export interface ImportCatalogInput {
   readonly maxRows: number;
   readonly payload: ImportCatalogPayload;
 }
+
+/** The `errors` codes a row's characteristics are refused with. */
+const CHARACTERISTICS_INVALID = 'characteristicsInvalid';
+const CHARACTERISTIC_VALUES_INVALID = 'characteristicValuesInvalid';
+const CHARACTERISTICS_INCOMPLETE = 'characteristicsIncomplete';
+
+/**
+ * What a row's `característica:` cells become (ADR 0084 §9): for a row that
+ * creates its product, the rows its new specification declares and the values
+ * its offering holds; for a row on a version that exists, only values,
+ * checked against what that version declares. A refusal answers the code it
+ * is recorded with, as a save of either would.
+ */
+const characteristicsOfRow = (
+  cells: NonNullable<ImportRow['characteristics']>,
+  declared: readonly Characteristic[] | undefined,
+):
+  | { readonly code: string }
+  | {
+      readonly rows?: readonly Characteristic[];
+      readonly values: CharacteristicValue[];
+    } => {
+  const rows =
+    declared ??
+    cells.map(({ code, label, valueType, termId, choices }) => ({
+      code,
+      label,
+      valueType,
+      ...(termId === undefined ? {} : { termId }),
+      ...(choices === undefined ? {} : { choices }),
+    }));
+  if (declared === undefined && characteristicsRefusal(rows) !== undefined)
+    return { code: CHARACTERISTICS_INVALID };
+  const checked = characteristicValuesOf(
+    rows,
+    cells.map(({ code, value }) => ({ code, value })),
+  );
+  if ('problem' in checked) return { code: CHARACTERISTIC_VALUES_INVALID };
+  return declared === undefined
+    ? { rows, values: checked.values }
+    : { values: checked.values };
+};
 
 /** The records one row stands for, before the store numbers them. */
 const recordsOf = (
@@ -350,6 +412,29 @@ const updatedRecordsOf = (
       undefined
   )
     return { code: PRICE_TIERS_INVALID, column: 'tiers' };
+
+  // A characteristic cell states a value; one left empty keeps what the
+  // offering holds, as a sale-term cell does (ADR 0084 §8).
+  if (row.characteristics !== undefined) {
+    const declared = specification?.characteristics ?? [];
+    const stated = characteristicsOfRow(row.characteristics, declared);
+    if ('code' in stated) return { code: stated.code, column: 'name' };
+    // What it holds for a code the pinned version still declares, under what
+    // the row states: a value checked when it was set reads again.
+    const codes = new Set(declared.map(({ code }) => code));
+    const byCode = new Map(
+      (offering.characteristicValues ?? [])
+        .filter(({ code }) => codes.has(code))
+        .map(({ code, value }) => [code, value]),
+    );
+    for (const { code, value } of stated.values) byCode.set(code, value);
+    const { values } = characteristicValuesOf(
+      declared,
+      [...byCode].map(([code, value]) => ({ code, value })),
+    ) as { readonly values: CharacteristicValue[] };
+    offering.characteristicValues =
+      values.length === 0 ? undefined : values.map(characteristicValueEntryOf);
+  }
 
   offering.name = row.name;
   offering.quantityStep = rule.quantityStep;
@@ -779,6 +864,38 @@ export class ImportCatalogUC {
 
         const records = recordsOf(row, payload.mode, at, pinned);
         const { offering } = records;
+        // A new product's characteristics are declared by its own cells; a
+        // variant states values against the version it joins (ADR 0084 §9).
+        if (row.characteristics !== undefined) {
+          const stated = characteristicsOfRow(
+            row.characteristics,
+            pinned === undefined ? undefined : (pinned.characteristics ?? []),
+          );
+          if ('code' in stated) {
+            reject(row.rowNumber, stated.code, 'name');
+            continue;
+          }
+          if (stated.rows !== undefined)
+            records.specification.characteristics =
+              stated.rows.length === 0
+                ? undefined
+                : stated.rows.map(characteristicRowOf);
+          offering.characteristicValues =
+            stated.values.length === 0
+              ? undefined
+              : stated.values.map(characteristicValueEntryOf);
+        }
+        // On sale in the same write, so checked as a publication is.
+        if (
+          payload.mode === 'publish' &&
+          missingCharacteristics(
+            records.specification.characteristics ?? [],
+            offering.characteristicValues,
+          ).length > 0
+        ) {
+          reject(row.rowNumber, CHARACTERISTICS_INCOMPLETE, 'name');
+          continue;
+        }
         if (row.variantValues !== undefined)
           offering.variantValues = normalizedVariant(row.variantValues);
         const composed = yield* composeOnto(row, offering);

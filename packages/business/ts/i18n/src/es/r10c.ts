@@ -779,6 +779,7 @@ export const r10c = {
       products: 'Productos',
       brands: 'Marcas',
       deviceModels: 'Modelos de teléfono',
+      dictionaryTerms: 'Diccionario de características',
       categories: 'Categorías',
       offerings: 'Ofertas comerciales',
       offeringPrices: 'Precios de oferta',

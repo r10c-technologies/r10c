@@ -8,6 +8,7 @@ import { extractMetaEntity } from '@entifix/core';
 import type { EntityCatalogKey } from '@entifix/next-shell';
 import {
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -227,6 +228,22 @@ export const DEVICE_MODEL_SURFACE = catalogSurface(DeviceModel, {
   sublabelProperty: 'maker',
 });
 
+/**
+ * The characteristic dictionary (ADR 0014): the shared terms a vendor's
+ * characteristics resolve to, operator vocabulary served by
+ * marketplace-service like a brand.
+ */
+export const DICTIONARY_TERM_SURFACE = catalogSurface(DictionaryTerm, {
+  entityKey: 'dictionary-term',
+  basePath: '/catalog/dictionary-term',
+  icon: '≣',
+  navLabelKey: 'r10c:marketplaceAdmin.nav.dictionaryTerms',
+  service: 'marketplace',
+  searchProperty: 'code',
+  labelProperty: 'code',
+  sublabelProperty: 'valueType',
+});
+
 export const PRODUCT_CATEGORY_SURFACE = catalogSurface(ProductCategory, {
   entityKey: 'product-category',
   basePath: '/catalog/product-category',
@@ -238,13 +255,6 @@ export const PRODUCT_CATEGORY_SURFACE = catalogSurface(ProductCategory, {
   sublabelProperty: 'code',
 });
 
-/**
- * Every catalog surface this shell contributes, in the order they appear.
- *
- * `DictionaryTerm` is deliberately absent though it is served from the same
- * place: the back office has no screen for it, so there is no `basePath` to
- * declare and both a nav entry and a search result would have nowhere to go.
- */
 /**
  * What each catalog import did (ADR 0084): read-only, written by the import
  * verb alone, named by its file.
@@ -260,6 +270,7 @@ export const CATALOG_IMPORT_LIST_SURFACE = catalogSurface(CatalogImport, {
   labelProperty: 'fileName',
 });
 
+/** Every catalog surface this shell contributes, in the order they appear. */
 export const MARKETPLACE_ADMIN_CATALOG_SURFACES: readonly CatalogSurface[] = [
   PRODUCT_SURFACE,
   PRODUCT_OFFERING_SURFACE,
@@ -268,4 +279,5 @@ export const MARKETPLACE_ADMIN_CATALOG_SURFACES: readonly CatalogSurface[] = [
   PRODUCT_BRAND_SURFACE,
   PRODUCT_CATEGORY_SURFACE,
   DEVICE_MODEL_SURFACE,
+  DICTIONARY_TERM_SURFACE,
 ];

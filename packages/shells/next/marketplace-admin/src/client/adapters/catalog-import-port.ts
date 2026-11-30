@@ -1,6 +1,13 @@
 import { EntityRepositoryTag } from '@entifix/business';
-import type { Entity } from '@entifix/core';
-import type { ImportReference } from '@r10c/business-ts-product-configuration-management';
+import type { Entity, Locale } from '@entifix/core';
+import {
+  type DictionaryTerm,
+  termLabel,
+} from '@r10c/business-ts-catalog-reference';
+import type {
+  ImportReference,
+  ImportTerm,
+} from '@r10c/business-ts-product-configuration-management';
 import { Effect } from 'effect';
 import type { Context } from 'effect/Context';
 import Papa from 'papaparse';
@@ -87,6 +94,28 @@ const codeOf = async (response: Response): Promise<string> => {
 };
 
 /**
+ * The dictionary a characteristic column resolves against (ADR 0014),
+ * labelled in the sheet's language. One page: the vocabulary is small.
+ */
+export const dictionaryTermsOf = (
+  repository: Context<EntityRepositoryTag>,
+  locale: Locale,
+) =>
+  Effect.gen(function* () {
+    const store = yield* EntityRepositoryTag;
+    const { items } = yield* store.load<DictionaryTerm>({ pageSize: PAGE_SIZE });
+    return items.map(
+      (term): ImportTerm => ({
+        id: String(term.id),
+        code: term.code,
+        label: termLabel(term, locale),
+        valueType: term.valueType,
+        values: term.values,
+      }),
+    );
+  }).pipe(Effect.provide(repository));
+
+/**
  * The catalog import's browser half, over the catalog's reference lists and
  * the import route (ADR 0084). `fetcher` is the global `fetch` in a browser.
  */
@@ -94,15 +123,17 @@ export const makeCatalogImportPort = (options: {
   readonly brands: Context<EntityRepositoryTag>;
   readonly categories: Context<EntityRepositoryTag>;
   readonly deviceModels: Context<EntityRepositoryTag>;
+  readonly terms: Context<EntityRepositoryTag>;
   readonly fetcher?: typeof fetch;
 }): CatalogImportPort => ({
   readTable: readImportTable,
-  references: () =>
+  references: locale =>
     Effect.runPromise(
       Effect.all({
         brands: activeNames(options.brands),
         categories: activeNames(options.categories),
         deviceModels: activeNames(options.deviceModels),
+        terms: dictionaryTermsOf(options.terms, locale),
       }),
     ),
   submit: async (key, payload): Promise<CatalogImportOutcome> => {
