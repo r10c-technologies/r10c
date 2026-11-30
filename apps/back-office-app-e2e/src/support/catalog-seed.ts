@@ -157,6 +157,32 @@ export const deviceModelSeed = [
   },
 ];
 
+/**
+ * The characteristic dictionary (ADR 0014): one term for the category the
+ * seeded products sit in, and one for no category, so the designer offers
+ * both to a product there.
+ */
+export const dictionaryTermSeed = [
+  {
+    id: 'term-thread',
+    code: 'threadDesignation',
+    label: { es: 'Rosca', en: 'Thread' },
+    valueType: 'enum',
+    values: ['M6', 'M8'],
+    appliesToCategories: ['product-category-1'],
+    revision: 1,
+  },
+  {
+    id: 'term-length',
+    code: 'length',
+    label: { es: 'Largo', en: 'Length' },
+    valueType: 'number',
+    values: [],
+    unit: 'mm',
+    revision: 1,
+  },
+];
+
 export const brandSeed = Array.from({ length: 20 }, (_, index) => {
   const number = index + 1;
   const baseName = BASE_NAMES[index % BASE_NAMES.length];

@@ -23,6 +23,7 @@ import type { Locator, Page } from '@playwright/test';
 import { UserDevice, UserIdentity } from '@r10c/business-ts-authn';
 import {
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -60,6 +61,7 @@ import {
   catalogImportSeed,
   categorySeed,
   deviceModelSeed,
+  dictionaryTermSeed,
   productSeed,
 } from './catalog-seed';
 import { publishedOfferingSeed, salesChannelSeed } from './sales-seed';
@@ -117,6 +119,7 @@ export const CONFIG_SERVICE_URL = 'http://localhost:3190/api';
 export const BRAND_URL = `${REFERENCE_SERVICE_URL}/product-brand`;
 export const CATEGORY_URL = `${REFERENCE_SERVICE_URL}/product-category`;
 export const DEVICE_MODEL_URL = `${REFERENCE_SERVICE_URL}/device-model`;
+export const DICTIONARY_TERM_URL = `${REFERENCE_SERVICE_URL}/dictionary-term`;
 export const PRODUCT_URL = `${SERVICE_URL}/product-specification`;
 export const CATALOG_IMPORT_URL = `${SERVICE_URL}/catalog-import`;
 /** The import verb, posted by the wizard through the catalog's proxy. */
@@ -156,6 +159,10 @@ const categories = entityBackendHandlers(ProductCategory, {
 const deviceModels = entityBackendHandlers(DeviceModel, {
   baseUrl: DEVICE_MODEL_URL,
   seed: deviceModelSeed,
+});
+const dictionaryTerms = entityBackendHandlers(DictionaryTerm, {
+  baseUrl: DICTIONARY_TERM_URL,
+  seed: dictionaryTermSeed,
 });
 const products = entityBackendHandlers(ProductSpecification, {
   baseUrl: PRODUCT_URL,
@@ -1070,6 +1077,16 @@ const brandMetadataHandlers = [
       },
     }),
   ),
+  // The dictionary's screen reads the same document shape (ADR 0014).
+  http.get(`${APP_URL}/api/marketplace/dictionary-term/$metadata`, () =>
+    HttpResponse.json({
+      meta: { type: 'entityMetadata', entity: 'dictionary-term' },
+      data: {
+        actions: ['read', 'write', 'delete'],
+        useCases: describeEntityUseCases(DictionaryTerm),
+      },
+    }),
+  ),
   // The device models' screen reads the same document shape (plan 1.17).
   http.get(`${APP_URL}/api/marketplace/device-model/$metadata`, () =>
     HttpResponse.json({
@@ -1081,6 +1098,12 @@ const brandMetadataHandlers = [
     }),
   ),
 ];
+
+/** Every `set-characteristics` the designer sent in this run. */
+export const characteristicWrites: Array<{
+  id: string;
+  characteristics: unknown;
+}> = [];
 
 /** Every brand verb the list ran in this run, with the ids it ran over. */
 export const brandVerbs: Array<{ verb: string; ids: string[] }> = [];
@@ -1156,6 +1179,28 @@ export const nextVersionId = (id: string) => `${id}-v2`;
  * refusal the store writes.
  */
 const productVersionHandlers = [
+  // `set-characteristics` (ADR 0014): a version in design takes the rows the
+  // designer sent; one released is refused as the store refuses it.
+  http.post(`${PRODUCT_URL}/:id/set-characteristics`, async ({ params, request }) => {
+    const id = String(params['id']);
+    const rows = products.backend.rows();
+    const stored = rows.find(row => row['id'] === id);
+    if (stored === undefined) return new HttpResponse(null, { status: 404 });
+    const body = (await request.json().catch(() => ({}))) as {
+      readonly characteristics?: unknown;
+    };
+    characteristicWrites.push({ id, characteristics: body.characteristics });
+    const next = {
+      ...stored,
+      characteristics: body.characteristics,
+      revision: Number(stored['revision'] ?? 0) + 1,
+    };
+    products.backend.seed(rows.map(row => (row['id'] === id ? next : row)));
+    return HttpResponse.json({
+      meta: { type: 'entity', entity: 'product-specification' },
+      data: next,
+    });
+  }),
   http.post(`${PRODUCT_URL}/:id/revise`, ({ params }) => {
     const id = String(params['id']);
     const rows = products.backend.rows();
@@ -1402,6 +1447,7 @@ const base = defineEntifixE2eTest({
     ...brandVerbHandlers,
     ...categories.handlers,
     ...deviceModels.handlers,
+    ...dictionaryTerms.handlers,
     ...products.handlers,
     ...catalogImports.handlers,
     ...catalogImportMetadataHandlers,

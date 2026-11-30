@@ -59,6 +59,14 @@ for (const palette of PALETTES) {
       await gate('search');
     });
 
+    // A listing filtered by a dictionary term (ADR 0014): the characteristic
+    // facets in force, as a link chose them.
+    await test.step('search-characteristic', async () => {
+      await page.goto('/es/search?ch=material%3ACobre');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await gate('search-characteristic');
+    });
+
     await test.step('seller', async () => {
       await page.goto('/es/s/demo-organization');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

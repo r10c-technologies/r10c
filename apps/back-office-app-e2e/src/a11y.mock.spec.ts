@@ -33,6 +33,11 @@ const SCREENS = [
     ready: { record: 'Acme 1' },
   },
   {
+    screen: 'definiciones-dictionary-term-list',
+    path: '/es/catalog/dictionary-term',
+    ready: { record: 'threadDesignation' },
+  },
+  {
     screen: 'definiciones-device-model-list',
     path: '/es/catalog/device-model',
     ready: { record: 'Samsung Galaxy A15' },
@@ -216,6 +221,11 @@ const DIALOGS = [
     screen: 'dialog-kit',
     path: '/es/catalog/product-offering/offering-priced',
     verb: 'Vender como kit',
+  },
+  {
+    screen: 'dialog-characteristics',
+    path: '/es/catalog/product/product-4',
+    verb: 'Definir características',
   },
   {
     screen: 'dialog-suggestions',

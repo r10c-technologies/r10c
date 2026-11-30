@@ -732,7 +732,7 @@ export const r10c: EsR10c = {
       products: 'Products',
       brands: 'Brands',
       deviceModels: 'Phone models',
-      dictionaryTerms: 'Characteristic dictionary',
+      dictionaryTerms: 'Dictionary terms',
       categories: 'Categories',
       offerings: 'Product offerings',
       offeringPrices: 'Offering prices',
