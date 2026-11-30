@@ -2837,6 +2837,202 @@
       "fingerprint": "13b9bbb4650965"
     },
     {
+      "ref": "payment.record-account@1",
+      "id": "payment.record-account",
+      "version": 1,
+      "module": "payment-management",
+      "kind": "retriable",
+      "cardinality": "perVendor",
+      "participant": "payment-service",
+      "call": {
+        "method": "POST",
+        "path": "/api/collection"
+      },
+      "readOnly": false,
+      "irreversible": false,
+      "isolation": "commutative",
+      "requires": {},
+      "excludedFrom": {},
+      "consumes": {
+        "orderId": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "string"
+          },
+          "definitions": {}
+        },
+        "paymentReference": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "string"
+          },
+          "definitions": {}
+        }
+      },
+      "provides": {},
+      "contract": {
+        "input": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "groupId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "vendorId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "taxableBase": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "taxAmount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "taxRegime": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tender": {
+                "type": "string",
+                "enum": [
+                  "account"
+                ]
+              },
+              "paymentReference": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "groupId",
+              "orderId",
+              "vendorId",
+              "amount",
+              "taxableBase",
+              "taxAmount",
+              "taxRegime",
+              "currency",
+              "tender",
+              "paymentReference"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "output": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "failure": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "invalidBody"
+                    ]
+                  }
+                ]
+              },
+              "category": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "category"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        }
+      },
+      "fingerprint": "01ef563e441dbc"
+    },
+    {
       "ref": "payment.record-collection@2",
       "id": "payment.record-collection",
       "version": 2,
@@ -3438,6 +3634,167 @@
         }
       },
       "fingerprint": "0e059779e57d19"
+    },
+    {
+      "ref": "sales.charge-account@1",
+      "id": "sales.charge-account",
+      "version": 1,
+      "module": "sales-management",
+      "kind": "compensatable",
+      "cardinality": "perVendor",
+      "participant": "sales-service",
+      "call": {
+        "method": "POST",
+        "path": "/api/customer-account/charge"
+      },
+      "compensation": {
+        "method": "DELETE",
+        "path": "/api/customer-account/charge/:id"
+      },
+      "readOnly": false,
+      "irreversible": false,
+      "isolation": "commutative",
+      "requires": {},
+      "excludedFrom": {},
+      "consumes": {
+        "orderId": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "string"
+          },
+          "definitions": {}
+        },
+        "orderNumber": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "string"
+          },
+          "definitions": {}
+        }
+      },
+      "provides": {
+        "paymentReference": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "string"
+          },
+          "definitions": {}
+        }
+      },
+      "contract": {
+        "input": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "customerId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "orderNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "amount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "customerId",
+              "orderId",
+              "amount",
+              "currency"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "output": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "failure": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalidBody",
+                  "notFound",
+                  "creditLimitExceeded",
+                  "customerRetired",
+                  "accountCurrencyMismatch"
+                ]
+              },
+              "category": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "category"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        }
+      },
+      "fingerprint": "19fc03fc4432d8"
     },
     {
       "ref": "stock.convert@3",

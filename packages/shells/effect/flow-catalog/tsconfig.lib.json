@@ -23,6 +23,9 @@
       "path": "../../../business/ts/sales-vocabulary/tsconfig.lib.json"
     },
     {
+      "path": "../../../business/ts/sales-management/tsconfig.lib.json"
+    },
+    {
       "path": "../../../business/ts/payment-management/tsconfig.lib.json"
     },
     {

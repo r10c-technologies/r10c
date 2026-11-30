@@ -172,6 +172,7 @@ const FLOW_PARTICIPANTS = [
   'order-service',
   'payment-service',
   'fulfilment-service',
+  'sales-service',
 ] as const;
 
 /**
@@ -192,6 +193,7 @@ const PARTICIPANT_DIALS: Readonly<Record<string, string>> = {
   forcedState: 'closed',
   bulkheadPermits: '16',
   attemptTimeoutMs: '5000',
+  runBoundMs: '30000',
   stepBoundMs: '60000',
 };
 
@@ -892,6 +894,21 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     group_name: 'participant',
     key: 'fulfilmentToken',
     value: 'dev-fulfilment-crossing-token-change-me',
+    is_secret: true,
+  },
+  // A sale on account's charge and its reversal (ADR 0088 §4):
+  // the customer's account is in the vendor's `sales` store.
+  {
+    service: 'transaction-service',
+    group_name: 'participant',
+    key: 'salesUrl',
+    value: 'http://localhost:3109',
+  },
+  {
+    service: 'transaction-service',
+    group_name: 'participant',
+    key: 'salesToken',
+    value: 'dev-sales-crossing-token-change-me',
     is_secret: true,
   },
   {
@@ -1967,6 +1984,17 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     group_name: 'jwt',
     key: 'keyId',
     value: DEV_KEY_ID,
+  },
+  // ⚠️ **Its own inbound crossing secret**, matching transaction-service's
+  // `participant.salesToken` and no other service's (ADR 0023): the checkout
+  // charges a sale on account here, and reverses the charge on compensation
+  // (ADR 0088 §4). Every other route still takes a session and no token.
+  {
+    service: 'sales-service',
+    group_name: 'service',
+    key: 'token',
+    value: 'dev-sales-crossing-token-change-me',
+    is_secret: true,
   },
   // Where the checkout coordinator answers, and the secret this service
   // presents to start a flow through it.

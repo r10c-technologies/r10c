@@ -40,6 +40,8 @@ const CONFIGURATION = fleetConfigurationOf({
     orderToken: 'order-token',
     paymentUrl: 'http://payment.invalid/api',
     paymentToken: 'payment-token',
+    salesUrl: 'http://sales.invalid/api',
+    salesToken: 'sales-token',
   }),
   workflow: configurationRows({
     url: 'postgres://postgres:postgres@127.0.0.1:1/workflow',

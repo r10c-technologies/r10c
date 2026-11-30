@@ -34,6 +34,7 @@ export const CLUSTER_SECRETS = [
   'order-crossing-token',
   'payment-crossing-token',
   'fulfilment-crossing-token',
+  'sales-crossing-token',
   'storefront-lookup-token',
   'rabbitmq-uri',
   'redis-uri',
@@ -112,6 +113,7 @@ const LAB_TOKENS: Readonly<Record<string, ClusterSecret>> = {
   'dev-order-crossing-token-change-me': 'order-crossing-token',
   'dev-payment-crossing-token-change-me': 'payment-crossing-token',
   'dev-fulfilment-crossing-token-change-me': 'fulfilment-crossing-token',
+  'dev-sales-crossing-token-change-me': 'sales-crossing-token',
   'dev-storefront-lookup-token-change-me': 'storefront-lookup-token',
 };
 

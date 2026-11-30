@@ -28,6 +28,8 @@ const CONFIGURATION = fleetConfigurationOf({
     crossingToken: 'spec-coordinator-token',
   }),
   marketplace: configurationRows({ url: 'http://catalog.invalid/api' }),
+  // Its own inbound crossing secret, for the charge and its reversal.
+  service: configurationRows({ token: 'spec-sales-token' }),
 });
 
 const seed = () => Effect.void;

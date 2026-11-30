@@ -59,7 +59,7 @@ const line = (offeringId: string) => ({
 
 const part = (
   vendorId: string,
-  paymentMethod: 'card' | 'cash' | 'cod' | 'link',
+  paymentMethod: 'card' | 'cash' | 'cod' | 'link' | 'account',
   entitlements: readonly string[] = PROVISIONED,
 ) => ({
   vendorId,
@@ -103,7 +103,7 @@ const checkout = (
   ...(channel === 'storefront' ? { contact: CONTACT, locale: 'es' } : {}),
 });
 
-/** The seven checkouts the marketplace sells through (#486, ADR 0081). */
+/** The nine checkouts the marketplace sells through (#486, ADR 0081, ADR 0088). */
 const CHECKOUTS = [
   {
     label: 'storefront, card only',
@@ -137,6 +137,13 @@ const CHECKOUTS = [
     label: 'counter, payment link',
     value: checkout('counter', [part('v-1', 'link')]),
   },
+  {
+    label: 'counter, on account',
+    value: {
+      ...checkout('counter', [part('v-1', 'account')]),
+      customer: { id: 'k-1', name: 'Ferretería Sol' },
+    },
+  },
 ];
 
 const composed = (start: CheckoutStart) =>
@@ -147,7 +154,43 @@ const composed = (start: CheckoutStart) =>
 const refsOf = (slip: Slip) => slipSteps(slip).map(step => step.step);
 
 describe('the checkout recipe', () => {
-  it('composes all eight checkouts for the coordinator, from the vendors’ entitlements', () => {
+  describe('a sale on account (ADR 0088)', () => {
+    const onAccount = CHECKOUTS.at(-1)?.value as CheckoutStart;
+
+    it('charges the account before the commit point, captures nothing, and records the payment before confirming', () => {
+      const steps = refsOf(composed(onAccount));
+      const at = (name: string) => steps.findIndex(step => step.endsWith(name));
+
+      expect(steps.some(step => step.endsWith('payment.capture'))).toBe(false);
+      expect(at('sales.charge-account')).toBeGreaterThan(at('order.write'));
+      expect(at('sales.charge-account')).toBeLessThan(at('flow.commit'));
+      expect(at('payment.record-account')).toBeGreaterThan(at('stock.convert'));
+      expect(at('payment.record-account')).toBeLessThan(at('order.confirm'));
+    });
+
+    it('refuses a sale on account with nobody named, or at the storefront', () => {
+      const { customer: _none, ...nobody } = onAccount;
+      const decode = Schema.decodeUnknownExit(CheckoutStart);
+
+      expect(decode(nobody)._tag).toBe('Failure');
+      expect(
+        decode({
+          ...checkout('storefront', [part('v-1', 'account')]),
+          customer: { id: 'k-1', name: 'Sol' },
+        })._tag,
+      ).toBe('Failure');
+      expect(decode(onAccount)._tag).toBe('Success');
+      // Nor does a storefront buyer name a vendor's customer at all.
+      expect(
+        decode({
+          ...checkout('storefront', [part('v-1', 'card')]),
+          customer: { id: 'k-1', name: 'Sol' },
+        })._tag,
+      ).toBe('Failure');
+    });
+  });
+
+  it('composes all nine checkouts for the coordinator, from the vendors’ entitlements', () => {
     const outcomes = enumerateCompositions(checkoutRecipe, flowCatalog, {
       contexts: [{ label: 'the coordinator', value: coordinator }],
       inputs: CHECKOUTS,

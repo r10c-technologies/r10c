@@ -23,6 +23,9 @@
       "path": "../flow-catalog/tsconfig.lib.json"
     },
     {
+      "path": "../../../implementation/sales/mongo/tsconfig.lib.json"
+    },
+    {
       "path": "../../../implementation/sales-management/http/tsconfig.lib.json"
     }
   ],

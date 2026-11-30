@@ -72,7 +72,8 @@ export const readParticipantDials = (
     ] as const),
     bulkheadPermits: number('bulkheadPermits'),
     attemptTimeoutMs: number('attemptTimeoutMs'),
-    stepTimeoutMs: number('stepBoundMs'),
+    runBoundMs: number('runBoundMs'),
+    stepBoundMs: number('stepBoundMs'),
   }).pipe(
     Effect.map((row): ParticipantDials => ({
       breaker: {
@@ -87,9 +88,15 @@ export const readParticipantDials = (
       },
       forcedState: row.forcedState,
       bulkheadPermits: row.bulkheadPermits,
+      // One run of a step is bounded by `runBoundMs`; past the commit point
+      // the step is dispatched again every `waitInOpenMs` — no sooner than its
+      // breaker would let a probe through — until `stepBoundMs` is spent and
+      // the flow strands (ADR 0067, entifix #356).
       bounds: {
         attemptTimeoutMs: row.attemptTimeoutMs,
-        stepTimeoutMs: row.stepTimeoutMs,
+        stepTimeoutMs: row.runBoundMs,
+        stepBoundMs: row.stepBoundMs,
+        resumeAfterMs: row.waitInOpenMs,
       },
     })),
   );

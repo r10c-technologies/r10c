@@ -1,0 +1,202 @@
+import {
+  type EntityApiContext,
+  EntityRepositoryFactoryTag,
+  OrganizationIdTag,
+} from '@entifix/business';
+import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
+import { PublishedPriceReaderTag } from '@r10c/business-ts-catalog-contracts';
+import {
+  Customer,
+  CustomerLedgerTag,
+} from '@r10c/business-ts-sales-management';
+import { makeInMemoryCustomerLedger } from '@r10c/business-ts-sales-management/testing';
+import { Effect, Layer } from 'effect';
+import { describe, expect, it } from 'vitest';
+
+import {
+  accountMovementApi,
+  customerAccountApi,
+  customerAccountEndpoints,
+  customerApi,
+} from './sales-api.js';
+
+const context: EntityApiContext = {
+  organizationId: 'org-1',
+  links: { record: () => [], collection: () => [] },
+};
+
+const world = () => {
+  const ledger = makeInMemoryCustomerLedger();
+  const layer = Layer.mergeAll(
+    Layer.succeed(EntityRepositoryFactoryTag, {
+      for: () =>
+        Effect.succeed(
+          makeInMemoryEntityRepository([
+            Object.assign(new Customer('Sol'), {
+              id: 'k-1',
+              status: 'active',
+              revision: 1,
+            }),
+          ]),
+        ),
+    }),
+    Layer.succeed(PublishedPriceReaderTag, {
+      priceOf: offeringId =>
+        Effect.succeed({
+          offeringId,
+          name: 'Clavo',
+          specificationId: 'spec-1',
+          specificationVersion: 1,
+          vendorId: 'org-1',
+          amount: 25,
+          currency: 'GTQ',
+          saleUnit: 'UN',
+          quantityStep: 1,
+          quantityMinimum: 1,
+          pricePer: 1,
+        }),
+    }),
+    Layer.succeed(CustomerLedgerTag, ledger),
+    Layer.succeed(OrganizationIdTag, 'org-1'),
+  );
+  return <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.runPromise(
+      effect.pipe(Effect.provide(layer)) as Effect.Effect<A, E>,
+    );
+};
+
+const [setPrices, setCreditLimit, recordPayment] = customerApi.options.useCases;
+const [statement, charge, reverse] = customerAccountEndpoints;
+
+describe('the customer declarations', () => {
+  it('scope every read to the caller’s organization and never delete a customer', () => {
+    expect(customerApi.options.verbs).toEqual([
+      'list',
+      'get',
+      'create',
+      'update',
+    ]);
+    expect(customerAccountApi.options.verbs).toEqual(['list', 'get']);
+    expect(accountMovementApi.options.verbs).toEqual(['list', 'get']);
+    expect(recordPayment.idempotent).toBe('unit');
+  });
+
+  it('opens an account, charges it as the flow does, takes a payment, and states the result', async () => {
+    const run = world();
+
+    expect(
+      await run(
+        setPrices.handler(
+          {
+            params: { id: 'k-1' },
+            payload: { prices: [{ offeringId: 'o-1', amount: 20 }] },
+          },
+          context,
+        ),
+      ),
+    ).toMatchObject({ data: { prices: [{ offeringId: 'o-1', amount: 20 }] } });
+    expect(
+      await run(
+        setCreditLimit.handler(
+          {
+            params: { id: 'k-1' },
+            payload: { creditLimit: 1_000, currency: 'GTQ' },
+          },
+          context,
+        ),
+      ),
+    ).toMatchObject({ data: { creditLimit: 1_000 } });
+
+    const charged = await run(
+      charge.handler({
+        payload: {
+          customerId: 'k-1',
+          orderId: 'o-1',
+          orderNumber: 'R-1',
+          amount: 600,
+          currency: 'GTQ',
+        },
+      } as never),
+    );
+    await run(
+      charge.handler({
+        payload: {
+          customerId: 'k-1',
+          orderId: 'o-2',
+          amount: 100,
+          currency: 'GTQ',
+        },
+      } as never),
+    );
+    await run(
+      recordPayment.handler(
+        {
+          params: { id: 'k-1' },
+          payload: { amount: 200, currency: 'GTQ', reference: 'REC-1' },
+        },
+        context,
+      ),
+    );
+
+    const read = await run(
+      statement.handler({ params: { id: 'k-1' } } as never),
+    );
+    expect(read).toMatchObject({
+      balance: 500,
+      creditLimit: 1_000,
+      available: 500,
+      currency: 'GTQ',
+      aging: { current: 500 },
+    });
+    expect(read.movements).toHaveLength(3);
+    expect(read.movements[0]).toMatchObject({
+      kind: 'charge',
+      amount: 600,
+      orderNumber: 'R-1',
+    });
+    expect(read.movements[2]).toMatchObject({
+      kind: 'payment',
+      amount: -200,
+      reference: 'REC-1',
+    });
+
+    expect(
+      await run(
+        reverse.handler({
+          params: { id: (charged as { id: string }).id },
+        } as never),
+      ),
+    ).toMatchObject({ outcome: 'reversed' });
+  });
+
+  it('saves a customer with the prices they already had, and a checked NIT', async () => {
+    const run = world();
+    const prepare = customerApi.options.prepare as (
+      customer: Customer,
+      context: EntityApiContext,
+    ) => Effect.Effect<Customer, unknown, never>;
+
+    const saved = await run(
+      prepare(
+        Object.assign(new Customer('Sol'), {
+          id: 'k-1',
+          taxIdType: 'nit' as const,
+          taxId: '1234567-9',
+          prices: [{ offeringId: 'x', amount: 1 }],
+        }),
+        context,
+      ),
+    );
+
+    expect(saved.taxId).toBe('12345679');
+    expect(saved.prices).toBeUndefined();
+  });
+
+  it('states an account never opened as all zero', async () => {
+    const run = world();
+
+    expect(
+      await run(statement.handler({ params: { id: 'k-1' } } as never)),
+    ).toMatchObject({ balance: 0, creditLimit: 0, available: 0, currency: '' });
+  });
+});
