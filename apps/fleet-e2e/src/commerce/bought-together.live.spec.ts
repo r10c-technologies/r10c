@@ -30,6 +30,8 @@ const TAPE = offeringIdOf(HARDWARE, 'cinta-metrica-5');
 const PLIERS = offeringIdOf(HARDWARE, 'alicate-electricista');
 const SWITCH = offeringIdOf(HARDWARE, 'apagador-sencillo');
 const BOX = offeringIdOf(HARDWARE, 'caja-rectangular');
+/** In stock enough for the whole burst on a fresh lab, unlike the box. */
+const OUTLET = offeringIdOf(HARDWARE, 'tomacorriente-doble');
 
 const published = async (offeringId: string) =>
   present(
@@ -166,10 +168,10 @@ it('takes a cancelled order back, and does not count a redelivered placement twi
 
 it('counts a parallel burst of one pair once per order that stood, and never one that failed', async () => {
   const BURST = 10;
-  const before = await pairCount(SWITCH, BOX);
+  const before = await pairCount(SWITCH, OUTLET);
 
   const orders = await Promise.all(
-    Array.from({ length: BURST }, () => buyTogether(SWITCH, BOX)),
+    Array.from({ length: BURST }, () => buyTogether(SWITCH, OUTLET)),
   );
   // Some may fail for the last of the stock: each was placed and then
   // deleted by its compensation, and must count nothing.
@@ -177,15 +179,18 @@ it('counts a parallel burst of one pair once per order that stood, and never one
   expect(stood).toBeGreaterThan(0);
 
   await eventually(
-    () => pairCount(SWITCH, BOX),
+    () => pairCount(SWITCH, OUTLET),
     count => count >= before + stood,
-    { timeoutMs: 120_000, what: `the switch and box counted ${stood} times` },
+    {
+      timeoutMs: 120_000,
+      what: `the switch and outlet counted ${stood} times`,
+    },
   );
   // Settled, and not one more: a lost update, a double count or a failed
   // checkout counted would all show.
   await new Promise(resolve => setTimeout(resolve, 5000));
-  expect(await pairCount(SWITCH, BOX)).toBe(before + stood);
-  expect(await pairCount(BOX, SWITCH)).toBe(before + stood);
+  expect(await pairCount(SWITCH, OUTLET)).toBe(before + stood);
+  expect(await pairCount(OUTLET, SWITCH)).toBe(before + stood);
 });
 
 it('publishes the seller’s own suggestion, as seeded', async () => {
