@@ -138,6 +138,16 @@ const SCREENS = [
     ready: { record: 'Mostrador principal' },
   },
   {
+    screen: 'definiciones-customers',
+    path: '/es/sales/customer',
+    ready: { record: 'Constructora Sol' },
+  },
+  {
+    screen: 'definiciones-customer-record',
+    path: '/es/sales/customer/customer-constructora-sol',
+    ready: { role: 'heading', name: 'Estado de cuenta', level: 2 },
+  },
+  {
     screen: 'account',
     path: '/es/account',
     ready: { role: 'heading', name: 'Mi cuenta', level: 1 },
@@ -202,6 +212,21 @@ for (const palette of PALETTES) {
  * axe on what is rendered, focus held inside, Escape closing it (#690).
  */
 const DIALOGS = [
+  {
+    screen: 'dialog-customer-prices',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Definir precios',
+  },
+  {
+    screen: 'dialog-credit-limit',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Definir límite de crédito',
+  },
+  {
+    screen: 'dialog-account-payment',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Registrar abono',
+  },
   {
     screen: 'dialog-price-tiers',
     path: '/es/catalog/product-offering-price/price-1',
