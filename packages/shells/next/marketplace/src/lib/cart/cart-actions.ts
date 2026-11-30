@@ -1,7 +1,10 @@
 'use server';
 
 import { isLocale, type Locale } from '@entifix/core';
-import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
+import {
+  BOUGHT_TOGETHER_SIZE,
+  PublishedOffering,
+} from '@r10c/business-ts-marketplace-catalog';
 import { getOffering } from '@r10c/implementation-marketplace-catalog-next';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -143,16 +146,25 @@ export async function addToCart(formData: FormData) {
  * one cookie, so a refusal of any leaves the cart as it was and says which
  * (ADR 0082 §3); one no longer on sale is skipped, as a card's add skips it.
  * Lands on the cart, which says how many were added.
+ *
+ * What it reads is the strip's, and no more: the product and its four
+ * companions at most, all of the first one's seller — a body naming more,
+ * or another seller's, is a body no strip sent.
  */
 export async function addAllToCart(formData: FormData) {
   const locale = postedLocale(formData);
   const ids = formData
     .getAll('offeringId')
     .map(String)
-    .filter((id, at, all) => id !== '' && all.indexOf(id) === at);
+    .filter((id, at, all) => id !== '' && all.indexOf(id) === at)
+    .slice(0, BOUGHT_TOGETHER_SIZE + 1);
   if (locale === undefined || ids.length === 0) return;
 
-  const offerings = await Promise.all(ids.map(publishedTerms));
+  const read = await Promise.all(ids.map(publishedTerms));
+  const seller = read.find(one => one !== undefined)?.vendorId;
+  const offerings = read.map(one =>
+    one?.vendorId === seller ? one : undefined,
+  );
   const store = await cookies();
   let lines = parseCart(store.get(CART_COOKIE)?.value);
   let added = 0;

@@ -65,9 +65,20 @@ marketplace slice, `truth: projection-of:order`, hosting no domain. Its
 records are counts, not entities, as `flow-status` holds no entity either
 ([ADR 0072](0072-the-realtime-slice-flow-status-and-the-edge.md)).
 
-It is fed by `order.placed` and `order.cancelled`, each a `work` subscription
-with `dedupe: 'inbox'` and five attempts. A pair count is an increment, so a
-redelivery must be claimed, not just tolerated ([ADR 0068](0068-one-outbox-ordered-per-aggregate.md)).
+**Only a paid order counts.** A checkout writes its orders before its pivot,
+and a step that fails after that deletes them as a compensation, announcing
+nothing. A count taken at `order.placed` would keep every failed checkout
+forever. So the store joins an order's lines (`order.placed`) to its payment
+(`payment.captured`, one per allocation, or `order.payment-confirmed` for a
+payment the seller confirmed) on the order id, as settlement joins a sale to
+its payment ([ADR 0057](0057-settlement-joins-the-sale-to-its-payment.md)).
+`order.cancelled` takes a counted order back. A cash-on-delivery order counts
+when its cash is collected.
+
+Each of the four is a `work` subscription with `dedupe: 'inbox'` and five
+attempts. A pair count is an increment, so a redelivery must be claimed, not
+just tolerated ([ADR 0068](0068-one-outbox-ordered-per-aggregate.md)); a
+capture is claimed per allocation, `<eventId>#<orderId>`.
 
 - **Per vendor.** One order is one vendor's
   ([ADR 0069](0069-a-checkout-group-of-per-vendor-orders.md)), so a pair is
@@ -78,16 +89,20 @@ redelivery must be claimed, not just tolerated ([ADR 0068](0068-one-outbox-order
 - **No buyer data.** The store holds offering ids, a vendor id, an order id
   and counts. The order id exists only to undo one order's contribution.
 
-### 4. Two queues, no order between them, and one record per order
+### 4. Four queues, no order between them, and one record per order
 
-`order.placed` and `order.cancelled` arrive on separate queues, so a
-cancellation can arrive first. The store keeps one record per order:
-`{orderId, vendorId, offeringIds, state}`.
+The four arrive on separate queues, in any order. The store keeps one record
+per order: `{orderId, state, vendorId?, offeringIds?}`, `state` one of
+`placed`, `paid`, `counted` or `cancelled`.
 
-- **Placed:** with no record, write it `placed` and add one to each unordered
-  pair. With a `cancelled` tombstone already there, add nothing.
-- **Cancelled:** over `placed`, take one from each pair and mark it
-  `cancelled`. With no record, write the tombstone.
+- **Placed:** with no record, write the lines `placed`. Over `paid`, write
+  them `counted` and add one to each unordered pair.
+- **Paid:** with no record, write `paid` to wait for the lines. Over
+  `placed`, mark it `counted` and add one to each pair.
+- **Cancelled:** over `counted`, take one from each pair. Over anything else,
+  or nothing, it only marks the order `cancelled`.
+- Anything arriving over `cancelled` counts nothing, and a message the order
+  has already moved past is a duplicate.
 
 Each fold runs in one Mongo transaction with its inbox claim. A count moves
 by `$inc` only, never read and written back
@@ -126,7 +141,7 @@ page, the cart and the till all call it, so they cannot disagree about what
   rule cover the cold start, which is the state a new customer's shop is in
   anyway.
 - The marketplace slice owns a fourth store and consumes its first `order.*`
-  events. Its queues are durable `work` queues, so an order placed while
+  and `payment.*` events. Its queues are durable `work` queues, so an order placed while
   marketplace-service is down waits for it. An order placed before its first
   boot declared them is never learned. A learned suggestion is a hint, and
   the order is the record.

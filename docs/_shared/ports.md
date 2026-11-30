@@ -98,10 +98,12 @@ rebuild walk on every boot that re-states each one at its own stamp
 ([ADR 0061](../adr/0061-the-snapshot-carries-media-and-the-vendor-is-a-projection.md)).
 Without auth-service a storefront renders every product with no seller line.
 
-**And it learns what sells together** from order-service's `order.placed` and
-`order.cancelled`, into a fourth store, `purchase-affinity`
-(`projection-of:order`): pair counts per vendor and one record per order, each
-fold claimed in its inbox. `GET /api/purchase-affinity/:offeringId` answers the
+**And it learns what sells together**, into a fourth store,
+`purchase-affinity` (`projection-of:order`): pair counts per vendor and one
+record per order, each fold claimed in its inbox. Only a **paid** order
+counts, so `order.placed` is joined on the order id to `payment.captured` or
+`order.payment-confirmed`, and `order.cancelled` takes it back — a checkout
+compensated after placing its orders deletes them and announces nothing. `GET /api/purchase-affinity/:offeringId` answers the
 ids only, above `marketplace.affinityMinOrders` (2, seeded), so a count never
 leaves the service
 ([ADR 0087](../adr/0087-a-suggestion-is-authored-or-learned.md)). Both queues

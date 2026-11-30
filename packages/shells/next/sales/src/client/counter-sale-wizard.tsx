@@ -40,8 +40,10 @@ import {
   useDataLoading,
   usePendingFlowStore,
 } from '@entifix/react-integration';
+import { UNIVERSAL_DEVICE_MODEL } from '@r10c/business-ts-catalog-contracts';
 import {
   boughtTogether,
+  COMPANIONS_LIMIT,
   PublishedOffering,
 } from '@r10c/business-ts-marketplace-catalog';
 import {
@@ -287,13 +289,54 @@ export const tillFiltering = (
   return values.length === 0 ? undefined : { operator: 'and', values };
 };
 
+/** How many suggestions the till offers beside the line last added. */
+export const TILL_SUGGESTIONS = 3;
+
+/** The most products the fit rule weighs for one line. */
+export const COMPATIBLE_PAGE = 24;
+
+/**
+ * The vendor's published products made for one of `phones`, outside
+ * `categoryId`: the fit rule's candidates at the till, as the storefront asks
+ * for them (ADR 0087 §6).
+ */
+export const compatibleFiltering = (
+  vendorId: string | undefined,
+  phones: readonly string[],
+  categoryId: string | undefined,
+): FilterGroup<PublishedOffering> => ({
+  operator: 'and',
+  values: [
+    ...(vendorId === undefined
+      ? []
+      : [
+          {
+            property: 'vendorId' as const,
+            operator: 'eq' as const,
+            value: vendorId,
+          },
+        ]),
+    {
+      property: 'fitsDeviceModelIds' as const,
+      operator: 'in' as const,
+      values: [...phones],
+    },
+    ...(categoryId === undefined
+      ? []
+      : [
+          {
+            property: 'categoryId' as const,
+            operator: 'ne' as const,
+            value: categoryId,
+          },
+        ]),
+  ],
+});
+
 /**
  * What the read of the sale's own lines asks for: the vendor's offerings
  * among the ids on the sale.
  */
-/** How many suggestions the till offers beside the line last added. */
-export const TILL_SUGGESTIONS = 3;
-
 export const linesFiltering = (
   vendorId: string | undefined,
   offeringIds: readonly string[],
@@ -532,19 +575,39 @@ export function CounterSaleWizard({
       .companionsOf(lastId)
       .then(ids => setLearned(current => ({ ...current, [lastId]: ids })));
   }, [adapters, lastId]);
+  // The fit rule's candidates, as the storefront reads them: the vendor's
+  // other products made for a phone this one is, in another category.
+  const phones = (lastOffering?.fitsDeviceModelIds ?? []).filter(
+    id => id !== UNIVERSAL_DEVICE_MODEL,
+  );
+  const compatibleRead = useDataLoading<PublishedOffering, EntityRepositoryTag>(
+    {
+      uc: loadUCFactory<PublishedOffering>(),
+      ctx: adapters.publishedOfferingRest,
+      initialPageSize: COMPATIBLE_PAGE,
+      enabled: phones.length > 0,
+      baseFiltering: compatibleFiltering(
+        vendorId,
+        phones,
+        lastOffering?.categoryId,
+      ),
+      queryKey: ['published-offering', 'counter-sale', 'compatible', lastId],
+    },
+  );
   const suggestedIds =
     lastOffering === undefined
       ? []
       : boughtTogether({
           offering: lastOffering,
           learned: learned[lastOffering.offeringId] ?? [],
+          candidates: compatibleRead.items,
           exclude: lineIds,
-          size: TILL_SUGGESTIONS,
+          size: COMPANIONS_LIMIT,
         });
   const suggestedRead = useDataLoading<PublishedOffering, EntityRepositoryTag>({
     uc: loadUCFactory<PublishedOffering>(),
     ctx: adapters.publishedOfferingRest,
-    initialPageSize: TILL_SUGGESTIONS,
+    initialPageSize: COMPANIONS_LIMIT,
     enabled: suggestedIds.length > 0,
     baseFiltering: linesFiltering(vendorId, suggestedIds),
     queryKey: [
@@ -555,9 +618,16 @@ export function CounterSaleWizard({
       suggestedIds,
     ],
   });
-  const suggested = suggestedIds.flatMap(id =>
-    suggestedRead.items.filter(one => one.offeringId === id),
-  );
+  // A learned id's variant group is known only once it is read: a sibling of
+  // the line is the picker's to offer, never a suggestion (ADR 0087 §6).
+  const suggested = suggestedIds
+    .flatMap(id => suggestedRead.items.filter(one => one.offeringId === id))
+    .filter(
+      one =>
+        lastOffering?.variantGroup === undefined ||
+        one.variantGroup !== lastOffering.variantGroup,
+    )
+    .slice(0, TILL_SUGGESTIONS);
 
   // The offering picked, held itself rather than by id: a scan clears the
   // search, and the list it was picked from goes with it.

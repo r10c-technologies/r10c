@@ -278,18 +278,31 @@ describe('getCompatible', () => {
     const { result } = over(
       [
         fitting('case', ['a15', 'universal']),
-        fitting('film', ['a15']),
+        Object.assign(fitting('case-2', ['a15']), { categoryId: 'cases' }),
+        Object.assign(fitting('film', ['a15']), { categoryId: 'glass' }),
         fitting('cable', ['universal']),
         fitting('elsewhere', ['a15'], 'vendor-2'),
       ],
       getCompatible({
         offeringId: 'case',
         vendorId: 'vendor-1',
+        categoryId: 'cases',
         fitsDeviceModelIds: ['a15', 'universal'],
+      }),
+    );
+    const uncategorized = over(
+      [fitting('case', ['a15']), fitting('film', ['a15'])],
+      getCompatible({
+        offeringId: 'case',
+        vendorId: 'vendor-1',
+        fitsDeviceModelIds: ['a15'],
       }),
     );
 
     expect((await result).map(one => one.offeringId)).toEqual(['film']);
+    expect((await uncategorized.result).map(one => one.offeringId)).toEqual([
+      'film',
+    ]);
   });
 
   it.each([[['universal']], [undefined]])(

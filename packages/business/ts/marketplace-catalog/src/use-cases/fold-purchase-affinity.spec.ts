@@ -9,6 +9,8 @@ import {
 import { makeInMemoryPurchaseAffinity } from '../testing/in-memory-purchase-affinity.js';
 import {
   foldCancelledOrder,
+  foldCapture,
+  foldPaymentConfirmed,
   foldPlacedOrder,
   learnedCompanions,
 } from './fold-purchase-affinity.js';
@@ -74,48 +76,81 @@ const world = () => {
   return { affinity, run };
 };
 
+const capture = (orderIds: string[]): DomainEvent =>
+  ({
+    id: 'pay-1:captured',
+    name: 'payment.captured',
+    at: new Date('2026-11-29T10:00:00Z'),
+    data: {
+      paymentId: 'pay-1',
+      groupId: 'g-1',
+      allocations: orderIds.map(orderId => ({
+        orderId,
+        vendorId: 'acme',
+        amount: 10,
+        taxableBase: 9,
+        taxAmount: 1,
+        taxRegime: 'general',
+      })),
+      amount: 10 * orderIds.length,
+      currency: 'GTQ',
+      paymentMethod: 'card',
+      decidedAt: '2026-11-29T10:00:00.000Z',
+    },
+  }) as unknown as DomainEvent;
+
 describe('the purchase-affinity folds', () => {
-  it('count a placed order’s pairs and take them back on its cancellation', async () => {
+  it('count a placed order’s pairs once it is paid, and take them back on its cancellation', async () => {
     const { affinity, run } = world();
 
     expect(
       await run(foldPlacedOrder('c', event('order.placed', ['case', 'film']))),
-    ).toEqual({ event: 'order.placed', orderId: 'o-1', outcome: 'counted' });
+    ).toEqual([{ event: 'order.placed', orderId: 'o-1', outcome: 'recorded' }]);
+    expect(affinity.counts.get('acme/case/film')).toBeUndefined();
+    expect(await run(foldCapture('c', capture(['o-1', 'o-9'])))).toEqual([
+      { event: 'payment.captured', orderId: 'o-1', outcome: 'counted' },
+      { event: 'payment.captured', orderId: 'o-9', outcome: 'awaitingLines' },
+    ]);
     expect(affinity.counts.get('acme/case/film')).toBe(1);
     expect(
       await run(
         foldCancelledOrder('c', event('order.cancelled', ['case', 'film'])),
       ),
-    ).toEqual({
-      event: 'order.cancelled',
-      orderId: 'o-1',
-      outcome: 'uncounted',
-    });
+    ).toEqual([
+      { event: 'order.cancelled', orderId: 'o-1', outcome: 'uncounted' },
+    ]);
     expect(affinity.counts.get('acme/case/film')).toBe(0);
   });
 
-  it('write nothing for an order of one offering, either way', async () => {
+  it('count an order its seller confirmed paid', async () => {
     const { affinity, run } = world();
+    await run(foldPlacedOrder('c', event('order.placed', ['case', 'film'])));
 
     expect(
-      await run(foldPlacedOrder('c', event('order.placed', ['case', 'case']))),
-    ).toMatchObject({ outcome: 'single' });
-    expect(
-      await run(foldCancelledOrder('c', event('order.cancelled', ['case']))),
-    ).toMatchObject({ outcome: 'single' });
-    expect(affinity.counts.size).toBe(0);
+      await run(
+        foldPaymentConfirmed(
+          'c',
+          event('order.payment-confirmed', ['case', 'film']),
+        ),
+      ),
+    ).toEqual([
+      {
+        event: 'order.payment-confirmed',
+        orderId: 'o-1',
+        outcome: 'counted',
+      },
+    ]);
+    expect(affinity.counts.get('acme/film/case')).toBe(1);
   });
 
-  it('refuse a payload that is no order, for redelivery to quarantine', async () => {
+  it('refuse a payload that is no order or no payment, for redelivery to quarantine', async () => {
     const { run } = world();
 
-    const failure = await run(
-      Effect.flip(
-        foldPlacedOrder('c', { ...event('order.placed', []), data: {} }),
-      ),
-    );
-
-    expect(failure).toMatchObject({ _tag: 'Invalid' });
+    for (const fold of [
+      foldPlacedOrder('c', { ...event('order.placed', []), data: {} }),
+      foldCapture('c', { ...capture([]), data: {} }),
+    ])
+      expect(await run(Effect.flip(fold))).toMatchObject({ _tag: 'Invalid' });
   });
 
   it('answer what was learned only above the configured threshold', async () => {
@@ -129,9 +164,11 @@ describe('the purchase-affinity folds', () => {
       },
     });
     await run(foldPlacedOrder('c', twice('o-1')));
+    await run(foldCapture('c', capture(['o-1'])));
 
     expect(await run(learnedCompanions('case'))).toEqual([]);
     await run(foldPlacedOrder('c', twice('o-2')));
+    await run(foldCapture('c', { ...capture(['o-2']), id: 'pay-2:captured' }));
     expect(await run(learnedCompanions('case'))).toEqual(['film']);
   });
 });

@@ -83,16 +83,6 @@ class SkuTaken {
   readonly _tag = 'SkuTaken';
 }
 
-/**
- * The catalog import's writes, over the organization's own `tenant_<id>`
- * database (ADR 0084 §4).
- *
- * Each row is **one unit of work claimed by its key**: the code drawn from the
- * counter a create draws from, the specification, the offering, the price and
- * — for a sheet put on sale — the announcement, all in one transaction, so a
- * failure leaves nothing and a second attempt answers what the first wrote. A
- * publication drains right after the commit, as a publish does.
- */
 /** A kit's components as plain values, or none: never `[]`. */
 const plainKit = (offering: ProductOffering) =>
   offering.kitComponents === undefined || offering.kitComponents.length === 0
@@ -109,6 +99,16 @@ const plainSuggestions = (offering: ProductOffering) =>
     ? undefined
     : [...offering.suggestedOfferingIds];
 
+/**
+ * The catalog import's writes, over the organization's own `tenant_<id>`
+ * database (ADR 0084 §4).
+ *
+ * Each row is **one unit of work claimed by its key**: the code drawn from the
+ * counter a create draws from, the specification, the offering, the price and
+ * — for a sheet put on sale — the announcement, all in one transaction, so a
+ * failure leaves nothing and a second attempt answers what the first wrote. A
+ * publication drains right after the commit, as a publish does.
+ */
 export const MongoCatalogImportCommandsLayer = Layer.effect(
   CatalogImportCommandsTag,
   Effect.gen(function* () {

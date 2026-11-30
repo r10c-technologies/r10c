@@ -21,13 +21,17 @@ describe('the purchase-affinity endpoint', () => {
 
   it('answers the ids above the threshold, and no count', async () => {
     const affinity = makeInMemoryPurchaseAffinity();
-    for (const orderId of ['o-1', 'o-2'])
+    for (const orderId of ['o-1', 'o-2']) {
       await Effect.runPromise(
         affinity.placed(
           { consumer: 'c', eventId: orderId },
           { orderId, vendorId: 'acme', offeringIds: ['case', 'film'] },
         ),
       );
+      await Effect.runPromise(
+        affinity.paid({ consumer: 'p', eventId: orderId }, orderId),
+      );
+    }
 
     const answer = await Effect.runPromise(
       companions

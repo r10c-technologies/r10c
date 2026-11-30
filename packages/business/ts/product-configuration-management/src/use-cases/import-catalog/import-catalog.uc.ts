@@ -52,7 +52,7 @@ import {
 } from '../../values/import-sheet';
 import { contentHashOf } from '../../values/specification-lifecycle';
 import { kitRefusalOf } from '../set-kit/set-kit.uc';
-import { seriesKeyOf } from '../set-variant/series';
+import { seriesKeyOf, VARIANT_SIBLINGS_PAGE } from '../set-variant/series';
 import { variantSlotOf } from '../set-variant/set-variant.uc';
 import { startSpecificationSeries } from '../specification-lifecycle/specification-flows';
 import {
@@ -220,6 +220,24 @@ const specificationCellOf = (row: ImportRow): ImportColumn | undefined => {
   if (row.fitsDeviceModelIds !== undefined) return 'fits';
   if (row.imageUrl !== undefined) return 'image';
   return undefined;
+};
+
+/**
+ * The version of a product a new variant pins: the series' active one, or —
+ * with none active — its latest, or the one the base pins when the series
+ * reads as nothing else (ADR 0079 §1).
+ */
+const currentVersionOf = (
+  pinnedByBase: ProductSpecification,
+  versions: readonly ProductSpecification[],
+): ProductSpecification => {
+  const series = [pinnedByBase, ...versions];
+  return (
+    series.find(one => one.lifecycleStatus === 'active') ??
+    series.reduce((latest, one) =>
+      Number(one.version) > Number(latest.version) ? one : latest,
+    )
+  );
 };
 
 /** The domain's own codes, for a row refused as a save or a publication would be. */
@@ -685,7 +703,7 @@ export class ImportCatalogUC {
             reject(row.rowNumber, IMPORT_SPECIFICATION_CHANGED, stated);
             continue;
           }
-          pinned =
+          const pinnedByBase =
             writtenRows.get(row.variantOf)?.specification ??
             (yield* specifications.load<ProductSpecification>({
               filtering: [
@@ -693,10 +711,26 @@ export class ImportCatalogUC {
               ],
               pageSize: 1,
             })).items[0];
-          if (pinned === undefined) {
+          if (pinnedByBase === undefined) {
             reject(row.rowNumber, IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
             continue;
           }
+          // The product is the series, and the base may still pin a version
+          // retired since (ADR 0079): the variant pins the series' active
+          // version, or — drafting — its latest one.
+          pinned = currentVersionOf(
+            pinnedByBase,
+            (yield* specifications.load<ProductSpecification>({
+              filtering: [
+                {
+                  property: 'specKey',
+                  operator: 'eq',
+                  value: seriesKeyOf(pinnedByBase),
+                },
+              ],
+              pageSize: VARIANT_SIBLINGS_PAGE,
+            })).items,
+          );
           if (
             payload.mode === 'publish' &&
             pinned.lifecycleStatus !== 'active'

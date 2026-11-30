@@ -207,8 +207,9 @@ export const getKitComponents = (
 export const COMPATIBLE_PAGE = 24;
 
 /**
- * The seller's other offerings made for a phone this one is made for — the
- * candidates of the "bought together" fit rule (ADR 0087 §6). `universal`
+ * The seller's other offerings made for a phone this one is made for, in
+ * another category — the candidates of the "bought together" fit rule
+ * (ADR 0087 §6). `universal`
  * is left out of the question: it fits everything, so it says nothing about
  * what goes together. An offering that names no phone reads nothing.
  */
@@ -216,7 +217,7 @@ export const getCompatible = (
   offering: Pick<
     PublishedOffering,
     'offeringId' | 'vendorId' | 'fitsDeviceModelIds'
-  >,
+  > & { readonly categoryId?: string | undefined },
 ): OfferingRead<readonly PublishedOffering[]> => {
   const phones = (offering.fitsDeviceModelIds ?? []).filter(
     id => id !== UNIVERSAL_DEVICE_MODEL,
@@ -227,6 +228,18 @@ export const getCompatible = (
         filtering: [
           { property: 'vendorId', operator: 'eq', value: offering.vendorId },
           { property: 'fitsDeviceModelIds', operator: 'in', values: phones },
+          // Another category, asked of the store rather than of the page: a
+          // seller with a page of cases for one phone still reaches its
+          // protectors.
+          ...(offering.categoryId === undefined
+            ? []
+            : [
+                {
+                  property: 'categoryId' as const,
+                  operator: 'ne' as const,
+                  value: offering.categoryId,
+                },
+              ]),
         ],
         pageSize: COMPATIBLE_PAGE,
       }).pipe(

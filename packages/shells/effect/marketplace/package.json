@@ -50,6 +50,7 @@
     "@r10c/business-ts-marketplace-vendor": "workspace:*",
     "@r10c/business-ts-order-contracts": "workspace:*",
     "@r10c/business-ts-party-contracts": "workspace:*",
+    "@r10c/business-ts-payment-contracts": "workspace:*",
     "@r10c/implementation-catalog-reference-http": "workspace:*",
     "@r10c/implementation-marketplace-catalog-http": "workspace:*",
     "@r10c/implementation-marketplace-vendor-http": "workspace:*",

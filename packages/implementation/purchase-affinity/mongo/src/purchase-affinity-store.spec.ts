@@ -30,6 +30,8 @@ describePurchaseAffinityContract('the Mongo cell', async () => {
   return {
     placed: (claim, order) =>
       Effect.promise(() => run(store => store.placed(claim, order))),
+    paid: (claim, orderId) =>
+      Effect.promise(() => run(store => store.paid(claim, orderId))),
     cancelled: (claim, order) =>
       Effect.promise(() => run(store => store.cancelled(claim, order))),
     companionsOf: (offeringId, query) =>
@@ -49,10 +51,14 @@ describe('the Mongo cell', () => {
     ).toHaveLength(3);
   });
 
-  it('stores pairs and the order record without a buyer or a price', async () => {
+  it('stores pairs and the order record without a buyer or a price, once paid', async () => {
     const { fake, run } = world();
     await run(store =>
       store.placed({ consumer: 'c', eventId: 'o-1:placed' }, order),
+    );
+    expect(fake.read(AFFINITY_PAIR_COLLECTION)).toEqual([]);
+    await run(store =>
+      store.paid({ consumer: 'p', eventId: 'pay#o-1' }, 'o-1'),
     );
 
     expect(fake.read(AFFINITY_ORDER_COLLECTION)).toEqual([
@@ -60,7 +66,7 @@ describe('the Mongo cell', () => {
         orderId: 'o-1',
         vendorId: 'acme',
         offeringIds: ['a', 'b'],
-        state: 'placed',
+        state: 'counted',
       }),
     ]);
     expect(
@@ -95,7 +101,7 @@ describe('the Mongo cell', () => {
         'findOne',
         (store: PurchaseAffinity) =>
           Effect.asVoid(
-            store.cancelled({ consumer: 'c', eventId: 'y' }, order),
+            store.cancelled({ consumer: 'c', eventId: 'y' }, order.orderId),
           ),
       ],
     ] as const) {

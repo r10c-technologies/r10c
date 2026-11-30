@@ -1,4 +1,4 @@
-import { Unavailable } from '@entifix/core';
+import { type Contention, Unavailable } from '@entifix/core';
 import { MongoDatabaseTag } from '@entifix/mongo';
 import {
   mongoUnitFault,
@@ -25,11 +25,16 @@ interface PairDocument {
   readonly count: number;
 }
 
+/**
+ * One order as the folds have seen it: `placed` (its lines, unpaid), `paid`
+ * (its payment, before its lines), `counted`, or `cancelled`. The lines are
+ * absent until its placement arrives.
+ */
 interface OrderDocument {
   readonly orderId: string;
-  readonly vendorId: string;
-  readonly offeringIds: readonly string[];
-  readonly state: 'placed' | 'cancelled';
+  readonly state: 'placed' | 'paid' | 'counted' | 'cancelled';
+  readonly vendorId?: string;
+  readonly offeringIds?: readonly string[];
 }
 
 const unavailable = () => new Unavailable({ dependency: 'mongo' });
@@ -66,7 +71,7 @@ export const ensureAffinityIndexes = (db: Db) =>
 const movePairs = (
   db: Db,
   session: ClientSession,
-  order: OrderOfferings,
+  order: Pick<OrderOfferings, 'vendorId' | 'offeringIds'>,
   by: 1 | -1,
 ) =>
   Effect.forEach(
@@ -87,12 +92,18 @@ const movePairs = (
     { discard: true },
   );
 
-const stateOf = (db: Db, session: ClientSession, orderId: string) =>
+/** A placed or counted record's lines: its placement wrote them. */
+const linesOf = (record: OrderDocument) => ({
+  vendorId: String(record.vendorId),
+  offeringIds: record.offeringIds as readonly string[],
+});
+
+const recordOf = (db: Db, session: ClientSession, orderId: string) =>
   inUnitPromise(() =>
     db
       .collection<OrderDocument>(AFFINITY_ORDER_COLLECTION)
       .findOne({ orderId }, { session }),
-  ).pipe(Effect.map(record => record?.state));
+  );
 
 /**
  * The `purchase-affinity` store over Mongo, written by the marketplace slice
@@ -107,66 +118,88 @@ export const MongoPurchaseAffinityLayer = Layer.effect(
     const units = yield* MongoUnitOfWorkTag;
     yield* ensureAffinityIndexes(db);
     const orders = db.collection<OrderDocument>(AFFINITY_ORDER_COLLECTION);
-    const record = (
+    /** Write the order's record as `state`, with whatever else is given. */
+    const write = (
       session: ClientSession,
-      order: OrderOfferings,
+      orderId: string,
       state: OrderDocument['state'],
-      exists: boolean,
+      lines: Pick<OrderDocument, 'vendorId' | 'offeringIds'> = {},
     ) =>
-      inUnitPromise<unknown>(() =>
-        exists
-          ? orders.updateOne(
-              { orderId: order.orderId },
-              { $set: { state } },
-              { session },
-            )
-          : orders.insertOne(
-              {
-                orderId: order.orderId,
-                vendorId: order.vendorId,
-                offeringIds: [...order.offeringIds],
-                state,
-              },
-              { session },
-            ),
+      inUnitPromise(() =>
+        orders.updateOne(
+          { orderId },
+          {
+            $set: {
+              state,
+              ...(lines.vendorId === undefined
+                ? {}
+                : { vendorId: lines.vendorId }),
+              ...(lines.offeringIds === undefined
+                ? {}
+                : { offeringIds: [...lines.offeringIds] }),
+            },
+          },
+          { session, upsert: true },
+        ),
+      );
+    /** One fold, in one unit with its inbox claim; a claimed one is a duplicate. */
+    const fold = <A extends string>(
+      claim: { readonly consumer: string; readonly eventId: string },
+      body: (
+        session: ClientSession,
+      ) => Effect.Effect<A, Unavailable | Contention>,
+    ) =>
+      Effect.map(
+        units.run(unit => body(unit.handle.session), {
+          claim: { kind: 'event', ...claim },
+        }),
+        outcome =>
+          outcome._tag === 'committed' ? outcome.value : ('duplicate' as const),
       );
 
     return {
       placed: (claim, order) =>
-        Effect.map(
-          units.run(
-            unit =>
-              Effect.gen(function* () {
-                const session = unit.handle.session;
-                const state = yield* stateOf(db, session, order.orderId);
-                if (state === 'cancelled') return 'cancelledFirst' as const;
-                if (state === 'placed') return 'duplicate' as const;
-                yield* record(session, order, 'placed', false);
-                yield* movePairs(db, session, order, 1);
-                return 'counted' as const;
-              }),
-            { claim: { kind: 'event', ...claim } },
-          ),
-          outcome =>
-            outcome._tag === 'committed' ? outcome.value : 'duplicate',
+        fold(claim, session =>
+          Effect.gen(function* () {
+            const state = (yield* recordOf(db, session, order.orderId))?.state;
+            if (state === 'cancelled') return 'cancelledFirst' as const;
+            if (state === 'placed' || state === 'counted')
+              return 'duplicate' as const;
+            if (state === 'paid') {
+              yield* write(session, order.orderId, 'counted', order);
+              yield* movePairs(db, session, order, 1);
+              return 'counted' as const;
+            }
+            yield* write(session, order.orderId, 'placed', order);
+            return 'recorded' as const;
+          }),
         ),
-      cancelled: (claim, order) =>
-        Effect.map(
-          units.run(
-            unit =>
-              Effect.gen(function* () {
-                const session = unit.handle.session;
-                const state = yield* stateOf(db, session, order.orderId);
-                if (state === 'cancelled') return 'duplicate' as const;
-                yield* record(session, order, 'cancelled', state === 'placed');
-                if (state === undefined) return 'tombstoned' as const;
-                yield* movePairs(db, session, order, -1);
-                return 'uncounted' as const;
-              }),
-            { claim: { kind: 'event', ...claim } },
-          ),
-          outcome =>
-            outcome._tag === 'committed' ? outcome.value : 'duplicate',
+      paid: (claim, orderId) =>
+        fold(claim, session =>
+          Effect.gen(function* () {
+            const record = yield* recordOf(db, session, orderId);
+            if (record?.state === 'cancelled') return 'cancelledFirst' as const;
+            if (record?.state === 'paid' || record?.state === 'counted')
+              return 'duplicate' as const;
+            if (record === null) {
+              yield* write(session, orderId, 'paid');
+              return 'awaitingLines' as const;
+            }
+            yield* write(session, orderId, 'counted');
+            yield* movePairs(db, session, linesOf(record), 1);
+            return 'counted' as const;
+          }),
+        ),
+      cancelled: (claim, orderId) =>
+        fold(claim, session =>
+          Effect.gen(function* () {
+            const record = yield* recordOf(db, session, orderId);
+            if (record?.state === 'cancelled') return 'duplicate' as const;
+            yield* write(session, orderId, 'cancelled');
+            if (record?.state !== 'counted') return 'tombstoned' as const;
+            yield* movePairs(db, session, linesOf(record), -1);
+            return 'uncounted' as const;
+          }),
         ),
       companionsOf: (offeringId, { minOrders, limit }) =>
         promise(() =>

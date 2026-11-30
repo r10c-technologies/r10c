@@ -131,11 +131,25 @@ export const marketplaceSlice: SliceDeclaration = {
         'conditional upsert against a unique index on vendorId (ADR 0061).',
     },
     // Work, and claimed in the inbox: a pair count is an increment, so a
-    // redelivery must be recognised, not merely tolerated. Two queues with no
-    // order between them; the store's per-order record decides which of a
-    // placement and its cancellation came first (ADR 0087 §4).
+    // redelivery must be recognised, not merely tolerated. A pair counts only
+    // a paid order — a checkout places its order before its pivot and deletes
+    // it, announcing nothing, when a later step fails — so the lines and the
+    // payment are joined on the order id; the store's per-order record decides
+    // which of the four arrived first (ADR 0087 §4).
     {
       event: 'order.placed',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
+    },
+    {
+      event: 'payment.captured',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
+    },
+    {
+      event: 'order.payment-confirmed',
       mode: 'work',
       maxAttempts: 5,
       dedupe: 'inbox',

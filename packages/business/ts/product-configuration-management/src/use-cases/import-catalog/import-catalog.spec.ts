@@ -1085,6 +1085,34 @@ describe('the variant, kit and suggestion columns (ADR 0084 §9)', () => {
     ]);
   });
 
+  it('pins the series’ active version when the base still pins a retired one, or its latest when drafting', async () => {
+    const retired = Object.assign(product('retired'), { id: 'sp-f' });
+    const active = Object.assign(product('active'), {
+      id: 'sp-f2',
+      version: 2,
+    });
+    const drafting = Object.assign(product('in-design'), {
+      id: 'sp-f3',
+      version: 3,
+    });
+    const published = world([retired, active, drafting], catalog());
+    const drafted = world([retired, drafting], catalog());
+    const variant = row(2, {
+      variantOf: 'FUN-NE',
+      variantValues: [{ axis: 'color', value: 'gris' }],
+    });
+
+    valueOf(await published.run({ rows: [variant], mode: 'publish' }));
+    valueOf(await drafted.run({ rows: [variant] }));
+
+    expect(published.commands.state.rows[0]?.offering.specificationId).toBe(
+      'sp-f2',
+    );
+    expect(drafted.commands.state.rows[0]?.offering.specificationId).toBe(
+      'sp-f3',
+    );
+  });
+
   it('refuses to put on sale a variant of a product still in design', async () => {
     expect(
       await rejections(

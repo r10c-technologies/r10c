@@ -12,21 +12,37 @@ const order = (
   vendorId = 'acme',
 ): OrderOfferings => ({ orderId, vendorId, offeringIds });
 
-const claim = (eventId: string, consumer = 'marketplace.order.placed') => ({
-  consumer,
-  eventId,
-});
+const claim = (eventId: string, consumer: string) => ({ consumer, eventId });
 
 const placed = (subject: PurchaseAffinity, one: OrderOfferings) =>
-  run(subject.placed(claim(`${one.orderId}:placed`), one));
-
-const cancelled = (subject: PurchaseAffinity, one: OrderOfferings) =>
   run(
-    subject.cancelled(
-      claim(`${one.orderId}:cancelled`, 'marketplace.order.cancelled'),
+    subject.placed(
+      claim(`${one.orderId}:placed`, 'marketplace.order.placed'),
       one,
     ),
   );
+
+const paid = (subject: PurchaseAffinity, orderId: string) =>
+  run(
+    subject.paid(
+      claim(`p-${orderId}#${orderId}`, 'marketplace.payment.captured'),
+      orderId,
+    ),
+  );
+
+const cancelled = (subject: PurchaseAffinity, orderId: string) =>
+  run(
+    subject.cancelled(
+      claim(`${orderId}:cancelled`, 'marketplace.order.cancelled'),
+      orderId,
+    ),
+  );
+
+/** Placed and paid: a sale that stood. */
+const sold = async (subject: PurchaseAffinity, one: OrderOfferings) => {
+  await placed(subject, one);
+  await paid(subject, one.orderId);
+};
 
 const companions = (
   subject: PurchaseAffinity,
@@ -37,8 +53,9 @@ const companions = (
 
 /**
  * What every {@link PurchaseAffinity} must guarantee, through the port alone
- * (ADR 0063, ADR 0087 §4). What it cannot prove is two folds racing on one
- * pair: that is the live burst's (#793).
+ * (ADR 0063, ADR 0087 §4): an order counts once, only once it is paid, in
+ * whichever order its three messages arrive. What it cannot prove is two
+ * folds racing on one pair: that is the live burst's (#793).
  */
 export const describePurchaseAffinityContract = (
   name: string,
@@ -47,8 +64,8 @@ export const describePurchaseAffinityContract = (
   describe(`${name} honours the PurchaseAffinity contract`, () => {
     it('counts a pair both ways, most often first, above the threshold', async () => {
       const subject = await make();
-      await placed(subject, order('o-1', ['case', 'film', 'charger']));
-      await placed(subject, order('o-2', ['case', 'film']));
+      await sold(subject, order('o-1', ['case', 'film', 'charger']));
+      await sold(subject, order('o-2', ['case', 'film']));
 
       expect(await companions(subject, 'case')).toEqual(['film', 'charger']);
       expect(await companions(subject, 'film')).toEqual(['case', 'charger']);
@@ -57,10 +74,29 @@ export const describePurchaseAffinityContract = (
       expect(await companions(subject, 'nothing')).toEqual([]);
     });
 
+    it('counts nothing for an order placed and never paid', async () => {
+      const subject = await make();
+
+      expect(await placed(subject, order('o-1', ['case', 'film']))).toBe(
+        'recorded',
+      );
+      expect(await companions(subject, 'case')).toEqual([]);
+    });
+
+    it('counts a payment that arrived before its placement once the lines do', async () => {
+      const subject = await make();
+
+      expect(await paid(subject, 'o-1')).toBe('awaitingLines');
+      expect(await placed(subject, order('o-1', ['case', 'film']))).toBe(
+        'counted',
+      );
+      expect(await companions(subject, 'case')).toEqual(['film']);
+    });
+
     it('keeps one vendor’s pairs apart from another’s', async () => {
       const subject = await make();
-      await placed(subject, order('o-1', ['case', 'film'], 'acme'));
-      await placed(subject, order('o-2', ['case', 'cable'], 'other'));
+      await sold(subject, order('o-1', ['case', 'film'], 'acme'));
+      await sold(subject, order('o-2', ['case', 'cable'], 'other'));
 
       expect(await companions(subject, 'case')).toEqual(
         expect.arrayContaining(['film', 'cable']),
@@ -69,50 +105,56 @@ export const describePurchaseAffinityContract = (
       expect(await companions(subject, 'cable')).toEqual(['case']);
     });
 
-    it('counts a redelivered placement once', async () => {
+    it('counts a redelivered message once, and an order once under a second message id', async () => {
       const subject = await make();
       const one = order('o-1', ['case', 'film']);
+      await placed(subject, one);
 
-      expect(await placed(subject, one)).toBe('counted');
       expect(await placed(subject, one)).toBe('duplicate');
+      expect(
+        await run(
+          subject.placed(claim('again', 'marketplace.order.placed'), one),
+        ),
+      ).toBe('duplicate');
+      expect(await paid(subject, 'o-1')).toBe('counted');
+      expect(await paid(subject, 'o-1')).toBe('duplicate');
+      expect(
+        await run(
+          subject.paid(claim('again', 'marketplace.payment.captured'), 'o-1'),
+        ),
+      ).toBe('duplicate');
       expect(await companions(subject, 'case', 2)).toEqual([]);
+      expect(await companions(subject, 'case')).toEqual(['film']);
     });
 
-    it('counts an order once even under a second message id', async () => {
+    it('takes back a paid order cancelled, once', async () => {
       const subject = await make();
-      const one = order('o-1', ['case', 'film']);
-      await placed(subject, one);
+      await sold(subject, order('o-1', ['case', 'film']));
 
-      expect(await run(subject.placed(claim('another'), one))).toBe(
-        'duplicate',
-      );
-      expect(await companions(subject, 'case', 2)).toEqual([]);
-    });
-
-    it('takes back a cancelled order, once', async () => {
-      const subject = await make();
-      const one = order('o-1', ['case', 'film']);
-      await placed(subject, one);
-
-      expect(await cancelled(subject, one)).toBe('uncounted');
-      expect(await cancelled(subject, one)).toBe('duplicate');
+      expect(await cancelled(subject, 'o-1')).toBe('uncounted');
+      expect(await cancelled(subject, 'o-1')).toBe('duplicate');
       expect(
         await run(
           subject.cancelled(
-            claim('another', 'marketplace.order.cancelled'),
-            one,
+            claim('again', 'marketplace.order.cancelled'),
+            'o-1',
           ),
         ),
       ).toBe('duplicate');
       expect(await companions(subject, 'case')).toEqual([]);
     });
 
-    it('counts nothing for a placement whose cancellation arrived first', async () => {
+    it('counts nothing for an order cancelled before it was paid, or before it arrived', async () => {
       const subject = await make();
-      const one = order('o-1', ['case', 'film']);
+      await placed(subject, order('o-1', ['case', 'film']));
 
-      expect(await cancelled(subject, one)).toBe('tombstoned');
-      expect(await placed(subject, one)).toBe('cancelledFirst');
+      expect(await cancelled(subject, 'o-1')).toBe('tombstoned');
+      expect(await paid(subject, 'o-1')).toBe('cancelledFirst');
+      expect(await cancelled(subject, 'o-2')).toBe('tombstoned');
+      expect(await placed(subject, order('o-2', ['case', 'film']))).toBe(
+        'cancelledFirst',
+      );
+      expect(await paid(subject, 'o-2')).toBe('cancelledFirst');
       expect(await companions(subject, 'case')).toEqual([]);
     });
   });

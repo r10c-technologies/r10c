@@ -2776,6 +2776,9 @@ importers:
       '@r10c/business-ts-order-contracts':
         specifier: workspace:*
         version: link:../order-contracts
+      '@r10c/business-ts-payment-contracts':
+        specifier: workspace:*
+        version: link:../payment-contracts
       '@r10c/business-ts-sales-vocabulary':
         specifier: workspace:*
         version: link:../sales-vocabulary
@@ -4261,6 +4264,9 @@ importers:
       '@r10c/business-ts-party-contracts':
         specifier: workspace:*
         version: link:../../../business/ts/party-contracts
+      '@r10c/business-ts-payment-contracts':
+        specifier: workspace:*
+        version: link:../../../business/ts/payment-contracts
       '@r10c/implementation-catalog-reference-http':
         specifier: workspace:*
         version: link:../../../implementation/catalog-reference/http
@@ -5020,6 +5026,9 @@ importers:
       '@entifix/rest':
         specifier: 'catalog:'
         version: 0.23.20(effect@4.0.7)
+      '@r10c/business-ts-catalog-contracts':
+        specifier: workspace:*
+        version: link:../../../business/ts/catalog-contracts
       '@r10c/business-ts-marketplace-catalog':
         specifier: workspace:*
         version: link:../../../business/ts/marketplace-catalog

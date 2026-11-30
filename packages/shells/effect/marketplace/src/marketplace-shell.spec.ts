@@ -207,7 +207,7 @@ describe('the purchase-affinity folds', () => {
     });
   });
 
-  it('counts a placed order, takes back its cancellation, and lets a single line through', async () => {
+  it('counts a paid order, never one cancelled before its payment, and lets a single line through', async () => {
     const bus = makeRecordingEventBus();
     const affinity = makeInMemoryPurchaseAffinity();
 
@@ -225,6 +225,36 @@ describe('the purchase-affinity folds', () => {
         );
         yield* Effect.suspend(() =>
           bus.deliver(orderEvent('order.placed', 'o-3', ['case'])),
+        );
+        // Paid for: o-1 by capture, o-2 by its seller; o-3 holds no pair.
+        yield* Effect.suspend(() =>
+          bus.deliver({
+            id: 'pay-1:captured',
+            name: 'payment.captured',
+            at: new Date('2026-11-29T10:00:00.000Z'),
+            source: 'payment',
+            data: {
+              paymentId: 'pay-1',
+              groupId: 'g-1',
+              allocations: ['o-1', 'o-3'].map(orderId => ({
+                orderId,
+                vendorId: 'org-1',
+                amount: 10,
+                taxableBase: 9,
+                taxAmount: 1,
+                taxRegime: 'general',
+              })),
+              amount: 20,
+              currency: 'GTQ',
+              paymentMethod: 'card',
+              decidedAt: '2026-11-29T10:00:00.000Z',
+            },
+          } as unknown as Parameters<typeof bus.deliver>[0]),
+        );
+        yield* Effect.suspend(() =>
+          bus.deliver(
+            orderEvent('order.payment-confirmed', 'o-2', ['case', 'film']),
+          ),
         );
       }).pipe(
         Effect.provideService(EventBusTag, bus),

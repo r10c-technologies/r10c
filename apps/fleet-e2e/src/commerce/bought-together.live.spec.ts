@@ -14,8 +14,10 @@ import {
 
 /**
  * What is bought together, learned from real orders (ADR 0087): the pair
- * counts marketplace-service folds from `order.placed` and takes back on
- * `order.cancelled`, served above `marketplace.affinityMinOrders` (2) as ids.
+ * counts marketplace-service folds from a paid order — `order.placed` joined
+ * to `payment.captured` — and takes back on `order.cancelled`, served above
+ * `marketplace.affinityMinOrders` (2) as ids. A checkout that failed after
+ * placing its order is never counted.
  *
  * Each test buys its own pair of the hardware store's products, so a rerun on
  * a lab that kept its data starts from what the last run left and asserts by
@@ -39,7 +41,11 @@ const published = async (offeringId: string) =>
     `${offeringId} published — reset the lab (pnpm run back-office:dev:reset)`,
   );
 
-/** One cash-on-delivery order holding one of each offering. */
+/**
+ * One card checkout holding one of each offering: captured at its pivot, so
+ * the order is paid when the flow completes. Answers the order, or none for
+ * a checkout that failed — refused, say, for the last of the stock.
+ */
 const buyTogether = async (...offeringIds: string[]) => {
   const lines = await Promise.all(
     offeringIds.map(async offeringId => ({
@@ -49,13 +55,20 @@ const buyTogether = async (...offeringIds: string[]) => {
     })),
   );
   const checkout = await startCheckout([
-    { vendorId: HARDWARE.organizationId, paymentMethod: 'cod', lines },
+    { vendorId: HARDWARE.organizationId, paymentMethod: 'card', lines },
   ]);
   expect(checkout.status, JSON.stringify(checkout.problem)).toBe(202);
-  await settled(checkout.flowId, { capability: checkout.capability });
+  const status = await settled(checkout.flowId, {
+    capability: checkout.capability,
+  });
+  if (status.state !== 'completed') return undefined;
   const [order] = await ordersOf(checkout.flowId);
   return String(present(order, `the order of ${checkout.flowId}`)['id']);
 };
+
+/** As {@link buyTogether}, for a checkout the test needs to have stood. */
+const bought = async (...offeringIds: string[]) =>
+  present(await buyTogether(...offeringIds), 'a completed checkout');
 
 /** How many orders the store holds `a` and `b` bought together in. */
 const pairCount = async (a: string, b: string) =>
@@ -84,8 +97,8 @@ const companions = async (offeringId: string) => {
 
 it('learns a pair after two orders, both ways, and serves no count', async () => {
   const before = await pairCount(HAMMER, TAPE);
-  await buyTogether(HAMMER, TAPE);
-  await buyTogether(HAMMER, TAPE);
+  await bought(HAMMER, TAPE);
+  await bought(HAMMER, TAPE);
 
   await eventually(
     () => pairCount(HAMMER, TAPE),
@@ -103,7 +116,7 @@ it('learns a pair after two orders, both ways, and serves no count', async () =>
 
 it('takes a cancelled order back, and does not count a redelivered placement twice', async () => {
   const before = await pairCount(PLIERS, TAPE);
-  const orderId = await buyTogether(PLIERS, TAPE);
+  const orderId = await bought(PLIERS, TAPE);
   await eventually(
     () => pairCount(PLIERS, TAPE),
     count => count === before + 1,
@@ -151,23 +164,28 @@ it('takes a cancelled order back, and does not count a redelivered placement twi
   expect(record).toMatchObject({ state: 'cancelled' });
 });
 
-it('counts a parallel burst of one pair exactly once per order', async () => {
+it('counts a parallel burst of one pair once per order that stood, and never one that failed', async () => {
   const BURST = 10;
   const before = await pairCount(SWITCH, BOX);
 
-  await Promise.all(
+  const orders = await Promise.all(
     Array.from({ length: BURST }, () => buyTogether(SWITCH, BOX)),
   );
+  // Some may fail for the last of the stock: each was placed and then
+  // deleted by its compensation, and must count nothing.
+  const stood = orders.filter(one => one !== undefined).length;
+  expect(stood).toBeGreaterThan(0);
 
   await eventually(
     () => pairCount(SWITCH, BOX),
-    count => count >= before + BURST,
-    { timeoutMs: 120_000, what: `the switch and box counted ${BURST} times` },
+    count => count >= before + stood,
+    { timeoutMs: 120_000, what: `the switch and box counted ${stood} times` },
   );
-  // Settled, and not one more: a lost update or a double count both show.
-  await new Promise(resolve => setTimeout(resolve, 3000));
-  expect(await pairCount(SWITCH, BOX)).toBe(before + BURST);
-  expect(await pairCount(BOX, SWITCH)).toBe(before + BURST);
+  // Settled, and not one more: a lost update, a double count or a failed
+  // checkout counted would all show.
+  await new Promise(resolve => setTimeout(resolve, 5000));
+  expect(await pairCount(SWITCH, BOX)).toBe(before + stood);
+  expect(await pairCount(BOX, SWITCH)).toBe(before + stood);
 });
 
 it('publishes the seller’s own suggestion, as seeded', async () => {

@@ -9,16 +9,26 @@ export interface AffinityClaim {
 }
 
 /**
- * What folding a placed order did: `counted` its pairs; `cancelledFirst` —
- * its cancellation arrived first, so nothing is counted; `duplicate` — this
- * message, or this order, was already folded.
+ * What folding a placed order did: `recorded` its lines, to count once it is
+ * paid; `counted` its pairs, its payment having arrived first;
+ * `cancelledFirst` — its cancellation arrived first, so nothing is counted;
+ * `duplicate` — this message, or this order, was already folded.
  */
-export type PlacedFold = 'counted' | 'cancelledFirst' | 'duplicate';
+export type PlacedFold =
+  'recorded' | 'counted' | 'cancelledFirst' | 'duplicate';
 
 /**
- * What folding a cancelled order did: `uncounted` the pairs its placement
- * counted; `tombstoned` — it arrived before its placement, which will now
- * count nothing; `duplicate` — already folded.
+ * What folding an order's payment did: `counted` its pairs; `awaitingLines` —
+ * it arrived before the placement that names them; `cancelledFirst`;
+ * `duplicate`.
+ */
+export type PaidFold =
+  'counted' | 'awaitingLines' | 'cancelledFirst' | 'duplicate';
+
+/**
+ * What folding a cancelled order did: `uncounted` the pairs its payment
+ * counted; `tombstoned` — nothing was counted, and nothing will be;
+ * `duplicate` — already folded.
  */
 export type CancelledFold = 'uncounted' | 'tombstoned' | 'duplicate';
 
@@ -32,22 +42,32 @@ export interface CompanionQuery {
 
 /**
  * The `purchase-affinity` store: how often two of one vendor's offerings were
- * bought in one order
+ * bought — placed **and paid** — in one order
  * ([ADR 0087](../../../../../../docs/adr/0087-a-suggestion-is-authored-or-learned.md)).
  *
  * An implementation must count each order once however often its messages
- * are delivered, in whichever order the two arrive, and under concurrency —
+ * are delivered, in whichever order the three arrive, and under concurrency —
  * never by reading a count and writing it back (ADR 0010). It holds no buyer
  * data, and a count never leaves it.
  */
 export interface PurchaseAffinity {
+  /** An order's lines: counted once the order is paid, or already was. */
   readonly placed: (
     claim: AffinityClaim,
     order: OrderOfferings,
   ) => Effect.Effect<PlacedFold, StoreFailure>;
+  /**
+   * An order paid for — captured, or confirmed by its seller. A checkout
+   * that never reached its pivot is never paid, so an order it placed and
+   * then deleted is never counted (ADR 0087 §4).
+   */
+  readonly paid: (
+    claim: AffinityClaim,
+    orderId: string,
+  ) => Effect.Effect<PaidFold, StoreFailure>;
   readonly cancelled: (
     claim: AffinityClaim,
-    order: OrderOfferings,
+    orderId: string,
   ) => Effect.Effect<CancelledFold, StoreFailure>;
   /**
    * The offerings bought with `offeringId` in at least `minOrders` orders,

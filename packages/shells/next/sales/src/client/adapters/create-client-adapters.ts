@@ -93,11 +93,6 @@ const publishedOfferingRest = createRestRepositoryContext(
 );
 
 /**
- * The served affordance document, through the host's same-origin proxy, which
- * carries the session cookie upstream so the descriptor is filtered by the
- * verified principal (ADR 0026).
- */
-/**
  * The learned companions, through the host's marketplace proxy like the
  * projection above. Read anonymously upstream, like the projection: the till
  * learns nothing the storefront does not show.
@@ -113,6 +108,11 @@ const companionsOf = (offeringId: string): Promise<readonly string[]> =>
     })
     .catch(() => []);
 
+/**
+ * The served affordance document, through the host's same-origin proxy, which
+ * carries the session cookie upstream so the descriptor is filtered by the
+ * verified principal (ADR 0026).
+ */
 const metadata = makeEntityMetadataSource({
   url: name => `/api/sales/${name}/$metadata`,
 });

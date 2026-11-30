@@ -35,6 +35,9 @@
       "path": "../../../implementation/catalog-reference/http/tsconfig.lib.json"
     },
     {
+      "path": "../../../business/ts/payment-contracts/tsconfig.lib.json"
+    },
+    {
       "path": "../../../business/ts/party-contracts/tsconfig.lib.json"
     },
     {
