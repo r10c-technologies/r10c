@@ -1134,7 +1134,7 @@ describe('characteristics', () => {
   it('refuses a publication with a required characteristic unstated, but never a restatement', () => {
     const failure = failureOf(
       run([stated([])], '1', 'publish', [price('1')], [declared(true)]).exit,
-    ) as CharacteristicsIncomplete;
+    ) as unknown as CharacteristicsIncomplete;
 
     expect(failure).toBeInstanceOf(CharacteristicsIncomplete);
     expect(failure.codes).toEqual(['threadDesignation']);

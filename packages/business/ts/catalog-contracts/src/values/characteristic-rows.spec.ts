@@ -114,7 +114,7 @@ describe('publishedCharacteristicsOf', () => {
 
   it('serializes as part of an owner through its accessors', () => {
     const row = characteristicRowOf({ code: 'a', label: 'A', valueType: 'string' });
-    expect(serializeEntity(CharacteristicRow as never, row)).toMatchObject({
+    expect(serializeEntity(CharacteristicRow as never, row as never)).toMatchObject({
       code: 'a',
     });
   });

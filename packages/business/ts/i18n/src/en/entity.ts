@@ -387,6 +387,8 @@ export const entity: EsEntity = {
       filterByDevice: 'Filter by device',
     },
     counts: {
+      characteristics_one: '{{count}} characteristic',
+      characteristics_other: '{{count}} characteristics',
       tiers_one: '{{count}} tier',
       tiers_other: '{{count}} tiers',
       media_one: '{{count}} image',
@@ -418,6 +420,8 @@ export const entity: EsEntity = {
       kitComponents: 'Kit contents',
       kitSize: 'Products in the kit',
       suggestedOfferingIds: 'Suggested with it',
+      characteristics: 'Characteristics',
+      characteristicTokens: 'Characteristic filters',
       searchText: 'Search text',
       stockUnit: 'Base unit',
       availableHint: 'Availability hint',

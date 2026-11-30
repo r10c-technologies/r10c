@@ -421,6 +421,8 @@ export const entity = {
       filterByDevice: 'Filtrar por dispositivo',
     },
     counts: {
+      characteristics_one: '{{count}} característica',
+      characteristics_other: '{{count}} características',
       tiers_one: '{{count}} escala',
       tiers_other: '{{count}} escalas',
       media_one: '{{count}} imagen',
@@ -452,6 +454,8 @@ export const entity = {
       kitComponents: 'Contenido del kit',
       kitSize: 'Productos en el kit',
       suggestedOfferingIds: 'Se sugiere con',
+      characteristics: 'Características',
+      characteristicTokens: 'Filtros de características',
       searchText: 'Texto de búsqueda',
       stockUnit: 'Unidad base',
       availableHint: 'Disponibilidad estimada',

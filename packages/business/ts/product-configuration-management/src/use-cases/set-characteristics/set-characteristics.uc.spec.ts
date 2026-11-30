@@ -1,9 +1,8 @@
-import { EntityRepositoryFactoryTag } from '@entifix/business';
 import {
   type EntityRepository,
-  StaleRevision,
-  UnavailableInState,
-} from '@entifix/core';
+  EntityRepositoryFactoryTag,
+} from '@entifix/business';
+import { StaleRevision, UnavailableInState } from '@entifix/core';
 import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
 import {
   CharacteristicsInvalid,
@@ -49,7 +48,7 @@ const offeringOf = () =>
 /** A repository whose save always loses the race, as a store would answer. */
 const losing = (repository: EntityRepository): EntityRepository => ({
   ...repository,
-  save: () => Effect.fail(new StaleRevision({ entity: 'x', id: 'x' })),
+  save: () => Effect.fail(new StaleRevision({ entity: 'x' })),
 });
 
 const world = (

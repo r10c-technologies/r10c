@@ -1,3 +1,4 @@
+export * from './characteristic-vocabulary';
 export * from './restore-device-model';
 export * from './restore-product-brand';
 export * from './restore-product-category';

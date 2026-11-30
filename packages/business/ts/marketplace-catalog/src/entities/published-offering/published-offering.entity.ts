@@ -14,6 +14,7 @@ import {
   oneWholeUnit,
   type PricePer,
   type PriceTier,
+  type ResolvedCharacteristic,
   SALE_UNIT_NAME_KEY,
   SALE_UNIT_SCALES,
   SALE_UNIT_SYMBOL_KEY,
@@ -21,6 +22,8 @@ import {
   SaleUnits,
   type VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
+
+import { PublishedCharacteristic } from './published-characteristic';
 
 /**
  * What the storefront queries: a **snapshot** of a vendor's offering, taken at
@@ -106,6 +109,8 @@ export class PublishedOffering implements Entity {
   #kitComponents?: readonly KitStock[];
   #kitSize?: number;
   #suggestedOfferingIds?: readonly string[];
+  #characteristics?: readonly ResolvedCharacteristic[];
+  #characteristicTokens?: readonly string[];
   #searchText?: string;
   // #endregion
 
@@ -690,6 +695,45 @@ export class PublishedOffering implements Entity {
   }
   set suggestedOfferingIds(value: readonly string[] | undefined) {
     this.#suggestedOfferingIds = value;
+  }
+
+  /**
+   * What it has, as the product page's characteristics table shows it: the
+   * vendor's label, the value, the unit, and the dictionary term when the
+   * value is one the term holds (ADR 0014). Never queryable — a
+   * characteristic is data, and the allowlist is metadata.
+   */
+  @accessor({
+    type: 'composition',
+    childType: () => PublishedCharacteristic,
+    labelKey: 'entity:published-offering.fields.characteristics',
+    countLabelKey: 'entity:published-offering.counts.characteristics',
+  })
+  get characteristics(): readonly ResolvedCharacteristic[] | undefined {
+    return this.#characteristics;
+  }
+  set characteristics(value: readonly ResolvedCharacteristic[] | undefined) {
+    this.#characteristics = value;
+  }
+
+  /**
+   * The facets it is filtered by, one `<termCode>:<value>` per characteristic
+   * whose value its dictionary term holds — two vendors' `rosca` and `thread`
+   * resolving to `threadDesignation` are one facet. The **one** typed member
+   * the characteristics reach the allowlist through: `filterable`, so a
+   * listing asks `characteristicTokens=in=(threadDesignation:M8)` and `$facets`
+   * counts it per element. Absent, never `[]`, when it has none.
+   */
+  @accessor({
+    type: 'scalarCollection',
+    labelKey: 'entity:published-offering.fields.characteristicTokens',
+    filterable: true,
+  })
+  get characteristicTokens(): readonly string[] | undefined {
+    return this.#characteristicTokens;
+  }
+  set characteristicTokens(value: readonly string[] | undefined) {
+    this.#characteristicTokens = value;
   }
 
   /**

@@ -17,6 +17,7 @@ import { UNIVERSAL_DEVICE_MODEL } from '@r10c/business-ts-catalog-contracts';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 
 import { assertQueryable } from './allowlist.js';
+import { characteristicCondition } from './characteristic-facets.js';
 
 /** How many results one page of a search or a category shows. */
 export const SEARCH_PAGE_SIZE = 24;
@@ -146,6 +147,7 @@ assertQueryable(
 assertQueryable(PublishedOffering, 'filterable', [
   'searchText',
   'fitsDeviceModelIds',
+  'characteristicTokens',
 ]);
 
 /**
@@ -169,6 +171,7 @@ export const searchQuery = defineUrlQuery<
   | 'min'
   | 'max'
   | 'available'
+  | 'ch'
   | 'sort'
   | 'page',
   SearchContext
@@ -225,6 +228,8 @@ export const searchQuery = defineUrlQuery<
         value: true,
       }),
     },
+    // The dictionary-backed characteristics (ADR 0014): `?ch=length:50`.
+    ch: { condition: values => characteristicCondition(values) },
     sort: {
       sorting: Object.fromEntries(
         Object.entries(SORTS).map(([value, [property, type]]) => [

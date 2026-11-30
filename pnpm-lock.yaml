@@ -3468,6 +3468,9 @@ importers:
       '@r10c/business-ts-marketplace-catalog':
         specifier: workspace:*
         version: link:../../../business/ts/marketplace-catalog
+      '@r10c/business-ts-sales-vocabulary':
+        specifier: workspace:*
+        version: link:../../../business/ts/sales-vocabulary
       '@r10c/utils-react-ui':
         specifier: workspace:*
         version: link:../../../utils/react/ui
@@ -4243,6 +4246,9 @@ importers:
       '@entifix/amqp':
         specifier: 'catalog:'
         version: 0.23.20(@entifix/transactions@0.23.20(effect@4.0.7))(effect@4.0.7)
+      '@entifix/business':
+        specifier: 'catalog:'
+        version: 0.23.20(effect@4.0.7)
       '@entifix/mongo':
         specifier: 'catalog:'
         version: 0.23.20(@entifix/transactions@0.23.20(effect@4.0.7))(effect@4.0.7)
@@ -4255,6 +4261,9 @@ importers:
       '@r10c/business-ts-catalog-contracts':
         specifier: workspace:*
         version: link:../../../business/ts/catalog-contracts
+      '@r10c/business-ts-catalog-reference':
+        specifier: workspace:*
+        version: link:../../../business/ts/catalog-reference
       '@r10c/business-ts-marketplace-catalog':
         specifier: workspace:*
         version: link:../../../business/ts/marketplace-catalog

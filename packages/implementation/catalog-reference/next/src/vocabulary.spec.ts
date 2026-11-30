@@ -3,6 +3,7 @@ import type { Entity } from '@entifix/core';
 import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
 import {
   DeviceModel,
+  DictionaryTerm,
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -20,6 +21,7 @@ import {
   loadCategorySubtree,
   loadCategoryTrail,
   loadDeviceModels,
+  loadDictionaryTerms,
   VOCABULARY_PAGE_SIZE,
 } from './vocabulary.js';
 
@@ -157,6 +159,22 @@ describe('loadDeviceModels', () => {
     expect((await result).items.map(item => item.name)).toEqual([
       'Galaxy A15',
       'iPhone 15',
+    ]);
+  });
+});
+
+describe('loadDictionaryTerms', () => {
+  it('returns every term by code', async () => {
+    const term = (id: string, code: string) =>
+      Object.assign(new DictionaryTerm(code), { id });
+    const { result } = run(loadDictionaryTerms(), [
+      term('t-2', 'thickness'),
+      term('t-1', 'length'),
+    ]);
+
+    expect((await result).items.map(item => item.code)).toEqual([
+      'length',
+      'thickness',
     ]);
   });
 });

@@ -139,6 +139,11 @@ export const r10c = {
     },
   },
   storefront: {
+    characteristics: {
+      heading: 'Características',
+      yes: 'Sí',
+      no: 'No',
+    },
     missing: {
       heading: 'No encontramos esa página',
       body: 'El producto o la categoría que buscas no existe, o ya no está disponible.',

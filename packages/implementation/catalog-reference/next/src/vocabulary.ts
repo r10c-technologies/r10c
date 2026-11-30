@@ -13,6 +13,7 @@ import {
   CATEGORY_KEYS,
   categorySubtree,
   type DeviceModel,
+  type DictionaryTerm,
   type ProductBrand,
   type ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
@@ -209,6 +210,19 @@ export const loadDeviceModels = (): VocabularyRead<EntityPage<DeviceModel>> =>
   load<DeviceModel>({
     filtering: [{ property: 'status', operator: 'eq', value: 'active' }],
     sorting: [{ 0: { property: 'name', type: 'asc' } }],
+    pageSize: VOCABULARY_PAGE_SIZE,
+  });
+
+/**
+ * The characteristic dictionary (ADR 0014): what a listing facets by and what
+ * a product page labels a term-backed characteristic with, in the shopper's
+ * language. Small by design, so one page holds it. Reads `DictionaryTerm`.
+ */
+export const loadDictionaryTerms = (): VocabularyRead<
+  EntityPage<DictionaryTerm>
+> =>
+  load<DictionaryTerm>({
+    sorting: [{ 0: { property: 'code', type: 'asc' } }],
     pageSize: VOCABULARY_PAGE_SIZE,
   });
 

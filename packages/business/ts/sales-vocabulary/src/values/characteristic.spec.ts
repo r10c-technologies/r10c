@@ -14,6 +14,7 @@ import {
   MAX_CHARACTERISTICS,
   missingCharacteristics,
   parseCharacteristicToken,
+  resolveCharacteristics,
 } from './characteristic.js';
 
 const thread: Characteristic = {
@@ -229,5 +230,77 @@ describe('characteristic tokens', () => {
 
   it.each([':x', 'x:', 'nocolon', 'Bad:x'])('refuses %j', token => {
     expect(parseCharacteristicToken(token)).toBeUndefined();
+  });
+});
+
+describe('resolveCharacteristics', () => {
+  const terms = new Map([
+    [
+      'term-thread',
+      {
+        id: 'term-thread',
+        code: 'threadDesignation',
+        valueType: 'enum' as const,
+        values: ['M6', 'M8'],
+      },
+    ],
+    [
+      'term-length',
+      {
+        id: 'term-length',
+        code: 'length',
+        valueType: 'number' as const,
+        values: [],
+        unit: 'mm',
+      },
+    ],
+    [
+      'term-galv',
+      { id: 'term-galv', code: 'galvanized', valueType: 'boolean' as const, values: [] },
+    ],
+  ]);
+
+  it('tokenizes a value its term holds, in the term spelling, with the term unit', () => {
+    expect(
+      resolveCharacteristics(
+        [
+          { code: 'rosca', label: 'Rosca', value: 'm8', valueType: 'enum', termId: 'term-thread' },
+          { code: 'largo', label: 'Largo', value: '50', valueType: 'number', termId: 'term-length' },
+          { code: 'galv', label: 'Galv', value: 'true', valueType: 'boolean', termId: 'term-galv' },
+          { code: 'otra', label: 'Otra', value: 'M8', valueType: 'enum', termId: 'term-thread' },
+        ],
+        terms,
+      ),
+    ).toEqual({
+      rows: [
+        { code: 'rosca', label: 'Rosca', value: 'M8', valueType: 'enum', termCode: 'threadDesignation' },
+        { code: 'largo', label: 'Largo', value: '50', valueType: 'number', unit: 'mm', termCode: 'length' },
+        { code: 'galv', label: 'Galv', value: 'true', valueType: 'boolean', termCode: 'galvanized' },
+        { code: 'otra', label: 'Otra', value: 'M8', valueType: 'enum', termCode: 'threadDesignation' },
+      ],
+      tokens: ['threadDesignation:M8', 'length:50', 'galvanized:true'],
+    });
+  });
+
+  it('keeps a widened value, a mismatched type, an unknown term and a free-form row as details', () => {
+    expect(
+      resolveCharacteristics(
+        [
+          { code: 'rosca', label: 'Rosca', value: 'M12', valueType: 'enum', termId: 'term-thread' },
+          { code: 'largo', label: 'Largo', value: '5', valueType: 'string', termId: 'term-length' },
+          { code: 'x', label: 'X', value: 'y', valueType: 'string', termId: 'term-gone' },
+          { code: 'calibre', label: 'Calibre', value: '12 AWG', valueType: 'string', unit: 'AWG' },
+        ],
+        terms,
+      ),
+    ).toEqual({
+      rows: [
+        { code: 'rosca', label: 'Rosca', value: 'M12', valueType: 'enum' },
+        { code: 'largo', label: 'Largo', value: '5', valueType: 'string' },
+        { code: 'x', label: 'X', value: 'y', valueType: 'string' },
+        { code: 'calibre', label: 'Calibre', value: '12 AWG', valueType: 'string', unit: 'AWG' },
+      ],
+      tokens: [],
+    });
   });
 });

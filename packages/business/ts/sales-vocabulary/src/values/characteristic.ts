@@ -303,3 +303,73 @@ export const parseCharacteristicToken = (
   if (!CODE.test(termCode)) return undefined;
   return { termCode, value: token.slice(at + 1) };
 };
+
+/** A dictionary term as a projection resolves a characteristic against it. */
+export interface CharacteristicTerm {
+  readonly id: string;
+  readonly code: string;
+  readonly valueType: CharacteristicValueType;
+  readonly values: readonly string[];
+  readonly unit?: string | undefined;
+}
+
+/** A published characteristic, resolved against the dictionary. */
+export interface ResolvedCharacteristic {
+  readonly code: string;
+  readonly label: string;
+  readonly value: string;
+  readonly valueType: CharacteristicValueType;
+  readonly unit?: string;
+  /** The term's code, present only when the value is one the term holds. */
+  readonly termCode?: string;
+}
+
+/**
+ * Each published characteristic resolved against the terms it names, and the
+ * facet tokens of those a term **holds** (ADR 0014). A term-backed value takes
+ * the term's unit; a value outside the term's set — a vendor widening it, or a
+ * value the operator has since removed — stays a detail with no token, so no
+ * vendor can redefine a shared facet. A term whose type differs from the row's
+ * resolves nothing.
+ */
+export const resolveCharacteristics = (
+  rows: readonly {
+    readonly code: string;
+    readonly label: string;
+    readonly value: string;
+    readonly valueType: CharacteristicValueType;
+    readonly unit?: string;
+    readonly termId?: string;
+  }[],
+  terms: ReadonlyMap<string, CharacteristicTerm>,
+): { readonly rows: ResolvedCharacteristic[]; readonly tokens: string[] } => {
+  const tokens: string[] = [];
+  const resolved = rows.map(row => {
+    const term = row.termId === undefined ? undefined : terms.get(row.termId);
+    const plain: ResolvedCharacteristic = {
+      code: row.code,
+      label: row.label,
+      value: row.value,
+      valueType: row.valueType,
+      ...(row.unit === undefined ? {} : { unit: row.unit }),
+    };
+    if (term === undefined || term.valueType !== row.valueType) return plain;
+    // An enum's value in the term's own spelling, so two vendors' `m8` and
+    // `M8` are one facet; any other type's value is already canonical.
+    const value =
+      term.valueType === 'enum'
+        ? term.values.find(one => foldText(one) === foldText(row.value))
+        : row.value;
+    if (value === undefined) return plain;
+    tokens.push(characteristicToken(term.code, value));
+    return {
+      code: row.code,
+      label: row.label,
+      value,
+      valueType: row.valueType,
+      ...(term.unit === undefined ? {} : { unit: term.unit }),
+      termCode: term.code,
+    };
+  });
+  return { rows: resolved, tokens: [...new Set(tokens)] };
+};
