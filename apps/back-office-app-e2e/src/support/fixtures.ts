@@ -821,6 +821,40 @@ const purchaseAffinityHandlers = [
   ),
 ];
 
+/** Every `set-characteristic-values` an offering's form sent in this run. */
+export const characteristicValueWrites: Array<{ id: string; body: unknown }> =
+  [];
+
+/**
+ * `set-characteristic-values` (ADR 0014): the offering at its next revision,
+ * holding what was stated. The spec reads the body the form sent.
+ */
+const setCharacteristicValuesHandlers = [
+  http.post(
+    `${SERVICE_URL}/product-offering/:id/set-characteristic-values`,
+    async ({ params, request }) => {
+      const id = String(params['id']);
+      const body = (await request.json().catch(() => undefined)) as
+        | { readonly values?: ReadonlyArray<{ value: string }> }
+        | undefined;
+      characteristicValueWrites.push({ id, body });
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'product-offering' },
+        data: {
+          id,
+          name: 'Taza esmaltada',
+          specificationId: 'product-1',
+          status: 'draft',
+          characteristicValues: (body?.values ?? []).filter(
+            ({ value }) => value !== '',
+          ),
+          revision: 1,
+        },
+      });
+    },
+  ),
+];
+
 const setSuggestionsHandlers = [
   http.post(
     `${SERVICE_URL}/product-offering/:id/set-suggestions`,
@@ -1474,6 +1508,7 @@ const base = defineEntifixE2eTest({
     ...setSaleUnitHandlers,
     ...drawOnStockHandlers,
     ...setSuggestionsHandlers,
+    ...setCharacteristicValuesHandlers,
     ...purchaseAffinityHandlers,
     ...priceMetadataHandlers,
     ...setPriceTiersHandlers,

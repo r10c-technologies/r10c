@@ -44,6 +44,10 @@ import {
   type WizardSurface,
 } from '../wizard-surfaces';
 import {
+  CHARACTERISTIC_VALUES_FORM,
+  CharacteristicValuesForm,
+} from './characteristic-values-form';
+import {
   CHARACTERISTICS_FORM,
   CharacteristicsForm,
 } from './characteristics-form';
@@ -445,6 +449,7 @@ export const productOfferingCrudWith = ({
       [KIT_FORM]: KitForm,
       [VARIANT_FORM]: VariantForm,
       [SUGGESTIONS_FORM]: SuggestionsForm,
+      [CHARACTERISTIC_VALUES_FORM]: CharacteristicValuesForm,
     },
     related: [...OFFERING_RELATED_COLUMNS, ...related],
     regions: offering => [

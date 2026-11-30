@@ -228,6 +228,11 @@ const DIALOGS = [
     verb: 'Definir características',
   },
   {
+    screen: 'dialog-characteristic-values',
+    path: '/es/catalog/product-offering/offering-priced',
+    verb: 'Indicar características',
+  },
+  {
     screen: 'dialog-suggestions',
     path: '/es/catalog/product-offering/offering-priced',
     verb: 'Sugerir con este producto',

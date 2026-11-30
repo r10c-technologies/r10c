@@ -101,7 +101,7 @@ hides the input and **not its validation rule**, so a hidden required member
 fails validation with no field to show it on, and Save does nothing and says
 nothing.
 
-**Where a member is drawn is `display`, never `hidden`** (entifix 0.23.20,
+**Where a member is drawn is `display`, never `hidden`** (entifix 0.23.21,
 #783). `display: 'none'` keeps the member travelling both ways and draws it
 nowhere — no form field, no column, no detail-grid cell: a storage key, a
 digest, an id another member already names. `display: 'whenSet'` draws it once

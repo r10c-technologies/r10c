@@ -1,4 +1,5 @@
 import {
+  characteristicValueWrites,
   characteristicWrites,
   expect,
   record,
@@ -61,4 +62,35 @@ test('lists the dictionary terms', async ({ page }) => {
     page.getByRole('heading', { name: 'Términos del diccionario' }),
   ).toBeVisible();
   await expect(record(page, 'threadDesignation')).toContainText('Rosca');
+});
+
+/**
+ * An offering states a value for each characteristic the version it pins
+ * declares: one field per row, a term's choices and a term's unit, drawn from
+ * the version rather than from any class (entifix ADR 0035).
+ */
+test('states an offering’s characteristics against its pinned version', async ({
+  page,
+}) => {
+  await page.goto('/es/catalog/product-offering/offering-priced');
+
+  const verb = 'Indicar características';
+  await openVerb(page, verb);
+  const form = page.getByRole('dialog', { name: verb });
+  await form
+    .getByRole('combobox', { name: 'Rosca (obligatoria para publicar)' })
+    .selectOption('M8');
+  await form.getByRole('spinbutton', { name: 'Largo (mm)' }).fill('50');
+  await form.getByRole('button', { name: verb }).click();
+
+  await expect(form).toBeHidden();
+  expect(characteristicValueWrites.at(-1)).toEqual({
+    id: 'offering-priced',
+    body: {
+      values: [
+        { code: 'threadDesignation', value: 'M8' },
+        { code: 'length', value: '50' },
+      ],
+    },
+  });
 });

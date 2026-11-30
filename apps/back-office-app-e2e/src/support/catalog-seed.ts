@@ -89,6 +89,19 @@ export const productSeed = [
     // shapes a `link` could take — and nothing joins them now.
     brandId: 'product-brand-1',
     categoryId: 'product-category-1',
+    // What an offering of it states a value for (ADR 0014): one dictionary
+    // term with choices, required to publish, and one measured in its unit.
+    characteristics: [
+      {
+        code: 'threadDesignation',
+        label: 'Rosca',
+        valueType: 'enum',
+        termId: 'term-thread',
+        choices: 'M6, M8',
+        required: true,
+      },
+      { code: 'length', label: 'Largo', valueType: 'number', termId: 'term-length' },
+    ],
     // What the offering list's thumbnail and the product workspace's gallery
     // show (#558, #564). Served by the mock below, so no picture is fetched
     // from anywhere real.

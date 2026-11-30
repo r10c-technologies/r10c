@@ -823,6 +823,15 @@ export const r10c = {
         notCounted:
           'Un kit se vende por unidad. Primero define la unidad de esta oferta en piezas.',
       },
+      characteristicValues: {
+        hint: 'Lo que tiene este producto en cada característica que declara su especificación. Los compradores filtran por las del diccionario. Se aplica en la próxima publicación.',
+        loading: 'Cargando la especificación…',
+        none: 'La especificación de esta oferta no declara características.',
+        noSpecification: 'Esta oferta no fija ninguna especificación.',
+        requiredToPublish: '{{label}} (obligatoria para publicar)',
+        withUnit: '{{label}} ({{unit}})',
+        boolean: { true: 'Sí', false: 'No' },
+      },
       suggestions: {
         hint: 'Se muestran primero junto a este producto, en su página, en el carrito y en el mostrador, antes de lo que otros compradores llevaron juntos. Hasta cuatro de tus otros productos.',
         loading: 'Cargando tus ofertas…',

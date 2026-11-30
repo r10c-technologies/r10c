@@ -770,6 +770,15 @@ export const r10c: EsR10c = {
         notCounted:
           'A kit is sold by the unit. Set this offering’s unit to pieces first.',
       },
+      characteristicValues: {
+        hint: 'What this product has for each characteristic its specification declares. Buyers filter by the dictionary ones. Effective at the next publication.',
+        loading: 'Loading the specification…',
+        none: 'This offering’s specification declares no characteristics.',
+        noSpecification: 'This offering pins no specification.',
+        requiredToPublish: '{{label}} (required to publish)',
+        withUnit: '{{label}} ({{unit}})',
+        boolean: { true: 'Yes', false: 'No' },
+      },
       suggestions: {
         hint: 'Shown first beside this product, on its page, in the cart and at the till, before what buyers bought together. Up to four of your other products.',
         loading: 'Loading your offerings…',
