@@ -216,6 +216,8 @@ export const preserveOfferingLifecycle = (
       // Nor a kit until `set-kit` says so (ADR 0086).
       offering.kitComponents = undefined;
       offering.kitSize = undefined;
+      // Nor does it suggest anything until `set-suggestions` says so (ADR 0087).
+      offering.suggestedOfferingIds = undefined;
     } else {
       offering.status = stored.value.status;
       offering.statusChangedAt = stored.value.statusChangedAt;
@@ -225,6 +227,7 @@ export const preserveOfferingLifecycle = (
       offering.variantValues = stored.value.variantValues;
       offering.kitComponents = stored.value.kitComponents;
       offering.kitSize = stored.value.kitSize;
+      offering.suggestedOfferingIds = stored.value.suggestedOfferingIds;
       // A variant belongs to its product: pinning another version of the same
       // series keeps it, moving it to another product would leave a colour
       // nobody else's axes agree with (ADR 0085).

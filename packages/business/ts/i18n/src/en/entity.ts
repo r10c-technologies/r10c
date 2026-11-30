@@ -410,6 +410,7 @@ export const entity: EsEntity = {
       variantValues: 'Variant',
       kitComponents: 'Kit contents',
       kitSize: 'Products in the kit',
+      suggestedOfferingIds: 'Suggested with it',
       searchText: 'Search text',
       stockUnit: 'Base unit',
       availableHint: 'Availability hint',
@@ -849,6 +850,7 @@ export const entity: EsEntity = {
       variantValues: 'Variant',
       kitComponents: 'Kit contents',
       kitSize: 'Products in the kit',
+      suggestedOfferingIds: 'Suggested with it',
       media: 'Own pictures',
     },
     values: {
@@ -864,6 +866,7 @@ export const entity: EsEntity = {
       setSaleUnit: 'Set the sale unit',
       drawOnStock: 'Sell a presentation from the same stock',
       setKit: 'Sell as a kit',
+      setSuggestions: 'Suggest with it',
       setVariant: 'Set the variant',
       publishConfirm:
         'The offering becomes visible in the storefront at its current price. Publishing again replaces what was shown before, in full.',

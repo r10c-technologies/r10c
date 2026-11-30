@@ -124,8 +124,15 @@ const world = (tiers?: { from: number; amount: number }[]) => {
     );
 };
 
-const [publish, unpublish, setSaleUnit, drawOnStock, setKit, setVariant] =
-  productOfferingApi.options.useCases;
+const [
+  publish,
+  unpublish,
+  setSaleUnit,
+  drawOnStock,
+  setKit,
+  setVariant,
+  setSuggestions,
+] = productOfferingApi.options.useCases;
 const [setPriceTiers] = productOfferingPriceApi.options.useCases;
 const [release, revise, retire, obsolete] =
   productSpecificationApi.options.useCases;
@@ -494,6 +501,23 @@ describe('a variant', () => {
           variantValues: [{ axis: 'color', value: 'azul' }],
         },
       },
+    });
+  });
+});
+
+describe('suggestions', () => {
+  it('records what to suggest beside an offering, and answers the record', async () => {
+    const run = world();
+
+    const set = await run(
+      setSuggestions.handler(
+        { params: { id: 'unpriced' }, payload: { offeringIds: ['priced'] } },
+        context,
+      ),
+    );
+
+    expect(set).toMatchObject({
+      success: { data: { id: 'unpriced', suggestedOfferingIds: ['priced'] } },
     });
   });
 });

@@ -1742,6 +1742,15 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'db',
     value: 'marketplace',
   },
+  // The fewest orders a pair must be bought together in before the storefront
+  // shows it as a learned suggestion: once would tell anyone reading the page
+  // what one buyer bought (ADR 0087 §5).
+  {
+    service: 'marketplace-service',
+    group_name: 'marketplace',
+    key: 'affinityMinOrders',
+    value: '2',
+  },
   // The bus this service **consumes** from: it subscribes `catalog.*` and
   // writes the `published-catalog` projection. Same broker as the admin
   // service's, which is what makes them one exchange rather than two fleets.

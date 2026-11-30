@@ -202,8 +202,32 @@ const JOURNEY_OFFERINGS = [
     quantityStep: 500,
     quantityMinimum: 1000,
     tiers: [{ from: 10_000, amount: 4000 }],
+    // What its seller suggests beside it (ADR 0087): the strip's authored
+    // card, ahead of anything learned.
+    suggestedOfferingIds: ['offering-lino-napkins-demo'],
   },
 ];
+
+/**
+ * What buyers bought together, as marketplace-service would answer it
+ * (ADR 0087 §5): ids only. The desk lamp's companions are learned alone, so
+ * its strip shows what orders taught; another seller's id is answered too,
+ * and the storefront must leave it off.
+ */
+const AFFINITY = {
+  'offering-aurora-desk-lamp': [
+    'offering-terra-ceramic-mug',
+    'offering-lino-napkins-solano',
+    'offering-aurora-wall-sconce',
+  ],
+  'offering-terra-ceramic-mug': ['offering-terra-dinner-plate'],
+};
+
+const affinityHandler = http.get(
+  `${SERVICE_URL}/purchase-affinity/:offeringId`,
+  ({ params }) =>
+    HttpResponse.json({ items: AFFINITY[String(params.offeringId)] ?? [] }),
+);
 
 const collections = [
   entityBackendHandlers(PublishedOffering, {
@@ -720,6 +744,7 @@ setupServer(
   configurationHandler(CONFIG_URL, CONFIGURATION),
   checkoutHandler,
   flowStatusHandler,
+  affinityHandler,
   ...collections.flatMap(({ handlers }) => handlers),
 ).listen({
   // Next serves its own documents, RSC payloads and static assets over this

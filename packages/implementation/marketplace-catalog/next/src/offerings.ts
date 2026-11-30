@@ -5,6 +5,7 @@ import type {
   EntityLoadRequest,
   EntityPage,
 } from '@entifix/core';
+import { UNIVERSAL_DEVICE_MODEL } from '@r10c/business-ts-catalog-contracts';
 import type { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 import { Effect } from 'effect';
 
@@ -166,27 +167,84 @@ export const getVariantSiblings = (
       }).pipe(Effect.map(page => page.items));
 
 /**
+ * The published offerings of one seller among `ids`, in the order `ids` names
+ * them. One no longer published is left off rather than read as a failure;
+ * another seller's is left off too, which is how a stale or forged id never
+ * puts a stranger's product beside this one.
+ */
+export const getOfferingsByIds = (
+  vendorId: string,
+  ids: readonly string[],
+): OfferingRead<readonly PublishedOffering[]> =>
+  ids.length === 0
+    ? Effect.succeed([])
+    : load({
+        filtering: [
+          { property: 'vendorId', operator: 'eq', value: vendorId },
+          { property: 'offeringId', operator: 'in', values: [...ids] },
+        ],
+        pageSize: ids.length,
+      }).pipe(
+        Effect.map(page =>
+          ids.flatMap(id => page.items.filter(item => item.offeringId === id)),
+        ),
+      );
+
+/**
  * The published offerings a kit holds, in the kit's order (ADR 0086): what
  * the product page lists as included. A component no longer published is left
  * off rather than the page; an offering that is no kit reads nothing.
  */
 export const getKitComponents = (
   offering: Pick<PublishedOffering, 'vendorId' | 'kitComponents'>,
-): OfferingRead<readonly PublishedOffering[]> => {
-  const ids = (offering.kitComponents ?? []).map(
-    component => component.offeringId,
+): OfferingRead<readonly PublishedOffering[]> =>
+  getOfferingsByIds(
+    offering.vendorId,
+    (offering.kitComponents ?? []).map(component => component.offeringId),
   );
-  return ids.length === 0
+
+/** The most offerings the fit rule weighs for one "bought together" strip. */
+export const COMPATIBLE_PAGE = 24;
+
+/**
+ * The seller's other offerings made for a phone this one is made for, in
+ * another category — the candidates of the "bought together" fit rule
+ * (ADR 0087 §6). `universal`
+ * is left out of the question: it fits everything, so it says nothing about
+ * what goes together. An offering that names no phone reads nothing.
+ */
+export const getCompatible = (
+  offering: Pick<
+    PublishedOffering,
+    'offeringId' | 'vendorId' | 'fitsDeviceModelIds'
+  > & { readonly categoryId?: string | undefined },
+): OfferingRead<readonly PublishedOffering[]> => {
+  const phones = (offering.fitsDeviceModelIds ?? []).filter(
+    id => id !== UNIVERSAL_DEVICE_MODEL,
+  );
+  return phones.length === 0
     ? Effect.succeed([])
     : load({
         filtering: [
           { property: 'vendorId', operator: 'eq', value: offering.vendorId },
-          { property: 'offeringId', operator: 'in', values: ids },
+          { property: 'fitsDeviceModelIds', operator: 'in', values: phones },
+          // Another category, asked of the store rather than of the page: a
+          // seller with a page of cases for one phone still reaches its
+          // protectors.
+          ...(offering.categoryId === undefined
+            ? []
+            : [
+                {
+                  property: 'categoryId' as const,
+                  operator: 'ne' as const,
+                  value: offering.categoryId,
+                },
+              ]),
         ],
-        pageSize: ids.length,
+        pageSize: COMPATIBLE_PAGE,
       }).pipe(
         Effect.map(page =>
-          ids.flatMap(id => page.items.filter(item => item.offeringId === id)),
+          page.items.filter(item => item.offeringId !== offering.offeringId),
         ),
       );
 };

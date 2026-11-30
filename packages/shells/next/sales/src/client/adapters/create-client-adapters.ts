@@ -93,6 +93,22 @@ const publishedOfferingRest = createRestRepositoryContext(
 );
 
 /**
+ * The learned companions, through the host's marketplace proxy like the
+ * projection above. Read anonymously upstream, like the projection: the till
+ * learns nothing the storefront does not show.
+ */
+const companionsOf = (offeringId: string): Promise<readonly string[]> =>
+  fetch(`/api/marketplace/purchase-affinity/${encodeURIComponent(offeringId)}`)
+    .then(async response => {
+      if (!response.ok) return [];
+      const body = (await response.json()) as { readonly items?: unknown };
+      return Array.isArray(body.items)
+        ? body.items.filter((id): id is string => typeof id === 'string')
+        : [];
+    })
+    .catch(() => []);
+
+/**
  * The served affordance document, through the host's same-origin proxy, which
  * carries the session cookie upstream so the descriptor is filtered by the
  * verified principal (ADR 0026).
@@ -117,6 +133,7 @@ export function createClientAdapters(): SalesAdapters {
     salesChannelWriter,
     salesChannelRest,
     publishedOfferingRest,
+    companionsOf,
     metadata,
   };
 }

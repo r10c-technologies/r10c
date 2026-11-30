@@ -168,6 +168,58 @@ export const describeCatalogImportCommandsContract = (
       expect(elsewhere).toMatchObject({ outcome: 'created' });
     });
 
+    // A variant row pins its product's specification as it is, and its
+    // combination is the store's to decide, as a SKU is (ADR 0084 §9).
+    it('pins a variant to its product’s specification, drawing no code, and claims its combination once', async () => {
+      const commands = await make();
+      const asVariant = (row: ImportedRow, value: string): ImportedRow => {
+        row.offering.variantValues = [{ axis: 'color', value }];
+        return row;
+      };
+      const base = asVariant(importedRowOf('Funda'), 'negro');
+      await Effect.runPromise(
+        commands.importRow('acme', 'k:2', {
+          ...base,
+          variantKey: 'color=negro',
+        }),
+      );
+      const sealed: string[] = [];
+      const pinnedRow = (name: string, value: string): ImportedRow => {
+        const row = asVariant(importedRowOf(name), value);
+        row.offering.specificationId = String(base.specification.id);
+        return {
+          ...row,
+          specification: base.specification,
+          pinned: true,
+          variantKey: `color=${value}`,
+          seal: specification => {
+            sealed.push(specification.code);
+            return Effect.succeed(undefined);
+          },
+        };
+      };
+
+      const blue = await Effect.runPromise(
+        commands.importRow('acme', 'k:3', pinnedRow('Funda azul', 'azul')),
+      );
+      const twice = await Effect.runPromise(
+        commands.importRow('acme', 'k:4', pinnedRow('Otra azul', 'azul')),
+      );
+      const next = importedRowOf('Cable');
+      await Effect.runPromise(commands.importRow('acme', 'k:5', next));
+
+      expect(blue).toMatchObject({
+        outcome: 'created',
+        specificationId: String(base.specification.id),
+      });
+      expect(sealed).toEqual(['product-001']);
+      expect(twice).toBe('variantTaken');
+      expect(
+        await Effect.runPromise(commands.claimed('acme', 'k:4')),
+      ).toBeUndefined();
+      expect(next.specification.code).toBe('product-002');
+    });
+
     it('updates an offering and its price at the revisions read, once per key', async () => {
       const commands = await make();
       const created = importedRowOf('A');

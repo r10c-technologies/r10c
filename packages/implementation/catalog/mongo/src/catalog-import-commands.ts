@@ -26,12 +26,18 @@ import {
   ProductOffering,
   ProductOfferingPrice,
   ProductSpecification,
+  seriesKeyOf,
 } from '@r10c/business-ts-product-configuration-management';
 import { Effect, Layer, Option } from 'effect';
 import type { Db } from 'mongodb';
 
 import { atRevision } from './at-revision.js';
-import { OFFERING_COLLECTION, PRICE_COLLECTION } from './offering-catalog.js';
+import {
+  claimVariantSlot,
+  OFFERING_COLLECTION,
+  PRICE_COLLECTION,
+  SlotTaken,
+} from './offering-catalog.js';
 import {
   drawSpecificationCode,
   ensureSpecificationIndexes,
@@ -76,6 +82,22 @@ class RecordMoved {
 class SkuTaken {
   readonly _tag = 'SkuTaken';
 }
+
+/** A kit's components as plain values, or none: never `[]`. */
+const plainKit = (offering: ProductOffering) =>
+  offering.kitComponents === undefined || offering.kitComponents.length === 0
+    ? undefined
+    : offering.kitComponents.map(({ offeringId, quantity }) => ({
+        offeringId,
+        quantity,
+      }));
+
+/** The suggestions as a plain list, or none: never `[]`. */
+const plainSuggestions = (offering: ProductOffering) =>
+  offering.suggestedOfferingIds === undefined ||
+  offering.suggestedOfferingIds.length === 0
+    ? undefined
+    : [...offering.suggestedOfferingIds];
 
 /**
  * The catalog import's writes, over the organization's own `tenant_<id>`
@@ -135,22 +157,41 @@ export const MongoCatalogImportCommandsLayer = Layer.effect(
                 const { session } = unit.handle;
                 const collection = (name: string) =>
                   unit.handle.db.collection(name);
-                specification.code = yield* drawSpecificationCode(
-                  unit.handle.db,
-                  session,
-                );
-                specification.specKey = specification.code;
-                specification.revision = 1;
-                const event = yield* row.seal(specification);
-                yield* store(() =>
-                  collection(SPECIFICATION_COLLECTION).insertOne(
+                // A variant of a product the catalog holds pins that product's
+                // specification as it is: no code is drawn and nothing is
+                // written for it (ADR 0084 §9).
+                if (row.pinned !== true) {
+                  specification.code = yield* drawSpecificationCode(
+                    unit.handle.db,
+                    session,
+                  );
+                  specification.specKey = specification.code;
+                  specification.revision = 1;
+                }
+                // The combination, in the product's series, in the same unit
+                // as the offering, before anything is sealed: two rows or two sheets racing on one colour
+                // leave one winner (ADR 0085).
+                if (row.variantKey !== undefined)
+                  yield* claimVariantSlot(
+                    unit.handle.db,
+                    session,
+                    String(offering.id),
                     {
-                      ...serializeEntity(ProductSpecification, specification),
-                      id: specification.id,
+                      slotId: `${seriesKeyOf(specification)}|${row.variantKey}`,
+                      key: row.variantKey,
                     },
-                    { session },
-                  ),
-                );
+                  );
+                const event = yield* row.seal(specification);
+                if (row.pinned !== true)
+                  yield* store(() =>
+                    collection(SPECIFICATION_COLLECTION).insertOne(
+                      {
+                        ...serializeEntity(ProductSpecification, specification),
+                        id: specification.id,
+                      },
+                      { session },
+                    ),
+                  );
                 // A duplicate on the SKU is a value already taken, which
                 // refuses the row; any other failure is the store's.
                 yield* Effect.tryPromise({
@@ -159,6 +200,19 @@ export const MongoCatalogImportCommandsLayer = Layer.effect(
                       {
                         ...serializeEntity(ProductOffering, offering),
                         id: offering.id,
+                        // Plain values, as `set-kit` and `set-suggestions`
+                        // write them, whatever the row's objects were.
+                        ...(plainKit(offering) === undefined
+                          ? {}
+                          : {
+                              kitComponents: plainKit(offering),
+                              kitSize: offering.kitComponents?.length,
+                            }),
+                        ...(plainSuggestions(offering) === undefined
+                          ? {}
+                          : {
+                              suggestedOfferingIds: plainSuggestions(offering),
+                            }),
                       },
                       { session },
                     ),
@@ -194,7 +248,10 @@ export const MongoCatalogImportCommandsLayer = Layer.effect(
           );
           if (outcome._tag === 'committed')
             return { outcome: 'created', ...outcome.value } as const;
-          if (outcome._tag === 'aborted') return 'skuTaken' as const;
+          if (outcome._tag === 'aborted')
+            return outcome.reason instanceof SlotTaken
+              ? ('variantTaken' as const)
+              : ('skuTaken' as const);
           const ids = asReplay(
             Option.getOrUndefined(
               (outcome as { readonly replay: Option.Option<unknown> }).replay,
@@ -214,6 +271,8 @@ export const MongoCatalogImportCommandsLayer = Layer.effect(
                 const { session } = unit.handle;
                 const collection = (name: string) =>
                   unit.handle.db.collection(name);
+                const kit = plainKit(offering);
+                const suggested = plainSuggestions(offering);
                 // What an update row may change on an offering, and nothing
                 // else: the members its sale terms are, and the stamp a
                 // republication moves. The revision moves in the same write.
@@ -228,7 +287,30 @@ export const MongoCatalogImportCommandsLayer = Layer.effect(
                         ...(offering.statusChangedAt === undefined
                           ? {}
                           : { statusChangedAt: offering.statusChangedAt }),
+                        // A kit and its suggestions as the row leaves them
+                        // (ADR 0084 §9); none is no member, never `[]`.
+                        ...(kit === undefined
+                          ? {}
+                          : {
+                              kitComponents: kit,
+                              kitSize: kit.length,
+                            }),
+                        ...(suggested === undefined
+                          ? {}
+                          : { suggestedOfferingIds: suggested }),
                       },
+                      ...(kit === undefined || suggested === undefined
+                        ? {
+                            $unset: {
+                              ...(kit === undefined
+                                ? { kitComponents: '', kitSize: '' }
+                                : {}),
+                              ...(suggested === undefined
+                                ? { suggestedOfferingIds: '' }
+                                : {}),
+                            },
+                          }
+                        : {}),
                       ...bumpRevision.mongo,
                     },
                     { session },

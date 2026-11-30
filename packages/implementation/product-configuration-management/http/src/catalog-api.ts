@@ -52,12 +52,14 @@ import {
   SetPriceTiersUC,
   SetSaleUnitUC,
   SetStockSourceUC,
+  SetSuggestionsUC,
   SetVariantUC,
   SkuInvalid,
   SpecificationCommandsTag,
   type SpecificationMove,
   startSpecificationSeries,
   type StockSourcePayload,
+  type SuggestionsPayload,
   transitionOfferingFor,
   transitionOfferingSelection,
   UnpublishProductOfferingUC,
@@ -329,6 +331,27 @@ const setKit = verbEndpoint(SetKitUC, {
 });
 
 /**
+ * `POST /api/product-offering/:id/set-suggestions` — the vendor says which of
+ * their offerings to suggest beside this one, in order, or none (ADR 0087).
+ * Answered with the record at its new revision.
+ */
+const setSuggestions = verbEndpoint(SetSuggestionsUC, {
+  handler: (request: EntityApiRequest, context: EntityApiContext) =>
+    Effect.gen(function* () {
+      const offering = yield* SetSuggestionsUC.run({
+        organizationId: organizationOf(context),
+        id: request.params?.id as string,
+        payload: request.payload as SuggestionsPayload,
+      });
+      return makeEntityEnvelope(
+        ProductOffering,
+        offering,
+        context.links.record(offering.id),
+      );
+    }),
+});
+
+/**
  * `POST /api/product-offering/:id/set-variant` — the vendor says which colour,
  * size, finish or capacity of its product this offering is (ADR 0085).
  * Answered with the record at its new revision.
@@ -378,6 +401,7 @@ export const productOfferingApi = defineEntityApi(
       drawOnStock,
       setKit,
       setVariant,
+      setSuggestions,
     ],
   },
 );

@@ -41,18 +41,22 @@
     }
   },
   "dependencies": {
+    "@entifix/amqp": "catalog:",
     "@entifix/mongo": "catalog:",
     "@entifix/service-shell": "catalog:",
     "@entifix/transactions": "catalog:",
     "@r10c/business-ts-catalog-contracts": "workspace:*",
     "@r10c/business-ts-marketplace-catalog": "workspace:*",
     "@r10c/business-ts-marketplace-vendor": "workspace:*",
+    "@r10c/business-ts-order-contracts": "workspace:*",
     "@r10c/business-ts-party-contracts": "workspace:*",
+    "@r10c/business-ts-payment-contracts": "workspace:*",
     "@r10c/implementation-catalog-reference-http": "workspace:*",
     "@r10c/implementation-marketplace-catalog-http": "workspace:*",
     "@r10c/implementation-marketplace-vendor-http": "workspace:*",
     "@r10c/implementation-published-catalog-mongo": "workspace:*",
     "@r10c/implementation-published-vendor-mongo": "workspace:*",
+    "@r10c/implementation-purchase-affinity-mongo": "workspace:*",
     "@r10c/shells-effect-service": "workspace:*",
     "@swc/helpers": "0.5.23",
     "effect": "4.0.7"

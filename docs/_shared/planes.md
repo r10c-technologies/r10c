@@ -59,6 +59,7 @@ declaration as `bindingReason`.
 | `payment`                | platform | `payment`           | active       | —                | `payment-management`                                          | single           | system-of-record         |
 | `published-catalog`      | platform | `marketplace`       | active       | —                | `marketplace-catalog`                                         | single           | `projection-of:catalog`  |
 | `published-vendor`       | platform | `marketplace`       | active       | —                | `marketplace-vendor`                                          | single           | `projection-of:auth`     |
+| `purchase-affinity`      | platform | `marketplace`       | active       | —                | —                                                             | single           | `projection-of:order`    |
 | `sales-idempotency`      | control  | `sales`             | active       | —                | —                                                             | single           | system-of-record         |
 | `sales`                  | tenant   | `sales`             | active       | —                | `sales-management`                                            | per-organization | system-of-record         |
 | `session`                | control  | `auth`              | active       | —                | —                                                             | single           | system-of-record         |

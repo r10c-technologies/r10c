@@ -124,6 +124,7 @@ describe('ProductOffering', () => {
       'variantValues',
       'kitComponents',
       'kitSize',
+      'suggestedOfferingIds',
       'media',
       'revision',
     ]);

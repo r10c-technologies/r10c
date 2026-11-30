@@ -8,6 +8,8 @@
   the store decides two sheets racing on one new SKU (§8)
 - Revised: 2026-11-29 — a row the browser could not read reaches the
   record as a rejection (§2, #786)
+- Revised: 2026-11-29 — a row sets a variant, a kit and suggestions by SKU
+  (§9, #794)
 - Area: business
 - Read when: bulk-loading records — a row is one claimed unit
 
@@ -166,6 +168,46 @@ already written.
    the SKU taken answers `skuTaken` and is refused `importDuplicate` on
    `sku`, unless its own sheet's other attempt claimed it.
 
+### 9. A row names other products by SKU: a variant, a kit, suggestions
+
+Three groups of columns name **other** products, each by SKU — one the
+catalog holds, or an earlier row of the same sheet, which has committed by
+then. A SKU that names neither is `importReferenceUnresolved` on its column.
+
+- **`variantOf` and `color`, `size`, `finish`, `capacity`.** The axis cells
+  make the row a variant ([ADR 0085](0085-variants-are-offerings.md)). With
+  `variantOf` the row joins that offering's product: it **pins its
+  specification** instead of creating one, so it states no merchandising of
+  its own (`importSpecificationChanged` on the first such cell), and a
+  publishing sheet needs that specification `active`
+  (`specificationNotActive`). Without `variantOf`, the row is the first
+  variant of a new product. A `variantOf` with no axis cell is unreadable.
+- **`kit`** — `SKU × n; SKU`, a count of one when left out — makes the row a
+  kit ([ADR 0086](0086-a-kit-sells-several-offerings-at-one-price.md)).
+- **`suggests`** — `SKU; SKU` — names what to suggest beside it
+  ([ADR 0087](0087-a-suggestion-is-authored-or-learned.md)).
+
+**The verbs' own rules, asked by the same code.** `set-kit` and
+`set-variant` ask theirs through `kitRefusalOf` and `variantSlotOf`, and the
+import asks the same two before anything is written, refusing with the
+verb's code (`kitInvalid`, `variantInvalid`, `suggestionsInvalid`) on the
+column. The shapes — four suggestions, ten components, three axes, each
+once — are `importRowRefusal`'s, so the preview shows them too.
+
+**Still one unit.** A pinned row writes no specification and draws no code.
+A variant's combination is claimed in the same transaction as its offering,
+through the slot `set-variant` claims (`claimVariantSlot`), before anything
+is sealed. Two rows or two sheets taking one colour leave one winner, and
+the loser is refused `variantInvalid` with nothing written. A publishing row
+announces what one kit takes from each component and the suggestions on
+sale, exactly as `publish` would.
+
+**An update row** may set or replace the kit and the suggestions; an empty
+cell keeps what the offering has, as §8 keeps sale terms. Its variant cells
+may only state what the offering already is: which product an offering
+belongs to, and which variant of it, is `set-variant`'s to change
+(`importSpecificationChanged`).
+
 ## Consequences
 
 - A merchant's spreadsheet becomes a catalog in one request, as drafts to
@@ -175,10 +217,11 @@ already written.
 - The shell's bundle carries two parsers, loaded only on the import screen.
 - A sheet of SKUs and prices is a price list: re-importing it reprices the
   catalog, and what is on sale is republished at once.
-- **Not decided:** variants and kits from a sheet. A variant's axes
-  (ADR 0085) and a kit's components (ADR 0086) are set by their own verbs;
-  a row creates a plain offering. Remnants as inventory units
-  (Discussion #614) would arrive as further columns once their model exists.
+- A sheet builds a whole phone-accessory catalog — the colours of a case, the
+  kit of a case and its protector, what to suggest beside each — without a
+  form per product (§9).
+- Remnants as inventory units (Discussion #614) would arrive as further
+  columns once their model exists.
 
 ## Considered
 

@@ -1,7 +1,7 @@
 /**
  * The `marketplace` slice's shell: the storefront's read routes, and the
- * composition that binds its three stores to the fleet — the vocabulary the
- * operator authors and the two projections it fills off the bus.
+ * composition that binds its four stores to the fleet — the vocabulary the
+ * operator authors and the three projections it fills off the bus.
  * marketplace-service only mounts it, handing in its seed (ADR 0064).
  */
 export {
@@ -15,3 +15,8 @@ export {
   startProjectingVendors,
   vendorSubscription,
 } from './publish-vendor.js';
+export {
+  affinitySubscription,
+  logAffinityReport,
+  startLearningAffinity,
+} from './purchase-affinity-subscriptions.js';

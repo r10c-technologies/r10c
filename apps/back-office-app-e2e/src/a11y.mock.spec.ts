@@ -217,6 +217,11 @@ const DIALOGS = [
     path: '/es/catalog/product-offering/offering-priced',
     verb: 'Vender como kit',
   },
+  {
+    screen: 'dialog-suggestions',
+    path: '/es/catalog/product-offering/offering-priced',
+    verb: 'Sugerir con este producto',
+  },
 ] as const;
 
 for (const palette of PALETTES) {

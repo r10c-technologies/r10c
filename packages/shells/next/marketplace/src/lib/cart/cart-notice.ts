@@ -13,6 +13,8 @@ import type { CartRefusal } from './cart-quantity';
  */
 export type CartNotice =
   | { readonly kind: 'added'; readonly offeringId: string }
+  /** Several products added in one submit: "bought together" (ADR 0087). */
+  | { readonly kind: 'addedMany'; readonly count: number }
   | {
       readonly kind: 'removed';
       readonly offeringId: string;
@@ -43,15 +45,22 @@ const one = (value: string | readonly string[] | undefined) =>
 
 /** The query a cart action writes for `notice`. */
 export const cartNoticeQuery = (notice: CartNotice): string => {
-  const id = encodeURIComponent(notice.offeringId);
   switch (notice.kind) {
     case 'added':
-      return `added=${id}`;
+      return `added=${encodeURIComponent(notice.offeringId)}`;
+    case 'addedMany':
+      return `addedMany=${String(notice.count)}`;
     case 'removed':
-      return `removed=${id}&quantity=${String(notice.quantity)}`;
+      return `removed=${encodeURIComponent(notice.offeringId)}&quantity=${String(notice.quantity)}`;
     case 'refused':
-      return `refused=${id}&refusal=${notice.refusal}`;
+      return `refused=${encodeURIComponent(notice.offeringId)}&refusal=${notice.refusal}`;
   }
+};
+
+/** A count a notice may carry: a whole number of at least `least`. */
+const countOf = (value: string | undefined, least: number) => {
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= least ? count : undefined;
 };
 
 /**
@@ -67,6 +76,10 @@ export function parseCartNotice(
   const added = one(query?.['added']);
   if (added !== undefined) return { kind: 'added', offeringId: added };
 
+  // Two or more: one add is the notice above.
+  const many = countOf(one(query?.['addedMany']), 2);
+  if (many !== undefined) return { kind: 'addedMany', count: many };
+
   const refused = one(query?.['refused']);
   if (refused !== undefined) {
     const refusal = refusalOf(one(query?.['refusal']));
@@ -77,8 +90,8 @@ export function parseCartNotice(
 
   const removed = one(query?.['removed']);
   if (removed === undefined) return undefined;
-  const quantity = Number(one(query?.['quantity']));
-  return Number.isSafeInteger(quantity) && quantity >= 1
-    ? { kind: 'removed', offeringId: removed, quantity }
-    : undefined;
+  const quantity = countOf(one(query?.['quantity']), 1);
+  return quantity === undefined
+    ? undefined
+    : { kind: 'removed', offeringId: removed, quantity };
 }

@@ -1,5 +1,8 @@
 import { permissionForUseCase } from '@entifix/authz';
-import { EntityRepositoryFactoryTag } from '@entifix/business';
+import {
+  EntityRepositoryFactoryTag,
+  type EntityRepositoryTag,
+} from '@entifix/business';
 import { type EntityId, NotFound, useCase } from '@entifix/core';
 import {
   normalizedVariant,
@@ -31,6 +34,57 @@ export const VariantPayload = Schema.Struct({
 });
 
 export type VariantPayload = typeof VariantPayload.Type;
+
+/**
+ * The slot `offering` claims as the variant `values` names, or why it may
+ * not be one (ADR 0085) — the one rule `set-variant` and a catalog sheet's
+ * variant columns both ask (ADR 0084 §9). No values is no variant and claims
+ * no slot. The product is the offering's specification series: every variant
+ * of it varies along the same axes, and no two take one combination. A
+ * presentation draws on its base's stock and a kit on its components', so
+ * neither is a variant.
+ *
+ * `series` is the product's, when the caller already holds its specification;
+ * otherwise it is read from the one the offering pins.
+ */
+export const variantSlotOf = (
+  organizationId: string,
+  offerings: EntityRepositoryTag['Service'],
+  offering: ProductOffering,
+  values: readonly VariantValue[],
+  series?: string,
+) =>
+  Effect.gen(function* () {
+    const shape = variantShapeRefusal(values);
+    if (shape !== undefined) return shape;
+    if (values.length === 0) return undefined;
+    if (offering.stockOfferingId !== undefined) return 'presentation' as const;
+    // A kit's stock is its components' (ADR 0086), a variant's its own.
+    if ((offering.kitSize ?? 0) > 0) return 'kit' as const;
+    const product =
+      series ?? (yield* seriesOf(organizationId, offering.specificationId));
+    const versions = yield* versionsOf(organizationId, product);
+    const page = yield* offerings.load<ProductOffering>({
+      filtering: [
+        { property: 'specificationId', operator: 'in', values: versions },
+      ],
+      pageSize: VARIANT_SIBLINGS_PAGE,
+    });
+    const id = String(offering.id);
+    const siblings = page.items
+      .filter(one => String(one.id) !== id)
+      .flatMap(one =>
+        one.variantValues === undefined || one.variantValues.length === 0
+          ? []
+          : [one.variantValues],
+      );
+    const sibling = variantSiblingRefusal(values, siblings);
+    if (sibling !== undefined) return sibling;
+    return {
+      series: product,
+      key: variantKeyOf(values),
+    } satisfies VariantSlot;
+  });
 
 /**
  * Make an offering one variant of its product — the black case, the size-40
@@ -74,37 +128,13 @@ export class SetVariantUC {
       const refuse = (problem: VariantProblem) =>
         new VariantInvalid({ problem });
 
-      const shape = variantShapeRefusal(values);
-      if (shape !== undefined) return yield* refuse(shape);
-
-      let slot: VariantSlot | undefined;
-      if (values.length > 0) {
-        if (offering.stockOfferingId !== undefined)
-          return yield* refuse('presentation');
-        // A kit's stock is its components' (ADR 0086), a variant's its own.
-        if ((offering.kitSize ?? 0) > 0) return yield* refuse('kit');
-        const series = yield* seriesOf(
-          organizationId,
-          offering.specificationId,
-        );
-        const versions = yield* versionsOf(organizationId, series);
-        const page = yield* offerings.load<ProductOffering>({
-          filtering: [
-            { property: 'specificationId', operator: 'in', values: versions },
-          ],
-          pageSize: VARIANT_SIBLINGS_PAGE,
-        });
-        const siblings = page.items
-          .filter(one => String(one.id) !== id)
-          .flatMap(one =>
-            one.variantValues === undefined || one.variantValues.length === 0
-              ? []
-              : [one.variantValues],
-          );
-        const sibling = variantSiblingRefusal(values, siblings);
-        if (sibling !== undefined) return yield* refuse(sibling);
-        slot = { series, key: variantKeyOf(values) };
-      }
+      const slot = yield* variantSlotOf(
+        organizationId,
+        offerings,
+        offering,
+        values,
+      );
+      if (typeof slot === 'string') return yield* refuse(slot);
 
       const read =
         input.payload.revision === undefined

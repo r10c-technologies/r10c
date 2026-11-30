@@ -26,12 +26,12 @@ export const SHOEMAKING_SUPPLY_PRODUCTS: readonly SampleProduct[] = [
       amount: 4500,
       status: 'published',
       stock: 120,
-    },
-    // One product in two colours (ADR 0085).
+    }, // One product in two colours (ADR 0085).
     {
       ...BY_THE_YARD,
       variant: { values: [{ axis: 'color', value: 'negro' }] },
       tone: '#2b2b2b',
+      suggests: ['forro-sintetico-negro', 'hilo-nylon-40'],
     },
   ),
   product(
@@ -108,8 +108,7 @@ export const SHOEMAKING_SUPPLY_PRODUCTS: readonly SampleProduct[] = [
       amount: 3500,
       status: 'published',
       stock: 40,
-    },
-    // By size and colour (ADR 0085); the other variants close the list.
+    }, // By size and colour (ADR 0085); the other variants close the list.
     {
       unit: 'PAR',
       variant: {
@@ -119,6 +118,7 @@ export const SHOEMAKING_SUPPLY_PRODUCTS: readonly SampleProduct[] = [
         ],
       },
       tone: '#2b2b2b',
+      suggests: ['pegamento-contacto'],
     },
   ),
   product(

@@ -700,6 +700,26 @@ describe('a row naming an offering by its SKU', () => {
     ]);
   });
 
+  it('republishes an offering on sale with the suggestions still on sale', async () => {
+    const film = Object.assign(new ProductOffering('Vidrio', 's-7'), {
+      id: 'o-film',
+      status: 'published' as const,
+    });
+    const { commands, run } = world([spec()], {
+      offerings: [
+        coded({ status: 'published', suggestedOfferingIds: ['o-film'] }),
+        film,
+      ],
+      prices: [priced()],
+    });
+
+    valueOf(await run({ rows: [update()] }));
+
+    expect(commands.state.announced.map(event => event.data)).toEqual([
+      expect.objectContaining({ suggestedOfferingIds: ['o-film'] }),
+    ]);
+  });
+
   it('replays a row another attempt updated after this one first looked', async () => {
     const { commands, run } = world([spec()], {
       offerings: [coded()],
@@ -865,5 +885,427 @@ describe('a row naming an offering by its SKU', () => {
     // The sheet itself does not refuse them; the catalog's own products by
     // name are what a create is checked against.
     expect(record).toMatchObject({ createdCount: 2, rejectedCount: 0 });
+  });
+});
+
+describe('the variant, kit and suggestion columns (ADR 0084 §9)', () => {
+  const product = (
+    lifecycleStatus: ProductSpecification['lifecycleStatus'] = 'active',
+  ) =>
+    Object.assign(new ProductSpecification('PRD-F', 'Funda A15'), {
+      id: 'sp-f',
+      specKey: 'PRD-F',
+      version: 1,
+      lifecycleStatus,
+    });
+  const offering = (
+    id: string,
+    sku: string,
+    overrides: Partial<ProductOffering> = {},
+  ) =>
+    Object.assign(new ProductOffering(sku, 'sp-other'), {
+      id,
+      sku,
+      status: 'published' as const,
+      revision: 1,
+      ...overrides,
+    });
+  const black = () =>
+    offering('o-f', 'FUN-NE', {
+      specificationId: 'sp-f',
+      variantValues: [{ axis: 'color' as const, value: 'negro' }],
+    });
+  const catalog = (extra: ProductOffering[] = []) => ({
+    offerings: [
+      black(),
+      offering('o-v', 'VID'),
+      offering('o-c', 'CAR'),
+      offering('o-k', 'KIT-OLD', {
+        kitComponents: [{ offeringId: 'o-v', quantity: 1 }],
+        kitSize: 1,
+      }),
+      ...extra,
+    ],
+    prices: [],
+  });
+  const rejections = async (
+    rows: ImportRow[],
+    mode: 'draft' | 'publish' = 'draft',
+    specifications = [product()],
+  ) => {
+    const { run } = world(specifications, catalog());
+    return valueOf(await run({ rows, mode })).rejections;
+  };
+
+  it('creates a variant on its product’s specification, claiming its combination', async () => {
+    const { commands, run } = world([product()], catalog());
+
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            sku: 'FUN-AZ',
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: ' azul ' }],
+          }),
+        ],
+      }),
+    );
+
+    expect(record).toMatchObject({ createdCount: 1, rejectedCount: 0 });
+    const [written] = commands.state.rows;
+    expect(written).toMatchObject({
+      pinned: true,
+      variantKey: 'color=azul',
+      specification: { id: 'sp-f' },
+      offering: {
+        specificationId: 'sp-f',
+        variantValues: [{ axis: 'color', value: 'azul' }],
+      },
+    });
+  });
+
+  it('claims a new product’s first variant without reading siblings, and refuses a second taking it', async () => {
+    const { commands, run } = world([product()], catalog());
+
+    const record = valueOf(
+      await run({
+        rows: [
+          row(2, {
+            sku: 'NEW-1',
+            variantValues: [{ axis: 'size', value: 'M' }],
+          }),
+          row(3, {
+            sku: 'FUN-RO',
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: 'rojo' }],
+          }),
+          row(4, {
+            sku: 'FUN-RO2',
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: 'rojo' }],
+          }),
+        ],
+      }),
+    );
+
+    expect(commands.state.rows[0]).toMatchObject({ variantKey: 'size=m' });
+    expect(commands.state.rows[0]).not.toHaveProperty('pinned');
+    expect(record.rejections).toEqual([
+      { rowNumber: 4, code: 'variantInvalid', column: 'color' },
+    ]);
+  });
+
+  it.each([
+    [
+      'a variant of a SKU nobody holds',
+      row(2, {
+        variantOf: 'NONE',
+        variantValues: [{ axis: 'color', value: 'x' }],
+      }),
+      { code: 'importReferenceUnresolved', column: 'variantOf' },
+    ],
+    [
+      'a variant stating merchandising of its own',
+      row(2, {
+        variantOf: 'FUN-NE',
+        variantValues: [{ axis: 'color', value: 'x' }],
+        description: 'Mine',
+      }),
+      { code: 'importSpecificationChanged', column: 'description' },
+    ],
+    ...(
+      [
+        ['brand', { brandId: 'b-1' }],
+        ['category', { categoryId: 'c-1' }],
+        ['fits', { fitsDeviceModelIds: ['m-1'] }],
+        ['image', { imageUrl: 'https://media.example.test/f.png' }],
+      ] as const
+    ).map(
+      ([column, cell]) =>
+        [
+          `a variant stating its own ${column}`,
+          row(2, {
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: 'x' }],
+            ...cell,
+          }),
+          { code: 'importSpecificationChanged', column },
+        ] as const,
+    ),
+    [
+      'a variant taking a combination its product has',
+      row(2, {
+        variantOf: 'FUN-NE',
+        variantValues: [{ axis: 'color', value: 'NEGRO' }],
+      }),
+      { code: 'variantInvalid', column: 'color' },
+    ],
+    [
+      'a kit naming a SKU nobody holds',
+      row(2, { kit: [{ sku: 'NONE', quantity: 1 }] }),
+      { code: 'importReferenceUnresolved', column: 'kit' },
+    ],
+    [
+      'a kit holding another kit',
+      row(2, { kit: [{ sku: 'KIT-OLD', quantity: 1 }] }),
+      { code: 'kitInvalid', column: 'kit' },
+    ],
+    [
+      'a kit that is also a variant',
+      row(2, {
+        variantValues: [{ axis: 'color', value: 'x' }],
+        kit: [{ sku: 'VID', quantity: 1 }],
+      }),
+      { code: 'kitInvalid', column: 'kit' },
+    ],
+    [
+      'a suggestion naming a SKU nobody holds',
+      row(2, { suggests: ['NONE'] }),
+      { code: 'importReferenceUnresolved', column: 'suggests' },
+    ],
+  ] as const)('refuses %s', async (_, refused, problem) => {
+    expect(await rejections([refused])).toEqual([{ rowNumber: 2, ...problem }]);
+  });
+
+  it('refuses a variant of a product whose specification is gone', async () => {
+    expect(
+      await rejections(
+        [
+          row(2, {
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: 'x' }],
+          }),
+        ],
+        'draft',
+        [],
+      ),
+    ).toEqual([
+      { rowNumber: 2, code: 'importReferenceUnresolved', column: 'variantOf' },
+    ]);
+  });
+
+  it('pins the series’ active version when the base still pins a retired one, or its latest when drafting', async () => {
+    const retired = Object.assign(product('retired'), { id: 'sp-f' });
+    const active = Object.assign(product('active'), {
+      id: 'sp-f2',
+      version: 2,
+    });
+    const drafting = Object.assign(product('in-design'), {
+      id: 'sp-f3',
+      version: 3,
+    });
+    const published = world([retired, active, drafting], catalog());
+    const drafted = world([retired, drafting], catalog());
+    const variant = row(2, {
+      variantOf: 'FUN-NE',
+      variantValues: [{ axis: 'color', value: 'gris' }],
+    });
+
+    valueOf(await published.run({ rows: [variant], mode: 'publish' }));
+    valueOf(await drafted.run({ rows: [variant] }));
+
+    expect(published.commands.state.rows[0]?.offering.specificationId).toBe(
+      'sp-f2',
+    );
+    expect(drafted.commands.state.rows[0]?.offering.specificationId).toBe(
+      'sp-f3',
+    );
+  });
+
+  it('refuses to put on sale a variant of a product still in design', async () => {
+    expect(
+      await rejections(
+        [
+          row(2, {
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: 'x' }],
+          }),
+        ],
+        'publish',
+        [product('in-design')],
+      ),
+    ).toEqual([
+      { rowNumber: 2, code: 'specificationNotActive', column: 'variantOf' },
+    ]);
+  });
+
+  it('publishes a kit with what it takes from each component, and the suggestions on sale', async () => {
+    const { commands, run } = world([product()], catalog());
+
+    valueOf(
+      await run({
+        mode: 'publish',
+        rows: [
+          row(2, {
+            sku: 'KIT-NEW',
+            kit: [
+              { sku: 'VID', quantity: 2 },
+              { sku: 'CAR', quantity: 1 },
+            ],
+            suggests: ['VID'],
+          }),
+          row(3, {
+            sku: 'FUN-VE',
+            variantOf: 'FUN-NE',
+            variantValues: [{ axis: 'color', value: 'verde' }],
+          }),
+        ],
+      }),
+    );
+
+    expect(commands.state.announced.map(event => event.data)).toEqual([
+      expect.objectContaining({
+        kitComponents: [
+          expect.objectContaining({ offeringId: 'o-v', stockQuantity: 2 }),
+          expect.objectContaining({ offeringId: 'o-c', stockQuantity: 1 }),
+        ],
+        suggestedOfferingIds: ['o-v'],
+      }),
+      expect.objectContaining({ specificationId: 'sp-f' }),
+    ]);
+    expect(commands.state.rows[0]?.offering.kitSize).toBe(2);
+  });
+
+  it('refuses to put on sale a kit holding a component off sale', async () => {
+    const { run } = world(
+      [product()],
+      catalog([offering('o-d', 'DRAFTY', { status: 'draft' })]),
+    );
+
+    const record = valueOf(
+      await run({
+        mode: 'publish',
+        rows: [row(2, { kit: [{ sku: 'DRAFTY', quantity: 1 }] })],
+      }),
+    );
+
+    expect(record.rejections).toEqual([
+      { rowNumber: 2, code: 'kitInvalid', column: 'kit' },
+    ]);
+  });
+
+  it('names an earlier row of the same sheet by its SKU', async () => {
+    const { commands, run } = world([product()], catalog());
+
+    valueOf(
+      await run({
+        rows: [
+          row(2, { sku: 'NEW-A' }),
+          row(3, {
+            sku: 'NEW-K',
+            kit: [{ sku: 'NEW-A', quantity: 2 }],
+            suggests: ['NEW-A'],
+          }),
+        ],
+      }),
+    );
+
+    const [first, kit] = commands.state.rows;
+    expect(kit?.offering.kitComponents).toEqual([
+      { offeringId: String(first?.offering.id), quantity: 2 },
+    ]);
+    expect(kit?.offering.suggestedOfferingIds).toEqual([
+      String(first?.offering.id),
+    ]);
+  });
+
+  describe('on a row updating an offering by its SKU', () => {
+    const film = () =>
+      offering('o-v', 'VID', { status: 'draft', specificationId: 'sp-v' });
+    const filmSpec = () =>
+      Object.assign(new ProductSpecification('PRD-V', 'Vidrio'), {
+        id: 'sp-v',
+        specKey: 'PRD-V',
+        lifecycleStatus: 'active' as const,
+      });
+    const updating = (overrides: Partial<ImportRow>) =>
+      row(2, { sku: 'VID', name: 'Vidrio', ...overrides });
+    const updateWorld = () =>
+      world([product(), filmSpec()], {
+        offerings: [black(), film(), offering('o-c', 'CAR')],
+        prices: [],
+      });
+
+    it('sets a kit and suggestions, and keeps what the row leaves empty', async () => {
+      const { commands, run } = updateWorld();
+
+      valueOf(
+        await run({
+          rows: [
+            updating({ kit: [{ sku: 'CAR', quantity: 2 }], suggests: ['CAR'] }),
+          ],
+        }),
+      );
+
+      expect(commands.state.updated[0]?.offering).toMatchObject({
+        kitComponents: [{ offeringId: 'o-c', quantity: 2 }],
+        kitSize: 1,
+        suggestedOfferingIds: ['o-c'],
+      });
+    });
+
+    it('accepts variant cells stating what the offering is', async () => {
+      const { commands, run } = world([product()], {
+        offerings: [black()],
+        prices: [],
+      });
+
+      const record = valueOf(
+        await run({
+          rows: [
+            row(2, {
+              sku: 'FUN-NE',
+              name: 'Funda negra',
+              variantOf: 'FUN-NE',
+              variantValues: [{ axis: 'color', value: 'Negro' }],
+            }),
+          ],
+        }),
+      );
+
+      expect(record.rejections).toBeUndefined();
+      expect(commands.state.updated).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'a variant of another product',
+        updating({
+          variantOf: 'FUN-NE',
+          variantValues: [{ axis: 'color', value: 'x' }],
+        }),
+        { code: 'importSpecificationChanged', column: 'variantOf' },
+      ],
+      [
+        'a variant of a SKU nobody holds',
+        updating({
+          variantOf: 'NONE',
+          variantValues: [{ axis: 'color', value: 'x' }],
+        }),
+        { code: 'importReferenceUnresolved', column: 'variantOf' },
+      ],
+      [
+        'values the offering does not take',
+        updating({ variantValues: [{ axis: 'size', value: 'M' }] }),
+        { code: 'importSpecificationChanged', column: 'size' },
+      ],
+      [
+        'a kit naming a SKU nobody holds',
+        updating({ kit: [{ sku: 'NONE', quantity: 1 }] }),
+        { code: 'importReferenceUnresolved', column: 'kit' },
+      ],
+      [
+        'a product suggesting itself',
+        updating({ suggests: ['VID'] }),
+        { code: 'suggestionsInvalid', column: 'suggests' },
+      ],
+    ] as const)('refuses %s', async (_, refused, problem) => {
+      const { run } = updateWorld();
+
+      expect(valueOf(await run({ rows: [refused] })).rejections).toEqual([
+        { rowNumber: 2, ...problem },
+      ]);
+    });
   });
 });

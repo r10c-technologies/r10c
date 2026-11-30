@@ -5,8 +5,10 @@ import { Context, Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  getCompatible,
   getKitComponents,
   getOffering,
+  getOfferingsByIds,
   getVariantCounts,
   getVariantSiblings,
   loadOfferings,
@@ -245,6 +247,80 @@ describe('getKitComponents', () => {
     expect(await result).toEqual([]);
     expect(load).not.toHaveBeenCalled();
   });
+});
+
+describe('getOfferingsByIds', () => {
+  it('reads one seller’s published offerings in the order named, leaving off the rest', async () => {
+    const stranger = Object.assign(offering('other', 'Otra'), {
+      vendorId: 'vendor-2',
+    });
+    const { result } = over(
+      [offering('a', 'A'), offering('b', 'B'), stranger],
+      getOfferingsByIds('vendor-1', ['b', 'gone', 'other', 'a']),
+    );
+
+    expect((await result).map(one => one.offeringId)).toEqual(['b', 'a']);
+  });
+
+  it('reads nothing for no id', async () => {
+    const { result, load } = over([], getOfferingsByIds('vendor-1', []));
+
+    expect(await result).toEqual([]);
+    expect(load).not.toHaveBeenCalled();
+  });
+});
+
+describe('getCompatible', () => {
+  const fitting = (id: string, phones: string[], vendorId = 'vendor-1') =>
+    Object.assign(offering(id, id), { fitsDeviceModelIds: phones, vendorId });
+
+  it('reads the seller’s other offerings made for a phone this one fits, never by universal', async () => {
+    const { result } = over(
+      [
+        fitting('case', ['a15', 'universal']),
+        Object.assign(fitting('case-2', ['a15']), { categoryId: 'cases' }),
+        Object.assign(fitting('film', ['a15']), { categoryId: 'glass' }),
+        fitting('cable', ['universal']),
+        fitting('elsewhere', ['a15'], 'vendor-2'),
+      ],
+      getCompatible({
+        offeringId: 'case',
+        vendorId: 'vendor-1',
+        categoryId: 'cases',
+        fitsDeviceModelIds: ['a15', 'universal'],
+      }),
+    );
+    const uncategorized = over(
+      [fitting('case', ['a15']), fitting('film', ['a15'])],
+      getCompatible({
+        offeringId: 'case',
+        vendorId: 'vendor-1',
+        fitsDeviceModelIds: ['a15'],
+      }),
+    );
+
+    expect((await result).map(one => one.offeringId)).toEqual(['film']);
+    expect((await uncategorized.result).map(one => one.offeringId)).toEqual([
+      'film',
+    ]);
+  });
+
+  it.each([[['universal']], [undefined]])(
+    'reads nothing for an offering made for no particular phone (%j)',
+    async fitsDeviceModelIds => {
+      const { result, load } = over(
+        [],
+        getCompatible({
+          offeringId: 'cable',
+          vendorId: 'vendor-1',
+          fitsDeviceModelIds,
+        }),
+      );
+
+      expect(await result).toEqual([]);
+      expect(load).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('getVariantCounts', () => {

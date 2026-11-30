@@ -13,6 +13,18 @@ export interface ImportedRow {
   readonly offering: ProductOffering;
   readonly price: ProductOfferingPrice;
   /**
+   * The row is a variant of a product the catalog holds (ADR 0084 §9):
+   * `specification` is that product's, pinned rather than written, and keeps
+   * its code. Absent, the row creates its specification.
+   */
+  readonly pinned?: boolean;
+  /**
+   * The combination a variant takes, claimed in its product's series — the
+   * specification's `specKey`, drawn by the store for a new product — in the
+   * same unit as the offering (ADR 0085).
+   */
+  readonly variantKey?: string;
+  /**
    * Run inside the unit, **after** the store has drawn the specification's
    * code: a release hashes content the code is part of, and a publication
    * copies it. Answers what to announce, or nothing for a draft.
@@ -29,6 +41,10 @@ export interface ImportedRow {
  * when the offering is on sale, nothing for a draft.
  */
 export interface UpdatedRow {
+  /**
+   * The offering as the row leaves it: its sale terms, and its kit and its
+   * suggestions — the row's when it states them, the stored ones when not.
+   */
   readonly offering: ProductOffering;
   readonly price: ProductOfferingPrice;
   /** The offering had no price: the row writes its first rather than moving one. */
@@ -73,13 +89,18 @@ export interface CatalogImportCommands {
    * Create a row's records under `key`. `skuTaken` when another offering of
    * the organization already holds the row's SKU — a sheet racing another on
    * one new code, both having read it free. The store's index decides, not a
-   * read; nothing is written or claimed.
+   * read; nothing is written or claimed. `variantTaken` when another live
+   * offering of the product already is the row's combination, decided the
+   * same way.
    */
   readonly importRow: (
     organizationId: string,
     key: string,
     row: ImportedRow,
-  ) => Effect.Effect<ImportedRowOutcome | 'skuTaken', StoreFailure | Invalid>;
+  ) => Effect.Effect<
+    ImportedRowOutcome | 'skuTaken' | 'variantTaken',
+    StoreFailure | Invalid
+  >;
   /**
    * Change an offering the sheet named by its SKU, claimed by `key` like a
    * created row: the offering's sale terms and its price move together with

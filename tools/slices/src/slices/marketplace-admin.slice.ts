@@ -67,6 +67,8 @@ export const marketplaceAdminSlice: SliceDeclaration = {
     'POST /api/product-offering/:id/set-kit',
     // Which variant of its product an offering is (ADR 0085).
     'POST /api/product-offering/:id/set-variant',
+    // What an offering suggests buying with it (ADR 0087).
+    'POST /api/product-offering/:id/set-suggestions',
     // The same two verbs over a selection, under the same two permissions
     // (#216). One segment where the per-id routes have two, so neither shadows
     // the other.

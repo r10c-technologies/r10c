@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   orderAudience,
   readCancelledOrder,
+  readOrderOfferings,
   readPlacedOrder,
 } from './order-event.js';
 
@@ -159,5 +160,34 @@ describe('orderAudience', () => {
     expect(orderAudience({ vendorId: 'v-1' }, 'd')).toEqual([
       { kind: 'organization', id: 'v-1' },
     ]);
+  });
+});
+
+describe('readOrderOfferings', () => {
+  it('reads the vendor and each offering once, in line order', async () => {
+    const read = await Effect.runPromise(
+      readOrderOfferings({
+        ...order,
+        items: [
+          { ...fullLine, offeringId: 'case' },
+          { ...fullLine, offeringId: 'film' },
+          { ...fullLine, offeringId: 'case' },
+        ],
+      }),
+    );
+
+    expect(read).toEqual({
+      orderId: 'o-1',
+      vendorId: 'v-1',
+      offeringIds: ['case', 'film'],
+    });
+  });
+
+  it('refuses a payload that is no order', async () => {
+    const failure = await Effect.runPromise(
+      Effect.flip(readOrderOfferings({ id: 'o-1' })),
+    );
+
+    expect(failure).toBeInstanceOf(Invalid);
   });
 });

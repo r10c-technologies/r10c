@@ -361,6 +361,35 @@ export const kitStockOfOffering = (
   });
 
 /**
+ * The companions an offering suggests that are on sale now, in the vendor's
+ * order, or `undefined` when none is
+ * ([ADR 0087](../../../../../../../docs/adr/0087-a-suggestion-is-authored-or-learned.md)).
+ * `set-suggestions` checked them when they were set, and nothing locks them,
+ * but a suggestion is no price and no stock rule: one taken down since is
+ * left out rather than refused, so the strip is one card shorter and the
+ * offering still sells.
+ */
+export const suggestionsOnSaleOf = (
+  repository: EntityRepositoryTag['Service'],
+  offering: ProductOffering,
+) =>
+  Effect.gen(function* () {
+    const ids = offering.suggestedOfferingIds;
+    if (ids === undefined || ids.length === 0) return undefined;
+    const page = yield* repository.load<ProductOffering>({
+      filtering: [{ property: 'id', operator: 'in', values: [...ids] }],
+      pageSize: ids.length,
+    });
+    const onSale = new Set(
+      page.items
+        .filter(item => item.status === 'published')
+        .map(item => String(item.id)),
+    );
+    const kept = ids.filter(id => id !== String(offering.id) && onSale.has(id));
+    return kept.length === 0 ? undefined : kept;
+  });
+
+/**
  * What an offering on sale announces, from the records it is made of: its
  * price, its pinned specification's merchandising and its stock source. Pure,
  * so the transition and the import (ADR 0084) build one payload one way.
@@ -373,6 +402,7 @@ export const offeringPublication = (input: {
   readonly at: Date;
   readonly stockSource?: StockSource;
   readonly kitComponents?: readonly KitStock[];
+  readonly suggestedOfferingIds?: readonly string[];
 }): CatalogPublication => {
   const { offering, specification, price, vendorId, at, stockSource } = input;
   const kitComponents = input.kitComponents;
@@ -417,6 +447,11 @@ export const offeringPublication = (input: {
             stockQuantity: component.stockQuantity,
           })),
         }),
+    // Absent, never `[]`, when it suggests none on sale (ADR 0087).
+    ...(input.suggestedOfferingIds === undefined ||
+    input.suggestedOfferingIds.length === 0
+      ? {}
+      : { suggestedOfferingIds: [...input.suggestedOfferingIds] }),
     ...pinOf(offering, specification),
     ...merchandisingOf(offering, specification),
   };
@@ -545,6 +580,9 @@ export const transitionOffering = Effect.gen(function* () {
   if (typeof kit === 'string' && next === 'published')
     return yield* new KitInvalid({ problem: kit });
 
+  // What it suggests, kept to what is on sale now (ADR 0087).
+  const suggested = yield* suggestionsOnSaleOf(repository, offering);
+
   offering.status = next;
   // ⚠️ Stamped on **both** transitions, and stored rather than only announced.
   // It is the same value the payload carries as `publishedAt` and therefore the
@@ -561,6 +599,7 @@ export const transitionOffering = Effect.gen(function* () {
     at,
     ...(typeof stockSource === 'object' ? { stockSource } : {}),
     ...(Array.isArray(kit) ? { kitComponents: kit } : {}),
+    ...(suggested === undefined ? {} : { suggestedOfferingIds: suggested }),
   });
 
   return {

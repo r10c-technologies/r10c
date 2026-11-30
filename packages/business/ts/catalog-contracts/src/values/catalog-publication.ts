@@ -22,6 +22,7 @@ import {
 import { Effect, Schema } from 'effect';
 
 import { readDeviceModelIds } from './device-model-fit';
+import { readIdList } from './id-list';
 import { type MediaReferenceValue, readMedia } from './media-reference';
 
 /**
@@ -128,6 +129,13 @@ export interface CatalogPublication extends SaleTerms {
    * a base.
    */
   readonly kitComponents?: readonly KitStock[];
+  /**
+   * What the vendor suggests buying with this offering, in their order, kept
+   * to the ones on sale when it was published
+   * ([ADR 0087](../../../../../../docs/adr/0087-a-suggestion-is-authored-or-learned.md)).
+   * Absent, never `[]`, when it suggests none.
+   */
+  readonly suggestedOfferingIds?: readonly string[];
   /**
    * A hint, not a promise — the checkout reservation is the truth (ADR 0009,
    * ADR 0010).
@@ -357,6 +365,17 @@ const kitOf = (value: unknown): Pick<CatalogPublication, 'kitComponents'> => {
 };
 
 /**
+ * The suggestions a payload states: the non-empty ids, once each, in order,
+ * or absent — a lost suggestion is a strip one card shorter, never poison.
+ */
+const suggestionsOf = (
+  value: unknown,
+): Pick<CatalogPublication, 'suggestedOfferingIds'> => {
+  const suggestedOfferingIds = readIdList(value);
+  return suggestedOfferingIds === undefined ? {} : { suggestedOfferingIds };
+};
+
+/**
  * A variant as plain `{ axis, value }` values in the axis order, or absent
  * when the payload states none or not a well-formed one: an offering whose
  * variant was lost still sells, as a product of its own.
@@ -411,6 +430,7 @@ export const readCatalogPublication = (
         ...tiersOf(raw['tiers']),
         ...stockOf(raw),
         ...kitOf(raw['kitComponents']),
+        ...suggestionsOf(raw['suggestedOfferingIds']),
         ...terms,
       })),
     ),

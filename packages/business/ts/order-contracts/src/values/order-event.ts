@@ -211,3 +211,32 @@ export const readPlacedOrder = (
 
 /** `order.cancelled` carries the same order, so it reads the same way. */
 export const readCancelledOrder = readPlacedOrder;
+
+/**
+ * An order as a reader of what was bought together sees it: the one vendor,
+ * and the distinct offerings its lines name, in line order. A kit line is
+ * its own offering (ADR 0087 §3); quantities and prices are not read.
+ */
+export interface OrderOfferings {
+  readonly orderId: string;
+  readonly vendorId: string;
+  readonly offeringIds: readonly string[];
+}
+
+/** Reads an order event's `data` for the offerings it holds. */
+export const readOrderOfferings = (
+  data: unknown,
+): Effect.Effect<OrderOfferings, Invalid> =>
+  Effect.map(
+    Schema.decodeUnknownEffect(OrderEventSchema)(data, { errors: 'all' }).pipe(
+      Effect.mapError(error =>
+        invalidPayload(`order payload is malformed: ${error.message}`),
+      ),
+    ),
+    order => ({
+      orderId: order.id,
+      vendorId: order.vendorId,
+      // `Array.from`, not a spread: SWC's loose mode miscompiles one.
+      offeringIds: Array.from(new Set(order.items.map(item => item.offeringId))),
+    }),
+  );

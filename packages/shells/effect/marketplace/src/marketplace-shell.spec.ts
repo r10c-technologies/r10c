@@ -9,7 +9,9 @@ import {
 import {
   type PublishedCatalog,
   PublishedCatalogTag,
+  PurchaseAffinityTag,
 } from '@r10c/business-ts-marketplace-catalog';
+import { makeInMemoryPurchaseAffinity } from '@r10c/business-ts-marketplace-catalog/testing';
 import {
   type PublishedVendors,
   PublishedVendorsTag,
@@ -23,8 +25,10 @@ import { Effect, Layer } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import {
+  affinitySubscription,
   makeAppLayer,
   marketplaceComposition,
+  startLearningAffinity,
   startProjecting,
   startProjectingVendors,
 } from './index.js';
@@ -43,6 +47,7 @@ const CONFIGURATION = fleetConfigurationOf({
   idempotency: configurationRows({ retentionMs: 60_000 }),
   rabbitmq: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
   amqp: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
+  marketplace: configurationRows({ affinityMinOrders: 2 }),
 });
 
 const seed = Effect.void;
@@ -144,5 +149,119 @@ describe('the two projections', () => {
       ],
       expect.objectContaining({ organizationId: 'org-1' }),
     ]);
+  });
+});
+
+describe('the purchase-affinity folds', () => {
+  const line = (offeringId: string) => ({
+    offeringId,
+    name: offeringId,
+    specificationId: 'spec-1',
+    specificationVersion: 1,
+    amount: 10,
+    pricePer: 1,
+    saleUnit: 'UN',
+    quantity: 1,
+    lineTotal: 10,
+    currency: 'GTQ',
+    kind: 'good',
+    taxTreatment: 'taxed',
+    taxRate: 0.12,
+    taxableBase: 9,
+    taxAmount: 1,
+  });
+  const orderEvent = (name: string, orderId: string, offeringIds: string[]) =>
+    ({
+      id: `${orderId}:${name}`,
+      name,
+      at: new Date('2026-11-29T10:00:00.000Z'),
+      source: 'order',
+      data: {
+        id: orderId,
+        vendorId: 'org-1',
+        groupId: 'g-1',
+        paymentMethod: 'card',
+        status: 'placed',
+        items: offeringIds.map(line),
+        sellerTax: {
+          taxId: '1',
+          legalName: 'Org',
+          taxRegime: 'general',
+          establishmentCode: '1',
+        },
+        netAmount: 9,
+        taxAmount: 1,
+        totalAmount: 10,
+        currency: 'GTQ',
+      },
+    }) as unknown as Parameters<
+      ReturnType<typeof makeRecordingEventBus>['deliver']
+    >[0];
+
+  it('binds a work queue for each name, under this slice', () => {
+    expect(affinitySubscription('order.placed')).toEqual({
+      slice: 'marketplace',
+      pattern: 'order.placed',
+      mode: 'work',
+      maxAttempts: 5,
+    });
+  });
+
+  it('counts a paid order, never one cancelled before its payment, and lets a single line through', async () => {
+    const bus = makeRecordingEventBus();
+    const affinity = makeInMemoryPurchaseAffinity();
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* startLearningAffinity;
+        yield* Effect.suspend(() =>
+          bus.deliver(orderEvent('order.placed', 'o-1', ['case', 'film'])),
+        );
+        yield* Effect.suspend(() =>
+          bus.deliver(orderEvent('order.placed', 'o-2', ['case', 'film'])),
+        );
+        yield* Effect.suspend(() =>
+          bus.deliver(orderEvent('order.cancelled', 'o-2', ['case', 'film'])),
+        );
+        yield* Effect.suspend(() =>
+          bus.deliver(orderEvent('order.placed', 'o-3', ['case'])),
+        );
+        // Paid for: o-1 by capture, o-2 by its seller; o-3 holds no pair.
+        yield* Effect.suspend(() =>
+          bus.deliver({
+            id: 'pay-1:captured',
+            name: 'payment.captured',
+            at: new Date('2026-11-29T10:00:00.000Z'),
+            source: 'payment',
+            data: {
+              paymentId: 'pay-1',
+              groupId: 'g-1',
+              allocations: ['o-1', 'o-3'].map(orderId => ({
+                orderId,
+                vendorId: 'org-1',
+                amount: 10,
+                taxableBase: 9,
+                taxAmount: 1,
+                taxRegime: 'general',
+              })),
+              amount: 20,
+              currency: 'GTQ',
+              paymentMethod: 'card',
+              decidedAt: '2026-11-29T10:00:00.000Z',
+            },
+          } as unknown as Parameters<typeof bus.deliver>[0]),
+        );
+        yield* Effect.suspend(() =>
+          bus.deliver(
+            orderEvent('order.payment-confirmed', 'o-2', ['case', 'film']),
+          ),
+        );
+      }).pipe(
+        Effect.provideService(EventBusTag, bus),
+        Effect.provideService(PurchaseAffinityTag, affinity),
+      ),
+    );
+
+    expect(affinity.counts.get('org-1/case/film')).toBe(1);
   });
 });

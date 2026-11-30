@@ -66,6 +66,148 @@ describe('a SKU column', () => {
   });
 });
 
+describe('the variant, kit and suggestion columns', () => {
+  it('reads a variant of another SKU with its values, a kit by SKU and count, and suggestions by SKU', () => {
+    const { rows, problems } = read([
+      [
+        'SKU',
+        'Nombre',
+        'Precio',
+        'Variante de',
+        'Color',
+        'Talla',
+        'Kit',
+        'Sugerir con',
+      ],
+      ['fun-az', 'Funda azul', '65', 'fun-ne', ' azul ', 'M', '', 'vid-a15'],
+      ['KIT-1', 'Kit', '90', '', '', '', 'fun-ne × 2; VID-A15 x 3; CAB*1', ''],
+      ['KIT-2', 'Kit dos', '80', '', '', '', 'BOX', 'a; b'],
+    ]);
+
+    expect(problems).toEqual([]);
+    expect(rows[0]).toMatchObject({
+      sku: 'fun-az',
+      variantOf: 'fun-ne',
+      variantValues: [
+        { axis: 'color', value: 'azul' },
+        { axis: 'size', value: 'M' },
+      ],
+      suggests: ['vid-a15'],
+    });
+    expect(rows[1]?.kit).toEqual([
+      { sku: 'fun-ne', quantity: 2 },
+      { sku: 'VID-A15', quantity: 3 },
+      { sku: 'CAB', quantity: 1 },
+    ]);
+    expect(rows[2]).toMatchObject({
+      kit: [{ sku: 'BOX', quantity: 1 }],
+      suggests: ['a', 'b'],
+    });
+    expect(rows[1]).not.toHaveProperty('variantValues');
+  });
+
+  it.each([
+    [
+      'a variant with no value of its own',
+      'Variante de',
+      'FUN-NE',
+      'importCellInvalid',
+      'variantOf',
+    ],
+    ['a kit count of zero', 'Kit', 'FUN-NE × 0', 'importCellInvalid', 'kit'],
+    [
+      'a kit with no SKU before its count',
+      'Kit',
+      '× 2',
+      'importCellInvalid',
+      'kit',
+    ],
+  ])('refuses %s', (_, header, cell, code, column) => {
+    const { problems } = read([
+      ['Nombre', 'Precio', header],
+      ['Funda', '65', cell],
+    ]);
+
+    expect(problems).toEqual([{ rowNumber: 2, code, column }]);
+  });
+});
+
+describe('asking a received row about its variant, kit and suggestions', () => {
+  it.each([
+    [
+      'a variantOf that is no SKU',
+      { variantOf: 'NO SKU', variantValues: [{ axis: 'color', value: 'x' }] },
+      'skuInvalid',
+      'variantOf',
+    ],
+    [
+      'an axis the sheet has no column for',
+      { variantValues: [{ axis: 'weight', value: '2' }] },
+      'variantInvalid',
+      'variantOf',
+    ],
+    [
+      'an axis named twice',
+      {
+        variantValues: [
+          { axis: 'size', value: 'M' },
+          { axis: 'size', value: 'L' },
+        ],
+      },
+      'variantInvalid',
+      'size',
+    ],
+    [
+      'a kit component that is no SKU',
+      { kit: [{ sku: 'NO SKU', quantity: 1 }] },
+      'skuInvalid',
+      'kit',
+    ],
+    [
+      'a kit naming a component twice',
+      {
+        kit: [
+          { sku: 'A', quantity: 1 },
+          { sku: 'A', quantity: 2 },
+        ],
+      },
+      'kitInvalid',
+      'kit',
+    ],
+    [
+      'a suggestion that is no SKU',
+      { suggests: ['NO SKU'] },
+      'skuInvalid',
+      'suggests',
+    ],
+    [
+      'a product suggesting itself',
+      { sku: 'A', suggests: ['A'] },
+      'suggestionsInvalid',
+      'suggests',
+    ],
+  ] as const)('refuses %s', (_, change, code, column) => {
+    // A row off the wire, which may name an axis no sheet column holds.
+    expect(importRowRefusal({ ...valid, ...change } as ImportRow)).toEqual({
+      rowNumber: 2,
+      code,
+      column,
+    });
+  });
+
+  it('accepts a well-formed variant, kit and suggestion list', () => {
+    expect(
+      importRowRefusal({
+        ...valid,
+        sku: 'K',
+        variantValues: [{ axis: 'color', value: 'negro' }],
+        kit: [{ sku: 'A', quantity: 2 }],
+        suggests: ['B'],
+      }),
+    ).toBeUndefined();
+  });
+});
+
 describe('reading the sheet', () => {
   it('matches headers in either locale, by key, blind to accents and case', () => {
     const { sheet } = read([
@@ -91,8 +233,8 @@ describe('reading the sheet', () => {
 
   it('refuses an unknown header and a missing required column on row 1', () => {
     const { sheet } = read([
-      ['Nombre', 'Color'],
-      ['Tornillo', 'rojo'],
+      ['Nombre', 'Peso'],
+      ['Tornillo', '2 kg'],
     ]);
 
     expect(sheet.problems).toEqual([

@@ -1,5 +1,8 @@
 import { permissionForUseCase } from '@entifix/authz';
-import { EntityRepositoryFactoryTag } from '@entifix/business';
+import {
+  EntityRepositoryFactoryTag,
+  type RepositoryFailure,
+} from '@entifix/business';
 import { Failure, useCase } from '@entifix/core';
 import {
   catalogPublishedEvent,
@@ -7,9 +10,13 @@ import {
 } from '@r10c/business-ts-catalog-contracts';
 import {
   isSellableRule,
+  type KitComponent,
+  normalizedVariant,
   type PricePer,
   priceTiersRefusal,
   type SaleUnit,
+  variantKeyOf,
+  VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import { Effect, Schema } from 'effect';
 
@@ -32,19 +39,27 @@ import {
   IMPORT_COLUMNS,
   IMPORT_DUPLICATE,
   IMPORT_READ_REFUSALS,
+  IMPORT_REFERENCE_UNRESOLVED,
   IMPORT_SPECIFICATION_CHANGED,
   type ImportColumn,
   type ImportRow,
   importRowRefusal,
+  KIT_INVALID,
   PRICE_TIERS_INVALID,
   SALE_RULE_INVALID,
+  VARIANT_INVALID,
+  variantColumnOf,
 } from '../../values/import-sheet';
 import { contentHashOf } from '../../values/specification-lifecycle';
+import { kitRefusalOf } from '../set-kit/set-kit.uc';
+import { seriesKeyOf, VARIANT_SIBLINGS_PAGE } from '../set-variant/series';
+import { variantSlotOf } from '../set-variant/set-variant.uc';
 import { startSpecificationSeries } from '../specification-lifecycle/specification-flows';
 import {
   kitStockOfOffering,
   offeringPublication,
   stockSourceOf,
+  suggestionsOnSaleOf,
 } from '../transition-offering/transition-offering';
 
 /** One row on the wire: what `toImportRows` answered in the browser. */
@@ -69,6 +84,12 @@ export const ImportRowSchema = Schema.Struct({
   defaulted: Schema.optional(
     Schema.Array(Schema.Literals(DEFAULTED_IMPORT_COLUMNS)),
   ),
+  variantOf: Schema.optional(Schema.String),
+  variantValues: Schema.optional(Schema.Array(VariantValue)),
+  kit: Schema.optional(
+    Schema.Array(Schema.Struct({ sku: Schema.String, quantity: Schema.Int })),
+  ),
+  suggests: Schema.optional(Schema.Array(Schema.String)),
 });
 
 /**
@@ -129,19 +150,27 @@ export interface ImportCatalogInput {
 }
 
 /** The records one row stands for, before the store numbers them. */
-const recordsOf = (row: ImportRow, mode: CatalogImportMode, at: Date) => {
-  const specification = startSpecificationSeries(
-    new ProductSpecification('', row.name),
-  );
-  specification.id = globalThis.crypto.randomUUID();
-  specification.description = row.description;
-  specification.brandId = row.brandId;
-  specification.categoryId = row.categoryId;
-  specification.fitsDeviceModelIds = row.fitsDeviceModelIds;
-  specification.media =
-    row.imageUrl === undefined
-      ? undefined
-      : [new MediaReference(row.imageUrl, row.name)];
+const recordsOf = (
+  row: ImportRow,
+  mode: CatalogImportMode,
+  at: Date,
+  pinned?: ProductSpecification,
+) => {
+  // A variant of another row's product pins that product's specification as
+  // it stands (ADR 0084 §9); any other row starts a series of its own.
+  const specification =
+    pinned ?? startSpecificationSeries(new ProductSpecification('', row.name));
+  if (pinned === undefined) {
+    specification.id = globalThis.crypto.randomUUID();
+    specification.description = row.description;
+    specification.brandId = row.brandId;
+    specification.categoryId = row.categoryId;
+    specification.fitsDeviceModelIds = row.fitsDeviceModelIds;
+    specification.media =
+      row.imageUrl === undefined
+        ? undefined
+        : [new MediaReference(row.imageUrl, row.name)];
+  }
 
   const offering = new ProductOffering(row.name, String(specification.id));
   offering.id = globalThis.crypto.randomUUID();
@@ -167,20 +196,54 @@ const recordsOf = (row: ImportRow, mode: CatalogImportMode, at: Date) => {
 
   if (mode === 'publish') {
     // Released and on sale in the same write: the version the offering pins
-    // is the series' first, and it is active from the moment it exists.
-    specification.lifecycleStatus = 'active';
-    specification.validFrom = at;
+    // is the series' first, and it is active from the moment it exists. A
+    // pinned one is already what it is.
+    if (pinned === undefined) {
+      specification.lifecycleStatus = 'active';
+      specification.validFrom = at;
+    }
     offering.status = 'published';
     offering.statusChangedAt = at;
   }
   return { specification, offering, price };
 };
 
+/**
+ * The first merchandising cell a row states: a variant row pins another
+ * row's specification, so stating one of its own says something the sheet
+ * cannot write (ADR 0084 §9).
+ */
+const specificationCellOf = (row: ImportRow): ImportColumn | undefined => {
+  if (row.description !== undefined) return 'description';
+  if (row.brandId !== undefined) return 'brand';
+  if (row.categoryId !== undefined) return 'category';
+  if (row.fitsDeviceModelIds !== undefined) return 'fits';
+  if (row.imageUrl !== undefined) return 'image';
+  return undefined;
+};
+
+/**
+ * The version of a product a new variant pins: the series' active one, or —
+ * with none active — its latest, or the one the base pins when the series
+ * reads as nothing else (ADR 0079 §1).
+ */
+const currentVersionOf = (
+  pinnedByBase: ProductSpecification,
+  versions: readonly ProductSpecification[],
+): ProductSpecification => {
+  const series = [pinnedByBase, ...versions];
+  return (
+    series.find(one => one.lifecycleStatus === 'active') ??
+    series.reduce((latest, one) =>
+      Number(one.version) > Number(latest.version) ? one : latest,
+    )
+  );
+};
+
 /** The domain's own codes, for a row refused as a save or a publication would be. */
 const SALE_UNIT_FIXED = 'saleUnitFixed';
 const SPECIFICATION_NOT_ACTIVE = 'specificationNotActive';
 const STOCK_SOURCE_INVALID = 'stockSourceInvalid';
-const KIT_INVALID = 'kitInvalid';
 const STALE_REVISION = 'staleRevision';
 
 /** Why a row may not change the offering its SKU names: a column and a code. */
@@ -363,6 +426,145 @@ export class ImportCatalogUC {
       });
 
       /**
+       * The offerings this run wrote, by SKU, with the specification each
+       * pins: the earlier rows a later one may name (ADR 0084 §9).
+       */
+      const writtenRows = new Map<
+        string,
+        {
+          readonly offering: ProductOffering;
+          readonly specification: ProductSpecification;
+        }
+      >();
+      const writtenById = (id: string) =>
+        Array.from(writtenRows.values()).find(
+          one => String(one.offering.id) === id,
+        )?.offering;
+
+      /** The offering a SKU names: an earlier row's, or the catalog's. */
+      const bySku = (sku: string) =>
+        Effect.gen(function* () {
+          const earlier = writtenRows.get(sku)?.offering;
+          if (earlier !== undefined) return earlier;
+          return (yield* offerings.load<ProductOffering>({
+            filtering: [{ property: 'sku', operator: 'eq', value: sku }],
+            pageSize: 1,
+          })).items[0];
+        });
+
+      /** Each SKU's offering id, or the refusal of the first naming nothing. */
+      const idsOf = (
+        skus: readonly string[],
+        column: ImportColumn,
+      ): Effect.Effect<
+        readonly string[] | UpdateRefusal,
+        RepositoryFailure,
+        never
+      > =>
+        Effect.gen(function* () {
+          const ids: string[] = [];
+          for (const sku of skus) {
+            const found = yield* bySku(sku);
+            if (found === undefined)
+              return { code: IMPORT_REFERENCE_UNRESOLVED, column };
+            ids.push(String(found.id));
+          }
+          return ids;
+        });
+
+      /**
+       * A row's kit and suggestions, set on `offering` as `set-kit` and
+       * `set-suggestions` would set them and asked what they would ask, or
+       * why not. A column the row leaves empty keeps what the offering has.
+       */
+      const composeOnto = (row: ImportRow, offering: ProductOffering) =>
+        Effect.gen(function* () {
+          if (row.kit !== undefined) {
+            const named = yield* idsOf(
+              row.kit.map(({ sku }) => sku),
+              'kit',
+            );
+            if (!Array.isArray(named)) return named as UpdateRefusal;
+            const components: KitComponent[] = row.kit.map(
+              ({ quantity }, at) => ({
+                offeringId: named[at] as string,
+                quantity,
+              }),
+            );
+            const problem = yield* kitRefusalOf(
+              offerings,
+              offering,
+              components,
+              writtenById,
+            );
+            if (problem !== undefined)
+              return { code: KIT_INVALID, column: 'kit' } as const;
+            offering.kitComponents = components;
+            offering.kitSize = components.length;
+          }
+          if (row.suggests !== undefined) {
+            const named = yield* idsOf(row.suggests, 'suggests');
+            if (!Array.isArray(named)) return named as UpdateRefusal;
+            // Its shape — four at most, each once, never itself by its SKU —
+            // was `importRowRefusal`'s; distinct SKUs name distinct offerings.
+            offering.suggestedOfferingIds = [...named];
+          }
+          return undefined;
+        });
+
+      /**
+       * Why an update row's variant cells name another product or another
+       * combination than the offering is, or `undefined`. Which product an
+       * offering belongs to, and which variant of it, is `set-variant`'s to
+       * change; a sheet that states either states it as it is (§9).
+       */
+      const variantChangeOf = (
+        row: ImportRow,
+        offering: ProductOffering,
+        specification: ProductSpecification | undefined,
+      ) =>
+        Effect.gen(function* () {
+          if (row.variantOf !== undefined) {
+            const base = yield* bySku(row.variantOf);
+            if (base === undefined)
+              return {
+                code: IMPORT_REFERENCE_UNRESOLVED,
+                column: 'variantOf',
+              } as const;
+            const [baseSpecification] =
+              (yield* specifications.load<ProductSpecification>({
+                filtering: [
+                  {
+                    property: 'id',
+                    operator: 'eq',
+                    value: base.specificationId,
+                  },
+                ],
+                pageSize: 1,
+              })).items;
+            if (
+              specification === undefined ||
+              baseSpecification === undefined ||
+              seriesKeyOf(baseSpecification) !== seriesKeyOf(specification)
+            )
+              return {
+                code: IMPORT_SPECIFICATION_CHANGED,
+                column: 'variantOf',
+              } as const;
+          }
+          if (
+            row.variantValues !== undefined &&
+            variantKeyOf(row.variantValues) !==
+              variantKeyOf(offering.variantValues ?? [])
+          )
+            return {
+              code: IMPORT_SPECIFICATION_CHANGED,
+              column: variantColumnOf(row),
+            } as const;
+          return undefined;
+        });
+
+      /**
        * What an update row writes, or why it may not: the records it changes
        * and, for an offering on sale, the republication — checked exactly as
        * `publish` checks one, since the import announces it in its stead.
@@ -392,6 +594,10 @@ export class ImportCatalogUC {
           })).items;
           const records = updatedRecordsOf(row, offering, price, specification);
           if ('code' in records) return records;
+          const variant = yield* variantChangeOf(row, offering, specification);
+          if (variant !== undefined) return variant;
+          const composed = yield* composeOnto(row, records.offering);
+          if (composed !== undefined) return composed;
           const base = { ...records, priceIsNew: price === undefined };
           if (offering.status !== 'published')
             return { ...base, event: undefined } satisfies UpdatedRow;
@@ -403,6 +609,7 @@ export class ImportCatalogUC {
           const kit = yield* kitStockOfOffering(offerings, offering);
           if (typeof kit === 'string')
             return { code: KIT_INVALID, column: 'sku' } as const;
+          const suggested = yield* suggestionsOnSaleOf(offerings, offering);
           offering.statusChangedAt = at;
           return {
             ...base,
@@ -415,6 +622,9 @@ export class ImportCatalogUC {
                 at,
                 ...(stockSource === undefined ? {} : { stockSource }),
                 ...(kit === undefined ? {} : { kitComponents: kit }),
+                ...(suggested === undefined
+                  ? {}
+                  : { suggestedOfferingIds: suggested }),
               }),
               input.source,
             ),
@@ -478,10 +688,67 @@ export class ImportCatalogUC {
           else reject(row.rowNumber, STALE_REVISION, 'sku');
           continue;
         }
-        const named = yield* specifications.load<ProductSpecification>({
-          filtering: [{ property: 'name', operator: 'eq', value: row.name }],
-          pageSize: 10,
-        });
+        // A variant of another row's product pins that product's
+        // specification (§9): it states none of its own, and must name one
+        // the catalog holds — on sale, when the sheet publishes.
+        let pinned: ProductSpecification | undefined;
+        if (row.variantOf !== undefined) {
+          const base = yield* bySku(row.variantOf);
+          if (base === undefined) {
+            reject(row.rowNumber, IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
+            continue;
+          }
+          const stated = specificationCellOf(row);
+          if (stated !== undefined) {
+            reject(row.rowNumber, IMPORT_SPECIFICATION_CHANGED, stated);
+            continue;
+          }
+          const pinnedByBase =
+            writtenRows.get(row.variantOf)?.specification ??
+            (yield* specifications.load<ProductSpecification>({
+              filtering: [
+                { property: 'id', operator: 'eq', value: base.specificationId },
+              ],
+              pageSize: 1,
+            })).items[0];
+          if (pinnedByBase === undefined) {
+            reject(row.rowNumber, IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
+            continue;
+          }
+          // The product is the series, and the base may still pin a version
+          // retired since (ADR 0079): the variant pins the series' active
+          // version, or — drafting — its latest one.
+          pinned = currentVersionOf(
+            pinnedByBase,
+            (yield* specifications.load<ProductSpecification>({
+              filtering: [
+                {
+                  property: 'specKey',
+                  operator: 'eq',
+                  value: seriesKeyOf(pinnedByBase),
+                },
+              ],
+              pageSize: VARIANT_SIBLINGS_PAGE,
+            })).items,
+          );
+          if (
+            payload.mode === 'publish' &&
+            pinned.lifecycleStatus !== 'active'
+          ) {
+            reject(row.rowNumber, SPECIFICATION_NOT_ACTIVE, 'variantOf');
+            continue;
+          }
+        }
+
+        const named =
+          pinned === undefined
+            ? yield* specifications.load<ProductSpecification>({
+                filtering: [
+                  { property: 'name', operator: 'eq', value: row.name },
+                ],
+                pageSize: 10,
+              })
+            : { items: [] as ProductSpecification[] };
         if (
           named.items.some(
             ({ lifecycleStatus }) =>
@@ -489,6 +756,7 @@ export class ImportCatalogUC {
           ) ||
           payload.rows.some(
             other =>
+              pinned === undefined &&
               other.rowNumber < row.rowNumber &&
               other.sku === undefined &&
               row.sku === undefined &&
@@ -509,35 +777,97 @@ export class ImportCatalogUC {
           continue;
         }
 
-        const records = recordsOf(row, payload.mode, at);
+        const records = recordsOf(row, payload.mode, at, pinned);
+        const { offering } = records;
+        if (row.variantValues !== undefined)
+          offering.variantValues = normalizedVariant(row.variantValues);
+        const composed = yield* composeOnto(row, offering);
+        if (composed !== undefined) {
+          reject(row.rowNumber, composed.code, composed.column);
+          continue;
+        }
+        // The combination is checked against the product's other variants
+        // here and claimed by the store with the offering; a new product has
+        // none yet, so its first variant only claims (ADR 0085).
+        let variantKey: string | undefined;
+        if (offering.variantValues !== undefined) {
+          const slot =
+            pinned === undefined
+              ? { key: variantKeyOf(offering.variantValues) }
+              : yield* variantSlotOf(
+                  organizationId,
+                  offerings,
+                  offering,
+                  offering.variantValues,
+                  seriesKeyOf(pinned),
+                );
+          if (slot === undefined || typeof slot === 'string') {
+            reject(row.rowNumber, VARIANT_INVALID, variantColumnOf(row));
+            continue;
+          }
+          variantKey = slot.key;
+        }
+        // On sale in the same write, so checked as a publication is: what one
+        // kit takes from each component, and which suggestions are on sale.
+        const kitStock =
+          payload.mode === 'publish'
+            ? yield* kitStockOfOffering(offerings, offering)
+            : undefined;
+        if (typeof kitStock === 'string') {
+          reject(row.rowNumber, KIT_INVALID, 'kit');
+          continue;
+        }
+        const suggested =
+          payload.mode === 'publish'
+            ? yield* suggestionsOnSaleOf(offerings, offering)
+            : undefined;
         const created = yield* commands.importRow(organizationId, rowKey, {
           ...records,
+          ...(pinned === undefined ? {} : { pinned: true }),
+          ...(variantKey === undefined ? {} : { variantKey }),
           seal: specification =>
             payload.mode === 'draft'
               ? Effect.succeed(undefined)
               : Effect.gen(function* () {
-                  specification.contentHash =
-                    yield* contentHashOf(specification);
+                  // A pinned specification is released already, its hash
+                  // with it.
+                  if (pinned === undefined)
+                    specification.contentHash =
+                      yield* contentHashOf(specification);
                   return catalogPublishedEvent(
                     offeringPublication({
-                      offering: records.offering,
+                      offering,
                       specification,
                       price: records.price,
                       vendorId: organizationId,
                       at,
+                      ...(kitStock === undefined
+                        ? {}
+                        : { kitComponents: kitStock }),
+                      ...(suggested === undefined
+                        ? {}
+                        : { suggestedOfferingIds: suggested }),
                     }),
                     input.source,
                   );
                 }),
         });
-        if (created !== 'skuTaken') {
+        if (created !== 'skuTaken' && created !== 'variantTaken') {
           written.push(created);
+          if (row.sku !== undefined)
+            writtenRows.set(row.sku, {
+              offering,
+              specification: records.specification,
+            });
           continue;
         }
-        // Another sheet took the code between this row's lookup and its
-        // write — or another attempt at this one did, and claimed the row.
+        // Another sheet took the code or the combination between this row's
+        // reads and its write — or another attempt at this one did, and
+        // claimed the row.
         const raced = yield* commands.claimed(organizationId, rowKey);
         if (raced !== undefined) written.push(raced);
+        else if (created === 'variantTaken')
+          reject(row.rowNumber, VARIANT_INVALID, variantColumnOf(row));
         else reject(row.rowNumber, IMPORT_DUPLICATE, 'sku');
       }
 

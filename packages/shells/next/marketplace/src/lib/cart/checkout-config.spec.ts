@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   checkoutServiceUrl,
   coordinatorCrossingToken,
+  marketplaceServiceUrl,
   orderLookupToken,
   orderServiceUrl,
   realtimeServiceUrl,
@@ -13,6 +14,7 @@ const VARIABLES = [
   'COORDINATOR_CROSSING_TOKEN',
   'ORDER_SERVICE_URL',
   'REALTIME_SERVICE_URL',
+  'MARKETPLACE_SERVICE_URL',
   'ORDER_LOOKUP_TOKEN',
 ] as const;
 
@@ -29,7 +31,7 @@ afterEach(() => {
  */
 describe('checkout-config', () => {
   it('reads the coordinator address from the environment', () => {
-    process.env['TRANSACTION_SERVICE_URL'] = 'http://coordinator:3103/api';
+    process.env['TRANSACTION_SERVICE_URL'] = 'http://coordinator:3103/';
 
     expect(checkoutServiceUrl()).toBe('http://coordinator:3103/api');
   });
@@ -65,7 +67,7 @@ describe('checkout-config', () => {
   });
 
   it('reads order-service’s address from the environment', () => {
-    process.env['ORDER_SERVICE_URL'] = 'http://orders:3105/api';
+    process.env['ORDER_SERVICE_URL'] = 'http://orders:3105';
 
     expect(orderServiceUrl()).toBe('http://orders:3105/api');
   });
@@ -83,7 +85,13 @@ describe('checkout-config', () => {
 
   it('reads realtime-service’s address from the environment, or the local one', () => {
     expect(realtimeServiceUrl()).toBe('http://localhost:3191/api');
-    process.env['REALTIME_SERVICE_URL'] = 'http://realtime:3191/api';
+    process.env['REALTIME_SERVICE_URL'] = 'http://realtime:3191';
     expect(realtimeServiceUrl()).toBe('http://realtime:3191/api');
+  });
+
+  it('reads marketplace-service’s origin from the environment, or the local one', () => {
+    expect(marketplaceServiceUrl()).toBe('http://localhost:3100/api');
+    process.env['MARKETPLACE_SERVICE_URL'] = 'http://marketplace-service:3100';
+    expect(marketplaceServiceUrl()).toBe('http://marketplace-service:3100/api');
   });
 });

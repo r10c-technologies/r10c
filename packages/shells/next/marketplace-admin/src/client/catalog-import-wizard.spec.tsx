@@ -177,11 +177,30 @@ describe('importing a sheet', () => {
           ],
           // Row 3 could not be read, so it goes for the record to count as
           // rejected rather than vanish from it (#786).
-          unread: [{ rowNumber: 3, code: 'importCellInvalid', column: 'price' }],
+          unread: [
+            { rowNumber: 3, code: 'importCellInvalid', column: 'price' },
+          ],
         },
       },
     ]);
     expect(push).toHaveBeenCalledWith('/es/catalog/catalog-import/import-1');
+  });
+
+  it('says how many rows name other products by their SKU', async () => {
+    table = [
+      ['SKU', 'Nombre', 'Precio', 'Kit', 'Sugerir con'],
+      ['TOR-1', 'Tornillo', '1', '', ''],
+      ['KIT-1', 'Kit', '3', 'TOR-1 × 2', 'TOR-1'],
+    ];
+    renderWizard();
+
+    await click('Continuar');
+    await upload();
+    await click('Continuar');
+
+    expect(
+      await screen.findByTestId('catalog-import-linked'),
+    ).toHaveTextContent('Filas que nombran otros productos por su SKU: 1.');
   });
 
   it('hands the record to a host that says where to go', async () => {
@@ -200,6 +219,7 @@ describe('importing a sheet', () => {
     expect(screen.getByTestId('catalog-import-coded')).toHaveTextContent(
       'Filas con SKU: 1.',
     );
+    expect(screen.queryByTestId('catalog-import-linked')).toBeNull();
     expect(screen.queryByTestId('catalog-import-rejected')).toBeNull();
     await click(/Finalizar|Crear|Importar/);
 
@@ -255,8 +275,8 @@ describe('a sheet that cannot be imported', () => {
 
   it('reports what is wrong with the sheet as a whole', async () => {
     table = [
-      ['Nombre', 'Precio', 'Color'],
-      ['Tornillo', '1', 'rojo'],
+      ['Nombre', 'Precio', 'Peso'],
+      ['Tornillo', '1', '2 kg'],
     ];
     renderWizard({ step: 'preview' });
 

@@ -105,6 +105,7 @@ export class PublishedOffering implements Entity {
   #variantValues?: readonly VariantValue[];
   #kitComponents?: readonly KitStock[];
   #kitSize?: number;
+  #suggestedOfferingIds?: readonly string[];
   #searchText?: string;
   // #endregion
 
@@ -671,6 +672,24 @@ export class PublishedOffering implements Entity {
   }
   set kitSize(value: number | undefined) {
     this.#kitSize = value;
+  }
+
+  /**
+   * What the vendor suggests buying with this offering, in their order and
+   * kept to what was on sale when it was published
+   * ([ADR 0087](../../../../../../../docs/adr/0087-a-suggestion-is-authored-or-learned.md)):
+   * the first cards of the product page's "bought together" strip, before
+   * what the marketplace learned from orders. Absent when it suggests none.
+   */
+  @accessor({
+    type: 'scalarCollection',
+    labelKey: 'entity:published-offering.fields.suggestedOfferingIds',
+  })
+  get suggestedOfferingIds(): readonly string[] | undefined {
+    return this.#suggestedOfferingIds;
+  }
+  set suggestedOfferingIds(value: readonly string[] | undefined) {
+    this.#suggestedOfferingIds = value;
   }
 
   /**

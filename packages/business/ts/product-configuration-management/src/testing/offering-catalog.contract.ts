@@ -300,6 +300,30 @@ export const describeOfferingCatalogContract = (
       expect(await run(catalog.setKit('acme', kit))).toBe('committed');
     });
 
+    it('records suggestions at the revision they were read at, once', async () => {
+      const catalog = await make();
+      const read = Object.assign(moved('draft', 1), {
+        suggestedOfferingIds: ['o-2'],
+      });
+
+      expect(await run(catalog.setSuggestions('acme', read))).toBe('committed');
+      expect(await run(catalog.setSuggestions('acme', read))).toBe('changed');
+    });
+
+    it('clears suggestions at the revision they were read at, on a seeded offering too', async () => {
+      const catalog = await make();
+      const cleared = Object.assign(seeded(), {
+        suggestedOfferingIds: undefined,
+      });
+
+      expect(await run(catalog.setSuggestions('other', cleared))).toBe(
+        'changed',
+      );
+      expect(await run(catalog.setSuggestions('acme', cleared))).toBe(
+        'committed',
+      );
+    });
+
     it('records a variant at the revision it was read at, once', async () => {
       const catalog = await make();
       const read = asVariant(moved('draft', 1), 'negro');

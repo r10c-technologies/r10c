@@ -52,6 +52,7 @@ import {
 import { PRICE_TIERS_FORM, PriceTiersForm } from './price-tiers-form';
 import { SALE_UNIT_FORM, SaleUnitForm } from './sale-unit-form';
 import { STOCK_SOURCE_FORM, StockSourceForm } from './stock-source-form';
+import { SUGGESTIONS_FORM, SuggestionsForm } from './suggestions-form';
 import { VARIANT_FORM, VariantForm } from './variant-form';
 
 /**
@@ -380,6 +381,8 @@ export const productOfferingCrudWith = ({
       // Server-owned: only `set-kit` writes them (ADR 0086).
       'kitComponents',
       'kitSize',
+      // Server-owned: only `set-suggestions` writes it (ADR 0087).
+      'suggestedOfferingIds',
     ],
     // `specificationId` is a plain `string` into the same store, and the picker
     // treats it exactly as it treats a cross-store id: `PICKABLE_TYPES` admits
@@ -406,6 +409,7 @@ export const productOfferingCrudWith = ({
       [STOCK_SOURCE_FORM]: StockSourceForm,
       [KIT_FORM]: KitForm,
       [VARIANT_FORM]: VariantForm,
+      [SUGGESTIONS_FORM]: SuggestionsForm,
     },
     related: [...OFFERING_RELATED_COLUMNS, ...related],
     regions: offering => [

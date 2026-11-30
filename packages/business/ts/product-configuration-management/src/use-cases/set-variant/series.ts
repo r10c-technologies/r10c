@@ -7,6 +7,15 @@ import { ProductSpecification } from '../../entities/product-specification';
 export const VARIANT_SIBLINGS_PAGE = 500;
 
 /**
+ * The series a specification belongs to: its `specKey`, or its own id for a
+ * record from before series were keyed (ADR 0079 §1). A variant's slot is
+ * claimed under it.
+ */
+export const seriesKeyOf = (
+  specification: Pick<ProductSpecification, 'id' | 'specKey'>,
+): string => specification.specKey ?? String(specification.id);
+
+/**
  * The series a specification version belongs to: its `specKey`, or its own
  * id when it predates versioning and has none.
  */
@@ -18,7 +27,7 @@ export const seriesOf = (organizationId: string, specificationId: string) =>
     });
     const specification =
       yield* specifications.get<ProductSpecification>(specificationId);
-    return specification.specKey ?? String(specification.id);
+    return seriesKeyOf(specification);
   });
 
 /** Every version id of a series, which is what an offering pins. */

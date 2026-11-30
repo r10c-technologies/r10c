@@ -1,11 +1,14 @@
-import { entityApi } from '@entifix/service-shell';
+import { endpointGroup, entityApi } from '@entifix/service-shell';
 import {
   deviceModelApi,
   dictionaryTermApi,
   productBrandApi,
   productCategoryApi,
 } from '@r10c/implementation-catalog-reference-http';
-import { publishedOfferingApi } from '@r10c/implementation-marketplace-catalog-http';
+import {
+  publishedOfferingApi,
+  purchaseAffinityEndpoints,
+} from '@r10c/implementation-marketplace-catalog-http';
 import { publishedVendorApi } from '@r10c/implementation-marketplace-vendor-http';
 import {
   fleetFailurePolicy,
@@ -33,6 +36,8 @@ import {
 export const endpoints = [
   serviceBaseGroup({ service: '@r10c/marketplace-service', store: 'mongo' }),
   entityApi(publishedOfferingApi),
+  // What buyers bought together, as ids, above a threshold (ADR 0087).
+  endpointGroup('purchase-affinity', ...purchaseAffinityEndpoints),
   entityApi(publishedVendorApi),
   entityApi(dictionaryTermApi),
   entityApi(deviceModelApi),

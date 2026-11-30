@@ -28,7 +28,7 @@ import {
   variantValuesOf,
 } from '@r10c/business-ts-sales-vocabulary';
 import { Effect, Layer } from 'effect';
-import type { Db } from 'mongodb';
+import type { ClientSession, Db } from 'mongodb';
 
 import { atRevision } from './at-revision.js';
 
@@ -45,12 +45,69 @@ export const PRICE_COLLECTION = envelopeEntityName(ProductOfferingPrice);
 export const VARIANT_SLOT_COLLECTION = `${OFFERING_COLLECTION}-variant-slot`;
 
 /** A slot another live variant holds. */
-class SlotTaken {
+export class SlotTaken {
   readonly _tag = 'SlotTaken';
 }
 
 /** Mongo's duplicate-key code: the losing insert of a race on one slot. */
 const DUPLICATE_KEY = 11000;
+
+/**
+ * Inside a unit: free the slot offering `id` held, and claim `slot` for it —
+ * `<series>|<key>` and the combination's key (ADR 0085). Refused `SlotTaken`
+ * while another offering still is that variant; a claim nobody holds any more
+ * (a deleted offering, or one moved by a path that did not free it) passes to
+ * the next taker. `set-variant` and a sheet's variant row claim through here
+ * (ADR 0084 §9).
+ */
+export const claimVariantSlot = (
+  db: Db,
+  session: ClientSession,
+  id: string,
+  slot: { readonly slotId: string; readonly key: string } | undefined,
+) =>
+  Effect.gen(function* () {
+    const slots = db.collection<{ slot: string; offeringId: string }>(
+      VARIANT_SLOT_COLLECTION,
+    );
+    if (slot !== undefined) {
+      const held = yield* Effect.tryPromise({
+        try: () => slots.findOne({ slot: slot.slotId }, { session }),
+        catch: mongoUnitFault,
+      });
+      if (held !== null && held.offeringId !== id) {
+        const holder = yield* Effect.tryPromise({
+          try: () =>
+            db
+              .collection(OFFERING_COLLECTION)
+              .findOne({ id: held.offeringId }, { session }),
+          catch: mongoUnitFault,
+        });
+        const holds = variantValuesOf(holder?.['variantValues']);
+        if (holds !== undefined && variantKeyOf(holds) === slot.key)
+          return yield* Effect.fail(new SlotTaken());
+      }
+    }
+    yield* Effect.tryPromise({
+      // An offering holds at most one combination, so one delete frees
+      // whatever it held.
+      try: () => slots.deleteOne({ offeringId: id }, { session }),
+      catch: mongoUnitFault,
+    });
+    if (slot !== undefined)
+      yield* Effect.tryPromise({
+        try: () =>
+          slots.replaceOne(
+            { slot: slot.slotId },
+            { slot: slot.slotId, offeringId: id },
+            { session, upsert: true },
+          ),
+        catch: error =>
+          (error as { code?: unknown }).code === DUPLICATE_KEY
+            ? new SlotTaken()
+            : mongoUnitFault(error),
+      });
+  });
 
 /** The stored record moved under this transition: the compare-and-set missed. */
 class OfferingMoved {
@@ -239,6 +296,30 @@ export const MongoOfferingCatalogLayer = Layer.effect(
             : ('committed' as const);
         }),
 
+      setSuggestions: (organizationId, offering) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          // One conditional write at the revision read (ADR 0087, ADR 0079
+          // §4); none is the member absent, never `null` or `[]`.
+          const ids = offering.suggestedOfferingIds;
+          const written = yield* Effect.tryPromise({
+            try: () =>
+              db.collection(OFFERING_COLLECTION).updateOne(
+                { id: offering.id, ...atRevision(offering.revision) },
+                {
+                  ...(ids === undefined || ids.length === 0
+                    ? { $unset: { suggestedOfferingIds: '' } }
+                    : { $set: { suggestedOfferingIds: [...ids] } }),
+                  ...bumpRevision.mongo,
+                },
+              ),
+            catch: mongoUnitFault,
+          });
+          return written.matchedCount === 0
+            ? ('changed' as const)
+            : ('committed' as const);
+        }),
+
       setVariant: (organizationId, offering, slot) =>
         Effect.gen(function* () {
           const db = yield* databaseOf(organizationId);
@@ -247,33 +328,7 @@ export const MongoOfferingCatalogLayer = Layer.effect(
           const outcome = yield* units.forDatabase(db).run(unit =>
             Effect.gen(function* () {
               const session = { session: unit.handle.session };
-              const slots = unit.handle.db.collection<{
-                slot: string;
-                offeringId: string;
-              }>(VARIANT_SLOT_COLLECTION);
               const offerings = unit.handle.db.collection(OFFERING_COLLECTION);
-              const slotId =
-                slot === undefined ? undefined : `${slot.series}|${slot.key}`;
-              if (slotId !== undefined && slot !== undefined) {
-                const held = yield* Effect.tryPromise({
-                  try: () => slots.findOne({ slot: slotId }, session),
-                  catch: mongoUnitFault,
-                });
-                if (held !== null && held.offeringId !== id) {
-                  // Taken only while its holder still is that variant: a
-                  // deleted offering, or one moved to another combination
-                  // by a path that did not free it, leaves a claim nobody
-                  // holds, and it passes to the next taker.
-                  const holder = yield* Effect.tryPromise({
-                    try: () =>
-                      offerings.findOne({ id: held.offeringId }, session),
-                    catch: mongoUnitFault,
-                  });
-                  const holds = variantValuesOf(holder?.['variantValues']);
-                  if (holds !== undefined && variantKeyOf(holds) === slot.key)
-                    return yield* Effect.fail(new SlotTaken());
-                }
-              }
               // The revision is moved in the same write, never restated
               // (entifix 0032 §6); no variant is no member, never `[]`.
               const written = yield* Effect.tryPromise({
@@ -299,26 +354,14 @@ export const MongoOfferingCatalogLayer = Layer.effect(
               });
               if (written.matchedCount === 0)
                 return yield* Effect.fail(new OfferingMoved());
-              yield* Effect.tryPromise({
-                // An offering holds at most one combination, so one delete
-                // frees whatever it held.
-                try: () => slots.deleteOne({ offeringId: id }, session),
-                catch: mongoUnitFault,
-              });
-              if (slotId !== undefined) {
-                yield* Effect.tryPromise({
-                  try: () =>
-                    slots.replaceOne(
-                      { slot: slotId },
-                      { slot: slotId, offeringId: id },
-                      { ...session, upsert: true },
-                    ),
-                  catch: error =>
-                    (error as { code?: unknown }).code === DUPLICATE_KEY
-                      ? new SlotTaken()
-                      : mongoUnitFault(error),
-                });
-              }
+              yield* claimVariantSlot(
+                unit.handle.db,
+                unit.handle.session,
+                id,
+                slot === undefined
+                  ? undefined
+                  : { slotId: `${slot.series}|${slot.key}`, key: slot.key },
+              );
             }),
           );
           if (outcome._tag === 'committed') return 'committed' as const;

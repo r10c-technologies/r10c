@@ -222,6 +222,10 @@ export const r10c = {
         },
       },
       buy: 'Comprar',
+      together: {
+        heading: 'Se compra junto con',
+        addAll: 'Añadir los {{count}} al carrito',
+      },
       kit: {
         chip: 'Kit',
         heading: 'Incluye',
@@ -329,6 +333,8 @@ export const r10c = {
       remove: 'Quitar',
       removeNamed: 'Quitar {{name}} del carrito',
       added: 'Se añadió {{name}} al carrito.',
+      addedMany: 'Se añadieron {{count}} productos al carrito.',
+      complete: 'Completa tu compra',
       removed: 'Se quitó {{name}} del carrito.',
       undo: 'Deshacer',
       quantity: 'Cantidad',
@@ -755,6 +761,8 @@ export const r10c = {
       soldDetail: 'La existencia ya se descontó y el pedido quedó registrado.',
       newSale: 'Nueva venta',
       emptyLines: 'Agregue al menos un producto para cobrar.',
+      suggested: 'Sugerido con {{name}}',
+      addSuggested: 'Agregar {{name}}',
     },
   },
   marketplaceAdmin: {
@@ -808,6 +816,14 @@ export const r10c = {
         remove: 'Quitar producto {{position}}',
         notCounted:
           'Un kit se vende por unidad. Primero define la unidad de esta oferta en piezas.',
+      },
+      suggestions: {
+        hint: 'Se muestran primero junto a este producto, en su página, en el carrito y en el mostrador, antes de lo que otros compradores llevaron juntos. Hasta cuatro de tus otros productos.',
+        loading: 'Cargando tus ofertas…',
+        pick: 'Elige un producto',
+        add: 'Agregar una sugerencia',
+        remove: 'Quitar sugerencia {{position}}',
+        missing: '{{name}} (ya no está en tu catálogo)',
       },
       stockSource: {
         hint: 'Una caja, un rollo o una docena se vende del inventario de otra oferta: cada una que se vende toma esta cantidad de ella, así la caja y las sueltas comparten un mismo saldo.',
@@ -886,6 +902,8 @@ export const r10c = {
           prompt: 'Revise lo que se importará antes de confirmar.',
           coded:
             'Filas con SKU: {{count}}. Una fila con el SKU de un producto que ya tiene actualiza su nombre, precio y forma de venta; con uno nuevo, crea el producto.',
+          linked:
+            'Filas que nombran otros productos por su SKU: {{count}}. «Variante de», «Kit» y «Sugerir con» nombran un producto que ya tiene o una fila anterior de esta hoja.',
           ready: 'Filas que se importarán: {{count}}',
           rejected: 'Filas que no se importarán: {{count}}',
           mode: 'Modo: {{mode}}',

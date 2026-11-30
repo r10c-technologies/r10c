@@ -5,6 +5,7 @@ export * from './publish-product-offering';
 export * from './set-kit';
 export * from './set-price-tiers';
 export * from './set-sale-unit';
+export * from './set-suggestions';
 export * from './set-variant';
 export * from './specification-lifecycle';
 export * from './transition-offering';

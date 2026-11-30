@@ -55,6 +55,7 @@ const adapters = (): SalesAdapters => ({
     EntityRepositoryTag,
     repositories.offering,
   ),
+  companionsOf: () => Promise.resolve([]),
   metadata: real.metadata,
 });
 

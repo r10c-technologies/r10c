@@ -40,7 +40,12 @@ import {
   useDataLoading,
   usePendingFlowStore,
 } from '@entifix/react-integration';
-import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
+import { UNIVERSAL_DEVICE_MODEL } from '@r10c/business-ts-catalog-contracts';
+import {
+  boughtTogether,
+  COMPANIONS_LIMIT,
+  PublishedOffering,
+} from '@r10c/business-ts-marketplace-catalog';
 import {
   COUNTER_TENDERS,
   SalesChannel,
@@ -284,6 +289,50 @@ export const tillFiltering = (
   return values.length === 0 ? undefined : { operator: 'and', values };
 };
 
+/** How many suggestions the till offers beside the line last added. */
+export const TILL_SUGGESTIONS = 3;
+
+/** The most products the fit rule weighs for one line. */
+export const COMPATIBLE_PAGE = 24;
+
+/**
+ * The vendor's published products made for one of `phones`, outside
+ * `categoryId`: the fit rule's candidates at the till, as the storefront asks
+ * for them (ADR 0087 §6).
+ */
+export const compatibleFiltering = (
+  vendorId: string | undefined,
+  phones: readonly string[],
+  categoryId: string | undefined,
+): FilterGroup<PublishedOffering> => ({
+  operator: 'and',
+  values: [
+    ...(vendorId === undefined
+      ? []
+      : [
+          {
+            property: 'vendorId' as const,
+            operator: 'eq' as const,
+            value: vendorId,
+          },
+        ]),
+    {
+      property: 'fitsDeviceModelIds' as const,
+      operator: 'in' as const,
+      values: [...phones],
+    },
+    ...(categoryId === undefined
+      ? []
+      : [
+          {
+            property: 'categoryId' as const,
+            operator: 'ne' as const,
+            value: categoryId,
+          },
+        ]),
+  ],
+});
+
 /**
  * What the read of the sale's own lines asks for: the vendor's offerings
  * among the ids on the sale.
@@ -510,6 +559,75 @@ export function CounterSaleWizard({
     ],
   });
   const known = uniqueOfferings([...offerings.items, ...onSale.items]);
+
+  // What goes with the line last added (ADR 0087): the vendor's own
+  // suggestions, then what orders taught, nothing already on the sale. A
+  // learned answer is kept with the offering it was asked for, so a slow one
+  // never lands beside the next line.
+  const lastId = lines.at(-1)?.offeringId;
+  const lastOffering = known.find(one => one.offeringId === lastId);
+  const [learned, setLearned] = useState<
+    Readonly<Record<string, readonly string[]>>
+  >({});
+  useEffect(() => {
+    if (lastId === undefined) return;
+    void adapters
+      .companionsOf(lastId)
+      .then(ids => setLearned(current => ({ ...current, [lastId]: ids })));
+  }, [adapters, lastId]);
+  // The fit rule's candidates, as the storefront reads them: the vendor's
+  // other products made for a phone this one is, in another category.
+  const phones = (lastOffering?.fitsDeviceModelIds ?? []).filter(
+    id => id !== UNIVERSAL_DEVICE_MODEL,
+  );
+  const compatibleRead = useDataLoading<PublishedOffering, EntityRepositoryTag>(
+    {
+      uc: loadUCFactory<PublishedOffering>(),
+      ctx: adapters.publishedOfferingRest,
+      initialPageSize: COMPATIBLE_PAGE,
+      enabled: phones.length > 0,
+      baseFiltering: compatibleFiltering(
+        vendorId,
+        phones,
+        lastOffering?.categoryId,
+      ),
+      queryKey: ['published-offering', 'counter-sale', 'compatible', lastId],
+    },
+  );
+  const suggestedIds =
+    lastOffering === undefined
+      ? []
+      : boughtTogether({
+          offering: lastOffering,
+          learned: learned[lastOffering.offeringId] ?? [],
+          candidates: compatibleRead.items,
+          exclude: lineIds,
+          size: COMPANIONS_LIMIT,
+        });
+  const suggestedRead = useDataLoading<PublishedOffering, EntityRepositoryTag>({
+    uc: loadUCFactory<PublishedOffering>(),
+    ctx: adapters.publishedOfferingRest,
+    initialPageSize: COMPANIONS_LIMIT,
+    enabled: suggestedIds.length > 0,
+    baseFiltering: linesFiltering(vendorId, suggestedIds),
+    queryKey: [
+      'published-offering',
+      'counter-sale',
+      'suggested',
+      vendorId,
+      suggestedIds,
+    ],
+  });
+  // A learned id's variant group is known only once it is read: a sibling of
+  // the line is the picker's to offer, never a suggestion (ADR 0087 §6).
+  const suggested = suggestedIds
+    .flatMap(id => suggestedRead.items.filter(one => one.offeringId === id))
+    .filter(
+      one =>
+        lastOffering?.variantGroup === undefined ||
+        one.variantGroup !== lastOffering.variantGroup,
+    )
+    .slice(0, TILL_SUGGESTIONS);
 
   // The offering picked, held itself rather than by id: a scan clears the
   // search, and the list it was picked from goes with it.
@@ -981,6 +1099,40 @@ export function CounterSaleWizard({
             <Alert id="counter-sale-quantity-refused" tone="warning">
               {translateKey(`errors:${pendingRefusal.code}`)}
             </Alert>
+          )}
+          {lastOffering === undefined || suggested.length === 0 ? null : (
+            <Stack data-testid="counter-sale-suggestions">
+              <Text>
+                {translateKey('r10c:sales.counterSale.suggested', {
+                  name: lastOffering.name,
+                })}
+              </Text>
+              <Cluster>
+                {suggested.map(offering => (
+                  <Button
+                    key={offering.offeringId}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setLines(
+                        withLine(lines, {
+                          key: newRowKey(),
+                          offeringId: offering.offeringId,
+                          name: offering.name,
+                          amount: offering.amount,
+                          currency: offering.currency,
+                          quantity: offering.quantityMinimum,
+                        }),
+                      )
+                    }
+                  >
+                    {translateKey('r10c:sales.counterSale.addSuggested', {
+                      name: offering.name,
+                    })}
+                  </Button>
+                ))}
+              </Cluster>
+            </Stack>
           )}
           <Stack>
             {lines.map(line => (

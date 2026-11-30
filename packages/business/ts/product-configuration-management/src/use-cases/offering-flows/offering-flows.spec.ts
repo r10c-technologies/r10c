@@ -19,6 +19,7 @@ import {
 import { SetStockSourceUC } from '../draw-on-stock/draw-on-stock.uc.js';
 import { SetKitUC } from '../set-kit/set-kit.uc.js';
 import { SetSaleUnitUC } from '../set-sale-unit/set-sale-unit.uc.js';
+import { SetSuggestionsUC } from '../set-suggestions/set-suggestions.uc.js';
 import { SetVariantUC } from '../set-variant/set-variant.uc.js';
 import {
   OFFERING_CHANGED,
@@ -71,6 +72,7 @@ interface Stores {
   readonly stockWrite?: 'committed' | 'changed';
   readonly variantWrite?: 'committed' | 'changed' | 'taken';
   readonly kitWrite?: 'committed' | 'changed';
+  readonly suggestionsWrite?: 'committed' | 'changed';
   readonly reannounce?: 'announced' | 'revived' | 'alreadyAnnounced';
   readonly offeringsDown?: boolean;
   readonly organizations?: string[];
@@ -93,6 +95,10 @@ const world = (stores: Stores = {}) => {
     revision: number | undefined;
     kitComponents: ProductOffering['kitComponents'];
     kitSize: number | undefined;
+  }[] = [];
+  const suggestionWrites: {
+    revision: number | undefined;
+    suggestedOfferingIds: readonly string[] | undefined;
   }[] = [];
   const announced: CatalogEvent[] = [];
   const offerings = makeInMemoryEntityRepository(stores.offerings ?? []);
@@ -135,6 +141,14 @@ const world = (stores: Stores = {}) => {
           kitSize: written.kitSize,
         });
         return stores.kitWrite ?? 'committed';
+      }) as Effect.Effect<'committed' | 'changed'>,
+    setSuggestions: (_organizationId, written) =>
+      Effect.sync(() => {
+        suggestionWrites.push({
+          revision: written.revision,
+          suggestedOfferingIds: written.suggestedOfferingIds,
+        });
+        return stores.suggestionsWrite ?? 'committed';
       }) as Effect.Effect<'committed' | 'changed'>,
     setVariant: (_organizationId, written, slot) =>
       Effect.sync(() => {
@@ -192,6 +206,7 @@ const world = (stores: Stores = {}) => {
     stockWrites,
     variantWrites,
     kitWrites,
+    suggestionWrites,
   };
 };
 
@@ -968,6 +983,7 @@ describe('rebuildEveryPublication', () => {
                 setSaleUnit: () => Effect.die('unused'),
                 setStockSource: () => Effect.die('unused'),
                 setKit: () => Effect.die('unused'),
+                setSuggestions: () => Effect.die('unused'),
                 setVariant: () => Effect.die('unused'),
                 setPriceTiers: () => Effect.die('unused'),
                 reannounce: () => Effect.die('unused'),
@@ -1267,6 +1283,31 @@ describe('preserveOfferingLifecycle and the variant', () => {
     expect(fresh.kitSize).toBeUndefined();
   });
 
+  it('carries stored suggestions across a save, and starts a new offering with none', async () => {
+    const w = world({
+      specifications,
+      offerings: [
+        offering('o-case', 'draft', { suggestedOfferingIds: ['o-film'] }),
+      ],
+    });
+
+    const saved = await w.run(
+      preserveOfferingLifecycle(
+        offering('o-case', 'draft', { suggestedOfferingIds: ['o-x'] }),
+        'acme',
+      ),
+    );
+    const fresh = await w.run(
+      preserveOfferingLifecycle(
+        offering('o-new', 'draft', { suggestedOfferingIds: ['o-film'] }),
+        'acme',
+      ),
+    );
+
+    expect(saved.suggestedOfferingIds).toEqual(['o-film']);
+    expect(fresh.suggestedOfferingIds).toBeUndefined();
+  });
+
   it('refuses an offering picture that is not https', async () => {
     const w = world({ specifications });
 
@@ -1498,5 +1539,97 @@ describe('the other stock verbs, on a kit', () => {
 
     expect(variant).toMatchObject({ problem: 'kit' });
     expect(unit).toMatchObject({ _tag: 'KitInvalid', problem: 'notCounted' });
+  });
+});
+
+describe('SetSuggestionsUC', () => {
+  const suggest = (
+    payload: { offeringIds: string[]; revision?: number },
+    id = 'case',
+  ) => SetSuggestionsUC.run({ organizationId: 'acme', id, payload });
+  const catalog = () => [
+    offering('case', 'published', { revision: 2 }),
+    offering('film', 'published'),
+    offering('charger', 'draft'),
+  ];
+
+  it('records the companions in order, and answers the new revision', async () => {
+    const w = world({ offerings: catalog() });
+
+    const set = await w.run(
+      suggest({ offeringIds: ['film', 'charger'], revision: 2 }),
+    );
+
+    expect([set.suggestedOfferingIds, set.revision]).toEqual([
+      ['film', 'charger'],
+      3,
+    ]);
+    expect(w.suggestionWrites).toEqual([
+      { revision: 2, suggestedOfferingIds: ['film', 'charger'] },
+    ]);
+  });
+
+  it('clears them when it names none, against the stored revision', async () => {
+    const w = world({
+      offerings: [
+        offering('case', 'draft', {
+          suggestedOfferingIds: ['film'],
+          revision: 4,
+        }),
+      ],
+    });
+
+    const set = await w.run(suggest({ offeringIds: [] }));
+
+    expect(set.revision).toBe(5);
+    expect(w.suggestionWrites).toEqual([
+      { revision: 4, suggestedOfferingIds: undefined },
+    ]);
+  });
+
+  it('starts a seeded offering, which has no revision, at revision 1', async () => {
+    const w = world({
+      offerings: [offering('case', 'draft'), offering('film', 'published')],
+    });
+
+    const set = await w.run(suggest({ offeringIds: ['film'] }));
+
+    expect(set.revision).toBe(1);
+  });
+
+  it('answers OfferingChanged when the write finds the record moved', async () => {
+    const w = world({ offerings: catalog(), suggestionsWrite: 'changed' });
+
+    const failure = await w.run(
+      Effect.flip(suggest({ offeringIds: ['film'] })),
+    );
+
+    expect(failure).toMatchObject({ _tag: 'OfferingChanged' });
+  });
+
+  it.each([
+    ['tooMany', ['film', 'charger', 'a', 'b', 'c']],
+    ['self', ['case']],
+    ['duplicate', ['film', 'film']],
+    ['missing', ['ghost']],
+  ] as const)('refuses %s and writes nothing', async (problem, ids) => {
+    const w = world({ offerings: catalog() });
+
+    const failure = await w.run(
+      Effect.flip(suggest({ offeringIds: [...ids] })),
+    );
+
+    expect(failure).toMatchObject({ _tag: 'SuggestionsInvalid', problem });
+    expect(w.suggestionWrites).toEqual([]);
+  });
+
+  it('passes a store failure through rather than calling it missing', async () => {
+    const w = world({ offerings: catalog(), offeringsDown: true });
+
+    const failure = await w.run(
+      Effect.flip(suggest({ offeringIds: ['film'] })),
+    );
+
+    expect(failure).toMatchObject({ _tag: 'Unavailable' });
   });
 });

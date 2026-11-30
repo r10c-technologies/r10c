@@ -1,7 +1,11 @@
 import { permissionForUseCase } from '@entifix/authz';
-import { EntityRepositoryFactoryTag } from '@entifix/business';
+import {
+  EntityRepositoryFactoryTag,
+  type EntityRepositoryTag,
+} from '@entifix/business';
 import { type EntityId, isFailure, NotFound, useCase } from '@entifix/core';
 import {
+  type KitComponent,
   KitInvalid,
   type KitProblem,
   kitShapeRefusal,
@@ -29,6 +33,68 @@ export type KitPayload = typeof KitPayload.Type;
 
 /** The most kits a vendor's catalog is checked against for a component. */
 const KITS_PAGE = 500;
+
+/**
+ * Why `offering` cannot hold `components` as a kit (ADR 0086), or `undefined`
+ * — the one rule `set-kit` and a catalog sheet's `kit` column both ask
+ * (ADR 0084 §9). One level, one stock rule each: a component is in the same
+ * tenant catalog, sold in `UN` and no kit; the kit is no variant, no
+ * presentation, nobody's stock base and no other kit's component. No
+ * components is a plain offering again, which is never refused.
+ *
+ * `known` answers a component the caller already holds — a sheet's earlier
+ * row — before the catalog is read for it.
+ */
+export const kitRefusalOf = (
+  offerings: EntityRepositoryTag['Service'],
+  offering: ProductOffering,
+  components: readonly KitComponent[],
+  known: (id: string) => ProductOffering | undefined = () => undefined,
+) =>
+  Effect.gen(function* () {
+    const id = String(offering.id);
+    if (components.length === 0) return undefined;
+    const shape = kitShapeRefusal(id, components);
+    if (shape !== undefined) return shape;
+    if (offering.saleUnit !== PRESENTATION_UNIT) return 'notCounted' as const;
+    // A variant holds its own stock (ADR 0085), and a presentation another's
+    // (ADR 0082 §7): a kit holds none, so it is neither.
+    if ((offering.variantValues?.length ?? 0) > 0) return 'isVariant' as const;
+    if (offering.stockOfferingId !== undefined)
+      return 'isPresentation' as const;
+    for (const component of components) {
+      const held =
+        known(component.offeringId) ??
+        (yield* offerings.get<ProductOffering>(component.offeringId).pipe(
+          Effect.map(found => found as ProductOffering | undefined),
+          Effect.catchIf(
+            failure => isFailure(failure) && failure.category === 'notFound',
+            () => Effect.succeed(undefined),
+          ),
+        ));
+      if (held === undefined) return 'componentMissing' as const;
+      if ((held.kitSize ?? 0) > 0) return 'componentIsKit' as const;
+      if (held.saleUnit !== PRESENTATION_UNIT)
+        return 'componentNotCounted' as const;
+    }
+    const drawing = yield* offerings.load<ProductOffering>({
+      filtering: [{ property: 'stockOfferingId', operator: 'eq', value: id }],
+      pageSize: 1,
+    });
+    if (drawing.items.length > 0) return 'isBase' as const;
+    const kits = yield* offerings.load<ProductOffering>({
+      filtering: [{ property: 'kitSize', operator: 'gt', value: 0 }],
+      pageSize: KITS_PAGE,
+    });
+    const isComponent = kits.items.some(
+      kit =>
+        String(kit.id) !== id &&
+        (kit.kitComponents ?? []).some(
+          component => component.offeringId === id,
+        ),
+    );
+    return isComponent ? ('isComponent' as const) : undefined;
+  });
 
 /**
  * Sell several of a vendor's offerings together at one price
@@ -75,51 +141,8 @@ export class SetKitUC {
       );
       const refuse = (problem: KitProblem) => new KitInvalid({ problem });
 
-      if (components.length > 0) {
-        const shape = kitShapeRefusal(id, components);
-        if (shape !== undefined) return yield* refuse(shape);
-        if (offering.saleUnit !== PRESENTATION_UNIT)
-          return yield* refuse('notCounted');
-        // A variant holds its own stock (ADR 0085), and a presentation
-        // another's (ADR 0082 §7): a kit holds none, so it is neither.
-        if ((offering.variantValues?.length ?? 0) > 0)
-          return yield* refuse('isVariant');
-        if (offering.stockOfferingId !== undefined)
-          return yield* refuse('isPresentation');
-        for (const component of components) {
-          const held = yield* offerings
-            .get<ProductOffering>(component.offeringId)
-            .pipe(
-              Effect.catchIf(
-                failure =>
-                  isFailure(failure) && failure.category === 'notFound',
-                () => Effect.fail(refuse('componentMissing')),
-              ),
-            );
-          if ((held.kitSize ?? 0) > 0) return yield* refuse('componentIsKit');
-          if (held.saleUnit !== PRESENTATION_UNIT)
-            return yield* refuse('componentNotCounted');
-        }
-        const drawing = yield* offerings.load<ProductOffering>({
-          filtering: [
-            { property: 'stockOfferingId', operator: 'eq', value: id },
-          ],
-          pageSize: 1,
-        });
-        if (drawing.items.length > 0) return yield* refuse('isBase');
-        const kits = yield* offerings.load<ProductOffering>({
-          filtering: [{ property: 'kitSize', operator: 'gt', value: 0 }],
-          pageSize: KITS_PAGE,
-        });
-        const isComponent = kits.items.some(
-          kit =>
-            String(kit.id) !== id &&
-            (kit.kitComponents ?? []).some(
-              component => component.offeringId === id,
-            ),
-        );
-        if (isComponent) return yield* refuse('isComponent');
-      }
+      const problem = yield* kitRefusalOf(offerings, offering, components);
+      if (problem !== undefined) return yield* refuse(problem);
 
       const read =
         input.payload.revision === undefined

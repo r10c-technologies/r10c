@@ -1,7 +1,10 @@
-import type { MongoDatabaseTag } from '@entifix/mongo';
+import { MongoDatabaseTag } from '@entifix/mongo';
+import { ensureInboxIndexes } from '@entifix/mongo/transactions';
 import { EventSourceTag } from '@entifix/transactions';
+import { AffinityMinOrdersTag } from '@r10c/business-ts-marketplace-catalog';
 import { MongoPublishedCatalogLayer } from '@r10c/implementation-published-catalog-mongo';
 import { MongoPublishedVendorsLayer } from '@r10c/implementation-published-vendor-mongo';
+import { MongoPurchaseAffinityLayer } from '@r10c/implementation-purchase-affinity-mongo';
 import {
   fleetBusLayer,
   type FleetConfiguration,
@@ -14,6 +17,7 @@ import { Effect, Layer } from 'effect';
 
 import { startProjecting } from './publish-catalog.js';
 import { startProjectingVendors } from './publish-vendor.js';
+import { startLearningAffinity } from './purchase-affinity-subscriptions.js';
 
 const SERVICE_NAME = 'marketplace-service';
 
@@ -27,11 +31,12 @@ const SLICE_NAME = 'marketplace';
 
 /**
  * The `marketplace` slice's composition, mounted by its service alone (ADR 0064) — the storefront's read host and the
- * owner of three platform-plane stores: `catalog-reference` (the operator-authored
+ * owner of four platform-plane stores: `catalog-reference` (the operator-authored
  * brand, category and dictionary vocabulary), `published-catalog` (the
- * projection of every vendor's approved offerings) and `published-vendor` (each
+ * projection of every vendor's approved offerings), `published-vendor` (each
  * seller's display name, projected from the `auth` store's announcements —
- * ADR 0061).
+ * ADR 0061) and `purchase-affinity` (which of a vendor's offerings were bought
+ * together, projected from the `order` store's announcements — ADR 0087).
  *
  * **`MongoDatabaseLayer`, not `MongoClientLayer`** — the opposite of
  * marketplace-admin-service, and for the opposite reason. Both of this slice's
@@ -66,19 +71,28 @@ export const marketplaceComposition =
   (options: MarketplaceShellOptions) => (configuration: FleetConfiguration) =>
     Effect.gen(function* () {
       const connections = Layer.mergeAll(
-        // One Mongo database backs three platform-plane Stores — the operator's
-        // `catalog-reference` vocabulary and the `published-catalog` and
-        // `published-vendor` projections — so the probe names all three.
+        // One Mongo database backs four platform-plane Stores — the operator's
+        // `catalog-reference` vocabulary and the `published-catalog`,
+        // `published-vendor` and `purchase-affinity` projections — so the
+        // probe names all four.
         yield* fleetSingleMongoLayer(configuration, [
           'catalog-reference',
           'published-catalog',
           'published-vendor',
+          'purchase-affinity',
         ]),
         // `AmqpEventBusLayer` registers its own `stop-intake` drain, which is why
         // the projectors register no shutdown hook of their own.
         yield* fleetBusLayer(configuration),
         yield* fleetSecurityLayer(configuration),
         Layer.succeed(EventSourceTag, SLICE_NAME),
+        // The fewest orders a learned pair is shown after (ADR 0087 §5).
+        Layer.succeed(
+          AffinityMinOrdersTag,
+          yield* configuration.store
+            .in('marketplace')
+            .getNumber('affinityMinOrders'),
+        ),
       );
 
       // The operator's saves are idempotent at the edge (ADR 0068): their
@@ -92,6 +106,8 @@ export const marketplaceComposition =
           Layer.effectDiscard(startProjecting),
           // Binds `organization.*` and writes each seller's display name.
           Layer.effectDiscard(startProjectingVendors),
+          // Binds `order.placed` and `order.cancelled` and counts the pairs.
+          Layer.effectDiscard(startLearningAffinity),
         ),
         // The two projections' writers, each ensuring its own indexes as it
         // builds — before the subscriptions that feed them are bound.
@@ -99,9 +115,17 @@ export const marketplaceComposition =
           Layer.mergeAll(
             MongoPublishedCatalogLayer,
             MongoPublishedVendorsLayer,
+            MongoPurchaseAffinityLayer,
             idempotency,
           ),
-          connections,
+          // ⚠️ `provideMerge`, never a sibling: the affinity folds claim each
+          // message in the inbox, whose unique index must exist first.
+          Layer.provideMerge(
+            Layer.effectDiscard(
+              Effect.flatMap(MongoDatabaseTag, ensureInboxIndexes),
+            ),
+            connections,
+          ),
         ),
       );
     });

@@ -10,15 +10,23 @@ import {
   isPricePer,
   isSaleUnit,
   isSellableRule,
+  type KitComponent,
+  kitShapeRefusal,
+  normalizedVariant,
   oneWholeUnit,
   parseQuantity,
   type PriceTier,
   priceTiersRefusal,
   type SaleUnit,
+  VARIANT_AXES,
+  type VariantAxis,
+  variantShapeRefusal,
+  type VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
 import { Schema } from 'effect';
 
 import { isSku, normalizedSku, SKU_INVALID } from './sku';
+import { suggestionsShapeRefusal } from './suggestions';
 
 /**
  * The sheet a catalog import reads, column by column
@@ -44,6 +52,15 @@ export const IMPORT_COLUMNS = [
   'step',
   'minimum',
   'tiers',
+  // A variant of another row's product, by its SKU, and the values it takes
+  // (ADR 0085); a kit's components and what to suggest, by SKU (ADR 0084 §9).
+  'variantOf',
+  'color',
+  'size',
+  'finish',
+  'capacity',
+  'kit',
+  'suggests',
 ] as const;
 
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
@@ -81,6 +98,13 @@ export const IMPORT_HEADERS: Readonly<
     step: 'Paso',
     minimum: 'Mínimo',
     tiers: 'Escalas',
+    variantOf: 'Variante de',
+    color: 'Color',
+    size: 'Talla',
+    finish: 'Acabado',
+    capacity: 'Capacidad',
+    kit: 'Kit',
+    suggests: 'Sugerir con',
   },
   en: {
     sku: 'SKU',
@@ -97,6 +121,13 @@ export const IMPORT_HEADERS: Readonly<
     step: 'Step',
     minimum: 'Minimum',
     tiers: 'Tiers',
+    variantOf: 'Variant of',
+    color: 'Colour',
+    size: 'Size',
+    finish: 'Finish',
+    capacity: 'Capacity',
+    kit: 'Kit',
+    suggests: 'Suggest with',
   },
 };
 
@@ -210,6 +241,9 @@ export class ImportEmpty extends Failure.invalid<ImportEmpty>()(
 export const SALE_RULE_INVALID = 'saleRuleInvalid';
 const PRICE_PER_INVALID = 'pricePerInvalid';
 export const PRICE_TIERS_INVALID = 'priceTiersInvalid';
+export const VARIANT_INVALID = 'variantInvalid';
+export const KIT_INVALID = 'kitInvalid';
+export const SUGGESTIONS_INVALID = 'suggestionsInvalid';
 
 /** Why one row, or the sheet as a whole (`rowNumber` 1), cannot be imported. */
 export interface ImportProblem {
@@ -266,6 +300,18 @@ export interface ImportRow {
    * has, so a sheet of prices alone changes prices alone (ADR 0084 §8).
    */
   readonly defaulted?: readonly DefaultedImportColumn[];
+  /**
+   * The SKU of an offering of the product this row is a variant of — in the
+   * catalog, or an earlier row of the sheet. The row pins that offering's
+   * specification instead of creating one (ADR 0084 §9).
+   */
+  readonly variantOf?: string;
+  /** The values this row takes on its product's axes, in the axis order. */
+  readonly variantValues?: readonly VariantValue[];
+  /** A kit's components, each by SKU and how many one kit holds. */
+  readonly kit?: readonly { readonly sku: string; readonly quantity: number }[];
+  /** What to suggest beside this product, by SKU, in order (ADR 0087). */
+  readonly suggests?: readonly string[];
 }
 
 /** One row of the sheet, its cells keyed by column, before anything is read. */
@@ -453,6 +499,39 @@ const tiersIn = (
       };
     });
 
+/** The cells a sheet states a list of SKUs in, split on `;`. */
+const skuList = (text: string): readonly string[] =>
+  text
+    .split(/[;\n]/)
+    .map(entry => entry.trim())
+    .filter(entry => entry !== '');
+
+/**
+ * `KIT-A × 2; KIT-B` — each component's SKU and how many one kit holds, one
+ * when the count is left out. The count follows `×`, `*` or a spaced `x`, so
+ * a SKU ending in X stays a SKU.
+ */
+const kitIn = (
+  text: string,
+): readonly { readonly sku: string; readonly quantity: number }[] =>
+  skuList(text).map(entry => {
+    const counted = /^(.*?)\s*(?:[×*]|\s[xX]\s)\s*(\d+)$/.exec(entry);
+    const sku = normalizedSku(counted?.[1] ?? entry);
+    const quantity = counted === null ? 1 : Number(counted[2]);
+    if (sku === undefined || !Number.isSafeInteger(quantity) || quantity < 1)
+      throw new RowUnreadable(IMPORT_CELL_INVALID, 'kit');
+    return { sku, quantity };
+  });
+
+/** The values the axis cells state, in the axis order. */
+const variantIn = (cells: ImportSheetRow['cells']): readonly VariantValue[] =>
+  normalizedVariant(
+    VARIANT_AXES.flatMap((axis: VariantAxis) => {
+      const value = cells[axis];
+      return value === undefined ? [] : [{ axis, value }];
+    }),
+  );
+
 const readRow = (
   row: ImportSheetRow,
   references: ImportReferences,
@@ -481,6 +560,13 @@ const readRow = (
   const defaulted = DEFAULTED_IMPORT_COLUMNS.filter(
     column => cells[column] === undefined,
   );
+  const variantValues = variantIn(cells);
+  // Cells arrive trimmed and non-empty, as a stored SKU is.
+  const variantOf = cells.variantOf;
+  // A variant of another row's product takes values of its own, or it would
+  // be that product a second time.
+  if (variantOf !== undefined && variantValues.length === 0)
+    throw new RowUnreadable(IMPORT_CELL_INVALID, 'variantOf');
 
   return {
     rowNumber: row.rowNumber,
@@ -517,7 +603,24 @@ const readRow = (
       ? {}
       : { tiers: tiersIn(cells.tiers, unit, digits, locale) }),
     ...(defaulted.length === 0 ? {} : { defaulted }),
+    ...(variantOf === undefined ? {} : { variantOf }),
+    ...(variantValues.length === 0 ? {} : { variantValues }),
+    ...(cells.kit === undefined ? {} : { kit: kitIn(cells.kit) }),
+    ...(cells.suggests === undefined
+      ? {}
+      : { suggests: skuList(cells.suggests) }),
   };
+};
+
+/**
+ * The first axis column a row states — where a variant's refusal is shown —
+ * or `variantOf` when it names no axis the sheet has.
+ */
+export const variantColumnOf = (row: ImportRow): ImportColumn => {
+  const axis: unknown = row.variantValues?.[0]?.axis;
+  return (VARIANT_AXES as readonly unknown[]).includes(axis)
+    ? (axis as VariantAxis)
+    : 'variantOf';
 };
 
 /**
@@ -564,6 +667,27 @@ export const importRowRefusal = (
       : [{ url: row.imageUrl, alt: row.name }],
   );
   if (media !== undefined) return at(media, 'image');
+  if (row.variantOf !== undefined && !isSku(row.variantOf))
+    return at(SKU_INVALID, 'variantOf');
+  if (row.variantValues !== undefined) {
+    const variant = variantShapeRefusal(row.variantValues);
+    if (variant !== undefined) return at(VARIANT_INVALID, variantColumnOf(row));
+  }
+  if (row.kit !== undefined) {
+    if (row.kit.some(({ sku }) => !isSku(sku))) return at(SKU_INVALID, 'kit');
+    const components: KitComponent[] = row.kit.map(({ sku, quantity }) => ({
+      offeringId: sku,
+      quantity,
+    }));
+    if (kitShapeRefusal(row.sku ?? '', components) !== undefined)
+      return at(KIT_INVALID, 'kit');
+  }
+  if (row.suggests !== undefined) {
+    if (row.suggests.some(sku => !isSku(sku)))
+      return at(SKU_INVALID, 'suggests');
+    if (suggestionsShapeRefusal(row.sku ?? '', row.suggests) !== undefined)
+      return at(SUGGESTIONS_INVALID, 'suggests');
+  }
   return undefined;
 };
 
@@ -669,6 +793,13 @@ export const importTemplateCsv = (locale: 'es' | 'en'): string => {
     step: '1',
     minimum: '1',
     tiers: '100=1.25; 500=1.10',
+    variantOf: '',
+    color: '',
+    size: '',
+    finish: '',
+    capacity: '',
+    kit: '',
+    suggests: '',
   };
   const quote = (value: string) =>
     /[",\n;]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
