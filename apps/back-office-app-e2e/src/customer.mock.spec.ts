@@ -19,8 +19,8 @@ import { salesChannelSeed } from './support/sales-seed';
  */
 test.beforeEach(() => {
   customerVerbs.length = 0;
-  // The till's journey starts from the two channels the seed declares, whatever
-  // a journey before it left.
+  // The till's journey starts from the channels the seed declares, whatever a
+  // journey before it left.
   salesChannelBackend.seed(salesChannelSeed);
 });
 
@@ -103,8 +103,8 @@ test('sells to the customer on account at their own price, and names them on the
   scriptStream(network, TILL_FLOW_ID);
   await page.goto('/es/sales/counter-sale');
 
-  await page.getByRole('radio', { name: 'Mostrador principal' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  // The seed's one counter is chosen for the vendor, so the till opens on the
+  // lines (the storefront channel is never offered, #784).
   await page
     .getByRole('combobox', { name: 'Producto' })
     .selectOption('product-offering-1');
