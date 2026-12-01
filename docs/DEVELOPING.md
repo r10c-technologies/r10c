@@ -24,7 +24,6 @@ packages/
   utils/ts/{array,date,fleet,object,type}   generic helpers
   utils/react/ui            React UI helpers shared by the shells
   testing/*                 fixtures and cell doubles (type:testing)
-tools/entifix/               the swap kit: run against a local entifix, put the release back
 .entifix/                   this checkout's own entifix clone (gitignored, after entifix:checkout)
 infra/local/                minikube platform (MongoDB, Redis, Postgres, Zitadel, otel-lgtm)
 infra/gcp/                  the cloud, in OpenTofu — declared, applied from MVP-7 (ADR 0083)
@@ -225,7 +224,8 @@ the page loads exactly once in 12 seconds. Run it before a live pass against
 
 entifix is installed from the registry, so `watch-libs` never sees it. To change
 it while r10c runs, this checkout keeps **its own** entifix clone and syncs it
-over the release. The kit is `tools/entifix` (its README is the contract):
+over the release. The kit is entifix's own `@entifix/swap` (its README is the
+contract; entifix ADR 0036 is why a change is proven here before it is released):
 
 ```sh
 pnpm run entifix:checkout   # clone entifix into .entifix/ (gitignored) + install
@@ -244,7 +244,7 @@ this repository's manifests or lockfile changes.
 - **A running service is restarted for you**, about nine seconds after the save
   (measured on config-service with `@entifix/service-shell`). `@nx/js:node`
   restarts a service only on the Nx daemon's file events, and the daemon ignores
-  `node_modules`, so `entifix:local` also runs `tools/entifix/src/reload.mjs`: it
+  `node_modules`, so `entifix:local` also polls the synced versions: it
   touches the `package.json` of every service that runs a changed package —
   following entifix's own dependencies, so a `core` change restarts every service
   — which fires the restart and changes no content. `entifix:registry` does the
@@ -256,14 +256,14 @@ this repository's manifests or lockfile changes.
   worktrees, another entifix project — has its own `.entifix/` on its own branch,
   so two of them can change entifix at once. An entifix branch one needs from
   another is pushed and fetched like any other.
-- **A commit is refused while any marker is present** — `tools/entifix/src/guard.mjs`
+- **A commit is refused while any marker is present** — `entifix-swap guard`
   in `.husky/pre-commit`. CI installs the pinned release, so code that works only
   against the synced build fails there. `ENTIFIX_DEV_SYNC_OK=1 git commit …` lets
   one through on purpose, for a branch that already knows it waits on an entifix
   release.
 - **The task cache knows.** Nx keys an installed package on its lockfile version,
   which a sync leaves alone, so `nx.json`'s `sharedGlobals` carries
-  `tools/entifix/src/fingerprint.mjs` as a runtime input: empty on the release
+  `entifix-swap fingerprint` as a runtime input: empty on the release
   (every hash unchanged), a new digest after each sync (a miss), empty again after
   `entifix:registry` (the old hits return).
 - ⚠️ **Not `pnpm install --force`** to go back: with manifests and lockfile

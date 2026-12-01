@@ -85,7 +85,7 @@ graphify-out
 # Playwright
 .playwright-mcp
 
-# This checkout's own entifix clone (tools/entifix → `pnpm run entifix:checkout`)
+# This checkout's own entifix clone (@entifix/swap → `pnpm run entifix:checkout`)
 /.entifix/
 .vitest
 

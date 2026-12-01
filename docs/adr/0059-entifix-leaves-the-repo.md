@@ -11,6 +11,9 @@
   own gitignored entifix clone at `.entifix/`, and `tools/entifix` syncs it over
   the release and puts the release back (DEVELOPING.md → "Working on entifix
   from r10c").
+- Revised: 2026-11-30 — the swap kit left too: `tools/entifix` is deleted and r10c
+  runs entifix's published `@entifix/swap` (entifix ADR 0036), the same scripts
+  every consumer now shares.
 
 ## Context
 

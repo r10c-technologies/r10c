@@ -758,7 +758,7 @@ export default [
       '**/test-output',
       '**/vite.config.*.timestamp*',
       '**/vitest.config.*.timestamp*',
-      // A consumer's own entifix clone (tools/entifix). It is gitignored, but
+      // A consumer's own entifix clone (@entifix/swap). It is gitignored, but
       // flat config does not read `.gitignore`, and entifix lints itself.
       '.entifix/**',
     ],
