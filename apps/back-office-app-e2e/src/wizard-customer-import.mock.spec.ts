@@ -84,6 +84,8 @@ test('submits the rows under one key and lands on the import', async ({
 
   await page.goto(WIZARD);
   await choose(page, SHEET);
+  // Move on once the sheet says what it read, never while it is reading.
+  await expect(page.getByTestId('customer-import-read')).toBeVisible();
   await page.getByTestId('wizard-next').click();
   await page.getByRole('button', { name: 'Finalizar' }).click();
 
