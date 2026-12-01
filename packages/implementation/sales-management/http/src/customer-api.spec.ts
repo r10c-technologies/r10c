@@ -8,6 +8,9 @@ import { PublishedPriceReaderTag } from '@r10c/business-ts-catalog-contracts';
 import {
   Customer,
   CustomerLedgerTag,
+  type StatementMail,
+  StatementMailerTag,
+  VendorNamesTag,
 } from '@r10c/business-ts-sales-management';
 import { makeInMemoryCustomerLedger } from '@r10c/business-ts-sales-management/testing';
 import { Effect, Layer } from 'effect';
@@ -25,6 +28,9 @@ const context: EntityApiContext = {
   links: { record: () => [], collection: () => [] },
 };
 
+/** What the statement mailer was handed, across a spec. */
+const mailed: StatementMail[] = [];
+
 const world = () => {
   const ledger = makeInMemoryCustomerLedger();
   const layer = Layer.mergeAll(
@@ -36,6 +42,7 @@ const world = () => {
               id: 'k-1',
               status: 'active',
               revision: 1,
+              email: 'sol@example.com',
             }),
           ]),
         ),
@@ -58,6 +65,15 @@ const world = () => {
     }),
     Layer.succeed(CustomerLedgerTag, ledger),
     Layer.succeed(OrganizationIdTag, 'org-1'),
+    Layer.succeed(VendorNamesTag, {
+      nameOf: () => Effect.succeed(undefined),
+    }),
+    Layer.succeed(StatementMailerTag, {
+      send: mail =>
+        Effect.sync(() => {
+          mailed.push(mail);
+        }),
+    }),
   );
   return <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.runPromise(
@@ -65,7 +81,8 @@ const world = () => {
     );
 };
 
-const [setPrices, setCreditLimit, recordPayment] = customerApi.options.useCases;
+const [setPrices, setCreditLimit, recordPayment, sendStatement] =
+  customerApi.options.useCases;
 const [statement, charge, reverse] = customerAccountEndpoints;
 
 describe('the customer declarations', () => {
@@ -190,6 +207,27 @@ describe('the customer declarations', () => {
 
     expect(saved.taxId).toBe('12345679');
     expect(saved.prices).toBeUndefined();
+  });
+
+  it('mails a statement to the address on file, once per key', async () => {
+    const run = world();
+    mailed.length = 0;
+
+    expect(sendStatement?.idempotent).toBe('edge');
+    expect(
+      await run(sendStatement.handler({ params: { id: 'k-1' } }, context)),
+    ).toMatchObject({ data: { id: 'k-1' } });
+    await run(
+      sendStatement.handler(
+        { params: { id: 'k-1' }, payload: { language: 'en' } },
+        context,
+      ),
+    );
+
+    expect(mailed.map(mail => [mail.to, mail.subject])).toEqual([
+      ['sol@example.com', 'Tu estado de cuenta'],
+      ['sol@example.com', 'Your statement'],
+    ]);
   });
 
   it('states an account never opened as all zero', async () => {

@@ -3027,6 +3027,9 @@ importers:
       '@r10c/business-ts-flow-contracts':
         specifier: workspace:*
         version: link:../flow-contracts
+      '@r10c/business-ts-i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@r10c/business-ts-sales-vocabulary':
         specifier: workspace:*
         version: link:../sales-vocabulary
@@ -3886,6 +3889,28 @@ importers:
         specifier: workspace:*
         version: link:../../../testing/cells
 
+  packages/implementation/sales-management/smtp:
+    dependencies:
+      '@entifix/core':
+        specifier: 'catalog:'
+        version: 0.23.23(effect@4.0.7)
+      '@r10c/business-ts-sales-management':
+        specifier: workspace:*
+        version: link:../../../business/ts/sales-management
+      '@swc/helpers':
+        specifier: 0.5.23
+        version: 0.5.23
+      effect:
+        specifier: 4.0.7
+        version: 4.0.7
+      nodemailer:
+        specifier: 10.6.1
+        version: 10.6.1
+    devDependencies:
+      '@types/nodemailer':
+        specifier: 8.0.2
+        version: 8.0.2
+
   packages/implementation/sales/mongo:
     dependencies:
       '@entifix/business':
@@ -4559,9 +4584,15 @@ importers:
       '@entifix/service-shell':
         specifier: 'catalog:'
         version: 0.23.23(54ce38dcbb5105076a649b325ed28ba0)
+      '@r10c/business-ts-sales-management':
+        specifier: workspace:*
+        version: link:../../../business/ts/sales-management
       '@r10c/implementation-sales-management-http':
         specifier: workspace:*
         version: link:../../../implementation/sales-management/http
+      '@r10c/implementation-sales-management-smtp':
+        specifier: workspace:*
+        version: link:../../../implementation/sales-management/smtp
       '@r10c/implementation-sales-mongo':
         specifier: workspace:*
         version: link:../../../implementation/sales/mongo
@@ -5006,15 +5037,12 @@ importers:
       '@r10c/business-ts-sales-vocabulary':
         specifier: workspace:*
         version: link:../../../business/ts/sales-vocabulary
+      '@r10c/utils-ts-sheet':
+        specifier: workspace:*
+        version: link:../../../utils/ts/sheet
       effect:
         specifier: 4.0.7
         version: 4.0.7
-      papaparse:
-        specifier: 5.7.1
-        version: 5.7.1
-      read-excel-file:
-        specifier: 9.3.20
-        version: 9.3.20
     devDependencies:
       '@entifix/testing-unit':
         specifier: 'catalog:'
@@ -5025,9 +5053,6 @@ importers:
       '@r10c/testing-cells':
         specifier: workspace:*
         version: link:../../../testing/cells
-      '@types/papaparse':
-        specifier: 5.5.2
-        version: 5.5.2
 
   packages/shells/next/order:
     dependencies:
@@ -5101,6 +5126,9 @@ importers:
       '@r10c/utils-react-ui':
         specifier: workspace:*
         version: link:../../../utils/react/ui
+      '@r10c/utils-ts-sheet':
+        specifier: workspace:*
+        version: link:../../../utils/ts/sheet
       effect:
         specifier: 4.0.7
         version: 4.0.7
@@ -5327,6 +5355,22 @@ importers:
       '@swc/helpers':
         specifier: 0.5.23
         version: 0.5.23
+
+  packages/utils/ts/sheet:
+    dependencies:
+      '@swc/helpers':
+        specifier: 0.5.23
+        version: 0.5.23
+      papaparse:
+        specifier: 5.7.1
+        version: 5.7.1
+      read-excel-file:
+        specifier: 9.3.20
+        version: 9.3.20
+    devDependencies:
+      '@types/papaparse':
+        specifier: 5.5.2
+        version: 5.5.2
 
   packages/utils/ts/type:
     dependencies:

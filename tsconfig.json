@@ -383,6 +383,12 @@
     },
     {
       "path": "./packages/implementation/sales/mongo"
+    },
+    {
+      "path": "./packages/utils/ts/sheet"
+    },
+    {
+      "path": "./packages/implementation/sales-management/smtp"
     }
   ],
   "compilerOptions": {

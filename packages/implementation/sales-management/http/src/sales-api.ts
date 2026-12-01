@@ -29,14 +29,21 @@ import {
   type CreditLimitPayload,
   Customer,
   CustomerAccount,
+  CustomerImport,
+  CustomerImportLimitTag,
+  CustomerImportTooLarge,
   type CustomerPricesPayload,
   CustomerRetired,
+  type ImportCustomersPayload,
+  ImportCustomersUC,
   prepareCustomer,
   RecordAccountPaymentUC,
   reverseAccountCharge,
   SalesChannel,
   SellAtChannelUC,
   sellAtCounter,
+  type SendStatementPayload,
+  SendStatementUC,
   SetCreditLimitUC,
   SetCustomerPricesUC,
   statementOf,
@@ -157,6 +164,27 @@ export const customerApi = defineEntityApi(
             return makeEntityEnvelope(AccountMovement, movement, []);
           }),
       }),
+      // A statement mailed to the address on file (ADR 0088 §9). Idempotent
+      // at the edge: a double click under one key answers the first send's
+      // answer rather than mailing twice.
+      verbEndpoint(SendStatementUC, {
+        idempotent: 'edge',
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.map(
+            SendStatementUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: (request.payload ?? {}) as SendStatementPayload,
+              at: new Date(),
+            }),
+            customer =>
+              makeEntityEnvelope(
+                Customer,
+                customer,
+                context.links.record(customer.id),
+              ),
+          ),
+      }),
     ],
   },
 );
@@ -176,6 +204,54 @@ export const accountMovementApi = defineEntityApi(
   AccountMovement,
   entityKey(AccountMovement, 'account-movement'),
   { verbs: ['list', 'get'], guard: { kind: 'organization' } },
+);
+
+/**
+ * `POST /api/customer-import/import` — a vendor's customers from a sheet the
+ * browser already parsed (ADR 0088 §8). Answered with the import's record:
+ * what was created or changed and which rows were refused, with their codes.
+ *
+ * The `Idempotency-Key` is the import's id and the root of every row's
+ * claim, so a resubmitted sheet resumes rather than doubling a customer's
+ * opening balance.
+ */
+const importCustomers = verbEndpoint(ImportCustomersUC, {
+  idempotent: 'unit',
+  handler: (request: EntityApiRequest, context: EntityApiContext) =>
+    Effect.gen(function* () {
+      const key = Option.getOrElse(
+        yield* Effect.serviceOption(IdempotencyKeyTag),
+        () => globalThis.crypto.randomUUID(),
+      );
+      const record = yield* ImportCustomersUC.run({
+        organizationId: organizationOf(context),
+        key,
+        at: new Date(),
+        maxRows: (yield* CustomerImportLimitTag).maxRows,
+        payload: request.payload as ImportCustomersPayload,
+      });
+      return makeEntityEnvelope(
+        CustomerImport,
+        record,
+        context.links.record(record.id),
+      );
+    }),
+});
+
+/**
+ * A vendor's customer imports, read-only: the import verb writes every
+ * record, and nothing edits or deletes one — it is the account of what a
+ * sheet did.
+ */
+export const customerImportApi = defineEntityApi(
+  CustomerImport,
+  entityKey(CustomerImport, 'customer-import'),
+  {
+    verbs: ['list', 'get'],
+    guard: { kind: 'organization' },
+    errors: [CustomerImportTooLarge],
+    useCases: [importCustomers],
+  },
 );
 
 /** One line of a statement, as the screen reads it. */
