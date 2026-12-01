@@ -24,10 +24,6 @@ packages:
   # `conventions` asserts the repository's own working conventions — the ones
   # that were stated in prose and skipped anyway.
   - 'tools/conventions'
-  # `entifix` is the swap kit: this checkout's own entifix clone, synced over
-  # the release and put back again (docs/DEVELOPING.md → "Working on entifix from
-  # r10c").
-  - 'tools/entifix'
   # `edge` is the route table the local Envoy and the cluster's Envoy Gateway
   # manifests are rendered from (ADR 0072).
   - 'tools/edge'
@@ -51,36 +47,37 @@ packages:
 # releases on fixed versioning, so two @entifix/* at different versions is a
 # combination nobody tested. Every manifest says `catalog:` and this is the only
 # place a version is written. To see an unreleased entifix change here, use
-# `pnpm run entifix:local` (tools/entifix) — never a link or a file: specifier.
+# `pnpm run entifix:local` (@entifix/swap) — never a link or a file: specifier.
 catalog:
   # Read by the @effect/platform-node-shared override below.
   '@effect/platform-node-shared': 4.0.7
-  '@entifix/amqp': 0.23.22
-  '@entifix/authz': 0.23.22
-  '@entifix/business': 0.23.22
-  '@entifix/core': 0.23.22
-  '@entifix/docs-engine': 0.23.22
-  '@entifix/i18n': 0.23.22
-  '@entifix/jwt': 0.23.22
-  '@entifix/mongo': 0.23.22
-  '@entifix/next-i18n': 0.23.22
-  '@entifix/next-shell': 0.23.22
-  '@entifix/posthog': 0.23.22
-  '@entifix/react-controls': 0.23.22
-  '@entifix/react-integration': 0.23.22
-  '@entifix/redis': 0.23.22
-  '@entifix/rest': 0.23.22
-  '@entifix/service-shell': 0.23.22
-  '@entifix/sql': 0.23.22
-  '@entifix/static': 0.23.22
-  '@entifix/style': 0.23.22
-  '@entifix/testing-auth': 0.23.22
-  '@entifix/testing-e2e': 0.23.22
-  '@entifix/testing-unit': 0.23.22
-  '@entifix/tooling': 0.23.22
-  '@entifix/transactions': 0.23.22
-  '@entifix/workflow': 0.23.22
-  '@entifix/zitadel': 0.23.22
+  '@entifix/amqp': 0.23.23
+  '@entifix/authz': 0.23.23
+  '@entifix/business': 0.23.23
+  '@entifix/core': 0.23.23
+  '@entifix/docs-engine': 0.23.23
+  '@entifix/i18n': 0.23.23
+  '@entifix/jwt': 0.23.23
+  '@entifix/mongo': 0.23.23
+  '@entifix/next-i18n': 0.23.23
+  '@entifix/next-shell': 0.23.23
+  '@entifix/posthog': 0.23.23
+  '@entifix/react-controls': 0.23.23
+  '@entifix/react-integration': 0.23.23
+  '@entifix/redis': 0.23.23
+  '@entifix/rest': 0.23.23
+  '@entifix/service-shell': 0.23.23
+  '@entifix/sql': 0.23.23
+  '@entifix/static': 0.23.23
+  '@entifix/style': 0.23.23
+  '@entifix/swap': 0.23.23
+  '@entifix/testing-auth': 0.23.23
+  '@entifix/testing-e2e': 0.23.23
+  '@entifix/testing-unit': 0.23.23
+  '@entifix/tooling': 0.23.23
+  '@entifix/transactions': 0.23.23
+  '@entifix/workflow': 0.23.23
+  '@entifix/zitadel': 0.23.23
 allowBuilds:
   '@nestjs/core': false
   '@parcel/watcher': false

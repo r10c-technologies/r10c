@@ -11,10 +11,10 @@
     "dev-infra:doctor": "bash infra/local/doctor.sh",
     "dev-infra:map": "node tools/fleet-map.mjs",
     "dev-ports:free": "bash tools/free-ports.sh",
-    "entifix:checkout": "nx run @r10c/source:entifix-checkout",
-    "entifix:local": "nx run @r10c/source:entifix-local",
-    "entifix:registry": "nx run @r10c/source:entifix-registry",
-    "entifix:status": "nx run @r10c/source:entifix-status",
+    "entifix:checkout": "entifix-swap checkout",
+    "entifix:local": "entifix-swap local",
+    "entifix:registry": "entifix-swap registry",
+    "entifix:status": "entifix-swap status",
     "infra:up": "node tools/infra.mjs up",
     "infra:down": "node tools/infra.mjs down",
     "infra:forward": "node tools/infra.mjs forward",
@@ -51,6 +51,7 @@
     "@entifix/react-controls": "catalog:",
     "@entifix/react-integration": "catalog:",
     "@entifix/rest": "catalog:",
+    "@entifix/swap": "catalog:",
     "@eslint/compat": "2.1.1",
     "@eslint/eslintrc": "3.3.7",
     "@eslint/js": "10.0.1",
@@ -150,34 +151,6 @@
         "cache": false,
         "options": {
           "command": "node tools/dev-reload/count-loads.mjs"
-        }
-      },
-      "entifix-checkout": {
-        "executor": "nx:run-commands",
-        "cache": false,
-        "options": {
-          "command": "bash tools/entifix/checkout.sh"
-        }
-      },
-      "entifix-local": {
-        "executor": "nx:run-commands",
-        "cache": false,
-        "options": {
-          "command": "bash tools/entifix/local.sh"
-        }
-      },
-      "entifix-registry": {
-        "executor": "nx:run-commands",
-        "cache": false,
-        "options": {
-          "command": "node tools/entifix/src/guard.mjs --restore"
-        }
-      },
-      "entifix-status": {
-        "executor": "nx:run-commands",
-        "cache": false,
-        "options": {
-          "command": "node tools/entifix/src/status.mjs"
         }
       },
       "local-registry": {

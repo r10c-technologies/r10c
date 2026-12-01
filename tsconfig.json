@@ -187,9 +187,6 @@
       "path": "./packages/business/ts/i18n"
     },
     {
-      "path": "./tools/entifix"
-    },
-    {
       "path": "./packages/implementation/marketplace-catalog/next"
     },
     {

@@ -13,7 +13,9 @@
       "!{projectRoot}/src/test-setup.[jt]s",
       "!{projectRoot}/test-setup.[jt]s"
     ],
-    "sharedGlobals": [{ "runtime": "node tools/entifix/src/fingerprint.mjs" }]
+    "sharedGlobals": [
+      { "runtime": "node_modules/.bin/entifix-swap fingerprint" }
+    ]
   },
   "plugins": [
     {
