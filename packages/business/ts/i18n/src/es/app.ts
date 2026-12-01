@@ -440,6 +440,7 @@ export const app = {
       'wizard:product-setup': 'Nuevo producto',
       'wizard:counter-sale': 'Vender en mostrador',
       'wizard:catalog-import': 'Importar catálogo',
+      'wizard:customer-import': 'Importar clientes',
       'storefront:search': 'Búsqueda de la tienda',
       'storefront:category': 'Categoría de la tienda',
       'storefront:orderStatus': 'Página del pedido',

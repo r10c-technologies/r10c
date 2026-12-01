@@ -120,6 +120,7 @@ export const entity = {
     },
     useCases: {
       setPrices: 'Definir precios',
+      sendStatement: 'Enviar estado de cuenta',
       setCreditLimit: 'Definir límite de crédito',
       recordPayment: 'Registrar abono',
     },
@@ -159,6 +160,7 @@ export const entity = {
       kind: {
         charge: 'Venta al crédito',
         'charge-reversal': 'Venta anulada',
+        opening: 'Saldo inicial',
         payment: 'Abono',
       },
     },
@@ -1080,6 +1082,44 @@ export const entity = {
     },
     useCases: {
       import: 'Importar catálogo',
+    },
+  },
+  'customer-import': {
+    label: 'Importación de clientes',
+    plural: 'Importaciones de clientes',
+    // A record of what a sheet did: read, never edited (ADR 0088 §8).
+    form: {
+      editTitle: 'Importación de clientes',
+      newTitle: 'Nueva importación de clientes',
+    },
+    counts: {
+      rejections_one: '{{count}} fila rechazada',
+      rejections_other: '{{count}} filas rechazadas',
+    },
+    fields: {
+      id: 'ID',
+      fileName: 'Archivo',
+      status: 'Resultado',
+      importedAt: 'Importada',
+      rowCount: 'Filas',
+      createdCount: 'Creados',
+      updatedCount: 'Actualizados',
+      rejectedCount: 'Rechazados',
+      rejections: 'Filas rechazadas',
+    },
+    rejection: {
+      rowNumber: 'Fila',
+      code: 'Motivo',
+      column: 'Columna',
+    },
+    values: {
+      status: {
+        completed: 'Completa',
+        partial: 'Con filas rechazadas',
+      },
+    },
+    useCases: {
+      import: 'Importar clientes',
     },
   },
   'product-offering-price': {

@@ -109,6 +109,7 @@ export const entity: EsEntity = {
     },
     useCases: {
       setPrices: 'Set prices',
+      sendStatement: 'Mail statement',
       setCreditLimit: 'Set credit limit',
       recordPayment: 'Record payment',
     },
@@ -148,6 +149,7 @@ export const entity: EsEntity = {
       kind: {
         charge: 'Sale on account',
         'charge-reversal': 'Sale undone',
+        opening: 'Opening balance',
         payment: 'Payment',
       },
     },
@@ -1034,6 +1036,44 @@ export const entity: EsEntity = {
     },
     useCases: {
       import: 'Import catalog',
+    },
+  },
+  'customer-import': {
+    label: 'Customer import',
+    plural: 'Customer imports',
+    // A record of what a sheet did: read, never edited (ADR 0088 §8).
+    form: {
+      editTitle: 'Customer import',
+      newTitle: 'New customer import',
+    },
+    counts: {
+      rejections_one: '{{count}} rejected row',
+      rejections_other: '{{count}} rejected rows',
+    },
+    fields: {
+      id: 'ID',
+      fileName: 'File',
+      status: 'Result',
+      importedAt: 'Imported',
+      rowCount: 'Rows',
+      createdCount: 'Created',
+      updatedCount: 'Updated',
+      rejectedCount: 'Rejected',
+      rejections: 'Rejected rows',
+    },
+    rejection: {
+      rowNumber: 'Row',
+      code: 'Reason',
+      column: 'Column',
+    },
+    values: {
+      status: {
+        completed: 'Complete',
+        partial: 'With rejected rows',
+      },
+    },
+    useCases: {
+      import: 'Import customers',
     },
   },
   'product-offering-price': {

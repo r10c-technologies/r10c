@@ -22,13 +22,31 @@ interface Book {
 }
 
 /**
+ * The in-memory ledger, and the one write the port does not offer: an opening
+ * balance, which only a customer import posts, inside its own unit
+ * (ADR 0088 §8). The in-memory import commands post it through here, so the
+ * statement a spec reads back is the one the import wrote.
+ */
+export interface InMemoryCustomerLedger extends CustomerLedger {
+  readonly postOpening: (
+    organizationId: string,
+    customerId: string,
+    opening: {
+      readonly amount: number;
+      readonly currency: string;
+      readonly at: Date;
+    },
+  ) => void;
+}
+
+/**
  * A {@link CustomerLedger} held in memory, for the specs of whatever consumes
  * the port. It runs `describeCustomerLedgerContract`, so it is held to the
  * same rules as the Mongo ledger rather than being a more forgiving copy.
  */
 export const makeInMemoryCustomerLedger = (
   now: () => Date = () => new Date(),
-): CustomerLedger => {
+): InMemoryCustomerLedger => {
   const books = new Map<string, Book>();
   let sequence = 0;
 
@@ -97,6 +115,23 @@ export const makeInMemoryCustomerLedger = (
     );
 
   return {
+    postOpening: (organizationId, customerId, opening) => {
+      const book = bookOf(organizationId);
+      if (!book.accounts.has(customerId))
+        book.accounts.set(
+          customerId,
+          new CustomerAccount(customerId, opening.currency),
+        );
+      append(
+        book,
+        customerId,
+        'opening',
+        opening.amount,
+        opening.currency,
+        {},
+      ).recordedAt = opening.at;
+    },
+
     account: (organizationId, customerId) =>
       Effect.sync(() => {
         const account = bookOf(organizationId).accounts.get(customerId);

@@ -26,7 +26,8 @@ const bucketOf = (ageMs: number): AgingBucket =>
  * What a customer owes, by how old it is (ADR 0088 §6). A reversal cancels
  * the charge it names; every payment settles the **oldest** charge still open
  * first, so the buckets sum to the balance and a payment on account never
- * leaves an old debt standing beside a cleared new one.
+ * leaves an old debt standing beside a cleared new one. An opening balance
+ * ages like a charge from the day it arose (ADR 0088 §8).
  */
 export const agingOf = (
   movements: ReadonlyArray<{
@@ -49,13 +50,14 @@ export const agingOf = (
     .filter(
       movement =>
         movement.kind === 'payment' ||
+        movement.kind === 'opening' ||
         (movement.kind === 'charge' && !reversed.has(String(movement.id))),
     )
     .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
   const open: { at: number; left: number }[] = [];
   let credit = 0;
   for (const movement of ordered) {
-    if (movement.kind === 'charge') {
+    if (movement.kind !== 'payment') {
       open.push({ at: movement.recordedAt.getTime(), left: movement.amount });
     } else {
       credit += Math.abs(movement.amount);

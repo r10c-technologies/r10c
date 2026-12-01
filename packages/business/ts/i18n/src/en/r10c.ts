@@ -29,6 +29,25 @@ export const r10c: EsR10c = {
       notYou:
         'If you did not ask for this email, you can ignore it: nobody else received the link.',
     },
+    statement: {
+      subject: 'Your statement with {{vendor}}',
+      subjectUnnamed: 'Your statement',
+      greeting: 'Hello, {{name}}:',
+      intro: 'This is your statement with {{vendor}} as of {{date}}.',
+      introUnnamed: 'This is your statement as of {{date}}.',
+      balance: 'Balance: {{amount}}',
+      creditLimit: 'Credit limit: {{amount}}',
+      available: 'Credit available: {{amount}}',
+      agingHeading: 'Age of the balance',
+      aging: '{{bucket}}: {{amount}}',
+      movementsHeading: 'Movements',
+      movement: '{{date}} · {{kind}}{{order}} — {{amount}}',
+      order: ' · order {{number}}',
+      empty: 'No movements yet.',
+      closed: 'You have no credit account open yet.',
+      closing:
+        'If anything does not match your records, reply to your supplier.',
+    },
     tender: {
       card: 'Card',
       cod: 'Cash on delivery',
@@ -686,6 +705,39 @@ export const r10c: EsR10c = {
       customers: 'Customers',
       guided: 'Sales',
       counterSale: 'Sell at the counter',
+      customerImports: 'Customer imports',
+      customerImport: 'Import customers',
+    },
+    customerImport: {
+      steps: {
+        file: 'File',
+        preview: 'Review',
+      },
+      file: {
+        prompt:
+          'Choose a CSV or Excel sheet with one customer per row. The first row holds the template’s headers. If a customer already owes you, write the balance and the date it started.',
+        label: 'Customer sheet',
+        template: 'Download the template',
+        reading: 'Reading the sheet…',
+        read: '{{file}}: {{ready}} rows ready, {{rejected}} with problems.',
+        unreadable:
+          'This file could not be read. Save it as CSV or as Excel (.xlsx).',
+        required:
+          'Choose a sheet with at least one customer that can be imported.',
+      },
+      preview: {
+        prompt: 'Review what will be imported before confirming.',
+        ready: 'Rows to import: {{count}}',
+        identified:
+          'Rows with a NIT or CUI: {{count}}. A row with the NIT of a customer you have updates their name, phone, email and limit; with a new one, it creates the customer.',
+        owing:
+          'Rows with an opening balance: {{count}}. The balance is loaded as the account’s first movement, with its date, and counts towards its age.',
+        rejected: 'Rows that will not be imported: {{count}}',
+        row: 'Row',
+        column: 'Column',
+        reason: 'Reason',
+        failed: 'The import did not complete.',
+      },
     },
     customer: {
       noCurrency:
@@ -722,6 +774,15 @@ export const r10c: EsR10c = {
         },
         movements: 'Movements',
         empty: 'No movements yet.',
+        print: 'Print or save as PDF',
+        printAction: 'Print',
+        skipToStatement: 'Skip to the statement',
+        asOf: 'As of {{date}}',
+      },
+      statementMail: {
+        to: 'The statement will be mailed to {{email}}.',
+        noEmail:
+          'This customer has no email. Add one to their record to mail them their statement.',
       },
     },
     counterSale: {

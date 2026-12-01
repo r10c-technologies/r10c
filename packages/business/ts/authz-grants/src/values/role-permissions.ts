@@ -52,6 +52,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // Taking a payment on a customer's account is the cashier's job, as the
     // sale on account it pays for is (ADR 0088 §5).
     `${SALES_DOMAIN}:customer:record-payment`,
+    // So is handing a customer their statement, which goes only to the
+    // address on file (ADR 0088 §9).
+    `${SALES_DOMAIN}:customer:send-statement`,
     // Confirming that a buyer paid a payment link, with its authorization
     // number — staff work at the counter, as `sell` is (ADR 0081). A verb on
     // the order rather than a `write`, narrowed to the vendor's own orders.
@@ -162,9 +165,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // shares; a `SalesChannel` is tenant-plane and belongs to the one
     // organization whose handle the request resolved to, so writing it can
     // reach nobody else's data (ADR 0024).
+    // ⚠️ Writes are **named per entity**, never `sales-management:*:write`: a
+    // customer import is written by its verb alone and an account by its
+    // ledger alone, and a wildcard would serve a Save their routes refuse
+    // (ADR 0084's lesson, ADR 0088 §8). A customer is never deleted.
     `${SALES_DOMAIN}:*:read`,
-    `${SALES_DOMAIN}:*:write`,
-    `${SALES_DOMAIN}:*:delete`,
+    `${SALES_DOMAIN}:sales-channel:write`,
+    `${SALES_DOMAIN}:sales-channel:delete`,
+    `${SALES_DOMAIN}:customer:write`,
     // An owner selling at their own counter. Granted explicitly rather than
     // left to the wildcards above, which cover the three CRUD actions and not a
     // declared verb.
@@ -174,6 +182,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${SALES_DOMAIN}:customer:set-prices`,
     `${SALES_DOMAIN}:customer:set-credit-limit`,
     `${SALES_DOMAIN}:customer:record-payment`,
+    `${SALES_DOMAIN}:customer:send-statement`,
+    // Loading the vendor's customers, their limits and what they already owed
+    // from a sheet (ADR 0088 §8): each row through the rules a save and
+    // `set-credit-limit` meet, so the owner's decision as both are.
+    `${SALES_DOMAIN}:customer-import:import`,
     // A vendor's own stock. ⚠️ **Named per entity, deliberately not
     // `stock-management:*:write`.** A wildcard here would also grant
     // `stock-management:reservation:write`, which is the one permission in this
