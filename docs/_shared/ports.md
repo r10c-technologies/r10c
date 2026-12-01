@@ -496,7 +496,13 @@ makes one-writer a property of the connection rather than of review
 It serves `SalesChannel` and `Customer` CRUD, a customer's read-only account
 and its ledger lines, and their statement — session-guarded and
 organization-scoped like every other tenant read in the fleet. Nothing here is
-readable anonymously.
+readable anonymously. A vendor loads their customers from a sheet through
+`POST /api/customer-import/import`, each row one claimed unit with what the
+customer already owed as an `opening` movement, and mails a customer their
+statement with `send-statement` — to the address on file only, through a
+`tech:smtp` cell on its own `smtp.*` rows, so **sales-service depends on
+Mailpit in the lab** as order-service does
+([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §8–§9).
 
 ⚠️ **Two routes take a crossing token inbound, and nothing else does**
 ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
