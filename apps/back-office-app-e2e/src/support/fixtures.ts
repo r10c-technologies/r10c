@@ -38,7 +38,11 @@ import {
   ProductOfferingPrice,
   ProductSpecification,
 } from '@r10c/business-ts-product-configuration-management';
-import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
+import {
+  Customer,
+  CustomerImport,
+  SalesChannel,
+} from '@r10c/business-ts-sales-management';
 import { PriceTiersInvalid } from '@r10c/business-ts-sales-vocabulary';
 import {
   Agreement,
@@ -65,6 +69,7 @@ import {
   productSeed,
 } from './catalog-seed';
 import {
+  customerImportSeed,
   customerSeed,
   customerStatementSeed,
   publishedOfferingSeed,
@@ -197,6 +202,40 @@ const customers = entityBackendHandlers(Customer, {
   seed: customerSeed,
 });
 
+/** What each customer import did, read-only (ADR 0088 §8). */
+const customerImports = entityBackendHandlers(CustomerImport, {
+  baseUrl: `${SALES_SERVICE_URL}/customer-import`,
+  seed: customerImportSeed,
+});
+
+/** The customer import verb, posted by the wizard through the sales proxy. */
+export const CUSTOMER_IMPORT_VERB_URL = `${APP_URL}/api/sales/customer-import/import`;
+
+/**
+ * The import verb as the service answers it: the record, under the request's
+ * key, every row written. A spec that needs to see the body overrides it.
+ */
+const customerImportVerbHandlers = [
+  http.post(CUSTOMER_IMPORT_VERB_URL, async ({ request }) => {
+    const body = (await request.json()) as {
+      fileName: string;
+      rows: unknown[];
+    };
+    return HttpResponse.json({
+      meta: { type: 'entity', entity: 'customer-import' },
+      data: {
+        ...customerImportSeed[0],
+        fileName: body.fileName,
+        status: 'completed',
+        rowCount: body.rows.length,
+        createdCount: body.rows.length,
+        rejectedCount: 0,
+        rejections: undefined,
+      },
+    });
+  }),
+];
+
 /** What each customer verb was sent, in order, for a journey to assert. */
 export const customerVerbs: Array<{
   readonly verb: string;
@@ -225,6 +264,12 @@ const customerHandlers = [
             prices: (body as { prices?: unknown } | undefined)?.prices,
             revision: 2,
           },
+        });
+      // A statement mailed answers the customer it went to (ADR 0088 §9).
+      if (verb === 'send-statement')
+        return HttpResponse.json({
+          meta: { type: 'entity', entity: 'customer' },
+          data: seeded,
         });
       if (verb === 'set-credit-limit')
         return HttpResponse.json({
@@ -377,6 +422,14 @@ const salesMetadataHandlers = [
         actions: ['read', 'write'],
         useCases: describeEntityUseCases(Customer),
       },
+    }),
+  ),
+  // Read, and written only by its verb, which its wizard opens — so no Save,
+  // no Delete and no "New".
+  http.get(`${APP_URL}/api/sales/customer-import/$metadata`, () =>
+    HttpResponse.json({
+      meta: { type: 'entityMetadata', entity: 'customer-import' },
+      data: { actions: ['read'], useCases: [] },
     }),
   ),
 ];
@@ -1573,6 +1626,8 @@ const base = defineEntifixE2eTest({
     ...salesChannels.handlers,
     ...customers.handlers,
     ...customerHandlers,
+    ...customerImports.handlers,
+    ...customerImportVerbHandlers,
     ...agreements.handlers,
     ...commissionEntries.handlers,
     ...settlementRuns.handlers,

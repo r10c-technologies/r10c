@@ -147,6 +147,23 @@ const SCREENS = [
     path: '/es/sales/customer/customer-constructora-sol',
     ready: { role: 'heading', name: 'Estado de cuenta', level: 2 },
   },
+  // A vendor's customers from a sheet, and what each sheet did, and the
+  // statement laid out for paper (ADR 0088 §8–§9).
+  {
+    screen: 'consultas-customer-imports',
+    path: '/es/sales/customer-import',
+    ready: { record: 'clientes-ferreteria.csv' },
+  },
+  {
+    screen: 'asistentes-customer-import',
+    path: '/es/workspace?tab=wizard:customer-import',
+    ready: { role: 'button', name: 'Continuar' },
+  },
+  {
+    screen: 'customer-statement-print',
+    path: '/es/sales/customer/customer-constructora-sol/statement',
+    ready: { role: 'heading', name: 'Estado de cuenta', level: 1 },
+  },
   {
     screen: 'account',
     path: '/es/account',
@@ -226,6 +243,11 @@ const DIALOGS = [
     screen: 'dialog-account-payment',
     path: '/es/sales/customer/customer-constructora-sol',
     verb: 'Registrar abono',
+  },
+  {
+    screen: 'dialog-statement-mail',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Enviar estado de cuenta',
   },
   {
     screen: 'dialog-price-tiers',
