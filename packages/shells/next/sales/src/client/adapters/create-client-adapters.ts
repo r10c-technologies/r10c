@@ -12,10 +12,15 @@ import {
   makeEntityRestUseCaseRunner,
 } from '@entifix/rest';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
-import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
+import {
+  Customer,
+  CustomerImport,
+  SalesChannel,
+} from '@r10c/business-ts-sales-management';
 import { Context } from 'effect';
 
 import type { CustomerStatement, SalesAdapters } from '../client-types';
+import { makeCustomerImportPort } from './customer-import-port';
 
 /**
  * Where every adapter below resolves its URL, bound when each is built — the
@@ -144,6 +149,12 @@ const statementOf = (
     )
     .catch(() => undefined);
 
+/** What each customer import did — read-only, written by its verb alone. */
+const customerImportRest = createRestRepositoryContext(
+  CustomerImport,
+  SALES_SERVICE,
+);
+
 export function createClientAdapters(): SalesAdapters {
   return {
     salesChannelWriter,
@@ -155,5 +166,7 @@ export function createClientAdapters(): SalesAdapters {
     customerWriter,
     customerUseCases,
     statementOf,
+    customerImportRest,
+    customerImport: makeCustomerImportPort(),
   };
 }

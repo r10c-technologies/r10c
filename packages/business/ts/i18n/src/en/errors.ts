@@ -228,6 +228,19 @@ export const errors: EsErrors = {
   importSpecificationChanged:
     "This row changes the product's description, brand, category, fit or picture, which is changed by revising the product, not from the sheet. Leave that cell empty or as it is to update the price and the way it is sold.",
   importEmpty: 'The sheet has no products under its headers.',
+  customerImportColumnUnknown:
+    'The sheet has a column we do not know. Use the customer template’s headers.',
+  customerImportColumnMissing:
+    'The sheet is missing the name column: every customer needs at least a name.',
+  customerImportCellInvalid:
+    'This cell could not be read. Check it follows the customer template’s format.',
+  customerImportDuplicate:
+    'A customer with this name or this NIT already exists, in your list or in an earlier row of the sheet. A row with the NIT of a customer you have updates them; without a NIT, it creates a new one.',
+  customerImportEmpty: 'The sheet has no customers under its headers.',
+  customerImportTooLarge:
+    'This sheet has more customers than one import takes. Split it into several smaller sheets.',
+  customerOpeningAfterMovements:
+    'This account already has movements, so an opening balance cannot be loaded onto it. Record what they owe as a sale on account, or settle it with a payment.',
   creditLimitExceeded:
     'This sale passes the customer’s credit limit. Take part of it another way, or record a payment first.',
   paymentExceedsBalance:
@@ -238,6 +251,8 @@ export const errors: EsErrors = {
     'A sale on account needs a customer. Pick one before charging.',
   accountCurrencyMismatch:
     'The customer’s account is kept in another currency.',
+  customerEmailMissing:
+    'This customer has no email. Add one to their record to mail them their statement.',
   customerPricesInvalid:
     'The price list cannot be saved: a product repeats, is not published or is not yours, or the list is too long.',
 };

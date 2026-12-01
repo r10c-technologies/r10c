@@ -84,9 +84,27 @@ export const customerSeed = [
     name: 'Constructora Sol',
     taxIdType: 'nit',
     taxId: '12345679',
+    email: 'compras@constructora-sol.test',
     status: 'active',
     revision: 1,
     prices: [{ offeringId: 'product-offering-1', amount: 5000 }],
+  },
+];
+
+/** What one customer import did (ADR 0088 §8): two created, one refused. */
+export const customerImportSeed = [
+  {
+    id: 'customer-import-1',
+    fileName: 'clientes-ferreteria.csv',
+    status: 'partial',
+    importedAt: '2026-11-30T10:00:00.000Z',
+    rowCount: 3,
+    createdCount: 2,
+    updatedCount: 0,
+    rejectedCount: 1,
+    rejections: [
+      { rowNumber: 4, code: 'customerImportDuplicate', column: 'name' },
+    ],
   },
 ];
 

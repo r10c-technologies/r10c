@@ -19,6 +19,9 @@ import {
   CreditLimitForm,
   CUSTOMER_PRICES_FORM,
   CustomerPricesForm,
+  STATEMENT_MAIL_FORM,
+  statementLanguageOf,
+  StatementMailForm,
   vendorFiltering,
 } from './customer-forms.js';
 import { SalesProvider } from './sales-context.js';
@@ -102,7 +105,13 @@ describe('the customer verb forms', () => {
       CUSTOMER_PRICES_FORM,
       CREDIT_LIMIT_FORM,
       ACCOUNT_PAYMENT_FORM,
-    ]).toEqual(['customer-prices', 'credit-limit', 'account-payment']);
+      STATEMENT_MAIL_FORM,
+    ]).toEqual([
+      'customer-prices',
+      'credit-limit',
+      'account-payment',
+      'statement-mail',
+    ]);
     expect(vendorFiltering(undefined)).toBeUndefined();
   });
 
@@ -283,5 +292,35 @@ describe('the customer verb forms', () => {
       amount: Number.NaN,
       currency: 'GTQ',
     });
+  });
+});
+
+describe('mailing a statement', () => {
+  it('names the address on file and sends the vendor’s language', async () => {
+    const submit = renderForm(
+      StatementMailForm,
+      Object.assign(customer(), { email: ' sol@example.com ' }),
+    );
+
+    expect(screen.getByTestId('statement-mail-to')).toHaveTextContent(
+      'El estado de cuenta se enviará a sol@example.com.',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(submit).toHaveBeenCalledWith({ language: 'es' });
+  });
+
+  it('says there is nowhere to send it to a customer with no email', () => {
+    renderForm(StatementMailForm, customer());
+
+    expect(screen.getByTestId('statement-mail-no-email')).toBeInTheDocument();
+  });
+
+  it('writes in English for a vendor reading in English, Spanish otherwise', () => {
+    expect(['en', 'es', 'fr'].map(statementLanguageOf)).toEqual([
+      'en',
+      'es',
+      'es',
+    ]);
   });
 });

@@ -2,6 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-30
+- Revised: 2026-11-30 — customers are imported from a sheet, with what each
+  already owed as an `opening` movement (§3, §8), and a statement is printed
+  or mailed (§9); §7 loses both (#805, #806)
 - Area: business
 - Read when: selling to a named customer at their own price or on credit — a balance moves by the ledger alone
 
@@ -71,6 +74,7 @@ one `sales_<organizationId>` database per vendor.
   | `charge`          | a sale on account                                 | up      |
   | `charge-reversal` | a charge whose checkout compensated before commit | down    |
   | `payment`         | money paid on account at the counter              | down    |
+  | `opening`         | what was owed before this book, from a sheet (§8) | up      |
 
 - **The balance moves by `$inc`,** beside the movement that explains it, in one
   unit of work (ADR 0010).
@@ -154,9 +158,68 @@ These are features of their own, each recorded on Discussion #613:
 - returns: crediting an account for goods a customer brings back;
 - credit for a signed-in storefront buyer;
 - interest and dunning;
-- a customer import sheet;
-- a statement as PDF or mail;
-- advance payments (deposits).
+- advance payments (deposits);
+- a customer's own prices loaded from a sheet. A price row names an offering
+  by SKU, which is the catalog's store, so it is the catalog sheet's job or a
+  lookup this slice does not have.
+
+### 8. Customers are imported from a sheet, with what each already owed
+
+A hardware store moving off a paper notebook has dozens of credit customers
+and a balance for each. Typing them one at a time is the demo that does not
+happen, so customers load from a sheet, the way a catalog does
+([ADR 0084](0084-a-catalog-import-is-a-record-and-a-row-is-one-unit-of-work.md)),
+and every rule of that decision carries over:
+
+- **The browser reads the sheet and sends rows.** `.csv` or `.xlsx`, through
+  the one reader both imports share (`@r10c/utils-ts-sheet`). Headers are read
+  in either locale, blind to case and accents. The service re-runs
+  `customerRowRefusal` on every row and trusts nothing the preview said.
+- **A row is one unit of work, claimed by `<Idempotency-Key>:<row>`.** The
+  customer, its limit and its opening movement, with the balance it moves,
+  commit together in `sales_<organizationId>` or none does. A resubmitted
+  sheet answers each row it already wrote.
+- **The import is a record.** `CustomerImport` lives in the `sales` store,
+  its id is the request's key, it is written once under
+  `customer-import:<id>`, and its `rejections` carry `errors` codes. It is
+  append-only and carries no revision. `POST /api/customer-import/import` is
+  an unbound verb, `sales-management:customer-import:import`, granted to the
+  owner as `set-credit-limit` is. A sheet past `sales.importMaxRows` (500,
+  seeded under `customer`) is refused whole.
+- **A NIT or CUI decides between an update and a create.** A row whose tax id
+  names one of the vendor's customers changes that customer's name, phone,
+  email and limit — never its prices or its status. A row with none creates a
+  consumidor final, refused `customerImportDuplicate` when the vendor or an
+  earlier row already has the name. The claim is read before the name check,
+  as ADR 0084 §6 measured.
+- **An opening balance is the account's first line.** It is a movement of
+  kind `opening`, dated by the sheet so the statement ages it rightly, and
+  written only while the account has never moved (`version` 0), or the row is
+  refused `customerOpeningAfterMovements`. It may exceed the limit: it records
+  a debt that already exists, not a sale. Its day is written at noon UTC, so
+  the date a sheet states is the date a statement shows in Guatemala.
+
+The sheet's codes are the customer import's own (`customerImport*`): a
+failure code names one failure, and the catalog's say "product".
+
+### 9. A statement is printed, or mailed to the address on file
+
+- **Printed:** the record page links to the statement laid out for paper, at
+  `/sales/customer/:id/statement`, outside the back office's chrome. The
+  browser prints it or saves it as PDF. The service generates no file: a
+  stored document would carry a retention question (ADR 0081 §8) that a
+  statement read live does not.
+- **Mailed:** `send-statement` mails the statement to the customer's email
+  on file — never to an address the request names, so the verb cannot send
+  an account to anybody else. It is the cashier's, as a payment on account
+  is, and edge-idempotent on its key, so a double click sends one mail. The
+  mail carries the statement in its body, written in the vendor's language,
+  and names the vendor as the storefront does (`published-vendor`, ADR 0061),
+  or no one when that cannot be read. A customer with no email is refused
+  `customerEmailMissing`.
+- **sales-service mails through a `tech:smtp` cell of its own**
+  (`@r10c/implementation-sales-management-smtp`), on `smtp.*` rows of its own
+  that the cluster seed points at the same provider as order-service's.
 
 ## Consequences
 
@@ -171,6 +234,11 @@ These are features of their own, each recorded on Discussion #613:
   own.
 - A `CustomerAccount` balance is never written by a save. A future editor that
   "corrects" a balance must append a movement instead.
+- An opening balance cannot be loaded onto an account that has moved. A
+  vendor who started selling on account before importing records the older
+  debt as a sale on account.
+- sales-service now depends on Mailpit in the lab, as order-service does, and
+  on marketplace-service for a statement's vendor name.
 
 ## Trigger
 

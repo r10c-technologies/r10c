@@ -6,7 +6,11 @@ import {
 import type { Entity, EntityConstructor } from '@entifix/core';
 import { extractMetaEntity } from '@entifix/core';
 import type { EntityCatalogKey } from '@entifix/next-shell';
-import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
+import {
+  Customer,
+  CustomerImport,
+  SalesChannel,
+} from '@r10c/business-ts-sales-management';
 
 /**
  * One sales screen, declared once, for everything that has to name it.
@@ -111,11 +115,46 @@ export const CUSTOMER_SURFACE = salesSurface(Customer, {
   sublabelProperty: 'taxId',
 });
 
+/**
+ * A customer's statement laid out for paper (ADR 0088 §9): the browser prints
+ * it, or saves it as PDF. Outside the back office's chrome, so the page is
+ * the statement and nothing else.
+ */
+export const customerStatementPrintPath = (customerId: string): string =>
+  `${CUSTOMER_SURFACE.basePath}/${encodeURIComponent(customerId)}/statement`;
+
+/**
+ * What each customer import did (ADR 0088 §8): read-only, written by the
+ * import verb alone, named by its file — as a catalog import is (ADR 0084).
+ */
+export const CUSTOMER_IMPORT_LIST_SURFACE = salesSurface(CustomerImport, {
+  entityKey: 'customer-import',
+  basePath: '/sales/customer-import',
+  icon: '⇪',
+  navLabelKey: 'r10c:sales.nav.customerImports',
+  searchProperty: 'fileName',
+  labelProperty: 'fileName',
+});
+
 /** Every sales surface this shell contributes, in the order they appear. */
 export const SALES_SURFACES: readonly SalesSurface[] = [
   SALES_CHANNEL_SURFACE,
   CUSTOMER_SURFACE,
+  CUSTOMER_IMPORT_LIST_SURFACE,
 ];
+
+/**
+ * A vendor's customers loaded from a sheet (ADR 0088 §8): a guided flow that
+ * ends in the `import` verb, never a save, so the verb's permission guards
+ * it. Its route sits under `/wizards/`, apart from the import list, so the
+ * two never share a last path segment.
+ */
+export const CUSTOMER_IMPORT_SURFACE = {
+  key: 'customer-import',
+  basePath: '/wizards/import-customers',
+  icon: '⇪',
+  navLabelKey: 'r10c:sales.nav.customerImport',
+} as const;
 
 /**
  * The till, which is not a `SalesSurface` and could not be one.

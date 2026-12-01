@@ -48,6 +48,22 @@ describe('ROLE_PERMISSIONS', () => {
         permissionMatches(permission, `${CATALOG_DOMAIN}:catalog-import:write`),
       ),
     ).toBe(false);
+    // The same for a customer import and an account, which a verb and the
+    // ledger write; and a customer is never deleted (ADR 0088).
+    for (const denied of [
+      `${SALES_DOMAIN}:customer-import:write`,
+      `${SALES_DOMAIN}:customer-account:write`,
+      `${SALES_DOMAIN}:account-movement:write`,
+      `${SALES_DOMAIN}:customer:delete`,
+    ] as const)
+      expect(
+        granted.some(permission => permissionMatches(permission, denied)),
+      ).toBe(false);
+    expect(
+      granted.some(permission =>
+        permissionMatches(permission, `${SALES_DOMAIN}:customer:write`),
+      ),
+    ).toBe(true);
     expect(
       granted.some(permission =>
         permissionMatches(permission, `${AUTHN_DOMAIN}:user-identity:write`),

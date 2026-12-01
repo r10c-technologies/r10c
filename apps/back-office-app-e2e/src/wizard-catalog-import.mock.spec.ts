@@ -89,6 +89,9 @@ test('submits the rows under one key and lands on the import', async ({
   await page.getByRole('button', { name: /Publicados/ }).click();
   await page.getByTestId('wizard-next').click();
   await choose(page, 'Nombre,Precio\nTornillo,"1,50"\n');
+  // The sheet is read in the browser, references and all: move on once it
+  // says what it read, as a person does — not while it is still reading.
+  await expect(page.getByTestId('catalog-import-read')).toBeVisible();
   await page.getByTestId('wizard-next').click();
   await page.getByRole('button', { name: 'Finalizar' }).click();
 

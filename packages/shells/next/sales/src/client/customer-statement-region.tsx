@@ -1,9 +1,12 @@
 'use client';
 
+import { useLocaleHref } from '@entifix/next-shell';
 import {
   Alert,
   Button,
+  ButtonLink,
   Card,
+  Cluster,
   Money,
   Stack,
   Text,
@@ -17,6 +20,7 @@ import {
 } from '@r10c/business-ts-sales-management';
 import { useEffect, useState } from 'react';
 
+import { customerStatementPrintPath } from '../sales-surfaces';
 import type { CustomerStatement } from './client-types';
 import { useSalesAdapters } from './sales-context';
 
@@ -42,6 +46,7 @@ export function CustomerStatementRegion({
   const translateKey = useTranslateKey();
   const locale = useLocale();
   const { statementOf } = useSalesAdapters();
+  const withLocale = useLocaleHref();
   const customerId = String(customer.id);
   const [attempt, setAttempt] = useState(0);
   const [answer, setAnswer] = useState<Read | undefined>();
@@ -64,16 +69,27 @@ export function CustomerStatementRegion({
     >
       <Card>
         <Stack gap="s">
-          <h2
-            id="customer-statement-title"
-            className="text-step-1 font-semibold"
-          >
-            {t('sales.customer.statement.title')}
-          </h2>
+          <Cluster gap="xs" justify="between" align="center">
+            <h2
+              id="customer-statement-title"
+              className="text-step-1 font-semibold"
+            >
+              {t('sales.customer.statement.title')}
+            </h2>
+            {/* A page of its own, so the browser prints the statement and
+                nothing around it — or saves it as PDF (ADR 0088 §9). */}
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              href={withLocale(customerStatementPrintPath(customerId))}
+              target="_blank"
+              rel="noopener"
+            >
+              {t('sales.customer.statement.print')}
+            </ButtonLink>
+          </Cluster>
           {loading ? (
-            <Text muted>
-              {t('sales.customer.statement.loading')}
-            </Text>
+            <Text muted>{t('sales.customer.statement.loading')}</Text>
           ) : statement === undefined ? (
             <Alert tone="danger">
               <Stack gap="xs">
@@ -89,7 +105,7 @@ export function CustomerStatementRegion({
               </Stack>
             </Alert>
           ) : (
-            <StatementBody
+            <CustomerStatementBody
               statement={statement}
               locale={locale}
               t={t}
@@ -102,7 +118,8 @@ export function CustomerStatementRegion({
   );
 }
 
-function StatementBody({
+/** The statement itself, on the record page and on paper alike. */
+export function CustomerStatementBody({
   statement,
   locale,
   t,

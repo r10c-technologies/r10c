@@ -35,6 +35,9 @@
   "include": ["src/**/*.js", "src/**/*.jsx", "src/**/*.ts", "src/**/*.tsx"],
   "references": [
     {
+      "path": "../../../utils/ts/sheet/tsconfig.lib.json"
+    },
+    {
       "path": "../../../business/ts/sales-vocabulary/tsconfig.lib.json"
     },
     {

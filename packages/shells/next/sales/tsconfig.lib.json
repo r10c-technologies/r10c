@@ -27,6 +27,9 @@
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "references": [
     {
+      "path": "../../../utils/ts/sheet/tsconfig.lib.json"
+    },
+    {
       "path": "../../../utils/react/ui/tsconfig.lib.json"
     },
     {

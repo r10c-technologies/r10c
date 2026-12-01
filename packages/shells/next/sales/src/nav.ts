@@ -1,9 +1,13 @@
 import type { GuardedNavItem, GuardedNavSection } from '@entifix/authz';
 import { screenAddress } from '@entifix/authz';
-import { SELL_AT_CHANNEL } from '@r10c/business-ts-sales-management';
+import {
+  IMPORT_CUSTOMERS,
+  SELL_AT_CHANNEL,
+} from '@r10c/business-ts-sales-management';
 
 import {
   COUNTER_SALE_SURFACE,
+  CUSTOMER_IMPORT_SURFACE,
   permissionForSalesSurface,
   SALES_SURFACES,
   salesListAddress,
@@ -60,6 +64,16 @@ export const SALES_NAV: GuardedNavSection[] = [
         // The verb, so a member of staff who may sell sees the till and a role
         // that may only read channels does not.
         permission: SELL_AT_CHANNEL,
+        entitled: true,
+      },
+      {
+        ...navItem(CUSTOMER_IMPORT_SURFACE),
+        workspace: screenAddress({
+          type: 'wizard',
+          key: CUSTOMER_IMPORT_SURFACE.key,
+        }),
+        // The verb: the owner loads their customers; a cashier does not.
+        permission: IMPORT_CUSTOMERS,
         entitled: true,
       },
     ],

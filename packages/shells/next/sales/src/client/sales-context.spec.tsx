@@ -35,6 +35,11 @@ const stubAdapters = (): SalesAdapters => ({
   ),
   customerUseCases: real.customerUseCases,
   statementOf: () => Promise.resolve(undefined),
+  customerImportRest: Context.make(
+    EntityRepositoryTag,
+    makeInMemoryEntityRepository([]),
+  ),
+  customerImport: real.customerImport,
 });
 
 function Reader() {
@@ -52,7 +57,7 @@ describe('SalesProvider', () => {
 
     expect(
       screen.getByText(
-        'salesChannelRest,salesChannelWriter,publishedOfferingRest,companionsOf,metadata,customerRest,customerWriter,customerUseCases,statementOf',
+        'salesChannelRest,salesChannelWriter,publishedOfferingRest,companionsOf,metadata,customerRest,customerWriter,customerUseCases,statementOf,customerImportRest,customerImport',
       ),
     ).toBeInTheDocument();
   });

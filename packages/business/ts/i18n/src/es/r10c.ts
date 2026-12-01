@@ -35,6 +35,25 @@ export const r10c = {
       notYou:
         'Si no pediste este correo, puedes ignorarlo: nadie más recibió el enlace.',
     },
+    statement: {
+      subject: 'Tu estado de cuenta con {{vendor}}',
+      subjectUnnamed: 'Tu estado de cuenta',
+      greeting: 'Hola, {{name}}:',
+      intro: 'Este es tu estado de cuenta con {{vendor}} al {{date}}.',
+      introUnnamed: 'Este es tu estado de cuenta al {{date}}.',
+      balance: 'Saldo: {{amount}}',
+      creditLimit: 'Límite de crédito: {{amount}}',
+      available: 'Crédito disponible: {{amount}}',
+      agingHeading: 'Antigüedad del saldo',
+      aging: '{{bucket}}: {{amount}}',
+      movementsHeading: 'Movimientos',
+      movement: '{{date}} · {{kind}}{{order}} — {{amount}}',
+      order: ' · pedido {{number}}',
+      empty: 'Sin movimientos todavía.',
+      closed: 'Todavía no tienes una cuenta de crédito abierta.',
+      closing:
+        'Si algo no coincide con tus registros, responde a tu proveedor.',
+    },
     tender: {
       card: 'Tarjeta',
       cod: 'Contra entrega',
@@ -730,6 +749,39 @@ export const r10c = {
       customers: 'Clientes',
       guided: 'Ventas',
       counterSale: 'Vender en mostrador',
+      customerImports: 'Importaciones de clientes',
+      customerImport: 'Importar clientes',
+    },
+    customerImport: {
+      steps: {
+        file: 'Archivo',
+        preview: 'Revisión',
+      },
+      file: {
+        prompt:
+          'Elija una hoja CSV o Excel con un cliente por fila. La primera fila lleva los encabezados de la plantilla. Si un cliente ya le debe, anote el saldo y la fecha en que lo empezó a deber.',
+        label: 'Hoja de clientes',
+        template: 'Descargar la plantilla',
+        reading: 'Leyendo la hoja…',
+        read: '{{file}}: {{ready}} filas listas, {{rejected}} con problemas.',
+        unreadable:
+          'No se pudo leer este archivo. Guárdelo como CSV o como Excel (.xlsx).',
+        required:
+          'Elija una hoja con al menos un cliente que se pueda importar.',
+      },
+      preview: {
+        prompt: 'Revise lo que se importará antes de confirmar.',
+        ready: 'Filas que se importarán: {{count}}',
+        identified:
+          'Filas con NIT o CUI: {{count}}. Una fila con el NIT de un cliente que ya tiene actualiza su nombre, teléfono, correo y límite; con uno nuevo, crea el cliente.',
+        owing:
+          'Filas con saldo inicial: {{count}}. El saldo se carga como primer movimiento de la cuenta, con su fecha, y cuenta para la antigüedad.',
+        rejected: 'Filas que no se importarán: {{count}}',
+        row: 'Fila',
+        column: 'Columna',
+        reason: 'Motivo',
+        failed: 'La importación no se completó.',
+      },
     },
     customer: {
       noCurrency:
@@ -766,6 +818,15 @@ export const r10c = {
         },
         movements: 'Movimientos',
         empty: 'Sin movimientos todavía.',
+        print: 'Imprimir o guardar PDF',
+        printAction: 'Imprimir',
+        skipToStatement: 'Saltar al estado de cuenta',
+        asOf: 'Al {{date}}',
+      },
+      statementMail: {
+        to: 'El estado de cuenta se enviará a {{email}}.',
+        noEmail:
+          'Este cliente no tiene correo. Agrégalo a su ficha para enviarle el estado de cuenta.',
       },
     },
     counterSale: {

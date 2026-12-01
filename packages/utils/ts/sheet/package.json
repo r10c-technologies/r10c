@@ -1,0 +1,50 @@
+{
+  "name": "@r10c/utils-ts-sheet",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@r10c/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "nx": {
+    "tags": [
+      "layer:utils",
+      "scope:shared"
+    ],
+    "sourceRoot": "packages/utils/ts/sheet/src",
+    "targets": {
+      "build": {
+        "executor": "@nx/js:swc",
+        "outputs": [
+          "{options.outputPath}"
+        ],
+        "options": {
+          "outputPath": "packages/utils/ts/sheet/dist",
+          "main": "packages/utils/ts/sheet/src/index.ts",
+          "tsConfig": "packages/utils/ts/sheet/tsconfig.lib.json",
+          "stripLeadingPaths": true
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/papaparse": "5.5.2"
+  },
+  "dependencies": {
+    "@swc/helpers": "0.5.23",
+    "papaparse": "5.7.1",
+    "read-excel-file": "9.3.20"
+  }
+}

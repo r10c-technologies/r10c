@@ -32,6 +32,14 @@ describe('the sales navigation', () => {
         permission: 'sales-management:customer:read',
         entitled: true,
       },
+      {
+        label: 'r10c:sales.nav.customerImports',
+        href: '/sales/customer-import',
+        icon: '⇪',
+        workspace: 'master:customer-import',
+        permission: 'sales-management:customer-import:read',
+        entitled: true,
+      },
     ]);
   });
 
@@ -44,6 +52,19 @@ describe('the sales navigation', () => {
       'sales-management:sales-channel:sell',
     );
     expect(guided?.items[0]?.workspace).toBe('wizard:counter-sale');
+  });
+
+  it('guards the customer import with its verb, the owner’s decision', () => {
+    const [, guided] = SALES_NAV;
+
+    expect(guided?.items[1]).toEqual({
+      label: 'r10c:sales.nav.customerImport',
+      href: '/wizards/import-customers',
+      icon: '⇪',
+      workspace: 'wizard:customer-import',
+      permission: 'sales-management:customer-import:import',
+      entitled: true,
+    });
   });
 
   it('gates both on the organization`s provisioning', () => {

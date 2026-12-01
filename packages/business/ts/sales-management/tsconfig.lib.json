@@ -20,6 +20,9 @@
       "path": "../sales-vocabulary/tsconfig.lib.json"
     },
     {
+      "path": "../i18n/tsconfig.lib.json"
+    },
+    {
       "path": "../flow-contracts/tsconfig.lib.json"
     },
     {

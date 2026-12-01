@@ -424,6 +424,7 @@ export const app: EsApp = {
       'wizard:product-setup': 'New product',
       'wizard:counter-sale': 'Sell at the counter',
       'wizard:catalog-import': 'Import catalog',
+      'wizard:customer-import': 'Import customers',
       'storefront:search': 'Store search',
       'storefront:category': 'Store category',
       'storefront:orderStatus': 'Order page',

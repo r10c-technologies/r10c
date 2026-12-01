@@ -58,6 +58,37 @@ export const salesManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0088 §9 (Discussion #613): the statement printed — the browser saves
+  // it as PDF — or mailed to the address on file.
+  {
+    id: 'sales-management:customer:send-statement',
+    oda: null,
+    entities: [
+      'sales-management:customer',
+      'sales-management:customer-account',
+      'sales-management:account-movement',
+    ],
+    permissions: ['sales-management:customer:send-statement'],
+    screens: ['master:customer'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  // ADR 0088 §8 (Discussion #613): a vendor's customers loaded from a sheet,
+  // with their limits and what each already owed as the account's first line.
+  {
+    id: 'sales-management:customer-import:import',
+    oda: null,
+    entities: [
+      'sales-management:customer-import',
+      'sales-management:customer',
+      'sales-management:customer-account',
+      'sales-management:account-movement',
+    ],
+    permissions: ['sales-management:customer-import:import'],
+    screens: ['wizard:customer-import', 'master:customer-import'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   {
     id: 'sales-management:account-movement:read',
     oda: null,

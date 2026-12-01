@@ -5,6 +5,7 @@
  * sales-service only mounts it, handing in its seed (ADR 0064).
  */
 export {
+  httpVendorNamesLayer,
   makeAppLayer,
   SALES_IDEMPOTENCY_DB,
   salesComposition,

@@ -2027,6 +2027,55 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'url',
     value: 'http://localhost:3100/api',
   },
+  // Where a vendor's statement goes out (ADR 0088 §9): the same server as a
+  // buyer's receipt — Mailpit in the lab (SMTP on 30825, read at
+  // http://localhost:30826) — on this service's own rows, so the cluster seed
+  // points both at the provider and a password is a secret row of its own.
+  {
+    service: 'sales-service',
+    group_name: 'smtp',
+    key: 'host',
+    value: '127.0.0.1',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'smtp',
+    key: 'port',
+    value: '30825',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'smtp',
+    key: 'from',
+    value: 'r10c <cuentas@r10c.test>',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'smtp',
+    key: 'user',
+    value: '',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'smtp',
+    key: 'password',
+    value: '',
+    is_secret: true,
+  },
+  {
+    service: 'sales-service',
+    group_name: 'smtp',
+    key: 'tls',
+    value: 'false',
+  },
+  // The most rows one customer import takes (ADR 0088 §8): a sheet past it is
+  // refused whole, before any row is written, as a catalog sheet is.
+  {
+    service: 'sales-service',
+    group_name: 'customer',
+    key: 'importMaxRows',
+    value: '500',
+  },
   {
     service: 'sales-service',
     group_name: 'logging',

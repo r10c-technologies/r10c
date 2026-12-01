@@ -260,6 +260,19 @@ export const errors = {
   importSpecificationChanged:
     'Esta fila cambia la descripción, la marca, la categoría, la compatibilidad o la imagen del producto, y eso se cambia revisando el producto, no desde la hoja. Deja esa celda vacía o como está para actualizar el precio y la forma de venta.',
   importEmpty: 'La hoja no tiene ningún producto bajo sus encabezados.',
+  customerImportColumnUnknown:
+    'La hoja tiene una columna que no conocemos. Usa los encabezados de la plantilla de clientes.',
+  customerImportColumnMissing:
+    'A la hoja le falta la columna del nombre: cada cliente necesita al menos su nombre.',
+  customerImportCellInvalid:
+    'Esta celda no se pudo leer. Revisa que tenga el formato de la plantilla de clientes.',
+  customerImportDuplicate:
+    'Ya existe un cliente con este nombre o este NIT, en tu lista o en una fila anterior de la hoja. Una fila con el NIT de un cliente que ya tienes lo actualiza; sin NIT, crea uno nuevo.',
+  customerImportEmpty: 'La hoja no tiene ningún cliente bajo sus encabezados.',
+  customerImportTooLarge:
+    'Esta hoja tiene más clientes de los que se importan de una vez. Divídela en varias hojas más pequeñas.',
+  customerOpeningAfterMovements:
+    'Esta cuenta ya tiene movimientos, así que no se le puede cargar un saldo inicial. Registra lo que debe con una venta al crédito o ajusta el saldo con un abono.',
   creditLimitExceeded:
     'Esta venta pasa el límite de crédito del cliente. Cobra una parte con otra forma de pago o registra un abono antes.',
   paymentExceedsBalance:
@@ -268,6 +281,8 @@ export const errors = {
   customerRequired:
     'Una venta al crédito necesita un cliente. Elige uno antes de cobrar.',
   accountCurrencyMismatch: 'La cuenta del cliente se lleva en otra moneda.',
+  customerEmailMissing:
+    'Este cliente no tiene correo. Agrégalo a su ficha para enviarle el estado de cuenta.',
   customerPricesInvalid:
     'La lista de precios no se puede guardar: un producto se repite, no está publicado o no es tuyo, o la lista es demasiado larga.',
 };

@@ -9,10 +9,11 @@ import type {
   ImportCatalogPayload,
   ImportReferences,
 } from '@r10c/business-ts-product-configuration-management';
+import type { SheetTable } from '@r10c/utils-ts-sheet';
 import type { Context } from 'effect/Context';
 
 /** A sheet's cells, the header row first, as the file holds them. */
-export type ImportTable = readonly (readonly unknown[])[];
+export type ImportTable = SheetTable;
 
 /** What became of a submitted import: its record, or the refusal's code. */
 export type CatalogImportOutcome =

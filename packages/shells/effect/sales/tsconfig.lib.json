@@ -26,7 +26,13 @@
       "path": "../../../implementation/sales/mongo/tsconfig.lib.json"
     },
     {
+      "path": "../../../implementation/sales-management/smtp/tsconfig.lib.json"
+    },
+    {
       "path": "../../../implementation/sales-management/http/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../business/ts/sales-management/tsconfig.lib.json"
     }
   ],
   "exclude": [

@@ -71,6 +71,8 @@ export const salesSlice: SliceDeclaration = {
     'POST /api/customer/:id/set-prices',
     'POST /api/customer/:id/set-credit-limit',
     'POST /api/customer/:id/record-payment',
+    // The statement mailed to the address on file (ADR 0088 §9).
+    'POST /api/customer/:id/send-statement',
     'GET /api/customer/:id/statement',
     // Read-only: a balance moves by the ledger, never by a save.
     'GET /api/customer-account',
@@ -79,6 +81,12 @@ export const salesSlice: SliceDeclaration = {
     'GET /api/account-movement',
     'GET /api/account-movement/:id',
     'GET /api/account-movement/$metadata',
+    // A vendor's customers loaded from a sheet (ADR 0088 §8): read-only
+    // records, written by the one unbound verb.
+    'GET /api/customer-import',
+    'GET /api/customer-import/:id',
+    'GET /api/customer-import/$metadata',
+    'POST /api/customer-import/import',
     // The checkout's two crossings into a customer's account: a sale on
     // account charged and, on compensation, reversed.
     'POST /api/customer-account/charge',

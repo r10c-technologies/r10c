@@ -62,6 +62,8 @@ export const reverseAccountCharge = (
 /** A customer's statement: the account, every movement, and how old the debt is. */
 export interface AccountStatement {
   readonly customerId: string;
+  /** Whose statement it is: the name and the address a mail goes to. */
+  readonly customer: Customer;
   readonly account: CustomerAccount | undefined;
   readonly movements: readonly AccountMovement[];
   readonly aging: Aging;
@@ -82,6 +84,7 @@ export const statementOf = (
     const movements = yield* ledger.movements(organizationId, customerId);
     return {
       customerId,
+      customer,
       account,
       movements,
       aging: agingOf(movements, asOf),

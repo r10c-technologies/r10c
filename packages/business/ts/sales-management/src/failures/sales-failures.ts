@@ -132,3 +132,15 @@ export class CustomerPricesInvalid extends Failure.invalid<CustomerPricesInvalid
       `the price list is refused (${problem}${offeringId === undefined ? '' : ` at ${offeringId}`})`,
   },
 ) {}
+
+/**
+ * A statement asked to be mailed to a customer with no address to mail it to
+ * (ADR 0088 §9). Refused rather than sent nowhere: the vendor records the
+ * customer's email first.
+ */
+export class CustomerEmailMissing extends Failure.conflict<CustomerEmailMissing>()(
+  'CustomerEmailMissing',
+  'customerEmailMissing',
+  { customerId: Schema.String },
+  { message: () => 'the customer has no email to mail a statement to' },
+) {}

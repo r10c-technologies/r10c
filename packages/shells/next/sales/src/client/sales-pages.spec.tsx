@@ -14,6 +14,8 @@ import { createClientAdapters } from './adapters/create-client-adapters.js';
 import type { SalesAdapters } from './client-types.js';
 import { SalesProvider } from './sales-context.js';
 import {
+  CustomerImportListClientPage,
+  CustomerListClientPage,
   SALES_CRUDS,
   salesChannelCrud,
   SalesChannelListClientPage,
@@ -66,6 +68,11 @@ const adapters = (): SalesAdapters => ({
   ),
   customerUseCases: real.customerUseCases,
   statementOf: () => Promise.resolve(undefined),
+  customerImportRest: Context.make(
+    EntityRepositoryTag,
+    makeInMemoryEntityRepository([]),
+  ),
+  customerImport: real.customerImport,
 });
 
 const renderPage = (page: ReactElement) =>
@@ -88,6 +95,7 @@ describe('the sales descriptors', () => {
     expect(SALES_CRUDS.map(crud => crud.entityKey)).toEqual([
       'sales-channel',
       'customer',
+      'customer-import',
     ]);
   });
 
@@ -98,6 +106,27 @@ describe('the sales descriptors', () => {
     );
     expect(salesChannelCrud.basePath).toBe('/sales/sales-channel');
   });
+});
+
+describe('the customer import launch', () => {
+  it.each([
+    ['customers', <CustomerListClientPage key="customers" />],
+    ['imports', <CustomerImportListClientPage key="imports" />],
+  ])(
+    'links the %s list to the flow’s own route, under the wizards',
+    async (_list, page) => {
+      renderPage(page);
+
+      expect(
+        await screen.findByRole('link', {
+          name: 'Importar clientes',
+        }),
+      ).toHaveAttribute(
+        'href',
+        expect.stringMatching(/\/wizards\/import-customers$/),
+      );
+    },
+  );
 });
 
 describe('the channel screens', () => {

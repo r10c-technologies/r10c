@@ -5,6 +5,7 @@ import {
   ChannelInactive,
   ChannelNotAtCounter,
   CreditLimitExceeded,
+  CustomerEmailMissing,
   CustomerPricesInvalid,
   CustomerRequired,
   CustomerRetired,
@@ -22,6 +23,12 @@ describe('the customer refusals', () => {
       ].map(refusal => refusal.code),
     ).toEqual(['channelInactive', 'channelNotAtCounter', 'notYours']);
     expect(new OfferingNotYours({ offeringId: 'o' }).message).toContain('"o"');
+    expect(new CustomerEmailMissing({ customerId: 'k' }).code).toBe(
+      'customerEmailMissing',
+    );
+    expect(new CustomerEmailMissing({ customerId: 'k' }).message).toContain(
+      'email',
+    );
     expect(new ChannelInactive({ channelId: 'c' }).message).toContain(
       'retired',
     );

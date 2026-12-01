@@ -8,6 +8,7 @@ import {
 } from './support/fixtures';
 import { scriptStream } from './support/flow-stream';
 import { salesChannelSeed } from './support/sales-seed';
+import { openVerb } from './support/verbs';
 
 /**
  * A vendor's own customers (ADR 0088): where they are filed, their
@@ -94,6 +95,57 @@ test('takes a payment on account, beside what the customer owes', async ({
     currency: 'GTQ',
     reference: 'REC-77',
   });
+});
+
+test('offers the customer import from the customers’ list', async ({
+  page,
+}) => {
+  await page.goto('/es/sales/customer');
+
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: 'Importar clientes' })
+    .click();
+
+  await expect(page).toHaveURL(/\/wizards\/import-customers$/);
+});
+
+test('mails the statement to the address on file', async ({ page }) => {
+  await page.goto('/es/sales/customer/customer-constructora-sol');
+  await openVerb(page, 'Enviar estado de cuenta');
+  const form = page.getByRole('dialog', { name: 'Enviar estado de cuenta' });
+
+  await expect(form.getByTestId('statement-mail-to')).toHaveText(
+    'El estado de cuenta se enviará a compras@constructora-sol.test.',
+  );
+  await form.getByRole('button', { name: 'Enviar estado de cuenta' }).click();
+
+  await expect.poll(() => customerVerbs.at(-1)?.verb).toBe('send-statement');
+  expect(customerVerbs.at(-1)?.body).toEqual({ language: 'es' });
+});
+
+test('lays the statement out for paper, outside the back office', async ({
+  page,
+}) => {
+  await page.goto('/es/sales/customer/customer-constructora-sol');
+  const printed = page.waitForEvent('popup');
+  await page
+    .getByRole('region', { name: 'Estado de cuenta' })
+    .getByRole('link', { name: 'Imprimir o guardar PDF' })
+    .click();
+  const paper = await printed;
+
+  await expect(paper).toHaveURL(
+    /\/sales\/customer\/customer-constructora-sol\/statement$/,
+  );
+  await expect(
+    paper.getByRole('heading', { level: 1, name: 'Estado de cuenta' }),
+  ).toBeVisible();
+  await expect(paper.getByText('Constructora Sol')).toBeVisible();
+  await expect(paper.getByTestId('customer-statement-line')).toHaveCount(2);
+  // No chrome: nothing to navigate to from a page meant for paper.
+  await expect(paper.getByRole('navigation')).toHaveCount(0);
+  await expect(paper.getByRole('button', { name: 'Imprimir' })).toBeVisible();
 });
 
 test('sells to the customer on account at their own price, and names them on the sale', async ({

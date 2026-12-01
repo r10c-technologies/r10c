@@ -4,6 +4,7 @@ import {
   customerAccountApi,
   customerAccountEndpoints,
   customerApi,
+  customerImportApi,
   salesChannelApi,
 } from '@r10c/implementation-sales-management-http';
 import { FLOW_RECIPES, flowCatalog } from '@r10c/shells-effect-flow-catalog';
@@ -31,6 +32,7 @@ export const endpoints = [
   }),
   entityApi(customerApi),
   entityApi(customerAccountApi),
+  entityApi(customerImportApi),
   entityApi(accountMovementApi),
   endpointGroup('customer-accounts', ...customerAccountEndpoints),
 ] as const;

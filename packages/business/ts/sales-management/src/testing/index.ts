@@ -3,5 +3,7 @@
  * ([ADR 0063](../../../../../docs/adr/0063-a-cell-reaches-full-coverage-through-fakes-and-contract-suites.md)).
  * Spec-only: it imports `vitest`.
  */
+export * from './customer-import-commands.contract';
 export * from './customer-ledger.contract';
+export * from './in-memory-customer-import';
 export * from './in-memory-customer-ledger';

@@ -1,10 +1,24 @@
 'use client';
 
 import type { EntityCrud } from '@entifix/next-shell';
-import { makeEntityCrud } from '@entifix/next-shell';
-import { Customer, SalesChannel } from '@r10c/business-ts-sales-management';
+import { makeEntityCrud, useLocaleHref } from '@entifix/next-shell';
+import {
+  ButtonLink,
+  EntityTableToolbar,
+  useTranslateKey,
+} from '@entifix/react-controls';
+import {
+  Customer,
+  CustomerImport,
+  SalesChannel,
+} from '@r10c/business-ts-sales-management';
 
-import { CUSTOMER_SURFACE, SALES_CHANNEL_SURFACE } from '../sales-surfaces';
+import {
+  CUSTOMER_IMPORT_LIST_SURFACE,
+  CUSTOMER_IMPORT_SURFACE,
+  CUSTOMER_SURFACE,
+  SALES_CHANNEL_SURFACE,
+} from '../sales-surfaces';
 import {
   ACCOUNT_PAYMENT_FORM,
   AccountPaymentForm,
@@ -12,6 +26,8 @@ import {
   CreditLimitForm,
   CUSTOMER_PRICES_FORM,
   CustomerPricesForm,
+  STATEMENT_MAIL_FORM,
+  StatementMailForm,
 } from './customer-forms';
 import { CustomerStatementRegion } from './customer-statement-region';
 import { useSalesAdapters } from './sales-context';
@@ -49,6 +65,36 @@ export const salesChannelCrud: EntityCrud<SalesChannel> = makeEntityCrud(
   },
 );
 
+/**
+ * The way into the customer import, on the customers' list and the imports'
+ * own: a plain link to the flow's route, so it opens in a new tab like any
+ * other link (ADR 0088 §8).
+ */
+export function CustomerImportLink() {
+  const translateKey = useTranslateKey();
+  const withLocale = useLocaleHref();
+  return (
+    <ButtonLink
+      variant="secondary"
+      size="sm"
+      href={withLocale(CUSTOMER_IMPORT_SURFACE.basePath)}
+    >
+      {translateKey(CUSTOMER_IMPORT_SURFACE.navLabelKey)}
+    </ButtonLink>
+  );
+}
+
+/**
+ * ⚠️ `EntityTableToolbar` itself, never a component that renders one:
+ * `EntityTable` sorts its slots by component identity, so a wrapper is not a
+ * toolbar and renders nothing.
+ */
+const customerImportToolbar = (
+  <EntityTableToolbar>
+    <CustomerImportLink />
+  </EntityTableToolbar>
+);
+
 /** The statement, on the customer's record page. */
 export const customerRegions = (customer: Customer) => [
   <CustomerStatementRegion key="statement" customer={customer} />,
@@ -78,18 +124,45 @@ export const customerCrud: EntityCrud<Customer> = makeEntityCrud(Customer, {
     [CUSTOMER_PRICES_FORM]: CustomerPricesForm,
     [CREDIT_LIMIT_FORM]: CreditLimitForm,
     [ACCOUNT_PAYMENT_FORM]: AccountPaymentForm,
+    [STATEMENT_MAIL_FORM]: StatementMailForm,
   },
   regions: customerRegions,
+  toolbar: customerImportToolbar,
 });
+
+/**
+ * What each customer import did (ADR 0088 §8): read-only — the import verb
+ * writes every record, and its rejected rows are the vendor's to-do list.
+ */
+export const customerImportCrud: EntityCrud<CustomerImport> = makeEntityCrud(
+  CustomerImport,
+  {
+    useAdapters: useSalesAdapters,
+    basePath: CUSTOMER_IMPORT_LIST_SURFACE.basePath,
+    catalogKey: CUSTOMER_IMPORT_LIST_SURFACE.entityKey,
+    repository: 'customerImportRest',
+    metadata: 'metadata',
+    hiddenFields: ['id'],
+    initialSorting: { 0: { property: 'importedAt', type: 'desc' } },
+    toolbar: customerImportToolbar,
+  },
+);
 
 /**
  * Every generated sales screen, for the host's workspace registry to derive its
  * `master:` tabs from — the same list the nav and the search sources come from,
  * so a second sales entity is one `SalesSurface` and one `makeEntityCrud` call.
  */
-export const SALES_CRUDS = [salesChannelCrud, customerCrud] as const;
+export const SALES_CRUDS = [
+  salesChannelCrud,
+  customerCrud,
+  customerImportCrud,
+] as const;
 
 export const SalesChannelListClientPage = salesChannelCrud.ListPage;
 export const SalesChannelSingleViewClientPage = salesChannelCrud.SingleViewPage;
 export const CustomerListClientPage = customerCrud.ListPage;
 export const CustomerSingleViewClientPage = customerCrud.SingleViewPage;
+export const CustomerImportListClientPage = customerImportCrud.ListPage;
+export const CustomerImportSingleViewClientPage =
+  customerImportCrud.SingleViewPage;

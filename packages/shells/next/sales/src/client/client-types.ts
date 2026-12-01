@@ -4,7 +4,25 @@ import type {
   EntityUseCaseRunner,
   EntityWriter,
 } from '@entifix/core';
+import type { ImportCustomersPayload } from '@r10c/business-ts-sales-management';
+import type { SheetTable } from '@r10c/utils-ts-sheet';
 import type { Context } from 'effect/Context';
+
+/** What became of a submitted customer import: its record, or the refusal's code. */
+export type CustomerImportOutcome =
+  | { readonly ok: true; readonly id: string }
+  | { readonly ok: false; readonly code: string };
+
+/** The customer import's browser half (ADR 0088 §8). */
+export interface CustomerImportPort {
+  /** A picked sheet's cells, the header row first. */
+  readTable(file: File): Promise<SheetTable>;
+  /** Run the import under `key`, the import's id and every row's claim root. */
+  submit(
+    key: string,
+    payload: ImportCustomersPayload,
+  ): Promise<CustomerImportOutcome>;
+}
 
 /** One customer's statement as sales-service states it (ADR 0088 §6). */
 export interface CustomerStatement {
@@ -55,4 +73,7 @@ export interface SalesAdapters {
    * region that cannot load says so and offers a retry.
    */
   statementOf: (customerId: string) => Promise<CustomerStatement | undefined>;
+  /** What each customer import did, read-only (ADR 0088 §8). */
+  customerImportRest: Context<EntityRepositoryTag>;
+  customerImport: CustomerImportPort;
 }
