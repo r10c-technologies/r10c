@@ -18,6 +18,7 @@ describe('SALES_SEARCH_SOURCES', () => {
     expect(SALES_SEARCH_SOURCES.map(source => source.key)).toEqual([
       'sales-channel',
       'customer',
+      'customer-import',
     ]);
   });
 

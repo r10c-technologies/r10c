@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COUNTER_SALE_SURFACE,
+  CUSTOMER_IMPORT_LIST_SURFACE,
+  CUSTOMER_IMPORT_SURFACE,
   CUSTOMER_SURFACE,
   permissionForSalesSurface,
   SALES_CHANNEL_SURFACE,
@@ -15,7 +17,14 @@ import {
 
 describe('the sales surfaces', () => {
   it('declares each sales screen once, for everything that names it', () => {
-    expect(SALES_SURFACES).toEqual([SALES_CHANNEL_SURFACE, CUSTOMER_SURFACE]);
+    expect(SALES_SURFACES).toEqual([
+      SALES_CHANNEL_SURFACE,
+      CUSTOMER_SURFACE,
+      CUSTOMER_IMPORT_LIST_SURFACE,
+    ]);
+    expect(permissionForSalesSurface(CUSTOMER_IMPORT_LIST_SURFACE)).toBe(
+      'sales-management:customer-import:read',
+    );
     expect(CUSTOMER_SURFACE.basePath).toBe('/sales/customer');
     expect(permissionForSalesSurface(CUSTOMER_SURFACE)).toBe(
       'sales-management:customer:read',
@@ -71,6 +80,12 @@ describe('the sales surfaces', () => {
     // over records three other services own, and it writes no `sales` row at
     // all — so it is addressed `wizard:` and declared separately.
     expect(COUNTER_SALE_SURFACE.key).toBe('counter-sale');
+    // Nor the customer import's flow, which ends in a verb: its route never
+    // shares a last segment with the imports' list.
+    expect(CUSTOMER_IMPORT_SURFACE.basePath).toBe('/wizards/import-customers');
+    expect(SALES_SURFACES).not.toContainEqual(
+      expect.objectContaining({ basePath: CUSTOMER_IMPORT_SURFACE.basePath }),
+    );
     expect(SALES_SURFACES).not.toContainEqual(
       expect.objectContaining({ basePath: COUNTER_SALE_SURFACE.basePath }),
     );

@@ -55,6 +55,7 @@
     "@r10c/business-ts-sales-management": "workspace:*",
     "@r10c/business-ts-sales-vocabulary": "workspace:*",
     "@r10c/utils-react-ui": "workspace:*",
+    "@r10c/utils-ts-sheet": "workspace:*",
     "effect": "4.0.7"
   },
   "devDependencies": {

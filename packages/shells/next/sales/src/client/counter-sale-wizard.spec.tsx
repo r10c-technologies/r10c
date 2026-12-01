@@ -226,6 +226,11 @@ const adapters = (
   ),
   customerUseCases: real.customerUseCases,
   statementOf,
+  customerImportRest: Context.make(
+    EntityRepositoryTag,
+    makeInMemoryEntityRepository([]),
+  ),
+  customerImport: real.customerImport,
 });
 
 /** The till's pending flows: what a `202` hands off to, and settles from. */

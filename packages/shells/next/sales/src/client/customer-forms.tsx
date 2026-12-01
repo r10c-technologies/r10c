@@ -31,6 +31,7 @@ import { useSalesAdapters, useSalesVendor } from './sales-context';
 export const CUSTOMER_PRICES_FORM = 'customer-prices';
 export const CREDIT_LIMIT_FORM = 'credit-limit';
 export const ACCOUNT_PAYMENT_FORM = 'account-payment';
+export const STATEMENT_MAIL_FORM = 'statement-mail';
 
 /** The most of the vendor's products a price list offers to pick from. */
 export const PRICE_LIST_CHOICES = 200;
@@ -388,6 +389,45 @@ export function AccountPaymentForm({
           onChange={event => setReference(event.target.value)}
         />
       </Stack>
+    </form>
+  );
+}
+
+/** The language a statement is written in: the vendor's own, Spanish by default. */
+export const statementLanguageOf = (locale: string): 'es' | 'en' =>
+  locale === 'en' ? 'en' : 'es';
+
+/**
+ * What `send-statement` confirms (ADR 0088 §9): where the statement goes —
+ * the address on file, never one typed here — and in the vendor's own
+ * language. A customer with no email is told so before anything is sent; the
+ * service refuses the same thing.
+ */
+export function StatementMailForm({
+  record,
+  formId,
+  submit,
+}: EntityVerbFormProps<Customer>) {
+  const t = useT('r10c');
+  const locale = useLocale();
+  const email = record.email?.trim() ?? '';
+  return (
+    <form
+      id={formId}
+      onSubmit={event => {
+        event.preventDefault();
+        submit({ language: statementLanguageOf(locale) });
+      }}
+    >
+      {email === '' ? (
+        <Text data-testid="statement-mail-no-email">
+          {t('sales.customer.statementMail.noEmail')}
+        </Text>
+      ) : (
+        <Text data-testid="statement-mail-to">
+          {t('sales.customer.statementMail.to', { email })}
+        </Text>
+      )}
     </form>
   );
 }

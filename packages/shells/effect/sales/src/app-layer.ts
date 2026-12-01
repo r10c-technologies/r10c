@@ -1,5 +1,13 @@
 import type { MongoClientTag } from '@entifix/mongo';
-import { MongoCustomerLedgerLayer } from '@r10c/implementation-sales-mongo';
+import {
+  CustomerImportLimitTag,
+  VendorNamesTag,
+} from '@r10c/business-ts-sales-management';
+import { smtpStatementMailerLayer } from '@r10c/implementation-sales-management-smtp';
+import {
+  MongoCustomerImportCommandsLayer,
+  MongoCustomerLedgerLayer,
+} from '@r10c/implementation-sales-mongo';
 import {
   crossingTokenLayer,
   type FleetConfiguration,
@@ -14,6 +22,39 @@ import { SEEDED_VENDORS, type SeededVendor } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
 
 const SERVICE_NAME = 'sales-service';
+
+/**
+ * The name each vendor sells under, read from the published vendor projection
+ * marketplace-service serves to anyone (ADR 0061) — the name a customer knows
+ * them by, for the statement a vendor mails (ADR 0088 §9). Anything but a
+ * readable answer is no name: a statement is worth sending without it.
+ */
+export const httpVendorNamesLayer = (catalogUrl: string) =>
+  Layer.succeed(VendorNamesTag, {
+    nameOf: vendorId =>
+      Effect.promise(() =>
+        fetch(
+          `${catalogUrl}/published-vendor?rsql=${encodeURIComponent(
+            `vendorId==${vendorId}`,
+          )}&pageSize=1`,
+        )
+          .then(async response => {
+            if (!response.ok) return undefined;
+            const body = (await response.json()) as {
+              readonly data?: {
+                readonly items?: ReadonlyArray<{
+                  readonly displayName?: unknown;
+                }>;
+              };
+            };
+            const name = body.data?.items?.[0]?.displayName;
+            return typeof name === 'string' && name.trim() !== ''
+              ? name
+              : undefined;
+          })
+          .catch(() => undefined),
+      ),
+  });
 /** The database the saves' idempotency records live in (ADR 0068). */
 export const SALES_IDEMPOTENCY_DB = 'sales-idempotency';
 
@@ -72,6 +113,26 @@ export const salesComposition =
       // one offering however it sells (ADR 0056).
       const catalogUrl = yield* store.in('marketplace').getString('url');
 
+      // Where a statement is mailed from (ADR 0088 §9): the same rows
+      // order-service reads for a buyer's receipt, on this service's own
+      // configuration, so a provider is a change of rows and a secret.
+      const smtp = store.in('smtp');
+      const smtpOptions = {
+        host: yield* smtp.getString('host'),
+        port: yield* smtp.getNumber('port'),
+        from: yield* smtp.getString('from'),
+        user: yield* smtp.getString('user'),
+        password: yield* smtp.getString('password'),
+        tls: (yield* smtp.getString('tls')) === 'true',
+      };
+
+      // The rows one customer import takes (ADR 0088 §8), read at boot like
+      // every other dial: a seed without it stops here, not at a vendor's
+      // first sheet.
+      const importLimit = Layer.succeed(CustomerImportLimitTag, {
+        maxRows: yield* store.in('customer').getNumber('importMaxRows'),
+      });
+
       const connections = Layer.mergeAll(
         yield* fleetTenantMongoLayer(configuration, ['sales']),
         yield* fleetSecurityLayer(configuration),
@@ -84,6 +145,8 @@ export const salesComposition =
           crossingToken: coordinatorToken,
         }),
         httpPublishedPriceReaderLayer(catalogUrl),
+        httpVendorNamesLayer(catalogUrl),
+        smtpStatementMailerLayer(smtpOptions),
       );
 
       // The demo vendor's channels, written on first boot into `sales_<id>`.
@@ -113,7 +176,12 @@ export const salesComposition =
           ),
         ),
         Layer.provideMerge(
-          Layer.mergeAll(MongoCustomerLedgerLayer, idempotency),
+          Layer.mergeAll(
+            MongoCustomerLedgerLayer,
+            MongoCustomerImportCommandsLayer,
+            importLimit,
+            idempotency,
+          ),
           connections,
         ),
       );

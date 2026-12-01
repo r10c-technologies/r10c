@@ -45,7 +45,27 @@ const renderRegion = (
     </SalesProvider>,
   );
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/es/sales/customer/k-1',
+  useParams: () => ({}),
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 describe('the customer statement region', () => {
+  it('opens the statement laid out for paper in a tab of its own', async () => {
+    renderRegion(() => Promise.resolve(STATEMENT));
+
+    const link = await screen.findByRole('link', {
+      name: 'Imprimir o guardar PDF',
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/sales\/customer\/k-1\/statement$/),
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
   it('shows what is owed, what is left, how old it is, and every line', async () => {
     renderRegion(() => Promise.resolve(STATEMENT));
 

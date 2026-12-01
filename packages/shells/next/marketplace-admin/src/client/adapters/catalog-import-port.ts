@@ -8,16 +8,11 @@ import type {
   ImportReference,
   ImportTerm,
 } from '@r10c/business-ts-product-configuration-management';
+import { readSheetTable } from '@r10c/utils-ts-sheet';
 import { Effect } from 'effect';
 import type { Context } from 'effect/Context';
-import Papa from 'papaparse';
-import { readSheet } from 'read-excel-file/browser';
 
-import type {
-  CatalogImportOutcome,
-  CatalogImportPort,
-  ImportTable,
-} from '../client-types';
+import type { CatalogImportOutcome, CatalogImportPort } from '../client-types';
 
 /** Where the import verb is served, through the catalog's same-origin proxy. */
 export const CATALOG_IMPORT_URL = '/api/admin/catalog-import/import';
@@ -67,25 +62,6 @@ const activeNames = (repository: Context<EntityRepositoryTag>) =>
     }
   }).pipe(Effect.provide(repository));
 
-/** A `.xlsx` by its name or its type; anything else is read as text. */
-const isWorkbook = (file: File) =>
-  file.name.toLowerCase().endsWith('.xlsx') ||
-  file.type ===
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-/**
- * A sheet's cells. A workbook's numbers are kept as the text the file holds,
- * so `12.5` is never read back through a float; a CSV's delimiter is sniffed,
- * since a spreadsheet saved in a Spanish locale writes `;`.
- */
-export const readImportTable = async (file: File): Promise<ImportTable> => {
-  if (isWorkbook(file)) return readSheet(file, { parseNumber: text => text });
-  const parsed = Papa.parse<string[]>(await file.text(), {
-    skipEmptyLines: 'greedy',
-  });
-  return parsed.data;
-};
-
 /** The refusal's `code`, from a problem body; `unexpected` when it has none. */
 const codeOf = async (response: Response): Promise<string> => {
   const body = (await response.json().catch(() => undefined)) as
@@ -103,16 +79,16 @@ export const dictionaryTermsOf = (
 ) =>
   Effect.gen(function* () {
     const store = yield* EntityRepositoryTag;
-    const { items } = yield* store.load<DictionaryTerm>({ pageSize: PAGE_SIZE });
-    return items.map(
-      (term): ImportTerm => ({
-        id: String(term.id),
-        code: term.code,
-        label: termLabel(term, locale),
-        valueType: term.valueType,
-        values: term.values,
-      }),
-    );
+    const { items } = yield* store.load<DictionaryTerm>({
+      pageSize: PAGE_SIZE,
+    });
+    return items.map((term): ImportTerm => ({
+      id: String(term.id),
+      code: term.code,
+      label: termLabel(term, locale),
+      valueType: term.valueType,
+      values: term.values,
+    }));
   }).pipe(Effect.provide(repository));
 
 /**
@@ -126,7 +102,7 @@ export const makeCatalogImportPort = (options: {
   readonly terms: Context<EntityRepositoryTag>;
   readonly fetcher?: typeof fetch;
 }): CatalogImportPort => ({
-  readTable: readImportTable,
+  readTable: readSheetTable,
   references: locale =>
     Effect.runPromise(
       Effect.all({

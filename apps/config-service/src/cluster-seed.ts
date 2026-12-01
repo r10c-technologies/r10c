@@ -182,6 +182,13 @@ export const clusterRows = (
       'order-service/smtp/user': inputs.smtp.user,
       'order-service/smtp/password': inputs.smtp.password,
       'order-service/smtp/tls': String(inputs.smtp.tls),
+      // The same server for a vendor's statement (ADR 0088 §9).
+      'sales-service/smtp/host': inputs.smtp.host,
+      'sales-service/smtp/port': inputs.smtp.port,
+      'sales-service/smtp/from': inputs.smtp.from,
+      'sales-service/smtp/user': inputs.smtp.user,
+      'sales-service/smtp/password': inputs.smtp.password,
+      'sales-service/smtp/tls': String(inputs.smtp.tls),
       'order-service/payment-evidence/engine': inputs.objectStore.engine,
       'order-service/payment-evidence/bucket':
         inputs.objectStore.engine === 'gcs' ? inputs.objectStore.bucket : '',
