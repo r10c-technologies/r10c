@@ -47,6 +47,8 @@ export const transactionSlice: SliceDeclaration = {
     // Started by fulfilment-service when a vendor dispatches (ADR 0070).
     'POST /api/flow/delivery',
     'POST /api/flow/return',
+    // Started by order-service when a buyer accepts an adjustment (ADR 0092).
+    'POST /api/flow/adjustment',
   ],
   dependantAPIs: [
     'GET /api/config/:service',
@@ -59,6 +61,7 @@ export const transactionSlice: SliceDeclaration = {
     'POST /api/reservation',
     'DELETE /api/reservation/:id',
     'POST /api/reservation/:id/conversion',
+    'POST|DELETE /api/reservation/held/:reference/resize',
     'POST /api/stock-restoration',
     'POST /api/checkout-group',
     'DELETE /api/checkout-group/:id',
@@ -86,6 +89,8 @@ export const transactionSlice: SliceDeclaration = {
     'POST /api/shipping-order/:id/withdrawal',
     'POST /api/shipping-order/:id/dispatch-step',
     'GET /api/shipping-order/:id',
+    // A pickup return's courier, its pivot (ADR 0090 §5).
+    'POST /api/shipping-order/pickup',
     // A sale on account's charge, and its reversal (ADR 0088 §4).
     'POST /api/customer-account/charge',
     'DELETE /api/customer-account/charge/:id',
@@ -95,6 +100,9 @@ export const transactionSlice: SliceDeclaration = {
     'DELETE /api/product-return/:id',
     'POST /api/product-return/:id/settlement',
     'POST /api/customer-account/credit',
+    // An adjustment's claim, its compensation and its commit point (ADR 0092).
+    'POST|DELETE /api/product-order/:id/adjustment/:adjustmentId/claim',
+    'POST /api/product-order/:id/adjustment/:adjustmentId/application',
   ],
   // What the durable engine announces through the `workflow` store's outbox
   // (ADR 0066): a flow's outcome, which the realtime slice pushes to the flow's

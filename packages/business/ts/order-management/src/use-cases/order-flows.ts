@@ -21,6 +21,7 @@ import { Context, Effect, Option } from 'effect';
 import type { CheckoutGroup } from '../entities/checkout-group';
 import type { ProductOrder } from '../entities/product-order';
 import {
+  AdjustmentPending,
   CancelNotAuthorized,
   EvidenceLimitReached,
   EvidenceTooLarge,
@@ -54,6 +55,7 @@ import {
   verifyReceiptCapability,
 } from '../values/cancel-capability';
 import { checkoutContactOf } from '../values/checkout-contact';
+import { PENDING_ADJUSTMENT } from '../values/order-adjustment';
 import type { OrderScope } from '../values/order-scope';
 import type { OrderTransition } from '../values/order-transition';
 import {
@@ -96,7 +98,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const orderNotFound = new NotFound({ entity: 'product-order' });
 
 /** The order a staff verb acts on, when it is the caller's to act on. */
-const orderInScope = (orderId: string, scope: OrderScope) =>
+export const orderInScope = (orderId: string, scope: OrderScope) =>
   Effect.gen(function* () {
     if (scope.kind === 'buyer' || scope.kind === 'nothing') {
       return yield* orderNotFound;
@@ -389,7 +391,7 @@ export const cancelOrderAsStaff = (input: {
  * every capability failure answers alike, because saying which part was wrong
  * would teach a caller how to forge the rest.
  */
-const groupForBuyer = (
+export const groupForBuyer = (
   groupId: string,
   nonce: string | undefined,
   verify: (
@@ -627,6 +629,16 @@ export const sendAccessLink = (input: {
     return { accepted: true as const };
   });
 
+/**
+ * Refused while a seller's adjustment waits for the buyer or runs: the
+ * payment is confirmed for the lines the buyer agreed to (ADR 0092 §3).
+ */
+const noPendingAdjustment = (order: ProductOrder) =>
+  order.adjustmentStatus !== undefined &&
+  PENDING_ADJUSTMENT.includes(order.adjustmentStatus)
+    ? Effect.fail(new AdjustmentPending({ orderId: String(order.id) }))
+    : Effect.void;
+
 /** The refusal an order that did not move answers, read off where it stands. */
 const notAwaiting = (orderId: string) =>
   Effect.gen(function* () {
@@ -699,13 +711,20 @@ export const confirmPayment = (input: {
         reason: reference.reason,
       });
     }
+    yield* noPendingAdjustment(order);
     const store = yield* ProductOrderStoreTag;
     const confirmed = yield* store.confirmPayment(input.orderId, {
       reference: reference.value,
       confirmedBy: input.confirmedBy,
       confirmedAt: new Date(),
     });
-    return confirmed ?? (yield* notAwaiting(input.orderId));
+    if (confirmed !== undefined) return confirmed;
+    // Still waiting, so what held the write back is a proposal written since
+    // the order was read (ADR 0092 §3).
+    const current = yield* store.get(input.orderId);
+    if (current?.status === 'awaiting-payment')
+      yield* noPendingAdjustment(current);
+    return yield* notAwaiting(input.orderId);
   });
 
 /**

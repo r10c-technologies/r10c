@@ -11,6 +11,7 @@ import {
 import {
   foldCancellation,
   foldCapture,
+  foldConfirmedOrder,
   foldPlacedOrder,
   foldRefund,
   foldReturn,
@@ -104,6 +105,32 @@ const joinThat = (outcome: FoldOutcome) => {
 };
 
 describe('the five folds', () => {
+  it('prices a payment-link order when its payment is confirmed, never when placed (ADR 0092 §5)', async () => {
+    const { run, contributed } = joinThat({
+      kind: 'written',
+      folded: 1,
+      reversed: 0,
+    });
+    const link = { ...order, paymentMethod: 'link', totalAmount: 30 };
+
+    const placed = await run(
+      foldPlacedOrder('settlement.order.placed', eventOf('order.placed', link)),
+    );
+    const confirmed = await run(
+      foldConfirmedOrder(
+        'settlement.order.payment-confirmed',
+        eventOf('order.payment-confirmed', link),
+      ),
+    );
+
+    expect(placed).toMatchObject([{ outcome: { kind: 'waiting' } }]);
+    expect(confirmed).toMatchObject([
+      { event: 'order.payment-confirmed', outcome: { kind: 'written' } },
+    ]);
+    expect(contributed).toHaveLength(1);
+    expect(contributed[0]?.half).toMatchObject({ paymentMethod: 'link' });
+  });
+
   it('prices a vendor’s order through their agreement, and names a vendor with none', async () => {
     const { run, contributed } = joinThat({
       kind: 'written',

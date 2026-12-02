@@ -14,6 +14,7 @@ import { makeInMemoryObjectStore } from '@r10c/business-ts-object-storage/testin
 import {
   AccessLinkHours,
   AccessLinkIntervalSeconds,
+  AdjustMaxPercentTag,
   BuyerNotifierTag,
   CancelWindowSeconds,
   CheckoutGroup,
@@ -25,12 +26,14 @@ import {
   ProductOrder,
   ProductOrderStoreTag,
   ReceiptDays,
+  ReturnRequestStoreTag,
   ReturnWindow,
   StorefrontUrl,
 } from '@r10c/business-ts-order-management';
 import {
   documentOrder,
   makeInMemoryOrderStores,
+  makeInMemoryReturnRequestStore,
   makeRecordingBuyerNotifier,
 } from '@r10c/business-ts-order-management/testing';
 import { Effect, Layer } from 'effect';
@@ -41,6 +44,7 @@ import {
   productOrderApi,
   productOrderEndpoints,
   productReturnApi,
+  returnRequestApi,
 } from './product-order-api.js';
 
 const GROUP = '2c3d9a10-1f5e-4a9b-8e0f-5b2f7c1e6d40';
@@ -74,10 +78,14 @@ const anOrder = (vendorId = 'v-1') =>
  */
 const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
   const stores = makeInMemoryOrderStores();
+  const requests = makeInMemoryReturnRequestStore();
+  const notifier = makeRecordingBuyerNotifier();
   const started: { recipe: string; input: unknown }[] = [];
   const flows = makeScriptedFlowStarter((recipe, input) => {
     started.push({ recipe, input });
-    return recipe === 'cancellation' || recipe === 'return'
+    return recipe === 'cancellation' ||
+      recipe === 'return' ||
+      recipe === 'adjustment'
       ? acceptedAnswer('flow-1')
       : undefined;
   });
@@ -93,6 +101,9 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     Layer.succeed(ObjectStoreTag, makeInMemoryObjectStore()),
     Layer.succeed(EvidenceLimits, { maxBytes: 1024, maxCount: 3 }),
     Layer.succeed(ReturnWindow, { days: 30 }),
+    Layer.succeed(ReturnRequestStoreTag, requests),
+    Layer.succeed(BuyerNotifierTag, notifier),
+    Layer.succeed(AdjustMaxPercentTag, 15),
   );
   type R =
     | ProductOrderStoreTag
@@ -103,9 +114,14 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     | PaymentLinkProvidersTag
     | ObjectStoreTag
     | EvidenceLimits
-    | ReturnWindow;
+    | ReturnWindow
+    | ReturnRequestStoreTag
+    | BuyerNotifierTag
+    | AdjustMaxPercentTag;
   return {
     stores,
+    requests,
+    notifier,
     started,
     run: <A, E>(effect: Effect.Effect<A, E, R>) =>
       Effect.runPromise(Effect.provide(effect, layer)),
@@ -139,7 +155,17 @@ const [
   returnClaim,
   returnRelease,
   returnSettlement,
+  buyerReturnRequest,
+  buyerReturnWithdrawal,
+  buyerAdjustmentAcceptance,
+  buyerAdjustmentRejection,
+  adjustmentClaim,
+  adjustmentFailure,
+  adjustmentApplication,
 ] = productOrderEndpoints;
+const adjustVerb = productOrderApi.options.useCases.at(
+  -1,
+) as (typeof productOrderApi.options.useCases)[number];
 
 /** A flow step's body: the record's members, flat — an envelope's `data`. */
 const flatOf = (...args: Parameters<typeof makeEntityEnvelope>) =>
@@ -955,5 +981,264 @@ describe('a return (ADR 0089)', () => {
 
   it('reads returns narrowed as orders are, and writes none by a save', () => {
     expect(productReturnApi.options.verbs).toEqual(['list', 'get']);
+  });
+});
+
+describe("a buyer's return request (ADR 0090)", () => {
+  const handedOver = async (w: ReturnType<typeof world>) => {
+    const orderId = await seeded(w);
+    for (const move of [
+      'confirm',
+      'mark-dispatched',
+      'close-fulfilled',
+    ] as const)
+      await w.run(w.stores.orders.move(orderId, move, undefined));
+    return orderId;
+  };
+  const [accept, decline] = returnRequestApi.options.useCases;
+  const vendor = context({
+    partyRole: 'vendor',
+    organizationId: 'v-1',
+    partyId: 'staff-1',
+  });
+  const ask = (w: ReturnType<typeof world>, orderId: string, nonce = NONCE) =>
+    at(buyerReturnRequest, {
+      params: { id: orderId },
+      payload: {
+        cancelNonce: nonce,
+        lines: [{ itemIndex: 0, quantity: 1 }],
+        reason: 'damaged',
+      },
+    });
+
+  it("opens with the receipt's capability, shows on the receipt, and is withdrawn by it", async () => {
+    const w = world();
+    const orderId = await handedOver(w);
+
+    const asked = await w.run(ask(w, orderId));
+    const refused = await w.refusal(ask(w, orderId, 'wrong'));
+    const receipt = (await w.run(
+      at(buyerReceiptRead, {
+        params: { id: GROUP },
+        headers: { 'x-cancel-nonce': NONCE },
+      }),
+    )) as unknown as { returnRequests: { data: { status: string } }[] };
+    const withdrawn = await w.run(
+      at(buyerReturnWithdrawal, {
+        params: { id: asked.data.id },
+        payload: { cancelNonce: NONCE },
+      }),
+    );
+
+    expect(asked.data.status).toBe('requested');
+    expect(refused.code).toBe('cancelNotAuthorized');
+    expect(receipt.returnRequests.map(request => request.data.status)).toEqual([
+      'requested',
+    ]);
+    expect(withdrawn.data.status).toBe('withdrawn');
+  });
+
+  it('is accepted by its vendor into a return flow keyed on it', async () => {
+    const w = world();
+    const orderId = await handedOver(w);
+    const asked = await w.run(ask(w, orderId));
+
+    const answer = await w.run(
+      accept.handler(
+        { params: { id: asked.data.id }, payload: { mode: 'pickup' } },
+        vendor,
+      ) as never,
+    );
+
+    expect(answer).toMatchObject({ meta: { type: 'flowAccepted' } });
+    expect(accept.accepted).toBe(true);
+    expect(w.started.at(-1)).toMatchObject({
+      recipe: 'return',
+      input: { orderId, mode: 'pickup', requestId: asked.data.id },
+    });
+  });
+
+  it('is declined by its vendor, and hidden from another', async () => {
+    const w = world();
+    const orderId = await handedOver(w);
+    const asked = await w.run(ask(w, orderId));
+
+    const hidden = await w.refusal(
+      decline.handler(
+        { params: { id: asked.data.id }, payload: { reason: 'x' } },
+        context({ partyRole: 'vendor', organizationId: 'v-2', partyId: 'y' }),
+      ) as never,
+    );
+    const declined = (await w.run(
+      decline.handler(
+        { params: { id: asked.data.id }, payload: { reason: 'Usado' } },
+        vendor,
+      ) as never,
+    )) as { data: { status: string; declineReason: string } };
+
+    expect(hidden.code).toBe('notFound');
+    expect(declined.data).toMatchObject({
+      status: 'declined',
+      declineReason: 'Usado',
+    });
+  });
+});
+
+describe('a measured adjustment before payment (ADR 0092)', () => {
+  const own = context({
+    partyRole: 'vendor',
+    organizationId: 'v-1',
+    partyId: 'staff-1',
+  });
+  /** Twenty pieces held on one reservation, waiting for a payment link. */
+  const waiting = async (w: ReturnType<typeof world>) => {
+    await w.run(open());
+    const placed = await w.run(
+      place(
+        documentOrder(
+          Object.assign(new ProductOrder('buyer-1'), {
+            vendorId: 'v-1',
+            groupId: GROUP,
+            paymentMethod: 'link',
+            items: [
+              new OrderItem('offering-1', 'Cadena', 20, 10, 'GTQ', 'res-1'),
+            ],
+          }),
+        ),
+      ),
+    );
+    const orderId = placed.data.id as string;
+    await w.run(
+      keyed(
+        at(awaitingPayment, {
+          params: { id: orderId },
+          payload: { paymentWindowMs: 60_000 },
+        }),
+        'w-1',
+      ),
+    );
+    return orderId;
+  };
+  const propose = (w: ReturnType<typeof world>, orderId: string) =>
+    w.run(
+      adjustVerb.handler(
+        {
+          params: { id: orderId },
+          payload: { lines: [{ itemIndex: 0, quantity: 22 }] },
+        },
+        own,
+      ) as never,
+    ) as Promise<{ data: Record<string, unknown> }>;
+
+  it('proposes as the seller, and lets the buyer reject it by the receipt’s capability alone', async () => {
+    const w = world();
+    const orderId = await waiting(w);
+
+    const proposed = await propose(w, orderId);
+    const rejected = await w.run(
+      at(buyerAdjustmentRejection, {
+        params: { id: orderId },
+        payload: {
+          cancelNonce: NONCE,
+          adjustmentId: proposed.data['adjustmentId'],
+        },
+      }),
+    );
+    const forged = await w.refusal(
+      at(buyerAdjustmentRejection, {
+        params: { id: orderId },
+        payload: { cancelNonce: 'forged', adjustmentId: 'x' },
+      }),
+    );
+
+    expect(proposed.data).toMatchObject({
+      adjustmentStatus: 'proposed',
+      adjustmentTotal: 220,
+    });
+    expect(rejected.data).toMatchObject({ adjustmentStatus: 'rejected' });
+    expect(forged.code).toBe('cancelNotAuthorized');
+    expect(buyerAdjustmentRejection.descriptor.guard).toEqual({
+      kind: 'public',
+    });
+  });
+
+  it('starts the adjustment flow on the buyer’s acceptance, which claims and applies it by crossing', async () => {
+    const w = world();
+    const orderId = await waiting(w);
+    const proposed = await propose(w, orderId);
+    const adjustmentId = String(proposed.data['adjustmentId']);
+    const params = { id: orderId, adjustmentId };
+
+    const accepted = (await w.run(
+      at(buyerAdjustmentAcceptance, {
+        params: { id: orderId },
+        payload: { cancelNonce: NONCE, adjustmentId, capabilityDigest: 'cap' },
+      }),
+    )) as unknown;
+    const claimed = await w.run(at(adjustmentClaim, { params }));
+    const applied = await w.run(
+      at(adjustmentApplication, {
+        params,
+        payload: {
+          linesRevision: 0,
+          lines: [
+            {
+              itemIndex: 0,
+              quantity: 22,
+              lineTotal: 220,
+              taxableBase: 196,
+              taxAmount: 24,
+              taxRate: 1200,
+            },
+          ],
+          netAmount: 196,
+          taxAmount: 24,
+          totalAmount: 220,
+        },
+      }),
+    );
+    const notClaimed = await w.run(at(adjustmentFailure, { params }));
+
+    expect(accepted).toMatchObject({ meta: { type: 'flowAccepted' } });
+    expect(w.started.at(-1)).toMatchObject({
+      recipe: 'adjustment',
+      input: { orderId, adjustmentId, capabilityDigest: 'cap' },
+    });
+    expect(claimed.data).toMatchObject({ adjustmentStatus: 'accepted' });
+    expect(applied.data).toMatchObject({
+      adjustmentStatus: 'applied',
+      totalAmount: 220,
+    });
+    expect(notClaimed).toEqual({ id: orderId, outcome: 'not-claimed' });
+    for (const crossingRoute of [
+      adjustmentClaim,
+      adjustmentFailure,
+      adjustmentApplication,
+    ])
+      expect(crossingRoute.descriptor.guard).toMatchObject({
+        kind: 'crossing',
+      });
+  });
+
+  it('fails a claimed adjustment its flow undid, and accepts with no capability digest', async () => {
+    const w = world();
+    const orderId = await waiting(w);
+    const proposed = await propose(w, orderId);
+    const params = {
+      id: orderId,
+      adjustmentId: String(proposed.data['adjustmentId']),
+    };
+
+    await w.run(
+      at(buyerAdjustmentAcceptance, {
+        params: { id: orderId },
+        payload: { cancelNonce: NONCE, adjustmentId: params.adjustmentId },
+      }),
+    );
+    await w.run(at(adjustmentClaim, { params }));
+    const failed = await w.run(at(adjustmentFailure, { params }));
+
+    expect(w.started.at(-1)?.input).not.toHaveProperty('capabilityDigest');
+    expect(failed).toEqual({ id: orderId, outcome: 'failed' });
   });
 });

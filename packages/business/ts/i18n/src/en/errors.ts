@@ -170,6 +170,8 @@ export const errors: EsErrors = {
   unsupportedMediaType: 'This kind of file cannot be uploaded here.',
   invalidPaymentDetails:
     'Check the payment details: a link is an https address from the provider you chose, and an authorization number is not empty.',
+  pickupAddressGone:
+    'This order no longer has a delivery address to collect the return from. Take it in at the store.',
   guideMissing:
     "Record the parcel's tracking number before dispatching it: the buyer follows the parcel by it.",
   invalidGuide:
@@ -249,8 +251,26 @@ export const errors: EsErrors = {
     'The return window has passed: goods are taken back within the days the store sets.',
   returnInvalid:
     'The return is not valid: pick at least one line, each once, no more than is left to return, and worth something.',
+  returnRequestOpen:
+    'You already asked to return this order. Wait for the seller to answer, or withdraw the request.',
+  adjustmentPending:
+    'The buyer has not answered this order’s adjustment yet. Confirm the payment once they accept or reject it.',
+  adjustmentClosed:
+    'This order already has an adjustment running or applied, and takes no other.',
+  noAdjustmentProposed:
+    'This order has no adjustment to answer: you answered it already, or the seller changed it.',
+  lineNotAdjustable:
+    'That line is not measured in store: a presentation or a kit is not adjusted.',
+  adjustmentOutOfRange:
+    'The measured quantity is too far from what was ordered. Adjust it within the allowed margin.',
+  reservationNotHeld:
+    'The goods set aside for this order are no longer held, so the adjustment was not applied.',
+  returnRequestDecided:
+    'This request was already decided or withdrawn. Open it again to see where it stands.',
   returnStale:
     'Another return changed this order while you recorded yours. Open it again and return what is left.',
+  interestWaiverExceedsInterest:
+    'That is more than the interest charged. Waive at most the interest still open.',
   creditRefundExceedsCredit:
     'That is more than the customer holds in credit. Refund at most their credit.',
   customerRetired:

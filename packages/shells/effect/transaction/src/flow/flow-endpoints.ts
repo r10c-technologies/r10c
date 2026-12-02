@@ -24,8 +24,15 @@ import {
   VendorDoesNotTakeLinks,
 } from '@r10c/business-ts-flow-contracts';
 import { confirmedBySeller } from '@r10c/business-ts-sales-vocabulary';
-import type { TaxRules } from '@r10c/business-ts-tax-policy';
 import {
+  isTaxTreatment,
+  taxDocument,
+  taxRuleOf,
+  type TaxRules,
+  type TaxTreatment,
+} from '@r10c/business-ts-tax-policy';
+import {
+  adjustmentRecipe,
   cancellationRecipe,
   checkoutRecipe,
   deliveryRecipe,
@@ -88,8 +95,51 @@ interface FlowStart {
     input: Body,
     entitlements: ReadonlyMap<string, readonly string[]>,
     sellers: Sellers,
+    rules: TaxRules,
   ) => VendorDoesNotShip | VendorDoesNotTakeLinks | Invalid | undefined;
 }
+
+/** An adjustment's lines, each with its gross and its treatment. */
+const adjustedLinesOf = (input: Body) =>
+  Array.isArray(input['lines'])
+    ? (input['lines'] as unknown[]).flatMap(line => {
+        const found = recordOf(line);
+        return found !== undefined &&
+          Number.isSafeInteger(found['lineTotal']) &&
+          isTaxTreatment(found['taxTreatment'])
+          ? [found]
+          : [];
+      })
+    : [];
+
+/**
+ * The adjusted order's document, taxed as a checkout's is (ADR 0078 §6): one
+ * document tax apportioned over its taxed lines. Only ever called for a
+ * regime the refusal found a rule for.
+ */
+const documentOf = (
+  lines: readonly Body[],
+  rule: ReturnType<typeof taxRuleOf>,
+) => {
+  const taxed = taxDocument(
+    lines.map(line => ({
+      gross: line['lineTotal'] as number,
+      treatment: line['taxTreatment'] as TaxTreatment,
+    })),
+    rule as NonNullable<typeof rule>,
+  );
+  return {
+    lines: lines.map((line, index) => ({
+      itemIndex: line['itemIndex'],
+      quantity: line['quantity'],
+      lineTotal: line['lineTotal'],
+      ...taxed.lines[index],
+    })),
+    netAmount: taxed.netAmount,
+    taxAmount: taxed.taxAmount,
+    totalAmount: taxed.totalAmount,
+  };
+};
 
 const vendorPartsOf = (input: Body): readonly Body[] =>
   Array.isArray(input['vendors'])
@@ -211,16 +261,53 @@ export const FLOW_STARTS = {
    * the stored order and the return it priced. On
    * `order-management:product-order:write`, as a cancellation is: a flow that
    * moves an order is started by whoever may have it moved, and no new line
-   * joins `SERVICE_CROSSING_PERMISSIONS`.
+   * joins `SERVICE_CROSSING_PERMISSIONS`. A pickup return's window is the
+   * coordinator's dial, never the caller's (ADR 0090 §5).
    */
   return: {
     recipe: returnRecipe,
     permission: 'order-management:product-order:write' as Permission,
     vendorsOf: input => [input['vendorId']].filter(isString),
-    state: (input, entitlements) => ({
+    state: (input, entitlements, _flowId, dials) => ({
       ...input,
       entitlements: entitlements.get(String(input['vendorId'])) ?? [],
+      awaitPickupMs: dials.awaitPickupMs,
     }),
+  },
+  /**
+   * Started by order-service when a buyer accepts a seller's adjustment
+   * (ADR 0092 §4), from the stored order. On
+   * `order-management:product-order:write`, as a return is. The coordinator
+   * re-taxes the whole document under the seller's regime — the tax a line
+   * owes moves with every other line's — so the document is never the
+   * caller's word, and a regime it holds no rule for is refused.
+   */
+  adjustment: {
+    recipe: adjustmentRecipe,
+    permission: 'order-management:product-order:write' as Permission,
+    vendorsOf: input => [input['vendorId']].filter(isString),
+    state: (input, entitlements, _flowId, _dials, _sellers, rules) => ({
+      ...input,
+      entitlements: entitlements.get(String(input['vendorId'])) ?? [],
+      document: documentOf(
+        adjustedLinesOf(input),
+        taxRuleOf(rules, input['taxRegime']),
+      ),
+    }),
+    refusal: (input, _entitlements, _sellers, rules) =>
+      taxRuleOf(rules, input['taxRegime']) === undefined ||
+      adjustedLinesOf(input).length === 0
+        ? new Invalid({
+            errors: [
+              {
+                pointer: '/taxRegime',
+                detail:
+                  'an adjustment names the seller’s regime and every line of its document',
+                code: 'invalidFlowInput',
+              },
+            ],
+          })
+        : undefined,
   },
 } as const satisfies Readonly<Record<string, FlowStart>>;
 
@@ -286,7 +373,7 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
         const rules = yield* TaxRulesTag;
         const sellers = yield* facts.sellersOf(start.vendorsOf(input));
         const entitlements = entitlementsBySeller(sellers);
-        const refused = start.refusal?.(input, entitlements, sellers);
+        const refused = start.refusal?.(input, entitlements, sellers, rules);
         if (refused !== undefined) return yield* refused;
         const flowId = globalThis.crypto.randomUUID();
         const slip = yield* compose(
@@ -309,7 +396,8 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
 };
 
 /**
- * `POST /api/flow/checkout`, `/cancellation`, `/delivery` and `/return` — a flow
+ * `POST /api/flow/checkout`, `/cancellation`, `/delivery`, `/return` and
+ * `/adjustment` — a flow
  * started, answered `202` with what to follow, never with its outcome
  * (ADR 0066, ADR 0073). One endpoint per recipe so each carries its own
  * permission; the coordinator composes from what it verified, validates, and
@@ -320,4 +408,5 @@ export const flowStartEndpoints = [
   startEndpoint('cancellation'),
   startEndpoint('delivery'),
   startEndpoint('return'),
+  startEndpoint('adjustment'),
 ] as const;

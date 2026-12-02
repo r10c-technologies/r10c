@@ -9,10 +9,13 @@ import { CheckoutGroup } from '../entities/checkout-group/index.js';
 import { ProductOrder } from '../entities/product-order/index.js';
 import { CheckoutContact } from '../values/checkout-contact.js';
 import { GroupTotal } from '../values/group-total.js';
+import { AdjustedLine } from '../values/order-adjustment.js';
 import { OrderItem } from '../values/order-item.js';
 import {
   composeAccessLinkMail,
+  composeAdjustmentMail,
   composeReceiptMail,
+  composeReturnDecisionMail,
   fillMailTemplate,
 } from './receipt-mail.js';
 
@@ -207,6 +210,70 @@ describe('composeAccessLinkMail', () => {
         group: aGroup({ contact: [] }),
         link: LINK,
         linkHours: 24,
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe('composeReturnDecisionMail', () => {
+  it('tells an English buyer to bring the goods back, with no link', () => {
+    const mail = composeReturnDecisionMail({
+      group: aGroup({ locale: 'en' }),
+      orderNumber: 'ABCD-EFGH',
+      decision: { status: 'accepted', mode: 'counter' },
+    });
+
+    expect(mail?.subject).toBe('Your return for order ABCD-EFGH was accepted');
+    expect(mail?.text).toContain('Take the products to the store.');
+    expect(mail?.html).not.toContain('<a ');
+  });
+
+  it('writes to nobody for a group with no contact', () => {
+    expect(
+      composeReturnDecisionMail({
+        group: aGroup({ contact: [] }),
+        orderNumber: 'X',
+        decision: { status: 'declined', reason: '' },
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe('composeAdjustmentMail', () => {
+  const adjusted = () =>
+    Object.assign(new ProductOrder('buyer-1'), {
+      number: 'ABCD-EFGH',
+      currency: 'GTQ',
+      items: [
+        Object.assign(new OrderItem('cable', 'Cable', 2500, 4000, 'GTQ'), {
+          saleUnit: 'M',
+        }),
+      ],
+      adjustmentLines: [
+        Object.assign(new AdjustedLine(), {
+          itemIndex: 0,
+          previousQuantity: 2500,
+          quantity: 2370,
+          lineTotal: 9480,
+        }),
+      ],
+      adjustmentTotal: 9480,
+    });
+
+  it('shows each line as ordered and as measured, and the new total', () => {
+    const mail = composeAdjustmentMail({ group: aGroup(), order: adjusted() });
+
+    expect(mail?.subject).toBe('El vendedor ajustó tu pedido ABCD-EFGH');
+    expect(mail?.text).toContain('Cable: 2.5 m → 2.37 m');
+    expect(mail?.text).toMatch(/Nuevo total: Q\s94\.80/);
+    expect(mail?.text).toContain('Acepta o rechaza el ajuste en tu recibo.');
+  });
+
+  it('writes to nobody for a group with no contact', () => {
+    expect(
+      composeAdjustmentMail({
+        group: aGroup({ contact: [] }),
+        order: adjusted(),
       }),
     ).toBeUndefined();
   });

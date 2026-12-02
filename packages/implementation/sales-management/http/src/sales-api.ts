@@ -38,6 +38,7 @@ import {
   CustomerRetired,
   type ImportCustomersPayload,
   ImportCustomersUC,
+  type InterestWaiverPayload,
   prepareCustomer,
   RecordAccountPaymentUC,
   RefundCreditUC,
@@ -51,6 +52,7 @@ import {
   SetCustomerPricesUC,
   statementOf,
   validateSalesChannel,
+  WaiveInterestUC,
 } from '@r10c/business-ts-sales-management';
 import { Effect, Option, Schema } from 'effect';
 
@@ -182,6 +184,20 @@ export const customerApi = defineEntityApi(
             return makeEntityEnvelope(AccountMovement, movement, []);
           }),
       }),
+      // Interest forgiven (ADR 0091 §4), on the request's key like a payment.
+      verbEndpoint(WaiveInterestUC, {
+        idempotent: 'unit',
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.gen(function* () {
+            const movement = yield* WaiveInterestUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: request.payload as InterestWaiverPayload,
+              idempotencyKey: yield* commandId,
+            });
+            return makeEntityEnvelope(AccountMovement, movement, []);
+          }),
+      }),
       // A statement mailed to the address on file (ADR 0088 §9). Idempotent
       // at the edge: a double click under one key answers the first send's
       // answer rather than mailing twice.
@@ -307,6 +323,10 @@ const statement = defineEndpoint({
     available: Schema.Number,
     currency: Schema.String,
     aging: Aging,
+    // Past its due date by the customer's terms (ADR 0091 §2).
+    overdue: Schema.Number,
+    termDays: Schema.Number,
+    interestOpen: Schema.Number,
     movements: Schema.Array(StatementLine),
     asOf: Schema.String,
   }),
@@ -427,6 +447,9 @@ export const customerAccountEndpoints = [
         available: read.account?.available ?? 0,
         currency: read.account?.currency ?? '',
         aging: read.aging,
+        overdue: read.overdue,
+        termDays: read.termDays,
+        interestOpen: read.account?.interestOpen ?? 0,
         movements: read.movements.map(movement => ({
           id: String(movement.id),
           kind: movement.kind,

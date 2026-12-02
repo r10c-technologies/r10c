@@ -12,6 +12,7 @@
 - Area: business
 - Read when: multiplying a price by a quantity, selling by the metre, yard or box, or pricing below a centavo — a quantity is a scaled integer, and a line's total is computed once
 - Revised: 2026-11-24 — stays Proposed by its own trigger (#695): #672 is merged and §1–§8 are built and pass live in the three verticals; Accepted waits only on the leather merchants' answers to question 1 (#644), which no build can supply
+- Revised: 2026-12-02 by [ADR 0092](0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) — §9 is narrowed: an order waiting for its payment link may have a measured line adjusted, at its placed price and with the buyer's consent; a sale never grows after it is **paid**.
 
 ## Context
 
@@ -241,6 +242,11 @@ If time runs out before 20 December, §8 (#674) is cut first and §7 (#673)
 second. §1–§6 (#672) depend on neither.
 
 ### 9. A sale never grows after it is placed
+
+Narrowed by [ADR 0092](0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md):
+an order still waiting for its payment link may have a measured line moved,
+at its placed price and with the buyer's consent. What follows holds for
+every order paid at placement — by card, on delivery, at the counter.
 
 Out of the MVP: cut, measure, and charge the difference. The amount is fixed at
 placement, where the capture, the payment link, the tax and the DTE all take it

@@ -45,6 +45,7 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   ProductOrder: 'a status move',
   CheckoutGroup: 'a receipt written by a flow',
   ProductReturn: 'a status move written by a flow',
+  ReturnRequest: 'conditional status moves by verb, never a save',
   ShippingOrder: 'a status move',
   // Append-only records written by a fold or a flow.
   Payment: 'an append-only record',

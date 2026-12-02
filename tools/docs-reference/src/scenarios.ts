@@ -13,6 +13,8 @@ import { compose } from '@entifix/business/compose';
 import { catalogDocument, type Slip } from '@entifix/business/flow';
 import { verifiedContext } from '@entifix/business/verified';
 import {
+  adjustmentRecipe,
+  type AdjustmentStart,
   cancellationRecipe,
   type CancellationStart,
   checkoutRecipe,
@@ -134,6 +136,62 @@ const goodsBack: ReturnStart = {
     },
   ],
   entitlements: PROVISIONED,
+  mode: 'counter',
+  awaitPickupMs: 1_209_600_000,
+};
+
+/**
+ * A buyer's request accepted for a courier to collect (ADR 0090): the pickup
+ * is the pivot, and the refund waits for the goods to reach the store.
+ */
+const collected: ReturnStart = {
+  ...goodsBack,
+  paymentMethod: 'card',
+  mode: 'pickup',
+  requestId: 'request',
+};
+// A card sale: no customer account to credit.
+const { customerId: _customer, ...collectedByCourier } = collected;
+
+/** A measured line adjusted before payment and accepted (ADR 0092). */
+const adjusted: AdjustmentStart = {
+  orderId: 'order',
+  adjustmentId: 'adjustment',
+  vendorId: VENDOR,
+  groupId: 'group',
+  currency: 'GTQ',
+  taxRegime: 'general',
+  linesRevision: 0,
+  lines: [
+    {
+      itemIndex: 0,
+      quantity: 2370,
+      lineTotal: 9480,
+      taxTreatment: 'taxed',
+      moved: {
+        offeringId: 'offering',
+        unit: 'M',
+        reference: 'group:offering',
+        from: 2500,
+      },
+    },
+  ],
+  entitlements: PROVISIONED,
+  document: {
+    lines: [
+      {
+        itemIndex: 0,
+        quantity: 2370,
+        lineTotal: 9480,
+        taxableBase: 8464,
+        taxAmount: 1016,
+        taxRate: 1200,
+      },
+    ],
+    netAmount: 8464,
+    taxAmount: 1016,
+    totalAmount: 9480,
+  },
 };
 
 const delivery: DeliveryStart = {
@@ -222,6 +280,22 @@ export const SCENARIOS = [
     id: 'return',
     slip: () =>
       compose(returnRecipe, flowCatalog, COORDINATOR, goodsBack, OPTIONS),
+  },
+  {
+    id: 'return-pickup',
+    slip: () =>
+      compose(
+        returnRecipe,
+        flowCatalog,
+        COORDINATOR,
+        collectedByCourier,
+        OPTIONS,
+      ),
+  },
+  {
+    id: 'adjustment',
+    slip: () =>
+      compose(adjustmentRecipe, flowCatalog, COORDINATOR, adjusted, OPTIONS),
   },
 ] as const;
 

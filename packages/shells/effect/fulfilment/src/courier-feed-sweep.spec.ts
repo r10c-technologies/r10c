@@ -51,9 +51,10 @@ const registry = (hooks: Hook[]) =>
 const PARCEL = {
   organizationId: 'org-1',
   shippingOrderId: 's-1',
+  status: 'dispatched' as const,
   courierKey: 'other',
   trackingNumber: 'G-1',
-  dispatchedAt: new Date('2026-11-19T10:00:00.000Z'),
+  since: new Date('2026-11-19T10:00:00.000Z'),
 };
 
 const storeWith = (
@@ -70,7 +71,7 @@ const DELIVERS: CourierTracking = {
       parcels.map(parcel => ({
         ...parcel,
         outcome: 'delivered' as const,
-        at: parcel.dispatchedAt,
+        at: parcel.since,
       })),
     ),
 };

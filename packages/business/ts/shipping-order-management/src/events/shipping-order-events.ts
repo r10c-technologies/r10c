@@ -17,12 +17,17 @@ export const SHIPPING_ORDER_DISPATCHED = 'shipping-order.dispatched';
 export const SHIPPING_ORDER_DELIVERED = 'shipping-order.delivered';
 export const SHIPPING_ORDER_REFUSED = 'shipping-order.refused';
 export const SHIPPING_ORDER_RETURNED = 'shipping-order.returned';
+/** A return shipment collected from the buyer, and received (ADR 0090 §4). */
+export const SHIPPING_ORDER_PICKED_UP = 'shipping-order.picked-up';
+export const SHIPPING_ORDER_RECEIVED = 'shipping-order.received';
 
 export const SHIPPING_ORDER_EVENTS = [
   SHIPPING_ORDER_DISPATCHED,
   SHIPPING_ORDER_DELIVERED,
   SHIPPING_ORDER_REFUSED,
   SHIPPING_ORDER_RETURNED,
+  SHIPPING_ORDER_PICKED_UP,
+  SHIPPING_ORDER_RECEIVED,
 ] as const;
 
 export type ShippingOrderEventName = (typeof SHIPPING_ORDER_EVENTS)[number];
@@ -35,6 +40,8 @@ export const EVENT_OF: Partial<
   'record-delivery': SHIPPING_ORDER_DELIVERED,
   'record-refusal': SHIPPING_ORDER_REFUSED,
   'record-return': SHIPPING_ORDER_RETURNED,
+  'record-pickup': SHIPPING_ORDER_PICKED_UP,
+  'record-receipt': SHIPPING_ORDER_RECEIVED,
 };
 
 /**
@@ -65,6 +72,8 @@ const VERSION: Record<ShippingOrderEventName, number> = {
   [SHIPPING_ORDER_DELIVERED]: 2,
   [SHIPPING_ORDER_REFUSED]: 2,
   [SHIPPING_ORDER_RETURNED]: 3,
+  [SHIPPING_ORDER_PICKED_UP]: 1,
+  [SHIPPING_ORDER_RECEIVED]: 2,
 };
 
 /**
@@ -82,6 +91,8 @@ export const SHIPPING_ORDER_EVENT_MEMBERS = [
   'amountDue',
   'currency',
   'flowId',
+  'direction',
+  'returnId',
 ] as const;
 
 /**

@@ -37,6 +37,7 @@ describe('The capability register matches the source tree (ADR 0080)', () => {
     ).toBe(true);
     expect(world.entities.size).toBeGreaterThanOrEqual(30);
     expect([...world.recipes].sort()).toEqual([
+      'adjustment',
       'cancellation',
       'checkout',
       'delivery',

@@ -95,6 +95,9 @@ export const entity: EsEntity = {
       email: 'Email',
       status: 'Status',
       prices: 'Customer prices',
+      paymentTermDays: 'Payment terms (days)',
+      interestRatePerMonth: 'Monthly interest (basis points)',
+      dunning: 'Send payment reminders',
     },
     values: {
       taxIdType: {
@@ -113,6 +116,7 @@ export const entity: EsEntity = {
       setCreditLimit: 'Set credit limit',
       recordPayment: 'Record payment',
       refundCredit: 'Refund credit',
+      waiveInterest: 'Waive interest',
     },
   },
   'customer-price': {
@@ -129,6 +133,8 @@ export const entity: EsEntity = {
       balance: 'Balance',
       creditLimit: 'Credit limit',
       currency: 'Currency',
+      interestOpen: 'Interest open to waive',
+      remindedAt: 'Last reminder',
       version: 'Version',
     },
   },
@@ -154,6 +160,8 @@ export const entity: EsEntity = {
         payment: 'Payment',
         'return-credit': 'Return',
         'credit-refund': 'Credit refunded',
+        interest: 'Interest',
+        'interest-waiver': 'Interest waived',
       },
     },
   },
@@ -597,6 +605,8 @@ export const entity: EsEntity = {
       items_other: '{{count}} lines',
       paymentEvidence_one: '{{count}} receipt',
       paymentEvidence_other: '{{count}} receipts',
+      adjustmentLines_one: '{{count}} adjusted line',
+      adjustmentLines_other: '{{count}} adjusted lines',
     },
     fields: {
       id: 'ID',
@@ -697,6 +707,21 @@ export const entity: EsEntity = {
       fiscalVoidedAt: 'Voided at',
       fiscalAttemptAt: 'Last certification attempt',
       fiscalFailure: 'Last refusal reason',
+      linesRevision: 'Lines revision',
+      adjustmentId: 'Adjustment ID',
+      adjustmentStatus: 'Adjustment',
+      adjustmentLines: 'Adjusted lines',
+      adjustmentTotal: 'Adjusted total',
+      adjustmentProposedBy: 'Adjustment proposed by',
+      adjustmentProposedAt: 'Adjustment proposed at',
+      adjustmentDecidedAt: 'Adjustment answered at',
+      /** A line measured before payment (ADR 0092). */
+      adjustedLine: {
+        itemIndex: 'Line',
+        previousQuantity: 'Ordered',
+        quantity: 'Measured',
+        lineTotal: 'Line total',
+      },
     },
     values: {
       fiscalDocumentType: {
@@ -732,6 +757,13 @@ export const entity: EsEntity = {
         link: 'Payment link',
         account: 'On account',
       },
+      adjustmentStatus: {
+        proposed: 'Adjustment to accept',
+        accepted: 'Adjustment running',
+        applied: 'Adjustment applied',
+        rejected: 'Adjustment rejected',
+        failed: 'Adjustment not applied',
+      },
       priceSource: {
         list: 'List price',
         tier: 'Volume price',
@@ -739,6 +771,8 @@ export const entity: EsEntity = {
       },
     },
     useCases: {
+      adjustLines: 'Adjust quantities',
+      adjustment: 'Apply an accepted adjustment',
       confirmPayment: 'Confirm payment',
       setPaymentLink: 'Set payment link',
       attachPaymentEvidence: 'Attach payment receipt',
@@ -856,6 +890,65 @@ export const entity: EsEntity = {
         settled: 'Settled',
         released: 'Voided',
       },
+    },
+  },
+  'return-request': {
+    // Nobody creates one by hand: a buyer asks from their receipt (ADR 0090).
+    form: {
+      editTitle: 'Return request',
+      newTitle: 'Return request',
+    },
+    label: 'Return request',
+    plural: 'Return requests',
+    counts: {
+      lines_one: '{{count}} line',
+      lines_other: '{{count}} lines',
+    },
+    fields: {
+      id: 'ID',
+      orderId: 'Order',
+      orderNumber: 'Order number',
+      vendorId: 'Seller',
+      groupId: 'Purchase',
+      lines: 'Lines',
+      reason: 'Reason',
+      note: "Buyer's note",
+      status: 'Status',
+      mode: 'How it comes back',
+      returnId: 'Return',
+      declineReason: 'Why it was declined',
+      requestedAt: 'Requested on',
+      decidedAt: 'Decided on',
+      version: 'Version',
+    },
+    values: {
+      reason: {
+        damaged: 'Arrived damaged',
+        'wrong-item': 'Not what I ordered',
+        'not-needed': 'No longer needed',
+        other: 'Another reason',
+      },
+      status: {
+        requested: 'Pending',
+        accepted: 'Accepted',
+        declined: 'Declined',
+        withdrawn: 'Withdrawn',
+        lapsed: 'Lapsed',
+      },
+      mode: {
+        counter: 'The buyer brings it',
+        pickup: 'A courier collects it',
+      },
+    },
+    useCases: {
+      accept: 'Accept return',
+      decline: 'Decline return',
+    },
+  },
+  'return-request-line': {
+    fields: {
+      itemIndex: 'Order line',
+      quantity: 'Quantity',
     },
   },
   refund: {
@@ -1300,6 +1393,8 @@ export const entity: EsEntity = {
       unit: 'Unit',
       quantity: 'Quantity',
       status: 'Status',
+      previousQuantity: 'Quantity before the adjustment',
+      reference: 'Hold reference',
       expiresAt: 'Expires at',
     },
     values: {
@@ -1369,6 +1464,11 @@ export const entity: EsEntity = {
       refusedAt: 'Refused at',
       returnedAt: 'Returned at',
       withdrawnAt: 'Withdrawn at',
+      direction: 'Direction',
+      returnId: 'Return',
+      openedAt: 'Opened at',
+      pickedUpAt: 'Picked up at',
+      receivedAt: 'Received at',
       courierKey: 'Courier key',
       courierName: 'Courier',
       trackingNumber: 'Tracking number',
@@ -1384,6 +1484,13 @@ export const entity: EsEntity = {
         refused: 'Refused',
         returned: 'Returned',
         withdrawn: 'Withdrawn',
+        'awaiting-pickup': 'Awaiting pickup',
+        'picked-up': 'Picked up',
+        received: 'Received',
+      },
+      direction: {
+        outbound: 'Delivery',
+        return: 'Pickup',
       },
       paymentMethod: {
         card: 'Card',
@@ -1405,6 +1512,10 @@ export const entity: EsEntity = {
       'record-guide': 'Record tracking number',
       recordReturnConfirm:
         'The returned goods go back into your stock and on sale again. This cannot be taken back.',
+      'record-pickup': 'Record pickup',
+      'record-receipt': 'Record receipt',
+      recordReceiptConfirm:
+        'The goods reached the store: the buyer is refunded and they go back to your stock. This cannot be undone.',
     },
   },
 };

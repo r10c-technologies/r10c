@@ -62,11 +62,19 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // was (ADR 0089): the verb on the order, and reading the returns it made.
     `${ORDER_DOMAIN}:product-order:return`,
     `${ORDER_DOMAIN}:product-return:read`,
+    // And deciding what a storefront buyer asked to return: accepting starts
+    // the same return, declining tells the buyer why (ADR 0090 §3).
+    `${ORDER_DOMAIN}:return-request:read`,
+    `${ORDER_DOMAIN}:return-request:accept`,
+    `${ORDER_DOMAIN}:return-request:decline`,
     // Confirming that a buyer paid a payment link, with its authorization
     // number — staff work at the counter, as `sell` is (ADR 0081). A verb on
     // the order rather than a `write`, narrowed to the vendor's own orders.
     `${ORDER_DOMAIN}:product-order:confirm-payment`,
     `${ORDER_DOMAIN}:product-order:attach-payment-evidence`,
+    // A measured line adjusted before payment, for the buyer to accept
+    // (ADR 0092 §2): staff work at the counter, on the vendor's own orders.
+    `${ORDER_DOMAIN}:product-order:adjust-lines`,
     // Seeing what is in stock. Recording a movement is an `admin` act — see the
     // note there for why these are named per entity rather than wildcarded.
     `${STOCK_DOMAIN}:stock-item:read`,
@@ -191,6 +199,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${SALES_DOMAIN}:customer:record-payment`,
     `${SALES_DOMAIN}:customer:send-statement`,
     `${SALES_DOMAIN}:customer:refund-credit`,
+    // Forgiving interest gives the vendor's money away: the owner's, as the
+    // limit is (ADR 0091 §4).
+    `${SALES_DOMAIN}:customer:waive-interest`,
     // Loading the vendor's customers, their limits and what they already owed
     // from a sheet (ADR 0088 §8): each row through the rules a save and
     // `set-credit-limit` meet, so the owner's decision as both are.
@@ -259,6 +270,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // read narrowed to the vendor's own.
     `${ORDER_DOMAIN}:product-order:return`,
     `${ORDER_DOMAIN}:product-return:read`,
+    // A buyer's return request, decided by the vendor (ADR 0090 §3).
+    `${ORDER_DOMAIN}:return-request:read`,
+    `${ORDER_DOMAIN}:return-request:accept`,
+    `${ORDER_DOMAIN}:return-request:decline`,
     // A payment-link order's two verbs (ADR 0081): setting the link the buyer
     // pays by, and confirming the payment with its authorization number. Each
     // is one conditional write on `awaiting-payment`, on the vendor's own
@@ -266,6 +281,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${ORDER_DOMAIN}:product-order:set-payment-link`,
     `${ORDER_DOMAIN}:product-order:confirm-payment`,
     `${ORDER_DOMAIN}:product-order:attach-payment-evidence`,
+    // A measured line adjusted before payment, for the buyer to accept
+    // (ADR 0092 §2): staff work at the counter, on the vendor's own orders.
+    `${ORDER_DOMAIN}:product-order:adjust-lines`,
     // The organization's own fiscal identity — the NIT, legal name, regime and
     // establishment every order it sells is documented under (ADR 0078 §6).
     // A verb rather than `organization:write`, because the record's name, slug
@@ -295,6 +313,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${SHIPPING_ORDER_DOMAIN}:shipping-order:record-delivery`,
     `${SHIPPING_ORDER_DOMAIN}:shipping-order:record-refusal`,
     `${SHIPPING_ORDER_DOMAIN}:shipping-order:record-return`,
+    // A return a courier collects (ADR 0090 §4): collected from the buyer,
+    // then received — the move a pickup return's refund waits for.
+    `${SHIPPING_ORDER_DOMAIN}:shipping-order:record-pickup`,
+    `${SHIPPING_ORDER_DOMAIN}:shipping-order:record-receipt`,
     // Reading payments — reconciliation, and answering "did this actually go
     // through?". Granted here and **not** to `user`: the read is unscoped, so
     // this is a platform-wide view of every payment taken, which is an

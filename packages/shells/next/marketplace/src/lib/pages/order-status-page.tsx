@@ -25,6 +25,7 @@ import {
 import { getOffering } from '@r10c/implementation-marketplace-catalog-next';
 import { getVendor } from '@r10c/implementation-marketplace-vendor-next';
 
+import type { AdjustmentOutcome } from '../cart/adjustment-outcome';
 import { cancelOrder } from '../cart/cancel-action';
 import type { CancelOutcome } from '../cart/cancel-outcome';
 import type { CancelTicket } from '../cart/cancel-ticket';
@@ -47,13 +48,16 @@ import {
 } from '../cart/receipt-state';
 import { ReceiptWatch } from '../cart/receipt-watch';
 import { readReceipt } from '../cart/receipt-write';
+import type { ReturnRequestOutcome } from '../cart/return-request-outcome';
 import { refreshCheckout, settleCheckout } from '../cart/settle-action';
 import { settleCancellation } from '../cart/settle-cancel-action';
 import { runRead } from '../catalog/catalog-reads';
 import { characteristicValueText } from '../catalog/characteristics';
 import { quantityLabel } from '../catalog/price-basis';
 import { storePaths } from '../routing/paths';
+import { AdjustmentPanel } from './adjustment-panel';
 import { OrderTracker } from './order-tracker';
+import { ReturnRequestPanel } from './return-request-panel';
 import { StoreShell } from './store-shell';
 
 /**
@@ -74,12 +78,18 @@ export async function OrderStatusPage({
   flowId,
   outcome,
   evidenceOutcome,
+  returnRequestOutcome,
+  adjustmentOutcome,
 }: {
   readonly locale: Locale;
   readonly flowId: string;
   readonly outcome?: CancelOutcome;
   /** What a receipt upload did, for exactly one navigation (ADR 0081 §6). */
   readonly evidenceOutcome?: EvidenceOutcome;
+  /** What a return request or its withdrawal did (ADR 0090 §2). */
+  readonly returnRequestOutcome?: ReturnRequestOutcome;
+  /** What the buyer's answer to an adjustment did (ADR 0092 §3). */
+  readonly adjustmentOutcome?: AdjustmentOutcome;
 }) {
   const t = getServerTFor(locale, 'r10c');
   const kept = await readReceiptTicket();
@@ -92,6 +102,8 @@ export async function OrderStatusPage({
           ticket={kept}
           outcome={outcome}
           evidenceOutcome={evidenceOutcome}
+          returnRequestOutcome={returnRequestOutcome}
+          adjustmentOutcome={adjustmentOutcome}
         />
       </StoreShell>
     );
@@ -232,11 +244,15 @@ async function ReceiptView({
   ticket,
   outcome,
   evidenceOutcome,
+  returnRequestOutcome,
+  adjustmentOutcome,
 }: {
   readonly locale: Locale;
   readonly ticket: ReceiptTicket;
   readonly outcome?: CancelOutcome;
   readonly evidenceOutcome?: EvidenceOutcome;
+  readonly returnRequestOutcome?: ReturnRequestOutcome;
+  readonly adjustmentOutcome?: AdjustmentOutcome;
 }) {
   const tErrors = getServerTFor(locale, 'errors');
   const t = getServerTFor(locale, 'r10c');
@@ -344,6 +360,32 @@ async function ReceiptView({
           {evidenceOutcome === 'failed'
             ? t('storefront.order.payment.evidence.failed')
             : tErrors(evidenceOutcome)}
+        </Alert>
+      )}
+
+      {returnRequestOutcome === undefined ? undefined : returnRequestOutcome ===
+          'requested' || returnRequestOutcome === 'withdrawn' ? (
+        <Alert tone="success" data-testid="return-request-done">
+          {t(`storefront.order.returnRequest.done.${returnRequestOutcome}`)}
+        </Alert>
+      ) : (
+        <Alert tone="danger" data-testid="return-request-refused">
+          {returnRequestOutcome === 'failed'
+            ? t('storefront.order.returnRequest.failed')
+            : tErrors(returnRequestOutcome)}
+        </Alert>
+      )}
+
+      {adjustmentOutcome === undefined ? undefined : adjustmentOutcome ===
+          'accepted' || adjustmentOutcome === 'rejected' ? (
+        <Alert tone="success" data-testid="adjustment-done">
+          {t(`storefront.order.adjustment.done.${adjustmentOutcome}`)}
+        </Alert>
+      ) : (
+        <Alert tone="danger" data-testid="adjustment-refused">
+          {adjustmentOutcome === 'failed'
+            ? t('storefront.order.adjustment.failed')
+            : tErrors(adjustmentOutcome)}
         </Alert>
       )}
 
@@ -476,6 +518,11 @@ async function VendorOrderCard({
     })),
   );
 
+  const names: ReadonlyMap<string, string> = new Map(
+    lines.flatMap(({ line, name }) =>
+      name === undefined ? [] : [[line.offeringId, name] as const],
+    ),
+  );
   const iva = details?.ivaIncluded.get(order.orderId);
   const payment = details?.payments.get(order.orderId);
   const tracking = details?.tracking.get(order.orderId);
@@ -512,6 +559,7 @@ async function VendorOrderCard({
             )}
           </Text>
         </Cluster>
+        <AdjustmentPanel locale={locale} order={order} names={names} />
         {payment === undefined ? undefined : (
           <LinkPayment
             locale={locale}
@@ -551,6 +599,9 @@ async function VendorOrderCard({
         {tracking === undefined || order.cancelled === true ? undefined : (
           <OrderTracker locale={locale} tracking={tracking} />
         )}
+        {order.returnable === true || order.returnRequest !== undefined ? (
+          <ReturnRequestPanel locale={locale} order={order} names={names} />
+        ) : undefined}
         {chat === undefined ? undefined : (
           <a
             href={chat}

@@ -144,3 +144,17 @@ export class CustomerEmailMissing extends Failure.conflict<CustomerEmailMissing>
   { customerId: Schema.String },
   { message: () => 'the customer has no email to mail a statement to' },
 ) {}
+
+/**
+ * An interest waiver past the interest still open on the account
+ * (ADR 0091 §4). A waiver forgives interest, never the debt it was charged on.
+ */
+export class InterestWaiverExceedsInterest extends Failure.conflict<InterestWaiverExceedsInterest>()(
+  'InterestWaiverExceedsInterest',
+  'interestWaiverExceedsInterest',
+  { customerId: Schema.String, interest: Schema.Number },
+  {
+    message: ({ interest }) =>
+      `a waiver cannot exceed the ${String(interest)} of interest still charged`,
+  },
+) {}

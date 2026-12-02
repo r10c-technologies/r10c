@@ -6,7 +6,10 @@ import {
   type SlipSegment,
 } from '@entifix/business/flow';
 import { openStruct } from '@entifix/core';
-import { BuyerContactSchema } from '@r10c/business-ts-order-contracts';
+import {
+  BuyerContactSchema,
+  holdReferenceOf,
+} from '@r10c/business-ts-order-contracts';
 import { ORDER_FRAGMENTS } from '@r10c/business-ts-order-management';
 import { PAYMENT_FRAGMENTS } from '@r10c/business-ts-payment-management';
 import { SALES_FRAGMENTS } from '@r10c/business-ts-sales-management';
@@ -21,7 +24,10 @@ import {
   SoldCharacteristic,
   VariantValue,
 } from '@r10c/business-ts-sales-vocabulary';
-import { FULFILMENT_FRAGMENTS } from '@r10c/business-ts-shipping-order-management';
+import {
+  FULFILMENT_FRAGMENTS,
+  pickupIdOf,
+} from '@r10c/business-ts-shipping-order-management';
 import { STOCK_FRAGMENTS } from '@r10c/business-ts-stock-management';
 import { Schema } from 'effect';
 
@@ -445,6 +451,60 @@ const openShipment = (
 };
 
 /**
+ * A confirmed link order's shipment: who and where from the start, but what
+ * goes in the parcel and its tax from the wait — the order as confirmed — so
+ * they are left out here (ADR 0092 §5). A link order is owed nothing on
+ * delivery.
+ */
+const openConfirmedShipment = (
+  context: unknown,
+  start: CheckoutStart,
+  segment: SlipSegment | undefined,
+) => {
+  const {
+    lines: _lines,
+    taxableBase: _base,
+    taxAmount: _tax,
+    ...rest
+  } = openShipment(context, start, segment);
+  return rest;
+};
+
+/**
+ * What a payment-link order's wait is answered with when its seller
+ * confirmed it, read off the `order.payment-confirmed` event — the order as
+ * it now stands: its total, net and tax, and the lines its shipment carries.
+ * The coordinator's `order.*` consumer signals it; the steps after the wait
+ * bind it, and never the checkout's start (ADR 0092 §5).
+ */
+export const confirmedAnswerOf = (order: {
+  readonly totalAmount: number;
+  readonly netAmount: number;
+  readonly taxAmount: number;
+  readonly items: readonly {
+    readonly offeringId: string;
+    readonly name: string;
+    readonly saleUnit: SaleUnit;
+    readonly quantity: number;
+    readonly stockOfferingId?: string;
+    readonly stockUnit?: SaleUnit;
+    readonly stockQuantity?: number;
+    readonly kitComponents?: readonly KitTaken[];
+  }[];
+}) => ({
+  amount: order.totalAmount,
+  taxableBase: order.netAmount,
+  taxAmount: order.taxAmount,
+  lines: order.items.map(item => ({
+    offeringId: item.offeringId,
+    name: item.name,
+    unit: item.saleUnit,
+    quantity: item.quantity,
+    ...takenOf(item),
+  })),
+});
+
+/**
  * Checkout (ADR 0069, ADR 0070, ADR 0081). Open the buyer's group under the
  * flow's id; per vendor, check a cash-on-delivery seller may take it, hold each
  * line and write that vendor's order; take the money for every vendor paying
@@ -519,15 +579,21 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
           }),
         },
         {
-          ref: 'stock.reserve@4',
-          parameters: (_context, start, segment) => {
-            if (!byLink(segment)) return { organizationId: segment?.vendor };
+          ref: 'stock.reserve@5',
+          parameters: (_context, start, segment, line) => {
+            // Named by the group and the line, so a seller's adjustment finds
+            // the hold again from the order (ADR 0092 §4).
+            const named = {
+              organizationId: segment?.vendor,
+              reference: holdReferenceOf(start.groupId, String(line?.key)),
+            };
+            if (!byLink(segment)) return named;
             // A link order's hold outlives the seller's decision: the order
             // expires at the window, the wait strands at window + grace, and
             // the hold lasts window + 2 × grace (ADR 0081 §3).
             const { window, grace } = windowsOf(start);
             return {
-              organizationId: segment?.vendor,
+              ...named,
               holdSeconds: Math.ceil((window + 2 * grace) / SECOND),
             };
           },
@@ -698,7 +764,7 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
       perSegment: true,
       steps: [
         {
-          ref: `${AWAIT_PAYMENT}@2`,
+          ref: `${AWAIT_PAYMENT}@3`,
           when: (_context, _start, segment) => byLink(segment),
           parameters: (_context, start, segment) => {
             const { window, grace } = windowsOf(start);
@@ -715,7 +781,9 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
       ],
     },
     {
-      // Paid: what a card segment did at the commit point, now.
+      // Paid: what a card segment did at the commit point, now — for the order
+      // as confirmed, which a seller's adjustment may have rewritten since the
+      // start: every amount and line here is the wait's (ADR 0092 §5).
       name: 'paid',
       perSegment: true,
       on: { wait: AWAIT_PAYMENT, outcomes: [PAYMENT_OUTCOMES.confirmed] },
@@ -725,16 +793,13 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
           // payment under the authorization number the wait was answered
           // with — so `payment.captured` reaches settlement and every module
           // keeping books, as a card capture's does (ADR 0081 §2, §5).
-          ref: 'payment.record-confirmation@1',
+          ref: 'payment.record-confirmation@2',
           when: (_context, _start, segment) => byLink(segment),
           parameters: (_context, start, segment) => {
             const part = partOf(start.vendors, segment);
             return {
               groupId: start.groupId,
               vendorId: part.vendorId,
-              amount: totalOf(part.lines),
-              taxableBase: part.netAmount,
-              taxAmount: part.taxAmount,
               taxRegime: part.sellerTax?.taxRegime,
               currency: part.lines[0]?.currency,
               tender: 'link',
@@ -753,10 +818,10 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
           when: (_context, _start, segment) => byLink(segment),
         },
         {
-          ref: 'fulfilment.open@6',
+          ref: 'fulfilment.open-confirmed@1',
           when: (_context, start, segment) =>
             byLink(segment) && !atCounter(start) && holds(segment, SHIPPING),
-          parameters: openShipment,
+          parameters: openConfirmedShipment,
         },
         {
           ref: 'order.mark-dispatched@2',
@@ -1127,6 +1192,16 @@ export const ReturnStart = openStruct({
   customerId: Schema.optionalKey(Schema.NonEmptyString),
   buyerId: Schema.optionalKey(Schema.String),
   entitlements: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * How the goods come back (ADR 0090 §3): handed in at the counter, or
+   * collected by a courier — whose return then waits for them before any
+   * money moves.
+   */
+  mode: Schema.Literals(['counter', 'pickup']),
+  /** The buyer's request the return answers, when it answers one. */
+  requestId: Schema.optionalKey(Schema.NonEmptyString),
+  /** How long a pickup waits to be received: the coordinator's dial. */
+  awaitPickupMs: Millis,
 });
 export type ReturnStart = typeof ReturnStart.Type;
 
@@ -1134,11 +1209,90 @@ export type ReturnStart = typeof ReturnStart.Type;
 const onCustomerAccount = (start: ReturnStart) =>
   onAccount(start.paymentMethod) && start.customerId !== undefined;
 
+/** A pickup return names its courier by the return, never by a read. */
+const thePickup = (_context: unknown, start: ReturnStart) => ({
+  organizationId: start.vendorId,
+  shippingOrderId: pickupIdOf(start.returnId),
+});
+
+const byCourier = (_context: unknown, start: ReturnStart) =>
+  start.mode === 'pickup';
+const handedIn = (_context: unknown, start: ReturnStart) =>
+  start.mode === 'counter';
+
+const AWAIT_PICKUP = 'fulfilment.await-pickup';
+
+/** What a pickup return's wait is answered with: the goods, or nothing in time. */
+export const PICKUP_OUTCOMES = {
+  received: 'received',
+  unanswered: 'unanswered',
+} as const;
+
+/** The return's share, given back by the sale's tender. */
+const theRefund = (_context: unknown, start: ReturnStart) => ({
+  orderId: start.orderId,
+  amount: start.amount,
+  cause: 'return',
+  returnId: start.returnId,
+});
+
+/**
+ * Put the goods back, credit a sale on account to its customer, and settle
+ * the return — after a counter refund, or after a collected one's. Each
+ * branch names its steps apart: a step's name is its Activity's, and two
+ * steps of one slip may not share one.
+ */
+const settled = (
+  suffix: string,
+  when: (context: unknown, start: ReturnStart) => boolean,
+) => [
+  {
+    ref: 'stock.restore@5',
+    ...(suffix === '' ? {} : { step: `stock.restore${suffix}` }),
+    when,
+    parameters: (_context: unknown, start: ReturnStart) => ({
+      organizationId: start.vendorId,
+      orderId: start.orderId,
+      cause: 'return',
+    }),
+  },
+  {
+    ref: 'sales.credit-account@1',
+    ...(suffix === '' ? {} : { step: `sales.credit-account${suffix}` }),
+    when: (context: unknown, start: ReturnStart) =>
+      when(context, start) && onCustomerAccount(start),
+    parameters: (_context: unknown, start: ReturnStart) => ({
+      organizationId: start.vendorId,
+      customerId: start.customerId,
+      orderId: start.orderId,
+      orderNumber: start.orderNumber,
+      returnId: start.returnId,
+      amount: start.amount,
+      currency: start.currency,
+    }),
+  },
+  {
+    ref: 'order.settle-return@1',
+    ...(suffix === '' ? {} : { step: `order.settle-return${suffix}` }),
+    when,
+    parameters: (_context: unknown, start: ReturnStart) => ({
+      returnId: start.returnId,
+    }),
+  },
+];
+
 /**
  * A return, of part of one fulfilled vendor order or all of it (ADR 0089):
  * claim the lines, give their share back by the sale's tender — the pivot —
  * then put the goods back, credit a sale on account to its customer, and
  * settle the return, which announces `order.returned`.
+ *
+ * A return a courier collects (ADR 0090 §5) sends the courier instead — its
+ * pivot — and waits for the goods to be received before any money moves: on
+ * `received` it refunds and settles exactly as a counter return does, rolled
+ * forward; a pickup never received inside the window is withdrawn and its
+ * claim released. One the courier holds and never delivers cannot be
+ * withdrawn, and strands for a person.
  */
 export const returnRecipe: Recipe<ReturnStart> = {
   name: 'return',
@@ -1173,49 +1327,212 @@ export const returnRecipe: Recipe<ReturnStart> = {
         },
       ],
     },
+    // A counter return: the goods are in hand, so the refund is the pivot.
     {
       name: 'refund',
       perSegment: true,
       steps: [
         {
           ref: 'payment.refund@3',
-          parameters: (_context, start) => ({
-            orderId: start.orderId,
-            amount: start.amount,
-            cause: 'return',
-            returnId: start.returnId,
-          }),
+          when: handedIn,
+          parameters: theRefund,
         },
       ],
     },
     {
       name: 'restore',
       perSegment: true,
+      steps: settled('', handedIn),
+    },
+    // A pickup return: the courier is the pivot, and the money waits for the
+    // goods.
+    {
+      name: 'pickup',
+      perSegment: true,
       steps: [
         {
-          ref: 'stock.restore@5',
+          ref: 'fulfilment.open-pickup@1',
+          when: byCourier,
           parameters: (_context, start) => ({
-            organizationId: start.vendorId,
+            ...thePickup(undefined, start),
             orderId: start.orderId,
-            cause: 'return',
-          }),
-        },
-        {
-          ref: 'sales.credit-account@1',
-          when: (_context, start) => onCustomerAccount(start),
-          parameters: (_context, start) => ({
-            organizationId: start.vendorId,
-            customerId: start.customerId,
-            orderId: start.orderId,
-            orderNumber: start.orderNumber,
             returnId: start.returnId,
-            amount: start.amount,
-            currency: start.currency,
+            lines: start.lines.map(line => ({
+              offeringId: line.offeringId,
+              name: line.name,
+              unit: line.unit,
+              quantity: line.quantity,
+            })),
           }),
         },
         {
-          ref: 'order.settle-return@1',
+          ref: `${AWAIT_PICKUP}@1`,
+          when: byCourier,
+          parameters: (_context, start) => ({
+            ...thePickup(undefined, start),
+            correlation: deliveryCorrelation(pickupIdOf(start.returnId)),
+            timeoutMs: start.awaitPickupMs,
+            onTimeout: { outcome: PICKUP_OUTCOMES.unanswered },
+          }),
+        },
+      ],
+    },
+    {
+      name: 'collected',
+      perSegment: true,
+      on: { wait: AWAIT_PICKUP, outcomes: [PICKUP_OUTCOMES.received] },
+      steps: [
+        {
+          ref: 'payment.refund-after-delivery@2',
+          when: byCourier,
+          parameters: theRefund,
+        },
+        ...settled('-collected', byCourier),
+      ],
+    },
+    {
+      name: 'uncollected',
+      perSegment: true,
+      on: { wait: AWAIT_PICKUP, outcomes: [PICKUP_OUTCOMES.unanswered] },
+      steps: [
+        {
+          ref: 'fulfilment.withdraw@2',
+          when: byCourier,
+          parameters: thePickup,
+        },
+        {
+          ref: 'order.release-return@1',
+          when: byCourier,
           parameters: (_context, start) => ({ returnId: start.returnId }),
+        },
+      ],
+    },
+  ],
+};
+
+/** One line of the order an adjustment rewrites, as order-service states it. */
+const AdjustmentLineStart = openStruct({
+  itemIndex: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  /** The quantity the line will hold: measured, or as placed. */
+  quantity: PositiveInt,
+  lineTotal: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  taxTreatment: Schema.Literals(['taxed', 'exempt']),
+  /** A line the seller measured: its hold, and what it held before. */
+  moved: Schema.optionalKey(
+    openStruct({
+      offeringId: Schema.NonEmptyString,
+      unit: Schema.Literals(SaleUnits),
+      /** What the checkout named the line's hold by. */
+      reference: Schema.NonEmptyString,
+      from: PositiveInt,
+    }),
+  ),
+});
+
+/** A line of the document as the coordinator taxed it. */
+const TaxedAdjustedLine = openStruct({
+  itemIndex: Schema.Int,
+  quantity: PositiveInt,
+  lineTotal: Schema.Int,
+  taxableBase: Schema.Int,
+  taxAmount: Schema.Int,
+  taxRate: Schema.Int,
+});
+
+/**
+ * What an adjustment starts from (ADR 0092 §4): order-service states the
+ * order, the adjustment and every line of its document from the stored order;
+ * the coordinator states the vendor's entitlements and the document re-taxed
+ * under the seller's regime, overwriting whatever the caller sent.
+ */
+export const AdjustmentStart = openStruct({
+  orderId: Schema.NonEmptyString,
+  adjustmentId: Schema.NonEmptyString,
+  vendorId: Schema.NonEmptyString,
+  groupId: Schema.NonEmptyString,
+  currency: Schema.NonEmptyString,
+  taxRegime: Schema.String,
+  linesRevision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  lines: Schema.Array(AdjustmentLineStart).check(Schema.isMinLength(1)),
+  entitlements: Schema.optionalKey(Schema.Array(Schema.String)),
+  buyerId: Schema.optionalKey(Schema.String),
+  capabilityDigest: Schema.optionalKey(Schema.String),
+  document: openStruct({
+    lines: Schema.Array(TaxedAdjustedLine).check(Schema.isMinLength(1)),
+    netAmount: Schema.Int,
+    taxAmount: Schema.Int,
+    totalAmount: Schema.Int,
+  }),
+});
+export type AdjustmentStart = typeof AdjustmentStart.Type;
+
+/** The order and the adjustment every step names. */
+const theAdjustment = (_context: unknown, start: AdjustmentStart) => ({
+  orderId: start.orderId,
+  adjustmentId: start.adjustmentId,
+});
+
+/**
+ * A seller's adjustment of measured lines, accepted by the buyer before
+ * payment (ADR 0092 §4): claim it, so nothing replaces it and the payment
+ * waits; resize each measured line's hold — refused if growth outruns the
+ * stock, or the hold ended; then rewrite the order's lines and document, its
+ * commit point. A refusal anywhere before it gives each hold its old size
+ * back and marks the adjustment `failed`; the order stands as placed.
+ */
+export const adjustmentRecipe: Recipe<AdjustmentStart> = {
+  name: 'adjustment',
+  input: AdjustmentStart,
+  requiresCommitPoint: true,
+  segments: start => [
+    { vendor: start.vendorId, entitlements: start.entitlements ?? [] },
+  ],
+  lines: start =>
+    start.lines.flatMap(line =>
+      line.moved === undefined
+        ? []
+        : [
+            {
+              key: `line-${String(line.itemIndex)}`,
+              parameters: {
+                reference: line.moved.reference,
+                from: line.moved.from,
+                to: line.quantity,
+              },
+            },
+          ],
+    ),
+  audience: (start, _context, flowId) =>
+    audienceOf(flowId, [start.vendorId], start.capabilityDigest, start.buyerId),
+  stages: [
+    {
+      name: 'claim',
+      perSegment: true,
+      steps: [{ ref: 'order.claim-adjustment@1', parameters: theAdjustment }],
+    },
+    {
+      name: 'resize',
+      perSegment: true,
+      steps: [
+        {
+          ref: 'stock.resize@1',
+          parameters: (_context, start) => ({
+            organizationId: start.vendorId,
+          }),
+        },
+      ],
+    },
+    {
+      name: 'apply',
+      perSegment: true,
+      steps: [
+        {
+          ref: 'order.apply-adjustment@1',
+          parameters: (_context, start) => ({
+            ...theAdjustment(undefined, start),
+            linesRevision: start.linesRevision,
+            ...start.document,
+          }),
         },
       ],
     },
@@ -1228,4 +1545,5 @@ export const FLOW_RECIPES = {
   cancellation: cancellationRecipe,
   delivery: deliveryRecipe,
   return: returnRecipe,
+  adjustment: adjustmentRecipe,
 } as const;

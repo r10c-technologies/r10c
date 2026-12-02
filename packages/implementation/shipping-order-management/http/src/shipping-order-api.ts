@@ -28,9 +28,14 @@ import {
   dispatchShipmentSelection,
   DispatchShippingOrderUC,
   type GuidePayload,
+  openPickup,
+  PickupAddressGone,
+  PickupRequest,
   RecordDeliveryUC,
   recordGuide,
   RecordGuideUC,
+  RecordPickupUC,
+  RecordReceiptUC,
   RecordRefusalUC,
   RecordReturnUC,
   ShippingOrder,
@@ -82,7 +87,11 @@ const MOVE_ERRORS = [
 /** A vendor verb on their own shipment, behind their session and its grant. */
 const vendorVerb = (
   useCase:
-    typeof RecordDeliveryUC | typeof RecordRefusalUC | typeof RecordReturnUC,
+    | typeof RecordDeliveryUC
+    | typeof RecordRefusalUC
+    | typeof RecordReturnUC
+    | typeof RecordPickupUC
+    | typeof RecordReceiptUC,
   transition: ShippingTransition,
 ) =>
   verbEndpoint(useCase, {
@@ -151,6 +160,8 @@ const guideVerb = verbEndpoint(RecordGuideUC, {
 const deliveryVerb = vendorVerb(RecordDeliveryUC, 'record-delivery');
 const refusalVerb = vendorVerb(RecordRefusalUC, 'record-refusal');
 const returnVerb = vendorVerb(RecordReturnUC, 'record-return');
+const pickupVerb = vendorVerb(RecordPickupUC, 'record-pickup');
+const receiptVerb = vendorVerb(RecordReceiptUC, 'record-receipt');
 
 /**
  * A vendor's shipments, read behind their session and bound to their
@@ -162,7 +173,15 @@ const returnVerb = vendorVerb(RecordReturnUC, 'record-return');
 export const shippingOrderApi = defineEntityApi(ShippingOrder, KEY, {
   verbs: ['list', 'get'],
   guard: { kind: 'organization' },
-  useCases: [dispatchVerb, guideVerb, deliveryVerb, refusalVerb, returnVerb],
+  useCases: [
+    dispatchVerb,
+    guideVerb,
+    deliveryVerb,
+    refusalVerb,
+    returnVerb,
+    pickupVerb,
+    receiptVerb,
+  ],
 });
 
 /**
@@ -189,7 +208,9 @@ export const courierEndpoints = [
   ),
 ] as const;
 
-const crossing = (action: 'open' | 'hold' | 'withdraw' | 'dispatch-step') =>
+const crossing = (
+  action: 'open' | 'open-pickup' | 'hold' | 'withdraw' | 'dispatch-step',
+) =>
   ({
     kind: 'crossing',
     permission: `shipping-order-management:shipping-order:${action}`,
@@ -214,6 +235,31 @@ const openShipment = defineEndpoint({
   guard: crossing('open'),
   idempotent: 'unit',
 });
+
+/**
+ * `POST /api/shipping-order/pickup` — a return's flow opening the courier
+ * that collects the goods (ADR 0090 §4), on its own crossing permission. It
+ * goes where the order's parcel went, so the flow states no address.
+ */
+const pickup = defineEndpoint({
+  name: 'open-pickup',
+  method: 'POST',
+  path: `${BASE}/pickup`,
+  payload: JsonBody,
+  success: JsonBody,
+  errors: [
+    InvalidBody,
+    NotFound,
+    PickupAddressGone,
+    Invalid,
+    DuplicateKey,
+    StaleRevision,
+  ],
+  guard: crossing('open-pickup'),
+  idempotent: 'unit',
+});
+
+const decodePickup = Schema.decodeUnknownEffect(PickupRequest);
 
 /** `POST /:id/hold` — a cancellation's lock, refused once dispatched. */
 const hold = defineEndpoint({
@@ -287,6 +333,10 @@ export const shippingOrderEndpoints = [
       }
       order.destination = [yield* decodeShipmentDestination(destination)];
       order.redactedAt = undefined;
+      // A checkout opens a delivery; a return's pickup has its own route.
+      order.direction = 'outbound';
+      order.returnId = undefined;
+      order.openedAt = new Date();
       // One shipment per vendor order, under the order's own id: a flow on an
       // order that already exists — a cancellation's hold — names its shipment
       // without having opened it.
@@ -304,4 +354,24 @@ export const shippingOrderEndpoints = [
   implement(release, ({ params: { id } }) => move(id, 'release')),
   implement(withdrawal, ({ params: { id } }) => move(id, 'withdraw')),
   implement(dispatchStep, ({ params: { id } }) => move(id, 'dispatch')),
+  implement(pickup, ({ payload }) =>
+    Effect.gen(function* () {
+      const request = yield* decodePickup(payload).pipe(
+        Effect.mapError(
+          () =>
+            new InvalidBody({
+              reason:
+                'a pickup names its order, its return and at least one line',
+            }),
+        ),
+      );
+      const { order: opened } = yield* openPickup(
+        yield* OrganizationIdTag,
+        request,
+        new Date(),
+        yield* commandId,
+      );
+      return envelopeOf(opened);
+    }),
+  ),
 ] as const;

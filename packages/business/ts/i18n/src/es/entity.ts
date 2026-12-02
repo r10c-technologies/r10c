@@ -106,6 +106,9 @@ export const entity = {
       email: 'Correo',
       status: 'Estado',
       prices: 'Precios del cliente',
+      paymentTermDays: 'Días de crédito',
+      interestRatePerMonth: 'Interés mensual (puntos básicos)',
+      dunning: 'Enviar recordatorios de pago',
     },
     values: {
       taxIdType: {
@@ -124,6 +127,7 @@ export const entity = {
       setCreditLimit: 'Definir límite de crédito',
       recordPayment: 'Registrar abono',
       refundCredit: 'Devolver saldo a favor',
+      waiveInterest: 'Condonar intereses',
     },
   },
   'customer-price': {
@@ -140,6 +144,8 @@ export const entity = {
       balance: 'Saldo',
       creditLimit: 'Límite de crédito',
       currency: 'Moneda',
+      interestOpen: 'Intereses por condonar',
+      remindedAt: 'Último recordatorio',
       version: 'Versión',
     },
   },
@@ -165,6 +171,8 @@ export const entity = {
         payment: 'Abono',
         'return-credit': 'Devolución',
         'credit-refund': 'Saldo a favor devuelto',
+        interest: 'Intereses',
+        'interest-waiver': 'Intereses condonados',
       },
     },
   },
@@ -632,6 +640,8 @@ export const entity = {
       items_other: '{{count}} líneas',
       paymentEvidence_one: '{{count}} comprobante',
       paymentEvidence_other: '{{count}} comprobantes',
+      adjustmentLines_one: '{{count}} línea ajustada',
+      adjustmentLines_other: '{{count}} líneas ajustadas',
     },
     fields: {
       id: 'ID',
@@ -733,6 +743,21 @@ export const entity = {
       fiscalVoidedAt: 'Anulado el',
       fiscalAttemptAt: 'Último intento de certificación',
       fiscalFailure: 'Motivo del último rechazo',
+      linesRevision: 'Revisión de las líneas',
+      adjustmentId: 'ID del ajuste',
+      adjustmentStatus: 'Ajuste',
+      adjustmentLines: 'Líneas ajustadas',
+      adjustmentTotal: 'Total ajustado',
+      adjustmentProposedBy: 'Ajuste propuesto por',
+      adjustmentProposedAt: 'Ajuste propuesto el',
+      adjustmentDecidedAt: 'Ajuste respondido el',
+      /** Una línea medida antes del pago (ADR 0092). */
+      adjustedLine: {
+        itemIndex: 'Línea',
+        previousQuantity: 'Pedido',
+        quantity: 'Medido',
+        lineTotal: 'Total de la línea',
+      },
     },
     values: {
       fiscalDocumentType: {
@@ -768,6 +793,13 @@ export const entity = {
         link: 'Link de pago',
         account: 'Al crédito',
       },
+      adjustmentStatus: {
+        proposed: 'Ajuste por aceptar',
+        accepted: 'Ajuste en curso',
+        applied: 'Ajuste aplicado',
+        rejected: 'Ajuste rechazado',
+        failed: 'Ajuste no aplicado',
+      },
       priceSource: {
         list: 'Precio de lista',
         tier: 'Precio por volumen',
@@ -775,6 +807,8 @@ export const entity = {
       },
     },
     useCases: {
+      adjustLines: 'Ajustar cantidades',
+      adjustment: 'Aplicar un ajuste aceptado',
       confirmPayment: 'Confirmar pago',
       setPaymentLink: 'Poner link de pago',
       attachPaymentEvidence: 'Adjuntar comprobante de pago',
@@ -892,6 +926,65 @@ export const entity = {
         settled: 'Liquidada',
         released: 'Anulada',
       },
+    },
+  },
+  'return-request': {
+    // Nadie la crea a mano: la pide un comprador desde su recibo (ADR 0090).
+    form: {
+      editTitle: 'Solicitud de devolución',
+      newTitle: 'Solicitud de devolución',
+    },
+    label: 'Solicitud de devolución',
+    plural: 'Solicitudes de devolución',
+    counts: {
+      lines_one: '{{count}} línea',
+      lines_other: '{{count}} líneas',
+    },
+    fields: {
+      id: 'ID',
+      orderId: 'Pedido',
+      orderNumber: 'Número de pedido',
+      vendorId: 'Vendedor',
+      groupId: 'Compra',
+      lines: 'Líneas',
+      reason: 'Motivo',
+      note: 'Comentario del comprador',
+      status: 'Estado',
+      mode: 'Cómo vuelve',
+      returnId: 'Devolución',
+      declineReason: 'Motivo del rechazo',
+      requestedAt: 'Pedida el',
+      decidedAt: 'Decidida el',
+      version: 'Versión',
+    },
+    values: {
+      reason: {
+        damaged: 'Llegó dañado',
+        'wrong-item': 'No es lo que pedí',
+        'not-needed': 'Ya no lo necesito',
+        other: 'Otro motivo',
+      },
+      status: {
+        requested: 'Pendiente',
+        accepted: 'Aceptada',
+        declined: 'Rechazada',
+        withdrawn: 'Retirada',
+        lapsed: 'Sin efecto',
+      },
+      mode: {
+        counter: 'El comprador la trae',
+        pickup: 'La recoge un mensajero',
+      },
+    },
+    useCases: {
+      accept: 'Aceptar devolución',
+      decline: 'Rechazar devolución',
+    },
+  },
+  'return-request-line': {
+    fields: {
+      itemIndex: 'Línea del pedido',
+      quantity: 'Cantidad',
     },
   },
   refund: {
@@ -1346,6 +1439,8 @@ export const entity = {
       unit: 'Unidad',
       quantity: 'Cantidad',
       status: 'Estado',
+      previousQuantity: 'Cantidad antes del ajuste',
+      reference: 'Referencia del apartado',
       expiresAt: 'Vence el',
     },
     values: {
@@ -1415,6 +1510,11 @@ export const entity = {
       refusedAt: 'Rechazado el',
       returnedAt: 'Devuelto el',
       withdrawnAt: 'Retirado el',
+      direction: 'Sentido',
+      returnId: 'Devolución',
+      openedAt: 'Abierto el',
+      pickedUpAt: 'Recogido el',
+      receivedAt: 'Recibido el',
       courierKey: 'Clave de la paquetería',
       courierName: 'Paquetería',
       trackingNumber: 'Guía',
@@ -1430,6 +1530,13 @@ export const entity = {
         refused: 'Rechazado',
         returned: 'Devuelto',
         withdrawn: 'Retirado',
+        'awaiting-pickup': 'Por recoger',
+        'picked-up': 'Recogido',
+        received: 'Recibido',
+      },
+      direction: {
+        outbound: 'Entrega',
+        return: 'Recolección',
       },
       paymentMethod: {
         card: 'Tarjeta',
@@ -1451,6 +1558,10 @@ export const entity = {
       'record-guide': 'Registrar guía',
       recordReturnConfirm:
         'La mercadería devuelta vuelve a su inventario y a la venta. No se puede deshacer.',
+      'record-pickup': 'Registrar recolección',
+      'record-receipt': 'Registrar recepción',
+      recordReceiptConfirm:
+        'La mercadería llegó a la tienda: se devuelve el dinero al comprador y vuelve a su inventario. No se puede deshacer.',
     },
   },
 };

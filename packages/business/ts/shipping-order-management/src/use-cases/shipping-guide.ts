@@ -5,7 +5,7 @@ import {
   InvalidGuide,
   ShippingOrderNotTransitionable,
 } from '../failures/shipping-failures';
-import { CourierTrackingTag } from '../ports/courier-tracking';
+import { CourierTrackingTag, MOVE_FOR } from '../ports/courier-tracking';
 import { CouriersTag } from '../ports/couriers';
 import { ShippingOrderStoreTag } from '../ports/shipping-order-store';
 import { guideOf, type GuidePayload } from '../values/courier';
@@ -58,7 +58,8 @@ export const COURIER_FEED_BATCH = 200;
 /**
  * One pass of the courier feed: ask the tracking port about every parcel in
  * transit, and apply each report through the very move a vendor makes —
- * `record-delivery` — so its event answers the delivery flow's wait exactly as
+ * `record-delivery`, `record-pickup`, `record-receipt` — so its event answers
+ * a flow's wait exactly as
  * a person's report does (ADR 0081 §11). A parcel a vendor already reported on
  * refuses the move, which is not a failure of the pass: the person's report is
  * the real path. Answers how many it applied.
@@ -76,7 +77,7 @@ export const applyCourierReports = (now: Date) =>
         .transition(
           report.organizationId,
           report.shippingOrderId,
-          'record-delivery',
+          MOVE_FOR[report.outcome],
           report.at,
           undefined,
         )

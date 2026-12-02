@@ -16,6 +16,8 @@ export const ShippingTransitions = [
   'record-delivery',
   'record-refusal',
   'record-return',
+  'record-pickup',
+  'record-receipt',
 ] as const;
 
 export type ShippingTransition = (typeof ShippingTransitions)[number];
@@ -40,7 +42,13 @@ const TRANSITIONS: Record<
 > = {
   hold: { 'awaiting-dispatch': 'held' },
   release: { held: 'awaiting-dispatch' },
-  withdraw: { 'awaiting-dispatch': 'withdrawn', held: 'withdrawn' },
+  // A pickup not yet collected is withdrawn as an undispatched parcel is;
+  // one the courier already holds is not, and a flow waiting on it strands.
+  withdraw: {
+    'awaiting-dispatch': 'withdrawn',
+    held: 'withdrawn',
+    'awaiting-pickup': 'withdrawn',
+  },
   dispatch: { 'awaiting-dispatch': 'dispatched' },
   'record-delivery': { dispatched: 'delivered' },
   'record-refusal': { dispatched: 'refused' },
@@ -49,6 +57,10 @@ const TRANSITIONS: Record<
   // would be a report nothing answers; that return is a flow of its own, and
   // not this one (ADR 0070).
   'record-return': { refused: 'returned' },
+  // A return shipment (ADR 0090 §4): collected from the buyer, then received
+  // on the vendor's shelf — which is what a pickup return's refund waits for.
+  'record-pickup': { 'awaiting-pickup': 'picked-up' },
+  'record-receipt': { 'picked-up': 'received' },
 };
 
 /** The resulting status, or `undefined` when the move is illegal. */
@@ -73,7 +85,13 @@ export function statusesBefore(
 export const STAMP_OF: Partial<
   Record<
     ShippingTransition,
-    'withdrawnAt' | 'dispatchedAt' | 'deliveredAt' | 'refusedAt' | 'returnedAt'
+    | 'withdrawnAt'
+    | 'dispatchedAt'
+    | 'deliveredAt'
+    | 'refusedAt'
+    | 'returnedAt'
+    | 'pickedUpAt'
+    | 'receivedAt'
   >
 > = {
   withdraw: 'withdrawnAt',
@@ -81,4 +99,6 @@ export const STAMP_OF: Partial<
   'record-delivery': 'deliveredAt',
   'record-refusal': 'refusedAt',
   'record-return': 'returnedAt',
+  'record-pickup': 'pickedUpAt',
+  'record-receipt': 'receivedAt',
 };

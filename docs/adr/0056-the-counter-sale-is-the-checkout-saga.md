@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-10
 - Area: business
-- Read when: a vendor sells somewhere other than the storefront, or a browser surface needs to start a flow that writes another slice's store — the sale is the same saga with a channel on it, and the decision is made where a session can actually be verified
+- Read when: a vendor sells somewhere other than the storefront, or a browser surface starts a flow that writes another slice's store — the sale is the same saga with a channel, decided where a session is verified
 - Revised: 2026-10-28 by [ADR 0070](0070-fulfilment-and-cash-on-delivery.md) — the counter sale answers `202 { flowId }` with a flow capability, as the storefront does
 - Revised: 2026-10-29 by [ADR 0071](0071-http-cells-hold-descriptors-and-the-slice-shell-builds-the-api.md) — the till's write is the derived `sell` verb, `POST /api/sales-channel/:id/sell`, no longer `POST /api/counter-sale`
 - Revised: 2026-11-30 by [ADR 0088](0088-a-vendors-customer-a-price-list-and-a-credit-account.md) — the till may name the vendor's customer, priced at their own list, and sell on account; sales-service now takes its own crossing token inbound for the charge and the credit, and every other route still a session

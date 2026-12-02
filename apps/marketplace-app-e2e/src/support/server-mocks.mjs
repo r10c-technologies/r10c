@@ -116,9 +116,11 @@ const CONFIGURATION = {
  *
  * - **A cable sold by the metre.** Its quantities are in the metre's scale,
  *   so 3.5 m is `3500` everywhere it is held.
+ * - **A tote bought and delivered.** Its receipt offers the return the buyer
+ *   asks for (ADR 0090).
  *
  * All of them are old, uncategorized and out of stock, so no home strip or
- * category count picks them up; the whole catalog's count does (40).
+ * category count picks them up; the whole catalog's count does (41).
  */
 const SELLER_DOWN_VENDOR = 'e2e-vendor-down';
 /** A media host not on `STOREFRONT_IMAGE_HOSTS`; the browser is told it does not resolve. */
@@ -188,6 +190,9 @@ const JOURNEY_OFFERINGS = [
     // renders as it is, with no `srcset` (#571).
     media: [{ url: `${OUTSIDE_MEDIA_HOST}/runner.jpg`, alt: 'Runner, folded' }],
   },
+  // Bought and delivered, so its receipt offers a return the buyer asks for
+  // (ADR 0090): the storefront's return-request journey, and nothing else.
+  journeyOffering('offering-lona-tote', 'demo-organization', 'Lona Tote', 3500),
   // Sold by the half metre from one metre, at Q45.00 the metre (ADR 0082):
   // the storefront's quantity journeys in a unit that is not a piece. Q40.00
   // the metre from 10 m, for the whole line (§8).
@@ -390,6 +395,24 @@ const receiptReads = new Map();
  */
 const AWAITING_LINK_OFFERING = 'offering-eclipse-runner';
 const IN_TRANSIT_OFFERING = 'offering-coax-cable';
+const DELIVERED_OFFERING = 'offering-lona-tote';
+
+/**
+ * A seller's adjustment of the waiting link order's one line (ADR 0092), and
+ * what the buyer answered, by order id: proposed until they answer.
+ */
+const adjustmentAnswers = new Map();
+const adjustmentStateOf = orderId => ({
+  adjustmentId: `e2e-adjustment-${orderId}`,
+  adjustmentStatus: adjustmentAnswers.get(orderId) ?? 'proposed',
+  adjustmentTotal: 9900,
+  adjustmentLines: [
+    { itemIndex: 0, previousQuantity: 1, quantity: 1, lineTotal: 9900 },
+  ],
+});
+
+/** What a buyer asked to return, by order id (ADR 0090 §2). */
+const returnRequests = new Map();
 
 /** What a receipt's order adds in each of those states. */
 const receiptStateOf = flowId =>
@@ -414,7 +437,12 @@ const receiptStateOf = flowId =>
           fiscalNumber: '123456789',
           fiscalAuthorization: '00000000-0000-0000-0000-000000000123',
         }
-      : undefined;
+      : flowId.startsWith('e2e-flow-delivered-')
+        ? {
+            status: 'fulfilled',
+            fulfilledAt: '2026-11-28T10:00:00.000Z',
+          }
+        : undefined;
 
 /** The basket whose flow ends badly: flow-status says `failed` for it. */
 const FAILING_OFFERING = 'offering-aurora-floor-lamp';
@@ -510,7 +538,9 @@ const checkoutHandler = http.post(CHECKOUT_URL, async ({ request }) => {
             ? 'awaiting-link'
             : holds(vendors, IN_TRANSIT_OFFERING)
               ? 'in-transit'
-              : 'placed';
+              : holds(vendors, DELIVERED_OFFERING)
+                ? 'delivered'
+                : 'placed';
   const flowId = `e2e-flow-${kind}-${String(started)}`;
   baskets.set(flowId, vendors);
   contacts.set(flowId, contactRowOf(body.contact));
@@ -642,8 +672,22 @@ const buyerReceiptHandler = http.get(
           buyerTaxId: 'CF',
           buyerTaxName: '',
           ...receiptStateOf(params.id),
+          ...(params.id.startsWith('e2e-flow-awaiting-link-')
+            ? adjustmentStateOf(orderIdOf(params.id, part.vendorId))
+            : {}),
         },
       })),
+      returnRequests: vendors.flatMap(part => {
+        const request = returnRequests.get(orderIdOf(params.id, part.vendorId));
+        return request === undefined
+          ? []
+          : [
+              {
+                meta: { type: 'entity', entity: 'return-request' },
+                data: request,
+              },
+            ];
+      }),
     });
   },
 );
@@ -741,6 +785,83 @@ const buyerCancelHandler = http.post(
   },
 );
 
+/** A buyer write with no receipt nonce, refused as order-service refuses it. */
+const withoutNonce = body =>
+  typeof body?.cancelNonce !== 'string' || body.cancelNonce === ''
+    ? problem(
+        'CancelNotAuthorized',
+        'cancelNotAuthorized',
+        'unauthenticated',
+        401,
+      )
+    : undefined;
+
+/**
+ * A buyer asking for a return, as order-service answers it (ADR 0090 §2): the
+ * request written `requested`, which the receipt then reads back.
+ */
+const buyerReturnRequestHandler = http.post(
+  'http://localhost:3105/api/product-order/:id/buyer-return-request',
+  async ({ request, params }) => {
+    const body = await request.json().catch(() => undefined);
+    const refused = withoutNonce(body);
+    if (refused !== undefined) return refused;
+    const written = {
+      id: `e2e-request-${params.id}`,
+      orderId: params.id,
+      status: 'requested',
+      reason: body.reason,
+      lines: body.lines,
+    };
+    returnRequests.set(params.id, written);
+    return HttpResponse.json({
+      meta: { type: 'entity', entity: 'return-request' },
+      data: written,
+    });
+  },
+);
+
+/**
+ * A buyer's answer to a seller's adjustment (ADR 0092 §3): an acceptance
+ * starts the flow that applies it, a rejection leaves the order as placed. A
+ * second answer finds nothing to answer.
+ */
+const adjustmentAnswer = accepted =>
+  http.post(
+    `http://localhost:3105/api/product-order/:id/buyer-adjustment-${accepted ? 'acceptance' : 'rejection'}`,
+    async ({ request, params }) => {
+      const body = await request.json().catch(() => undefined);
+      const refused = withoutNonce(body);
+      if (refused !== undefined) return refused;
+      // Only the proposal the receipt showed may be answered.
+      if (
+        adjustmentAnswers.has(params.id) ||
+        body.adjustmentId !== `e2e-adjustment-${params.id}`
+      ) {
+        return problem(
+          'NoAdjustmentProposed',
+          'noAdjustmentProposed',
+          'conflict',
+          409,
+          { orderId: params.id },
+        );
+      }
+      adjustmentAnswers.set(params.id, accepted ? 'accepted' : 'rejected');
+      return accepted
+        ? HttpResponse.json(
+            {
+              meta: { type: 'flowAccepted', entity: 'product-order' },
+              data: { flowId: `e2e-adjustment-${params.id}`, links: [] },
+            },
+            { status: 202 },
+          )
+        : HttpResponse.json({
+            meta: { type: 'entity', entity: 'product-order' },
+            data: { id: params.id, adjustmentStatus: 'rejected' },
+          });
+    },
+  );
+
 /**
  * A search for this term reaches a backend that is down, so a spec can show
  * what a failed catalog read renders (#533) without stopping a process every
@@ -791,6 +912,9 @@ setupServer(
   pictureHandler,
   sellerDownHandler,
   buyerCancelHandler,
+  buyerReturnRequestHandler,
+  adjustmentAnswer(true),
+  adjustmentAnswer(false),
   buyerReceiptHandler,
   accessHandler,
   lookupHandler,

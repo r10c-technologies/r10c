@@ -8,6 +8,7 @@ import { ObjectStoreTag } from '@r10c/business-ts-object-storage';
 import {
   AccessLinkHours,
   AccessLinkIntervalSeconds,
+  AdjustMaxPercentTag,
   CancelWindowSeconds,
   EvidenceLimits,
   type PaymentLinkProvider,
@@ -147,6 +148,10 @@ export const orderComposition = (configuration: FleetConfiguration) =>
     const returnWindowDays = yield* store
       .in('order')
       .getNumber('returnWindowDays');
+    // How far a seller may move a measured line before payment (ADR 0092 §2).
+    const adjustMaxPercent = yield* store
+      .in('order')
+      .getNumber('adjustMaxPercent');
     const evidenceOrphanSweepMs = yield* store
       .in('order')
       .getNumber('evidenceOrphanSweepMs');
@@ -209,6 +214,7 @@ export const orderComposition = (configuration: FleetConfiguration) =>
       Layer.succeed(PaymentLinkProvidersTag, providers),
       Layer.succeed(EvidenceLimits, evidenceLimits),
       Layer.succeed(ReturnWindow, { days: returnWindowDays }),
+      Layer.succeed(AdjustMaxPercentTag, adjustMaxPercent),
       Layer.succeed(ObjectStoreTag, objectStore),
       smtpBuyerNotifierLayer(smtpOptions),
       // The FEL certifier, simulated until one is contracted (Q12).

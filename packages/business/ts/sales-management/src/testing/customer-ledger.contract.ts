@@ -423,6 +423,168 @@ export const describeCustomerLedgerContract = (
       expect(lines.map(line => line.orderId)).toEqual(['o-1', 'o-3']);
     });
 
+    it('posts a month’s interest once, dated at its close', async () => {
+      const ledger = await make();
+      await run(ledger.setLimit('org-a', 'c-1', 10_000, 'GTQ'));
+      await run(ledger.charge('org-a', charge('o-1', 4_000), 'k-1'));
+      const interest = {
+        customerId: 'c-1',
+        period: '2026-10',
+        amount: 60,
+        currency: 'GTQ',
+        at: new Date('2026-11-01T00:00:00.000Z'),
+      };
+
+      const first = await run(ledger.postInterest('org-a', interest));
+      const again = await run(ledger.postInterest('org-a', interest));
+
+      expect(first).toMatchObject({
+        _tag: 'recorded',
+        movement: {
+          id: 'c-1:interest:2026-10',
+          kind: 'interest',
+          amount: 60,
+          reference: '2026-10',
+        },
+      });
+      expect(first.movement.recordedAt.toISOString()).toBe(
+        '2026-11-01T00:00:00.000Z',
+      );
+      expect(again).toMatchObject({
+        _tag: 'replayed',
+        movement: { id: 'c-1:interest:2026-10' },
+      });
+      expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
+        balance: 4_060,
+        interestOpen: 60,
+      });
+      expect(
+        await refusal(
+          ledger.postInterest('org-a', {
+            ...interest,
+            period: '2026-11',
+            currency: 'USD',
+          }),
+        ),
+      ).toMatchObject({ code: 'accountCurrencyMismatch' });
+      expect(
+        await refusal(
+          ledger.postInterest('org-a', { ...interest, customerId: 'c-9' }),
+        ),
+      ).toMatchObject({ code: 'accountCurrencyMismatch', account: '' });
+    });
+
+    it('waives interest, never past what is still charged', async () => {
+      const ledger = await make();
+      await run(ledger.setLimit('org-a', 'c-1', 10_000, 'GTQ'));
+      await run(ledger.charge('org-a', charge('o-1', 4_000), 'k-1'));
+      await run(
+        ledger.postInterest('org-a', {
+          customerId: 'c-1',
+          period: '2026-10',
+          amount: 60,
+          currency: 'GTQ',
+          at: new Date('2026-11-01T00:00:00.000Z'),
+        }),
+      );
+      const waive = (amount: number, key: string) =>
+        ledger.waiveInterest(
+          'org-a',
+          { customerId: 'c-1', amount, currency: 'GTQ', reference: 'goodwill' },
+          key,
+        );
+
+      const first = await run(waive(40, 'w-1'));
+      const redelivered = await run(waive(40, 'w-1'));
+      const past = await refusal(waive(30, 'w-2'));
+      const otherCurrency = await refusal(
+        ledger.waiveInterest(
+          'org-a',
+          { customerId: 'c-1', amount: 1, currency: 'USD' },
+          'w-3',
+        ),
+      );
+
+      expect(first).toMatchObject({
+        _tag: 'recorded',
+        movement: {
+          kind: 'interest-waiver',
+          amount: -40,
+          reference: 'goodwill',
+        },
+      });
+      expect(redelivered._tag).toBe('replayed');
+      expect(past).toMatchObject({
+        code: 'interestWaiverExceedsInterest',
+        interest: 20,
+      });
+      expect(otherCurrency).toMatchObject({ code: 'accountCurrencyMismatch' });
+      expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
+        balance: 4_020,
+        interestOpen: 20,
+      });
+      expect(
+        await refusal(
+          ledger.waiveInterest(
+            'org-a',
+            { customerId: 'c-9', amount: 1, currency: 'GTQ' },
+            undefined,
+          ),
+        ),
+      ).toMatchObject({ code: 'interestWaiverExceedsInterest', interest: 0 });
+      const rest = await run(
+        ledger.waiveInterest(
+          'org-a',
+          { customerId: 'c-1', amount: 20, currency: 'GTQ' },
+          undefined,
+        ),
+      );
+      expect(rest.movement.reference).toBeUndefined();
+      expect((await run(ledger.account('org-a', 'c-1')))?.interestOpen).toBe(0);
+    });
+
+    it('lets one of two senders claim a reminder', async () => {
+      const ledger = await make();
+      await run(ledger.setLimit('org-a', 'c-1', 10_000, 'GTQ'));
+      const at = new Date('2026-12-01T12:00:00.000Z');
+      const later = new Date('2026-12-08T12:00:00.000Z');
+
+      const won = await run(
+        ledger.claimReminder('org-a', 'c-1', undefined, at),
+      );
+      const lost = await run(
+        ledger.claimReminder('org-a', 'c-1', undefined, at),
+      );
+      const next = await run(ledger.claimReminder('org-a', 'c-1', at, later));
+      const none = await run(
+        ledger.claimReminder('org-a', 'c-9', undefined, at),
+      );
+
+      expect([won, lost, next, none]).toEqual([true, false, true, false]);
+      expect(
+        (await run(ledger.account('org-a', 'c-1')))?.remindedAt?.toISOString(),
+      ).toBe(later.toISOString());
+    });
+
+    it('lists every account that owes, across organizations', async () => {
+      const ledger = await make();
+      const [a, b] = CUSTOMER_CONTRACT_ORGANIZATIONS;
+      await run(ledger.setLimit(a, 'c-1', 10_000, 'GTQ'));
+      await run(ledger.setLimit(a, 'c-2', 10_000, 'GTQ'));
+      await run(ledger.setLimit(b, 'c-3', 10_000, 'GTQ'));
+      await run(ledger.charge(a, charge('o-1', 1_000), 'k-1'));
+      await run(ledger.charge(b, charge('o-2', 1_000, 'c-3'), 'k-2'));
+
+      const owing = await run(ledger.owing());
+
+      expect(
+        [...owing].sort((x, y) => x.customerId.localeCompare(y.customerId)),
+      ).toEqual([
+        { organizationId: a, customerId: 'c-1' },
+        { organizationId: b, customerId: 'c-3' },
+      ]);
+    });
+
     it('keeps two organizations’ books apart', async () => {
       const ledger = await make();
       const [a, b] = CUSTOMER_CONTRACT_ORGANIZATIONS;

@@ -54,4 +54,8 @@ export interface OrderAdapters {
   productOrderUseCases: EntityUseCaseRunner;
   /** A payment-link order's link and confirmation (ADR 0081). */
   paymentLink: PaymentLinkPort;
+  /** A buyer's return requests, the vendor's worklist (ADR 0090). */
+  returnRequestRest: Context<EntityRepositoryTag>;
+  /** A request's two verbs, `accept` and `decline`. */
+  returnRequestUseCases: EntityUseCaseRunner;
 }

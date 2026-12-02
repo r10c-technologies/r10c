@@ -59,6 +59,7 @@ export class SendStatementUC {
         account: read.account,
         movements: read.movements,
         aging: read.aging,
+        overdue: read.overdue,
         asOf: read.asOf,
         vendorName: yield* (yield* VendorNamesTag).nameOf(input.organizationId),
         language: input.payload.language ?? 'es',

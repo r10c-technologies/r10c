@@ -78,7 +78,8 @@ describe('the shipping signals', () => {
     ['shipping-order.delivered', 'delivered'],
     ['shipping-order.refused', 'refused'],
     ['shipping-order.returned', 'returned'],
-  ])('answer the delivery flow’s wait on %s with %s', async (name, outcome) => {
+    ['shipping-order.received', 'received'],
+  ])('answer the flow’s wait on %s with %s', async (name, outcome) => {
     const { signals, deliver } = await consumer();
 
     expect(await deliver(name, shipment)).toMatchObject({ _tag: 'Success' });
@@ -93,6 +94,7 @@ describe('the shipping signals', () => {
       'shipping-order.dispatched',
       shipment,
     ],
+    ['a pickup, which nothing waits on', 'shipping-order.picked-up', shipment],
     ['a report naming no shipment', 'shipping-order.delivered', { id: '' }],
     ['a report with no body', 'shipping-order.delivered', null],
   ])('let go of %s', async (_label, name, data) => {

@@ -6,7 +6,10 @@ import {
   type Subscription,
 } from '@entifix/transactions';
 import { confirmedBySeller } from '@r10c/business-ts-sales-vocabulary';
-import { paymentCorrelation } from '@r10c/shells-effect-flow-catalog';
+import {
+  confirmedAnswerOf,
+  paymentCorrelation,
+} from '@r10c/shells-effect-flow-catalog';
 import { Effect } from 'effect';
 
 /**
@@ -100,6 +103,15 @@ export const startPaymentSignals = Effect.gen(function* () {
         // reads the number from the flow and never from the order (ADR 0081 §2).
         ...(filled(order.paymentReference)
           ? { paymentReference: order.paymentReference }
+          : {}),
+        // A confirmation answers with the order as confirmed — its document
+        // and its parcel's lines — which a seller's adjustment may have moved
+        // since the checkout started (ADR 0092 §5). The event was decoded
+        // against the order schema, so a confirmation carries all of it.
+        ...(outcome === 'confirmed'
+          ? confirmedAnswerOf(
+              event.data as Parameters<typeof confirmedAnswerOf>[0],
+            )
           : {}),
       })
       .pipe(

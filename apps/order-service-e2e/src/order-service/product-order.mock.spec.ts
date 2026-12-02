@@ -968,3 +968,104 @@ describe('a vendor or operator asking to cancel', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('a measured adjustment before payment (ADR 0092)', () => {
+  /** Twenty pieces on one hold, its link order waiting for its payment. */
+  const waiting = async () => {
+    const placed = await post(
+      '/api/product-order',
+      {
+        ...ORDER_SHAPE,
+        paymentMethod: 'link',
+        buyerId: 'party-user-2',
+        items: [line('offering-adj', 20)],
+      },
+      { headers: crossing() },
+    );
+    const id = placed.data.data.id as string;
+    await post(
+      `/api/product-order/${id}/awaiting-payment`,
+      { paymentWindowMs: 60_000 },
+      { headers: crossing() },
+    );
+    return id;
+  };
+
+  it('proposes as the vendor, holds the payment back, then claims and applies it by crossing', async () => {
+    const id = await waiting();
+    const vendor = await asVendorOf(E2E_ORGANIZATION_ID);
+
+    const proposed = await post(
+      `/api/product-order/${id}/adjust-lines`,
+      { lines: [{ itemIndex: 0, quantity: 22 }] },
+      { headers: { ...vendor, 'idempotency-key': `"${crypto.randomUUID()}"` } },
+    );
+    const held = await post(
+      `/api/product-order/${id}/confirm-payment`,
+      { reference: 'AUTH-1' },
+      { headers: { ...vendor, 'idempotency-key': `"${crypto.randomUUID()}"` } },
+    );
+    const adjustmentId = proposed.data.data.adjustmentId as string;
+    const claimed = await post(
+      `/api/product-order/${id}/adjustment/${adjustmentId}/claim`,
+      {},
+      { headers: crossing() },
+    );
+    const total = proposed.data.data.adjustmentTotal as number;
+    const applied = await post(
+      `/api/product-order/${id}/adjustment/${adjustmentId}/application`,
+      {
+        linesRevision: 0,
+        lines: [
+          {
+            itemIndex: 0,
+            quantity: 22,
+            lineTotal: total,
+            taxableBase: total,
+            taxAmount: 0,
+            taxRate: 0,
+          },
+        ],
+        netAmount: total,
+        taxAmount: 0,
+        totalAmount: total,
+      },
+      { headers: crossing() },
+    );
+
+    expect(proposed.status).toBe(200);
+    expect(proposed.data.data).toMatchObject({ adjustmentStatus: 'proposed' });
+    expect(held.status).toBe(409);
+    expect(held.data.code).toBe('adjustmentPending');
+    expect(claimed.data.data.adjustmentStatus).toBe('accepted');
+    expect(applied.data.data).toMatchObject({
+      adjustmentStatus: 'applied',
+      totalAmount: total,
+      linesRevision: 1,
+    });
+  });
+
+  it('refuses a cut too far from the order, and a session on the flow’s steps', async () => {
+    const id = await waiting();
+
+    const far = await post(
+      `/api/product-order/${id}/adjust-lines`,
+      { lines: [{ itemIndex: 0, quantity: 40 }] },
+      {
+        headers: {
+          ...(await asVendorOf(E2E_ORGANIZATION_ID)),
+          'idempotency-key': `"${crypto.randomUUID()}"`,
+        },
+      },
+    );
+    const asSession = await post(
+      `/api/product-order/${id}/adjustment/x/claim`,
+      {},
+      { headers: { Authorization: await bearerFor(['super-admin']) } },
+    );
+
+    expect(far.status).toBe(400);
+    expect(far.data.code).toBe('adjustmentOutOfRange');
+    expect(asSession.status).toBe(401);
+  });
+});

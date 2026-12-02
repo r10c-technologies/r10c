@@ -114,6 +114,10 @@ export const customerStatementSeed = {
   available: 488_000,
   currency: 'GTQ',
   aging: { current: 10_000, days31to60: 0, days61to90: 0, over90: 2_000 },
+  overdue: 2000,
+  termDays: 30,
+  // Interest a month overdue posted, which the owner may waive (ADR 0091).
+  interestOpen: 300,
   movements: [
     {
       id: 'movement-1',

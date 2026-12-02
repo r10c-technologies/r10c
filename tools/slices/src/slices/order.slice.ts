@@ -97,6 +97,23 @@ export const orderSlice: SliceDeclaration = {
     'GET|DELETE /api/product-return/:id',
     'GET /api/product-return/$metadata',
     'POST /api/product-return/:id/settlement',
+    // A buyer's return request (ADR 0090): asked and withdrawn by the
+    // receipt's capability, decided by the vendor's two verbs.
+    'POST /api/product-order/:id/buyer-return-request',
+    'GET /api/return-request',
+    'GET /api/return-request/:id',
+    'GET /api/return-request/$metadata',
+    'POST /api/return-request/:id/accept',
+    'POST /api/return-request/:id/decline',
+    'POST /api/return-request/:id/buyer-withdrawal',
+    // A measured line adjusted before payment (ADR 0092): the seller's verb,
+    // the buyer's answer by the receipt's capability, and the adjustment
+    // flow's claim, its compensation and its commit point.
+    'POST /api/product-order/:id/adjust-lines',
+    'POST /api/product-order/:id/buyer-adjustment-acceptance',
+    'POST /api/product-order/:id/buyer-adjustment-rejection',
+    'POST|DELETE /api/product-order/:id/adjustment/:adjustmentId/claim',
+    'POST /api/product-order/:id/adjustment/:adjustmentId/application',
     'GET|POST /api/checkout-group',
     'GET|DELETE /api/checkout-group/:id',
     'GET /api/checkout-group/$metadata',
@@ -120,6 +137,8 @@ export const orderSlice: SliceDeclaration = {
     'POST /api/flow/cancellation',
     // The same holds for a return: the vendor's session is verified here.
     'POST /api/flow/return',
+    // And for an adjustment: the buyer's capability is verified here.
+    'POST /api/flow/adjustment',
   ],
   // `order.payment-confirmed` exists because the checkout flow waits on it
   // (ADR 0068, ADR 0081 §4).
@@ -132,6 +151,13 @@ export const orderSlice: SliceDeclaration = {
     // A return settled (ADR 0089): settlement reverses its share, and the
     // realtime slice moves the order's open pages.
     'order.returned',
+    // A request asked, decided or withdrawn (ADR 0090): the realtime slice
+    // moves the vendor's worklist and the buyer's open receipt.
+    'order.return-requested',
+    'order.return-request-decided',
+    // An adjustment applied (ADR 0092 §4): the realtime slice moves the
+    // vendor's order and the buyer's open receipt.
+    'order.adjusted',
   ],
   subscriptions: [
     // `inbox`: advancing an order's state on a capture is not a rewrite of the

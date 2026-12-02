@@ -12,7 +12,10 @@ import {
   StatementMailerTag,
   VendorNamesTag,
 } from '@r10c/business-ts-sales-management';
-import { makeInMemoryCustomerLedger } from '@r10c/business-ts-sales-management/testing';
+import {
+  makeInMemoryCustomerLedger,
+  receivablesDialsLayer,
+} from '@r10c/business-ts-sales-management/testing';
 import { Effect, Layer } from 'effect';
 import { describe, expect, it } from 'vitest';
 
@@ -64,6 +67,7 @@ const world = () => {
         }),
     }),
     Layer.succeed(CustomerLedgerTag, ledger),
+    receivablesDialsLayer(),
     Layer.succeed(OrganizationIdTag, 'org-1'),
     Layer.succeed(VendorNamesTag, {
       nameOf: () => Effect.succeed(undefined),
@@ -81,8 +85,14 @@ const world = () => {
     );
 };
 
-const [setPrices, setCreditLimit, recordPayment, refundCredit, sendStatement] =
-  customerApi.options.useCases;
+const [
+  setPrices,
+  setCreditLimit,
+  recordPayment,
+  refundCredit,
+  waiveInterest,
+  sendStatement,
+] = customerApi.options.useCases;
 const [statement, charge, credit, reverse] = customerAccountEndpoints;
 
 describe('the customer declarations', () => {
@@ -97,6 +107,51 @@ describe('the customer declarations', () => {
     expect(accountMovementApi.options.verbs).toEqual(['list', 'get']);
     expect(recordPayment.idempotent).toBe('unit');
     expect(refundCredit.idempotent).toBe('unit');
+    expect(waiveInterest.idempotent).toBe('unit');
+  });
+
+  it('waives interest the receivables pass charged, and states what is overdue', async () => {
+    const run = world();
+    await run(
+      setCreditLimit.handler(
+        {
+          params: { id: 'k-1' },
+          payload: { creditLimit: 1_000, currency: 'GTQ' },
+        },
+        context,
+      ),
+    );
+    await run(
+      Effect.flatMap(CustomerLedgerTag, ledger =>
+        ledger.postInterest('org-1', {
+          customerId: 'k-1',
+          period: '2026-10',
+          amount: 40,
+          currency: 'GTQ',
+          at: new Date('2026-11-01T00:00:00Z'),
+        }),
+      ),
+    );
+
+    const waived = await run(
+      waiveInterest.handler(
+        { params: { id: 'k-1' }, payload: { amount: 15, currency: 'GTQ' } },
+        context,
+      ),
+    );
+    const read = await run(
+      statement.handler({ params: { id: 'k-1' } } as never),
+    );
+
+    expect(waived).toMatchObject({
+      data: { kind: 'interest-waiver', amount: -15 },
+    });
+    expect(read).toMatchObject({
+      balance: 25,
+      interestOpen: 25,
+      termDays: 30,
+      overdue: 25,
+    });
   });
 
   it('credits a return as the flow does, and pays the credit back at the till', async () => {

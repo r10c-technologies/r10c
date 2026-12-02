@@ -53,6 +53,8 @@ export class Reservation implements Entity {
   #unit?: SaleUnit;
   #status: ReservationStatus = 'held';
   #expiresAt?: Date;
+  #previousQuantity?: number;
+  #reference?: string;
   // #endregion
 
   // #region constructors
@@ -159,6 +161,39 @@ export class Reservation implements Entity {
   }
   set expiresAt(value: Date | undefined) {
     this.#expiresAt = value;
+  }
+
+  /**
+   * What the hold took before a seller's adjustment resized it (ADR 0092 §4),
+   * so the adjustment's compensation can give it back; absent otherwise.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:reservation.fields.previousQuantity',
+    display: 'none',
+  })
+  get previousQuantity(): number | undefined {
+    return this.#previousQuantity;
+  }
+  set previousQuantity(value: number | undefined) {
+    this.#previousQuantity = value;
+  }
+
+  /**
+   * What the caller names the hold by — a checkout's group and line
+   * (ADR 0092 §4) — so a later step finds it from what it knows, never from
+   * the id this domain mints. Absent for a hold nobody needs to find again.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:reservation.fields.reference',
+    display: 'none',
+  })
+  get reference(): string | undefined {
+    return this.#reference;
+  }
+  set reference(value: string | undefined) {
+    this.#reference = value;
   }
   // #endregion
 }

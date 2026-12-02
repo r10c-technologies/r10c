@@ -188,6 +188,22 @@ for (const palette of PALETTES) {
       await gate('receipt-awaiting-payment');
     });
 
+    // A delivered order the buyer may ask to return part of (ADR 0090 §2),
+    // with the request form open.
+    await test.step('receipt delivered, asking for a return', async () => {
+      await page.goto('/es/p/offering-lona-tote');
+      await page
+        .getByRole('form', { name: 'Comprar' })
+        .getByRole('button', { name: 'Añadir al carrito' })
+        .click();
+      await placeFromCart();
+      await page.getByText('Solicitar una devolución').click();
+      await expect(
+        page.getByRole('button', { name: 'Enviar solicitud' }),
+      ).toBeVisible();
+      await gate('receipt-return-request');
+    });
+
     await test.step('access link', async () => {
       await page.goto('/es/order/access?token=e2e-token-none');
       await expect(

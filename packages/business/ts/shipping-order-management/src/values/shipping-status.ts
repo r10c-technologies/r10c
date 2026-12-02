@@ -10,6 +10,13 @@ import type { EnumTone } from '@entifix/core';
  * `dispatched` the goods are with a courier, and the shipment ends `delivered`
  * or `refused`, and either may come back `returned`
  * ([ADR 0070](../../../../../docs/adr/0070-fulfilment-and-cash-on-delivery.md)).
+ *
+ * A **return** shipment — a courier collecting goods a buyer sends back —
+ * opens in `awaiting-pickup` and moves `picked-up → received`, or is
+ * `withdrawn` before it is collected
+ * ([ADR 0090](../../../../../docs/adr/0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) §4).
+ * The two directions share no status but `withdrawn`, so neither can take the
+ * other's moves.
  */
 export const ShippingStatuses = [
   'awaiting-dispatch',
@@ -19,6 +26,9 @@ export const ShippingStatuses = [
   'refused',
   'returned',
   'withdrawn',
+  'awaiting-pickup',
+  'picked-up',
+  'received',
 ] as const;
 
 export type ShippingStatus = (typeof ShippingStatuses)[number];
@@ -34,6 +44,9 @@ export const ShippingStatusTones = {
   delivered: 'success',
   refused: 'danger',
   returned: 'danger',
+  'awaiting-pickup': 'warning',
+  'picked-up': 'info',
+  received: 'success',
 } as const satisfies Readonly<Partial<Record<ShippingStatus, EnumTone>>>;
 
 /** Narrow an unknown value to a shipping status. */
@@ -47,9 +60,15 @@ export const isShippingStatus = (value: unknown): value is ShippingStatus =>
  * (ADR 0076 §4). A refused parcel is still on its way back, so it is not here.
  */
 export const CLOSED_AT: Readonly<
-  Partial<Record<ShippingStatus, 'deliveredAt' | 'returnedAt' | 'withdrawnAt'>>
+  Partial<
+    Record<
+      ShippingStatus,
+      'deliveredAt' | 'returnedAt' | 'withdrawnAt' | 'receivedAt'
+    >
+  >
 > = {
   delivered: 'deliveredAt',
+  received: 'receivedAt',
   returned: 'returnedAt',
   withdrawn: 'withdrawnAt',
 };

@@ -20,6 +20,14 @@ const LINE_MEMBERS = [
   'taxRate',
   'taxableBase',
   'taxAmount',
+  // What the line took from a base's stock or a kit's components (ADR 0082
+  // §7, ADR 0086): the confirmed payment's wait ships the order from this
+  // event, and the parcel's lines must say what goes back on a return
+  // (ADR 0092 §5).
+  'stockOfferingId',
+  'stockUnit',
+  'stockQuantity',
+  'kitComponents',
 ] as const;
 
 const ORDER_MEMBERS = [

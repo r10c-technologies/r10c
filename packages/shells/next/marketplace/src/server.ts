@@ -43,6 +43,7 @@ export * from './lib/routing/paths';
 export * from './lib/routing/store-link';
 
 // Cart state and its mutations.
+export * from './lib/cart/adjustment-outcome';
 export * from './lib/cart/cancel-outcome';
 export * from './lib/cart/cart-actions';
 export * from './lib/cart/cart-cookie';
@@ -50,3 +51,4 @@ export * from './lib/cart/cart-notice';
 export * from './lib/cart/cart-state';
 export * from './lib/cart/evidence-file';
 export * from './lib/cart/evidence-outcome';
+export * from './lib/cart/return-request-outcome';

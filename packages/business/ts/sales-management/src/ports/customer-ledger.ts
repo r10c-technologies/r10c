@@ -7,6 +7,7 @@ import type {
   AccountCurrencyMismatch,
   CreditLimitExceeded,
   CreditRefundExceedsCredit,
+  InterestWaiverExceedsInterest,
 } from '../failures/sales-failures';
 
 /** What reaching an organization's `sales` store can fail with. */
@@ -49,6 +50,34 @@ export interface CreditRefundRequest {
   readonly amount: number;
   readonly currency: string;
   readonly reference?: string;
+}
+
+/**
+ * A month's interest (ADR 0091 §3): posted under the id the month derives,
+ * dated at the month's close, in the account's currency.
+ */
+export interface InterestRequest {
+  readonly customerId: string;
+  /** `YYYY-MM`. */
+  readonly period: string;
+  readonly amount: number;
+  readonly currency: string;
+  /** The month's close, which the movement is dated at. */
+  readonly at: Date;
+}
+
+/** Interest forgiven, at most what is still open (ADR 0091 §4). */
+export interface InterestWaiverRequest {
+  readonly customerId: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly reference?: string;
+}
+
+/** An account a receivables pass looks at: one that owes something. */
+export interface OwingAccount {
+  readonly organizationId: string;
+  readonly customerId: string;
 }
 
 /**
@@ -137,6 +166,50 @@ export interface CustomerLedger {
   ) => Effect.Effect<
     MovementOutcome,
     CreditRefundExceedsCredit | AccountCurrencyMismatch | SalesStoreFailure
+  >;
+  /**
+   * A month's interest, once: the movement's id is derived from the customer
+   * and the month, so a second post answers `replayed` with the first
+   * (ADR 0091 §3). Raises `interestOpen` with the balance.
+   */
+  readonly postInterest: (
+    organizationId: string,
+    request: InterestRequest,
+  ) => Effect.Effect<
+    MovementOutcome,
+    AccountCurrencyMismatch | SalesStoreFailure
+  >;
+  /**
+   * Forgive interest: a conditional write that matches only while
+   * `interestOpen >= amount`, so two waivers cannot both pass it.
+   */
+  readonly waiveInterest: (
+    organizationId: string,
+    request: InterestWaiverRequest,
+    commandId: string | undefined,
+  ) => Effect.Effect<
+    MovementOutcome,
+    InterestWaiverExceedsInterest | AccountCurrencyMismatch | SalesStoreFailure
+  >;
+  /**
+   * Claim the next reminder (ADR 0091 §5): moves `remindedAt` to `at` only
+   * while it still holds `read`, the value the caller decided on. `true` when
+   * this caller won and should send.
+   */
+  readonly claimReminder: (
+    organizationId: string,
+    customerId: string,
+    read: Date | undefined,
+    at: Date,
+  ) => Effect.Effect<boolean, SalesStoreFailure>;
+  /**
+   * Every account that owes something, across every organization this slice
+   * writes — what a receivables pass visits. Only the owning slice enumerates
+   * its tenant databases.
+   */
+  readonly owing: () => Effect.Effect<
+    readonly OwingAccount[],
+    SalesStoreFailure
   >;
   /** One customer's movements, oldest first. */
   readonly movements: (

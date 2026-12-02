@@ -290,6 +290,16 @@ const DIALOGS = [
     verb: 'Devolver saldo a favor',
   },
   {
+    screen: 'dialog-interest-waiver',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Condonar intereses',
+  },
+  {
+    screen: 'dialog-order-adjustment',
+    path: '/es/order/product-order/product-order-awaiting-link-1',
+    verb: 'Ajustar cantidades',
+  },
+  {
     screen: 'dialog-suggestions',
     path: '/es/catalog/product-offering/offering-priced',
     verb: 'Sugerir con este producto',

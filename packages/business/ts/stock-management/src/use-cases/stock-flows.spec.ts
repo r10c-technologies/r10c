@@ -6,6 +6,7 @@ import { StockMovement } from '../entities/stock-movement/index.js';
 import {
   InsufficientStock,
   ReservationMaxHoldSecondsTag,
+  ReservationNotHeld,
   ReservationTtlSecondsTag,
   type StockLedger,
   StockLedgerTag,
@@ -21,6 +22,8 @@ import {
 const ledger: StockLedger = {
   take: (_org, reservation) => Effect.succeed({ _tag: 'held', reservation }),
   end: () => Effect.succeed('transitioned'),
+  resize: () => Effect.succeed('resized'),
+  unresize: () => Effect.succeed('restored'),
   record: (_org, movement) => Effect.succeed(movement),
   restore: (_org, movement) => Effect.succeed({ _tag: 'restored', movement }),
   releaseExpired: () => Effect.succeed({ released: 0, failed: [] }),
@@ -229,6 +232,10 @@ describe('the stock refusals', () => {
     expect(
       new UnitMismatch({ offeringId: 'o-1', unit: 'UN', stocked: 'M' }).message,
     ).toBe('o-1 is stocked in M, not UN');
+    expect(new ReservationNotHeld({ reference: 'g-1:o-1' })).toMatchObject({
+      code: 'reservationNotHeld',
+      message: 'the hold g-1:o-1 no longer takes what it was asked to resize',
+    });
   });
 });
 

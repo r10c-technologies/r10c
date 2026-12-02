@@ -17,9 +17,10 @@ describe('the order surfaces', () => {
    * never a surface of their own. `OrderItem` carries no `@entity()` and has no
    * key to address (ADR 0034).
    */
-  it('declares the one the back office serves', () => {
+  it('declares the ones the back office serves', () => {
     expect(ORDER_SURFACES.map(surface => surface.entityKey)).toEqual([
       'product-order',
+      'return-request',
     ]);
   });
 

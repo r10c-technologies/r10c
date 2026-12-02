@@ -7,6 +7,7 @@ import { makeFakeMongoDb } from '@entifix/testing-unit/drivers';
 import {
   CheckoutGroup,
   CheckoutGroupStoreTag,
+  GroupTotal,
   OrderItem,
   ProductOrder,
   ProductOrderStoreTag,
@@ -301,6 +302,88 @@ describe('moving an order', () => {
     ]);
   });
 
+  it('applies an adjustment to its own lines, moves only its currency’s total, and announces it to the buyer’s receipt', async () => {
+    const { fake, run } = world();
+    await run(({ groups }) =>
+      groups.open(
+        Object.assign(aGroup(), {
+          cancelDigest: 'digest-1',
+          totals: [new GroupTotal(40, 'GTQ'), new GroupTotal(7, 'USD')],
+        }),
+        undefined,
+      ),
+    );
+    await run(({ orders }) =>
+      orders.place(
+        Object.assign(anOrder('ord-1'), {
+          currency: 'GTQ',
+          totalAmount: 40,
+          items: [
+            new OrderItem('o-1', 'Cable', 2, 10, 'GTQ'),
+            new OrderItem('o-2', 'Lámpara', 1, 20, 'GTQ'),
+          ],
+        }),
+        undefined,
+      ),
+    );
+    await run(({ orders }) =>
+      orders.awaitPayment('ord-1', new Date(), undefined),
+    );
+    await run(({ orders }) =>
+      orders.proposeAdjustment('ord-1', {
+        id: 'adj-1',
+        lines: [],
+        totalAmount: 45,
+        proposedBy: 'staff-1',
+        proposedAt: new Date(),
+      }),
+    );
+    await run(({ orders }) =>
+      orders.moveAdjustment('ord-1', {
+        adjustmentId: 'adj-1',
+        from: 'proposed',
+        to: 'accepted',
+        at: new Date(),
+      }),
+    );
+
+    const applied = await run(({ orders }) =>
+      orders.applyAdjustment('ord-1', {
+        adjustmentId: 'adj-1',
+        linesRevision: 0,
+        lines: [
+          {
+            itemIndex: 0,
+            quantity: 3,
+            lineTotal: 25,
+            taxableBase: 22,
+            taxAmount: 3,
+            taxRate: 1200,
+          },
+        ],
+        netAmount: 40,
+        taxAmount: 5,
+        totalAmount: 45,
+      }),
+    );
+
+    expect(applied?.items.map(item => item.quantity)).toEqual([3, 1]);
+    expect(
+      fake.read(GROUP_COLLECTION).find(doc => doc['id'] === GROUP)?.['totals'],
+    ).toEqual([
+      { amount: 45, currency: 'GTQ' },
+      { amount: 7, currency: 'USD' },
+    ]);
+    expect(eventsOf(fake).at(-1)).toMatchObject({
+      name: 'order.adjusted',
+      audience: [
+        { kind: 'party', id: 'buyer-1' },
+        { kind: 'organization', id: 'v-1' },
+        { kind: 'flow', id: GROUP, digest: 'digest-1' },
+      ],
+    });
+  });
+
   it('reports a move the driver failed as a store failure', async () => {
     const { fake, run } = world();
     await placed(run);
@@ -433,7 +516,11 @@ describe('a return', () => {
         undefined,
       ),
     );
-    for (const move of ['confirm', 'mark-dispatched', 'close-fulfilled'] as const)
+    for (const move of [
+      'confirm',
+      'mark-dispatched',
+      'close-fulfilled',
+    ] as const)
       await run(({ orders }) => orders.move('ord-1', move, undefined));
     return (await run(({ orders }) => orders.get('ord-1'))) as ProductOrder;
   };
@@ -467,7 +554,10 @@ describe('a return', () => {
         ) => {
           if ('returnRevision' in filter && left > 0) {
             left -= 1;
-            await real.updateOne({ id: filter['id'] }, { $inc: { returnRevision: 1 } });
+            await real.updateOne(
+              { id: filter['id'] },
+              { $inc: { returnRevision: 1 } },
+            );
           }
           return (real.findOneAndUpdate as (...args: unknown[]) => unknown)(
             filter,
@@ -486,7 +576,9 @@ describe('a return', () => {
   it('holds only the lines it returns, and refuses a claim another return raced', async () => {
     const { fake, run } = world();
     const order = await handedOver(run);
-    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    await run(({ orders }) =>
+      orders.claimReturn(aReturn(order, 'r-1'), undefined),
+    );
     race(fake);
 
     const raced = await run(({ orders }) =>
@@ -499,14 +591,20 @@ describe('a return', () => {
     );
 
     expect(raced).toEqual({ _tag: 'stale' });
-    expect(itemsOf(fake).map(item => item['returningQuantity'])).toEqual([1, 0]);
+    expect(itemsOf(fake).map(item => item['returningQuantity'])).toEqual([
+      1, 0,
+    ]);
   });
 
   it('lands a release and a settle that another return raced, on the next read', async () => {
     const { fake, run } = world();
     const order = await handedOver(run);
-    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
-    const now = (await run(({ orders }) => orders.get('ord-1'))) as ProductOrder;
+    await run(({ orders }) =>
+      orders.claimReturn(aReturn(order, 'r-1'), undefined),
+    );
+    const now = (await run(({ orders }) =>
+      orders.get('ord-1'),
+    )) as ProductOrder;
     await run(({ orders }) =>
       orders.claimReturn(
         Object.assign(aReturn(now, 'r-2'), {
@@ -518,7 +616,9 @@ describe('a return', () => {
     race(fake);
     const released = await run(({ orders }) => orders.releaseReturn('r-2'));
     race(fake);
-    const settled = await run(({ orders }) => orders.settleReturn('r-1', undefined));
+    const settled = await run(({ orders }) =>
+      orders.settleReturn('r-1', undefined),
+    );
 
     expect(released).toBe(true);
     expect(settled).toMatchObject({ id: 'r-1', status: 'settled' });
@@ -534,7 +634,9 @@ describe('a return', () => {
   it('gives a settle up after five races in a row, leaving the return pending', async () => {
     const { fake, run } = world();
     const order = await handedOver(run);
-    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    await run(({ orders }) =>
+      orders.claimReturn(aReturn(order, 'r-1'), undefined),
+    );
     race(fake, 5);
 
     expect(
@@ -548,7 +650,9 @@ describe('a return', () => {
   it('releases nothing when the order it held lines on is gone', async () => {
     const { run } = world();
     const order = await handedOver(run);
-    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    await run(({ orders }) =>
+      orders.claimReturn(aReturn(order, 'r-1'), undefined),
+    );
     await run(({ orders }) => orders.remove('ord-1'));
 
     expect(await run(({ orders }) => orders.releaseReturn('r-1'))).toBe(false);

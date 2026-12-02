@@ -23,6 +23,7 @@ import {
   InsufficientStock,
   recordMovement,
   Reservation,
+  ReservationNotHeld,
   restoreStock,
   StockItem,
   StockLedgerTag,
@@ -192,6 +193,60 @@ const conversion = defineEndpoint({
   idempotent: 'edge',
 });
 
+/**
+ * `POST /api/reservation/held/:reference/resize` — an adjustment's step: the
+ * hold the checkout named takes the quantity a seller measured, or is refused
+ * (ADR 0092 §4). Found by the checkout's reference, since the order never
+ * learns the id this domain mints. Its own crossing permission, which also
+ * undoes it.
+ */
+const resize = defineEndpoint({
+  name: 'resize',
+  method: 'POST',
+  path: '/api/reservation/held/:reference/resize',
+  params: { reference: Schema.String },
+  payload: Schema.Struct({
+    from: Schema.Int.check(Schema.isGreaterThan(0)),
+    to: Schema.Int.check(Schema.isGreaterThan(0)),
+  }),
+  success: Schema.Struct({
+    reference: Schema.String,
+    outcome: Schema.Literal('resized'),
+  }),
+  errors: [
+    InsufficientStock,
+    ReservationNotHeld,
+    Invalid,
+    DuplicateKey,
+    StaleRevision,
+  ],
+  guard: {
+    kind: 'crossing',
+    permission: 'stock-management:reservation:resize',
+    organization: true,
+  },
+  idempotent: 'edge',
+});
+
+/** `DELETE /api/reservation/held/:reference/resize` — its compensation, `200` either way. */
+const unresize = defineEndpoint({
+  name: 'unresize',
+  method: 'DELETE',
+  path: '/api/reservation/held/:reference/resize',
+  params: { reference: Schema.String },
+  success: Schema.Struct({
+    reference: Schema.String,
+    outcome: Schema.Literals(['restored', 'not-resized']),
+  }),
+  errors: [Invalid, DuplicateKey, StaleRevision],
+  guard: {
+    kind: 'crossing',
+    permission: 'stock-management:reservation:resize',
+    organization: true,
+  },
+  idempotent: 'edge',
+});
+
 const restoration = defineEndpoint({
   name: 'restoration',
   method: 'POST',
@@ -241,6 +296,28 @@ const endHold =
 export const stockCrossingEndpoints = [
   implement(release, endHold('released')),
   implement(conversion, endHold('converted')),
+  implement(resize, ({ params, payload }) =>
+    Effect.gen(function* () {
+      const outcome = yield* (yield* StockLedgerTag).resize(
+        yield* OrganizationIdTag,
+        params.reference,
+        payload.from,
+        payload.to,
+      );
+      if (outcome === 'not-held')
+        return yield* new ReservationNotHeld({ reference: params.reference });
+      return { reference: params.reference, outcome };
+    }),
+  ),
+  implement(unresize, ({ params }) =>
+    Effect.gen(function* () {
+      const outcome = yield* (yield* StockLedgerTag).unresize(
+        yield* OrganizationIdTag,
+        params.reference,
+      );
+      return { reference: params.reference, outcome };
+    }),
+  ),
   implement(restoration, ({ payload }) =>
     Effect.gen(function* () {
       const movement = yield* readStepRecord(StockMovement, payload);

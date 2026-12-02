@@ -3,14 +3,28 @@
 import type { EntityCrud } from '@entifix/next-shell';
 import { makeEntityCrud } from '@entifix/next-shell';
 import { EntityColumn } from '@entifix/react-controls';
-import { isReturnable, ProductOrder } from '@r10c/business-ts-order-management';
+import {
+  isReturnable,
+  ProductOrder,
+  ReturnRequest,
+} from '@r10c/business-ts-order-management';
 
-import { PRODUCT_ORDER_SURFACE } from '../order-surfaces';
+import {
+  PRODUCT_ORDER_SURFACE,
+  RETURN_REQUEST_SURFACE,
+} from '../order-surfaces';
+import { AdjustmentForm, ORDER_ADJUSTMENT_FORM } from './order-adjustment-form';
 import { useOrderAdapters } from './order-context';
 import { OrderItemsCell, PRODUCT_ORDER_LIST_VIEW } from './order-list-cells';
 import { OrderPaymentRegion } from './order-payment-region';
 import { PRODUCT_RETURN_FORM, ReturnForm } from './order-return-form';
 import { OrderReturnsRegion } from './order-returns-region';
+import {
+  AcceptReturnRequestForm,
+  DeclineReturnRequestForm,
+  RETURN_REQUEST_ACCEPT_FORM,
+  RETURN_REQUEST_DECLINE_FORM,
+} from './return-request-forms';
 
 /**
  * What an order's record page shows beside its lines: a payment-link order's
@@ -62,7 +76,11 @@ export const productOrderCrud: EntityCrud<ProductOrder> = makeEntityCrud(
     ),
     useListView: () => PRODUCT_ORDER_LIST_VIEW,
     // A return's lines and reason: a verb with a body (ADR 0089).
-    verbForms: { [PRODUCT_RETURN_FORM]: ReturnForm },
+    // A measured line's adjustment before payment (ADR 0092 §2).
+    verbForms: {
+      [PRODUCT_RETURN_FORM]: ReturnForm,
+      [ORDER_ADJUSTMENT_FORM]: AdjustmentForm,
+    },
     // A payment-link order's link and confirmation: two verbs with a body,
     // which the header's buttons cannot send (ADR 0081). The returns of an
     // order handed over, beside it (ADR 0089).
@@ -71,11 +89,38 @@ export const productOrderCrud: EntityCrud<ProductOrder> = makeEntityCrud(
 );
 
 /**
+ * A storefront buyer's return requests (ADR 0090): the vendor's worklist,
+ * and each request's two verbs — accept, naming how the goods come back, and
+ * decline, saying why. Nothing here is saved; both verbs are served only on
+ * an open request, so a decided one renders read-only.
+ */
+export const returnRequestCrud: EntityCrud<ReturnRequest> = makeEntityCrud(
+  ReturnRequest,
+  {
+    useAdapters: useOrderAdapters,
+    basePath: RETURN_REQUEST_SURFACE.basePath,
+    catalogKey: RETURN_REQUEST_SURFACE.entityKey,
+    repository: 'returnRequestRest',
+    hiddenFields: ['id'],
+    metadata: 'metadata',
+    useCases: 'returnRequestUseCases',
+    verbForms: {
+      [RETURN_REQUEST_ACCEPT_FORM]: AcceptReturnRequestForm,
+      [RETURN_REQUEST_DECLINE_FORM]: DeclineReturnRequestForm,
+    },
+  },
+);
+
+/**
  * Every generated order screen, for the host's workspace registry to derive its
  * `operation:` tabs from — the same list the nav and the search sources come
  * from, so a second entity is one `OrderSurface` and one `makeEntityCrud` call.
  */
-export const ORDER_CRUDS = [productOrderCrud] as const;
+export const ORDER_CRUDS = [productOrderCrud, returnRequestCrud] as const;
 
 export const ProductOrderListClientPage = productOrderCrud.ListPage;
 export const ProductOrderSingleViewClientPage = productOrderCrud.SingleViewPage;
+
+export const ReturnRequestListClientPage = returnRequestCrud.ListPage;
+export const ReturnRequestSingleViewClientPage =
+  returnRequestCrud.SingleViewPage;

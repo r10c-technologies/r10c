@@ -170,6 +170,25 @@ export function CustomerStatementBody({
         <dd className="m-0" data-testid="customer-statement-available">
           {money(statement.available)}
         </dd>
+        {statement.overdue > 0 ? (
+          // Past its due date by the customer's terms (ADR 0091 §2).
+          <>
+            <dt>{t('sales.customer.statement.overdue')}</dt>
+            <dd className="m-0" data-testid="customer-statement-overdue">
+              {money(statement.overdue)}
+            </dd>
+          </>
+        ) : null}
+        {statement.interestOpen > 0 ? (
+          <>
+            <dt>
+              {translateKey('entity:customer-account.fields.interestOpen')}
+            </dt>
+            <dd className="m-0" data-testid="customer-statement-interest">
+              {money(statement.interestOpen)}
+            </dd>
+          </>
+        ) : null}
       </dl>
       <h3 className="text-step-0 font-semibold">
         {t('sales.customer.statement.aging')}

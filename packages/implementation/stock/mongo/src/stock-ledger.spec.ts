@@ -206,6 +206,7 @@ describe('ending a hold', () => {
           unit: 'UN',
           quantity: 3,
           status: 'held',
+          reference: 'g-1:o-1',
         },
       ],
     });
@@ -280,6 +281,29 @@ describe('ending a hold', () => {
     expect(await run(ledger => ledger.end('org', 'r-1', 'converted'))).toBe(
       'not-held',
     );
+  });
+
+  it('resizes nothing when another writer moved the hold between the read and the write', async () => {
+    const fake = seeded();
+    const { run } = world({ org: fake });
+    const real = (
+      fake.db as { collection: (name: string) => Record<string, unknown> }
+    ).collection;
+    (fake.db as { collection: unknown }).collection = (name: string) => {
+      const collection = real(name);
+      return name !== RESERVATION_COLLECTION
+        ? collection
+        : {
+            ...collection,
+            updateOne: () =>
+              Promise.resolve({ matchedCount: 0, modifiedCount: 0 }),
+          };
+    };
+
+    expect(await run(ledger => ledger.resize('org', 'g-1:o-1', 3, 4))).toBe(
+      'not-held',
+    );
+    expect(counterOf(fake)).toMatchObject({ reserved: 3, available: 7 });
   });
 
   it('reports a hold the driver could not read as a store failure', async () => {

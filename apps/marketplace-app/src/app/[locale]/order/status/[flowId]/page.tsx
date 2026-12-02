@@ -1,6 +1,8 @@
 import {
+  isAdjustmentOutcome,
   isCancelOutcome,
   isEvidenceOutcome,
+  isReturnRequestOutcome,
   orderStatusMetadata,
   OrderStatusPage,
 } from '@r10c/shells-next-marketplace/server';
@@ -26,8 +28,8 @@ export async function generateMetadata({
 
 /**
  * Where a buyer waits on their checkout and reads its receipt. `searchParams`
- * carries what a cancel attempt or a receipt upload did, for exactly one
- * navigation; the receipt
+ * carries what a cancel attempt, a receipt upload or a return request did,
+ * for exactly one navigation; the receipt
  * and the flow ticket are the page's only state, both `httpOnly` cookies.
  */
 export default async function OrderStatusRoute({
@@ -47,6 +49,8 @@ export default async function OrderStatusRoute({
   const raw = query?.['cancel'];
   const outcome = typeof raw === 'string' ? raw : undefined;
   const rawEvidence = query?.['receipt'];
+  const rawRequest = query?.['returnRequest'];
+  const rawAdjustment = query?.['adjustment'];
 
   return (
     <OrderStatusPage
@@ -55,6 +59,12 @@ export default async function OrderStatusRoute({
       // Narrowed against the closed set: the value decides a translation key.
       outcome={isCancelOutcome(outcome) ? outcome : undefined}
       evidenceOutcome={isEvidenceOutcome(rawEvidence) ? rawEvidence : undefined}
+      returnRequestOutcome={
+        isReturnRequestOutcome(rawRequest) ? rawRequest : undefined
+      }
+      adjustmentOutcome={
+        isAdjustmentOutcome(rawAdjustment) ? rawAdjustment : undefined
+      }
     />
   );
 }

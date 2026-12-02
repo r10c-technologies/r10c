@@ -243,3 +243,65 @@ describe('the vendor', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('a return a courier collects (ADR 0090 §4)', () => {
+  it('opens a pickup at the delivery’s address, which the vendor records collected and received', async () => {
+    const delivery = (await open()).data.data;
+    const returnId = crypto.randomUUID();
+
+    const opened = await service.client.post(
+      '/api/shipping-order/pickup',
+      {
+        orderId: delivery.orderId,
+        returnId,
+        lines: [
+          {
+            offeringId: 'o-1',
+            name: 'Lámpara Aurora',
+            unit: 'UN',
+            quantity: 1,
+          },
+        ],
+      },
+      { headers: crossing() },
+    );
+    const id = opened.data.data.id as string;
+    const pickedUp = await service.client.post(
+      `/api/shipping-order/${id}/record-pickup`,
+      {},
+    );
+    const received = await service.client.post(
+      `/api/shipping-order/${id}/record-receipt`,
+      {},
+    );
+
+    expect(opened.data.data).toMatchObject({
+      id: `return-${returnId}`,
+      direction: 'return',
+      status: 'awaiting-pickup',
+      returnId,
+    });
+    expect(opened.data.data.destination).toMatchObject([{ name: 'Ana López' }]);
+    expect(pickedUp.data.data.status).toBe('picked-up');
+    expect(received.data.data.status).toBe('received');
+    expect(
+      bus.published
+        .filter(event => event.aggregate?.id === id)
+        .map(event => event.name),
+    ).toEqual(['shipping-order.picked-up', 'shipping-order.received']);
+  });
+
+  it('refuses a pickup for an order it never shipped', async () => {
+    const res = await service.client.post(
+      '/api/shipping-order/pickup',
+      {
+        orderId: 'never-shipped',
+        returnId: crypto.randomUUID(),
+        lines: [{ offeringId: 'o-1', name: 'x', unit: 'UN', quantity: 1 }],
+      },
+      { headers: crossing() },
+    );
+
+    expect(res.status).toBe(404);
+  });
+});

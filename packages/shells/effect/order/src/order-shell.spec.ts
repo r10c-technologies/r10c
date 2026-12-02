@@ -53,6 +53,7 @@ const CONFIGURATION = fleetConfigurationOf({
     evidenceMaxCount: 3,
     evidenceOrphanSweepMs: 3_600_000,
     returnWindowDays: 30,
+    adjustMaxPercent: 15,
   }),
   'payment-evidence': configurationRows({
     engine: 'fs',

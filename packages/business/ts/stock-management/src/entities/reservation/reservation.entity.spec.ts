@@ -89,6 +89,9 @@ describe('Reservation', () => {
       'quantity',
       'status',
       'expiresAt',
+      // What an adjustment resized it from, for its compensation (ADR 0092).
+      'previousQuantity',
+      'reference',
     ]);
   });
 });

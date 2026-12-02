@@ -42,6 +42,28 @@ export const shippingOrderManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0090 §4: a return a courier collects, then the vendor receives.
+  {
+    id: `${SHIPPING_ORDER}:record-pickup`,
+    oda: 'TMF700',
+    entities: [SHIPPING_ORDER],
+    permissions: [
+      `${SHIPPING_ORDER}:record-pickup`,
+      `${SHIPPING_ORDER}:open-pickup`,
+    ],
+    screens: ['operation:shipping-order'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: `${SHIPPING_ORDER}:record-receipt`,
+    oda: 'TMF700',
+    entities: [SHIPPING_ORDER],
+    permissions: [`${SHIPPING_ORDER}:record-receipt`],
+    screens: ['operation:shipping-order'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   // ADR 0081 §11: the vendor records the courier's guide before dispatch.
   {
     id: `${SHIPPING_ORDER}:record-guide`,

@@ -61,7 +61,7 @@ const money = (locale: string, amount: number, currency: string): string => {
  */
 const soldQuantity = (
   language: string | undefined,
-  item: ProductOrder['items'][number],
+  item: Pick<ProductOrder['items'][number], 'quantity' | 'saleUnit'>,
 ): string => {
   if (item.saleUnit === undefined) return String(item.quantity);
   const catalog = language === 'en' ? r10cCatalogs.en : r10cCatalogs.es;
@@ -71,15 +71,19 @@ const soldQuantity = (
 /** One paragraph per entry: text joined by blank lines, HTML as `<p>`s. */
 const render = (
   paragraphs: readonly (readonly string[])[],
-  link: { readonly href: string; readonly label: string },
+  link?: { readonly href: string; readonly label: string },
 ) => ({
   text: [
     ...paragraphs.map(lines => lines.join('\n')),
-    `${link.label}: ${link.href}`,
+    ...(link === undefined ? [] : [`${link.label}: ${link.href}`]),
   ].join('\n\n'),
   html: [
     ...paragraphs.map(lines => `<p>${lines.map(escapeHtml).join('<br>')}</p>`),
-    `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>`,
+    ...(link === undefined
+      ? []
+      : [
+          `<p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>`,
+        ]),
   ].join('\n'),
 });
 
@@ -213,5 +217,109 @@ export const composeAccessLinkMail = (input: {
     to: contact.email,
     subject: fillMailTemplate(copy.access.subject, { number: group.number }),
     ...body,
+  };
+};
+
+/**
+ * What the seller decided about a buyer's return request (ADR 0090 §3): to
+ * the group's email on file, in the buyer's locale — accepted, and how the
+ * goods come back, or declined, and why. `undefined` for a group with no
+ * contact.
+ */
+export const composeReturnDecisionMail = (input: {
+  readonly group: CheckoutGroup;
+  readonly orderNumber: string;
+  readonly decision:
+    | { readonly status: 'accepted'; readonly mode: 'counter' | 'pickup' }
+    | { readonly status: 'declined'; readonly reason: string };
+}): BuyerMail | undefined => {
+  const { group, orderNumber, decision } = input;
+  const contact = group.contact[0];
+  if (contact === undefined) return undefined;
+  const copy = copyFor(group.locale).returnDecision;
+  const number = { number: orderNumber };
+  const said =
+    decision.status === 'accepted'
+      ? [
+          fillMailTemplate(copy.accepted, number),
+          decision.mode === 'pickup' ? copy.pickup : copy.counter,
+        ]
+      : [
+          fillMailTemplate(copy.declined, number),
+          ...(decision.reason.trim() === ''
+            ? []
+            : [
+                fillMailTemplate(copy.reason, {
+                  reason: decision.reason.trim(),
+                }),
+              ]),
+        ];
+  const greeting = copyFor(group.locale).receipt.greeting;
+  return {
+    to: contact.email,
+    subject: fillMailTemplate(
+      decision.status === 'accepted'
+        ? copy.subjectAccepted
+        : copy.subjectDeclined,
+      number,
+    ),
+    ...render([
+      [fillMailTemplate(greeting, { name: contact.name })],
+      said,
+      [copy.closing],
+    ]),
+  };
+};
+
+/**
+ * A seller adjusted measured lines before payment (ADR 0092 §3): each line's
+ * quantity as ordered and as measured, the new total, and where to accept or
+ * reject it — the buyer's receipt. To the group's email on file, in the
+ * buyer's locale; `undefined` for a group with no contact.
+ */
+export const composeAdjustmentMail = (input: {
+  readonly group: CheckoutGroup;
+  readonly order: ProductOrder;
+}): BuyerMail | undefined => {
+  const { group, order } = input;
+  const contact = group.contact[0];
+  if (contact === undefined) return undefined;
+  const copy = copyFor(group.locale).adjustment;
+  const number = { number: order.number };
+  const lines = order.adjustmentLines.map(line => {
+    // Proposed against these very lines, so each one is there.
+    const item = order.items[line.itemIndex] as ProductOrder['items'][number];
+    return fillMailTemplate(copy.line, {
+      name: item.name,
+      from: soldQuantity(group.locale, item),
+      to: soldQuantity(group.locale, {
+        quantity: line.quantity,
+        saleUnit: item.saleUnit,
+      }),
+    });
+  });
+  return {
+    to: contact.email,
+    subject: fillMailTemplate(copy.subject, number),
+    ...render([
+      [
+        fillMailTemplate(copyFor(group.locale).receipt.greeting, {
+          name: contact.name,
+        }),
+      ],
+      [fillMailTemplate(copy.intro, number)],
+      lines,
+      [
+        fillMailTemplate(copy.total, {
+          amount: money(
+            localeOf(group.locale),
+            // Written with the lines it totals.
+            order.adjustmentTotal as number,
+            order.currency,
+          ),
+        }),
+      ],
+      [copy.closing],
+    ]),
   };
 };

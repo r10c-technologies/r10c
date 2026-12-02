@@ -3,7 +3,8 @@ import { Context, Effect, Layer } from 'effect';
 
 /**
  * How long a delivery flow waits, in milliseconds: for the courier's report,
- * and then for a refused parcel to come back. Configuration rows, group
+ * and then for a refused parcel to come back — and how long a pickup return
+ * waits for the goods to reach the seller (ADR 0090 §5). Configuration rows, group
  * `delivery`, read once at boot and stated into every delivery the
  * coordinator starts — never taken from the caller, which would let whoever
  * starts a delivery decide when it gives up.
@@ -11,6 +12,7 @@ import { Context, Effect, Layer } from 'effect';
 export interface DeliveryDials {
   readonly awaitDeliveryMs: number;
   readonly awaitReturnMs: number;
+  readonly awaitPickupMs: number;
 }
 
 export class DeliveryDialsTag extends Context.Service<
@@ -27,6 +29,7 @@ export const deliveryDialsLayer = ({ store }: FleetConfiguration) =>
     return Layer.succeed(DeliveryDialsTag, {
       awaitDeliveryMs: yield* group.getNumber('awaitDeliveryTimeout'),
       awaitReturnMs: yield* group.getNumber('awaitReturnTimeout'),
+      awaitPickupMs: yield* group.getNumber('awaitPickupTimeout'),
     });
   });
 

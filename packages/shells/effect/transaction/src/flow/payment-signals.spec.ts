@@ -70,6 +70,20 @@ const order = {
   groupId: 'grp-1',
   vendorId: 'v-1',
   paymentMethod: 'link',
+  netAmount: 8929,
+  taxAmount: 1071,
+  totalAmount: 10000,
+  items: [
+    { offeringId: 'cable', name: 'Cable', saleUnit: 'M', quantity: 2500 },
+  ],
+};
+
+/** The order as confirmed, as the steps after the wait bind it. */
+const confirmed = {
+  amount: 10000,
+  taxableBase: 8929,
+  taxAmount: 1071,
+  lines: [{ offeringId: 'cable', name: 'Cable', unit: 'M', quantity: 2500 }],
 };
 
 describe('the payment signals', () => {
@@ -86,15 +100,13 @@ describe('the payment signals', () => {
   });
 
   it.each([
-    ['order.payment-confirmed', 'confirmed'],
-    ['order.cancelled', 'cancelled'],
-  ])('answer a link order’s wait on %s with %s', async (name, outcome) => {
+    ['order.payment-confirmed', { outcome: 'confirmed', ...confirmed }],
+    ['order.cancelled', { outcome: 'cancelled' }],
+  ])('answer a link order’s wait on %s', async (name, signal) => {
     const { signals, deliver } = await consumer();
 
     expect(await deliver(name, order)).toMatchObject({ _tag: 'Success' });
-    expect(signals).toEqual([
-      { correlation: 'payment:grp-1:v-1', signal: { outcome } },
-    ]);
+    expect(signals).toEqual([{ correlation: 'payment:grp-1:v-1', signal }]);
   });
 
   it('hand a confirmation’s authorization number to the wait', async () => {
@@ -108,7 +120,11 @@ describe('the payment signals', () => {
     expect(signals).toEqual([
       {
         correlation: 'payment:grp-1:v-1',
-        signal: { outcome: 'confirmed', paymentReference: 'AUTH-123456' },
+        signal: {
+          outcome: 'confirmed',
+          paymentReference: 'AUTH-123456',
+          ...confirmed,
+        },
       },
     ]);
   });

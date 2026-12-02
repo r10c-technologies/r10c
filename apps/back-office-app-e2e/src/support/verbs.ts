@@ -10,7 +10,13 @@ export const openVerb = async (page: Page, name: string) => {
   const more = page.getByRole('button', { name: 'Más acciones' });
   const button = page.getByRole('button', { name, exact: true });
   await more.or(button).first().waitFor();
-  if (await button.isVisible()) {
+  // The bar lays its buttons out after the overflow appears, so a verb the bar
+  // shows is given a moment to arrive before the overflow is searched.
+  const inBar = await button
+    .waitFor({ state: 'visible', timeout: 2_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (inBar) {
     await button.click();
     return;
   }

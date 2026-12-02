@@ -159,6 +159,41 @@ describe('the push projections', () => {
     ]);
   });
 
+  it('push a return request as hints on itself and on its order', () => {
+    const request = order({
+      name: 'order.return-request-decided',
+      aggregate: { type: 'return-request', id: 'rq-1' },
+      data: { id: 'rq-1', orderId: 'o-1', status: 'accepted' },
+    });
+
+    const pushed =
+      PUSH_PROJECTIONS['order.return-request-decided']?.(request) ?? [];
+    const unbound =
+      PUSH_PROJECTIONS['order.return-requested']?.(
+        order({
+          name: 'order.return-requested',
+          aggregate: { type: 'return-request', id: 'rq-1' },
+          data: {},
+        }),
+      ) ?? [];
+    const anonymous =
+      PUSH_PROJECTIONS['order.return-requested']?.(
+        order({ aggregate: undefined }),
+      ) ?? [];
+
+    expect(pushed.map(variant => [variant.topics, variant.gate])).toEqual([
+      [['entity:return-request', 'record:return-request:rq-1'], { to: 'all' }],
+      [['record:product-order:o-1'], { to: 'all' }],
+    ]);
+    expect(pushed[1]?.event.data).toMatchObject({
+      entity: 'product-order',
+      change: 'updated',
+      id: 'o-1',
+    });
+    expect(unbound).toHaveLength(1);
+    expect(anonymous).toEqual([]);
+  });
+
   it('push a publication as a hint to every member, never as the record', () => {
     const pushed = PUSH_PROJECTIONS['catalog.published']?.(published) ?? [];
 

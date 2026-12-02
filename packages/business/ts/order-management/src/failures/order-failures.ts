@@ -141,6 +141,30 @@ export class OrderNotReturnable extends Failure.conflict<OrderNotReturnable>()(
   },
 ) {}
 
+/** A second request while one is still open on the order (ADR 0090 §1). */
+export class ReturnRequestOpen extends Failure.conflict<ReturnRequestOpen>()(
+  'ReturnRequestOpen',
+  'returnRequestOpen',
+  { orderId: Schema.String },
+  {
+    message: () =>
+      'this order already has a return request waiting for the seller',
+  },
+) {}
+
+/**
+ * A decision on a request no longer open: another person decided it first,
+ * or the buyer withdrew it (ADR 0090 §3).
+ */
+export class ReturnRequestDecided extends Failure.conflict<ReturnRequestDecided>()(
+  'ReturnRequestDecided',
+  'returnRequestDecided',
+  { requestId: Schema.String, standing: Schema.String },
+  {
+    message: ({ standing }) => `the request is already ${standing}`,
+  },
+) {}
+
 /** A return past the window the vendor takes goods back in (ADR 0089 §1). */
 export class ReturnWindowClosed extends Failure.conflict<ReturnWindowClosed>()(
   'ReturnWindowClosed',
@@ -187,5 +211,76 @@ export class ReturnStale extends Failure.conflict<ReturnStale>()(
   { orderId: Schema.String },
   {
     message: () => 'another return moved this order; read it again',
+  },
+) {}
+
+/**
+ * A seller's adjustment is waiting for the buyer, or running: the order's
+ * lines may still move, so its payment is not confirmed until the buyer
+ * answered (ADR 0092 §3).
+ */
+export class AdjustmentPending extends Failure.conflict<AdjustmentPending>()(
+  'AdjustmentPending',
+  'adjustmentPending',
+  { orderId: Schema.String },
+  {
+    message: ({ orderId }) =>
+      `order ${orderId} has an adjustment the buyer has not answered`,
+  },
+) {}
+
+/**
+ * An adjustment the order can no longer take: one is running, or one was
+ * applied already — one adjustment applies per order (ADR 0092 §2).
+ */
+export class AdjustmentClosed extends Failure.conflict<AdjustmentClosed>()(
+  'AdjustmentClosed',
+  'adjustmentClosed',
+  { orderId: Schema.String, standing: Schema.String },
+  {
+    message: ({ standing }) =>
+      `an order whose adjustment is '${standing}' takes no other`,
+  },
+) {}
+
+/** A buyer answering an adjustment nobody proposed, or one answered already. */
+export class NoAdjustmentProposed extends Failure.conflict<NoAdjustmentProposed>()(
+  'NoAdjustmentProposed',
+  'noAdjustmentProposed',
+  { orderId: Schema.String },
+  {
+    message: ({ orderId }) => `order ${orderId} has no adjustment to answer`,
+  },
+) {}
+
+/**
+ * A line that is not measured at the counter: a presentation draws on its
+ * base's stock and a kit on its components (ADR 0092 §2).
+ */
+export class LineNotAdjustable extends Failure.invalid<LineNotAdjustable>()(
+  'LineNotAdjustable',
+  'lineNotAdjustable',
+  { itemIndex: Schema.Number },
+  {
+    message: ({ itemIndex }) =>
+      `line ${String(itemIndex)} holds no stock of its own to adjust`,
+  },
+) {}
+
+/**
+ * A measured quantity further from the ordered one than the seller may move
+ * it, `order.adjustMaxPercent` either way (ADR 0092 §2).
+ */
+export class AdjustmentOutOfRange extends Failure.invalid<AdjustmentOutOfRange>()(
+  'AdjustmentOutOfRange',
+  'adjustmentOutOfRange',
+  {
+    itemIndex: Schema.Number,
+    minimum: Schema.Number,
+    maximum: Schema.Number,
+  },
+  {
+    message: ({ itemIndex, minimum, maximum }) =>
+      `line ${String(itemIndex)} may be adjusted between ${String(minimum)} and ${String(maximum)}`,
   },
 ) {}

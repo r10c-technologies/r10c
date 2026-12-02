@@ -16,6 +16,7 @@ import {
   CreditRefundExceedsCredit,
   CustomerPricesInvalid,
   CustomerRetired,
+  InterestWaiverExceedsInterest,
 } from '../../failures/sales-failures';
 import { CustomerLedgerTag } from '../../ports/customer-ledger';
 import {
@@ -258,6 +259,56 @@ export class RefundCreditUC {
   }
 }
 
+/** What `waive-interest` accepts: how much interest, and why. */
+export const InterestWaiverPayload = AccountPaymentPayload;
+export type InterestWaiverPayload = AccountPaymentPayload;
+
+/**
+ * Forgive interest a customer was charged (ADR 0091 §4): an
+ * `interest-waiver` credit, never past the interest still open, idempotent on
+ * the request's key. Granted to `admin` only, as `set-credit-limit` is: it
+ * gives the vendor's money away.
+ */
+@useCase({
+  entity: Customer,
+  key: 'waive-interest',
+  binding: 'entity',
+  placement: 'context-independent',
+  labelKey: 'entity:customer.useCases.waiveInterest',
+  payload: InterestWaiverPayload,
+  form: 'interest-waiver',
+  errors: [NotFound, InterestWaiverExceedsInterest, AccountCurrencyMismatch],
+})
+export class WaiveInterestUC {
+  static run(input: {
+    readonly organizationId: string;
+    readonly id: EntityId;
+    readonly payload: InterestWaiverPayload;
+    readonly idempotencyKey: string | undefined;
+  }) {
+    return Effect.gen(function* () {
+      const factory = yield* EntityRepositoryFactoryTag;
+      const customers = yield* factory.for(Customer, {
+        organizationId: input.organizationId,
+      });
+      const customer = yield* customers.get<Customer>(input.id);
+      const ledger = yield* CustomerLedgerTag;
+      const reference = input.payload.reference?.trim() ?? '';
+      const outcome = yield* ledger.waiveInterest(
+        input.organizationId,
+        {
+          customerId: String(customer.id),
+          amount: input.payload.amount,
+          currency: input.payload.currency,
+          ...(reference === '' ? {} : { reference }),
+        },
+        input.idempotencyKey,
+      );
+      return outcome.movement;
+    });
+  }
+}
+
 /** The permissions these use cases derive. Import them; never retype a verb. */
 export const SET_CUSTOMER_PRICES = permissionForUseCase(SetCustomerPricesUC);
 export const SET_CREDIT_LIMIT = permissionForUseCase(SetCreditLimitUC);
@@ -265,3 +316,4 @@ export const RECORD_ACCOUNT_PAYMENT = permissionForUseCase(
   RecordAccountPaymentUC,
 );
 export const REFUND_CREDIT = permissionForUseCase(RefundCreditUC);
+export const WAIVE_INTEREST = permissionForUseCase(WaiveInterestUC);

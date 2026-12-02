@@ -87,6 +87,13 @@ export const makeInMemoryStockLedger = (): StockLedger => {
     return 'transitioned' as const;
   };
 
+  /** The live hold a caller named, if one is held under the reference. */
+  const heldBy = (shelf: Shelf, reference: string) =>
+    Array.from(shelf.holds.values()).find(
+      held =>
+        held.status === 'held' && held.reservation.reference === reference,
+    );
+
   const move = (organizationId: string, movement: InUnit<StockMovement>) => {
     const shelf = shelfOf(organizationId);
     const refused = mismatch(
@@ -147,6 +154,53 @@ export const makeInMemoryStockLedger = (): StockLedger => {
       ),
     end: (organizationId, reservationId, to) =>
       Effect.sync(() => endHold(shelfOf(organizationId), reservationId, to)),
+    resize: (organizationId, reference, from, to) =>
+      Effect.suspend(() => {
+        const shelf = shelfOf(organizationId);
+        const held = heldBy(shelf, reference);
+        if (held === undefined) return Effect.succeed('not-held' as const);
+        const { reservation } = held;
+        if (
+          reservation.quantity === to &&
+          reservation.previousQuantity === from
+        )
+          return Effect.succeed('resized' as const);
+        if (reservation.quantity !== from)
+          return Effect.succeed('not-held' as const);
+        const counter = shelf.counters.get(reservation.offeringId) as Counter;
+        const growth = to - from;
+        if (growth > counter.available)
+          return Effect.fail(
+            new InsufficientStock({
+              offeringId: reservation.offeringId,
+              requested: growth,
+              available: counter.available,
+            }),
+          );
+        counter.reserved += growth;
+        counter.available -= growth;
+        reservation.quantity = to;
+        reservation.previousQuantity = from;
+        return Effect.succeed('resized' as const);
+      }),
+    unresize: (organizationId, reference) =>
+      Effect.sync(() => {
+        const shelf = shelfOf(organizationId);
+        const held = heldBy(shelf, reference);
+        const previous = held?.reservation.previousQuantity;
+        if (held === undefined || previous === undefined)
+          return 'not-resized' as const;
+        const counter = shelf.counters.get(
+          held.reservation.offeringId,
+        ) as Counter;
+        const growth = previous - held.reservation.quantity;
+        if (growth > counter.available) return 'not-resized' as const;
+        counter.reserved += growth;
+        counter.available -= growth;
+        held.reservation.quantity = previous;
+        held.reservation.previousQuantity = undefined;
+        return 'restored' as const;
+      }),
     record: (organizationId, movement) =>
       Effect.suspend(() => {
         const refused = move(organizationId, movement);

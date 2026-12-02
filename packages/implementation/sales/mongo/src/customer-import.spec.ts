@@ -1,4 +1,7 @@
-import { TenantDatabaseResolverTag } from '@entifix/business';
+import {
+  TenantDatabaseResolverTag,
+  TenantDirectoryTag,
+} from '@entifix/business';
 import { deserializeSingleEntity, serializeEntity } from '@entifix/core';
 import { MongoClientTag } from '@entifix/mongo';
 import { COMMAND_INBOX_COLLECTION } from '@entifix/mongo/transactions';
@@ -43,6 +46,7 @@ const world = async () => {
       forOrganization: (organizationId: string) =>
         Effect.succeed(dbs[organizationId] as Db),
     }),
+    Layer.succeed(TenantDirectoryTag, { list: () => Effect.succeed([]) }),
   );
   const layer = Layer.mergeAll(
     MongoCustomerImportCommandsLayer,

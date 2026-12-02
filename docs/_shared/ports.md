@@ -170,6 +170,17 @@ participant only the till reaches — a sale on account charges the customer's
 account there ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md))
 — so `back-office:dev` starts it and the storefront's does not need to.
 
+⚠️ **A return a courier collects waits for the goods, and an accepted
+adjustment re-taxes the order** ([ADR 0090](../adr/0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) §5,
+[ADR 0092](../adr/0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) §4).
+A pickup return's pivot is the courier sent; it then parks on
+`shipping-order.received` inside `delivery.awaitPickupTimeout` (14 days, a
+config row), refunds only once the goods arrive, and on the timeout withdraws
+the pickup and releases the claim. `POST /api/flow/adjustment` is started by
+order-service; the coordinator re-taxes the whole document under the seller's
+regime before composing, and a payment link's confirmation answers its wait
+with the order as confirmed, so nothing after it reads the start.
+
 It holds a **crossing token per participant**, which is the concentration
 ADR 0023 recorded a residual for and ADR 0039 restated: one process that can
 name any organization. Separate `is_secret` rows, separate rotations, and the
@@ -235,6 +246,12 @@ refund mirrors only its share of the sale, and cash a vendor collected on delive
 is written `collectedBy: 'vendor'` — the payout debits only the cut, since the
 vendor already holds the gross. A cash-on-delivery order cancelled before its cash
 was collected voids its join: nothing settles and nothing reverses.
+
+⚠️ **A payment-link order's sale half is its confirmation.** For a `link`
+order the lines are folded from `order.payment-confirmed` rather than
+`order.placed`: a seller may adjust a measured line before the buyer pays,
+and the capture carries the adjusted total
+([ADR 0092](../adr/0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) §5).
 
 ⚠️ **A fifth event reverses a return, and needs no pair.** `order.returned`
 carries the return's own share, and arrives only once its money went back, so
@@ -327,6 +344,14 @@ and emits the change at that version into the organization's own
 relay walks every `stock_*` database for what a drain left behind. The realtime
 slice pushes it to the vendor's own open tabs, so availability moves without a
 reload (#481).
+
+⚠️ **An adjustment resizes a live hold** ([ADR 0092](../adr/0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) §4).
+`POST /api/reservation/held/:reference/resize` moves a hold `from → to` — a
+growth only while that much is free — and remembers `from`; `DELETE` on the
+same path is its compensation. The hold is found by the reference the
+checkout named it by, `<group>:<line>`, since an order never learns the id
+this store mints. Both are one crossing permission,
+`stock-management:reservation:resize`, never `reservation:write`.
 
 Ending a hold is a **verb**, and there are two: `DELETE /api/reservation/:id`
 releases one and `POST /api/reservation/:id/conversion` converts it to a sale.
@@ -422,6 +447,22 @@ settle announces `order.returned`. A claim matches only while each line holds
 the quantity the return was priced against, so two returns racing on one line
 never return more than was sold. A vendor reads their own returns, narrowed as
 orders are.
+
+⚠️ **A buyer asks; the vendor decides** ([ADR 0090](../adr/0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md)).
+`POST /api/product-order/:id/buyer-return-request` and `POST
+/api/return-request/:id/buyer-withdrawal` take the receipt's nonce and no
+session; the vendor's `accept` (over the counter or by courier) starts the
+return flow keyed on the request, and `decline` mails why. A return the flow
+released lapses its request, so the buyer may ask again.
+
+⚠️ **A measured line is adjusted before payment, with the buyer's consent**
+([ADR 0092](../adr/0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md)).
+A vendor's `adjust-lines` on an order awaiting payment prices the new
+quantities at the placed price, within `order.adjustMaxPercent` (15, seeded),
+and mails the buyer; `confirm-payment` is refused `adjustmentPending` until
+the buyer answers through `buyer-adjustment-acceptance` or `-rejection`.
+Acceptance starts the adjustment flow, whose claim, compensation and commit
+point are crossings on `product-order:write`.
 
 ⚠️ **A paid order gets its FEL document here, and a cancelled one loses it**
 ([ADR 0078](../adr/0078-a-new-module-joins-through-complete-events-and-starts-from-a-snapshot.md) §6, #668).
@@ -544,6 +585,12 @@ when the flow compensates. Each takes this service's own
 in `x-organization-id`, and no session. The charge is a conditional `$inc`
 within the credit limit, so two tills cannot both pass it.
 
+⚠️ **Interest and reminders are one sweep** ([ADR 0091](../adr/0091-interest-is-a-movement-and-a-reminder-is-a-claim.md)).
+Every `sales.receivablesSweepMs` it walks every `sales_<organizationId>`
+database, posts a month's interest once per customer by its derived id, and
+mails a reminder claimed first at most once per
+`customer.dunningIntervalDays`; an admin's `waive-interest` credits it back.
+
 ⚠️ **It owns the channel and never the sale.** A counter sale is a
 `ProductOrder` with a `channel` on it, written by the checkout flow through
 order-service — the same order the storefront produces, which is what keeps a
@@ -601,6 +648,13 @@ wins. The courier's reports — `record-delivery`, `record-refusal` and
 `record-return` — stay plain moves whose events answer the flow's waits, and a
 parcel is returned only after it was refused: one delivered is the delivery
 flow's end.
+
+⚠️ **A return can come back by courier** ([ADR 0090](../adr/0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) §4).
+`POST /api/shipping-order/pickup`, a crossing on `open-pickup`, opens a
+`return` shipment at the delivery's address, `awaiting-pickup → picked-up →
+received`; the vendor records both moves (`record-pickup`,
+`record-receipt`), the courier feed reports them in the lab, and the dispatch
+worklist opens on pickups too.
 
 ⚠️ **A shipment's address outlives its parcel by a dial.** An hourly sweep walks
 every `fulfilment_<organizationId>` database and removes the `destination` of a

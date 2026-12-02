@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { OrderItem } from '../values/order-item.js';
 import { PaymentEvidence } from '../values/payment-evidence.js';
 import { ProductOrder } from './product-order/index.js';
+import { ReturnRequest, ReturnRequestLine } from './return-request/index.js';
 
 const presented = (target: Parameters<typeof describeEntityColumns>[0]) =>
   new Map(describeEntityColumns(target).map(member => [member.name, member]));
@@ -27,6 +28,12 @@ describe('an order as a seller reads it', () => {
     const order = presented(ProductOrder);
     for (const member of ['paidAt', 'courierName', 'fiscalAuthorization'])
       expect(order.get(member)?.presentation, member).toBe('whenSet');
+  });
+
+  it("draws a return request's lines as their own rows", () => {
+    expect(presented(ReturnRequest).get('lines')?.childType).toBe(
+      ReturnRequestLine,
+    );
   });
 
   it('reads a rate as a percentage and a file as its size', () => {

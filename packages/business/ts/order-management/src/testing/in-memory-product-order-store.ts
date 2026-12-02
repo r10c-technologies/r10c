@@ -16,6 +16,13 @@ import type {
   ReturnClaim,
 } from '../ports/product-order-store';
 import { FISCAL_DUE_STATUSES } from '../values/fiscal-document';
+import { GroupTotal } from '../values/group-total';
+import {
+  AdjustedLine,
+  PENDING_ADJUSTMENT,
+  REPLACEABLE_ADJUSTMENT,
+} from '../values/order-adjustment';
+import type { OrderItem } from '../values/order-item';
 import { type OrderStatus } from '../values/order-status';
 import { MOVE_STAMP_OF, orderStatusAfter } from '../values/order-transition';
 import type { PaymentEvidence } from '../values/payment-evidence';
@@ -38,6 +45,15 @@ const plain = (entry: PaymentEvidence) =>
       redactedAt: entry.redactedAt,
     }).filter(([, value]) => value !== undefined),
   ) as unknown as PaymentEvidence;
+
+/** A line as the store keeps it: a fresh value, never the caller's. */
+const copyLine = (line: AdjustedLine) =>
+  Object.assign(new AdjustedLine(), {
+    itemIndex: line.itemIndex,
+    previousQuantity: line.previousQuantity,
+    quantity: line.quantity,
+    lineTotal: line.lineTotal,
+  });
 
 /** The statuses a group's contact waits for every order to reach. */
 const CLOSED: readonly OrderStatus[] = [
@@ -234,7 +250,12 @@ export const makeInMemoryOrderStores = (): {
     confirmPayment: (orderId, confirmation) =>
       Effect.sync(() => {
         const order = orders.get(orderId);
-        if (order?.status !== 'awaiting-payment') return undefined;
+        if (
+          order?.status !== 'awaiting-payment' ||
+          (order.adjustmentStatus !== undefined &&
+            PENDING_ADJUSTMENT.includes(order.adjustmentStatus))
+        )
+          return undefined;
         order.status = 'paid';
         order.paidAt = confirmation.confirmedAt;
         order.paymentReference = confirmation.reference;
@@ -315,6 +336,69 @@ export const makeInMemoryOrderStores = (): {
         order.paymentLinkProviderName = link.providerName;
         order.paymentLinkSetBy = link.setBy;
         order.paymentLinkSetAt = link.setAt;
+        return copyOrder(order);
+      }),
+    proposeAdjustment: (orderId, proposal) =>
+      Effect.sync(() => {
+        const order = orders.get(orderId);
+        if (
+          order?.status !== 'awaiting-payment' ||
+          (order.adjustmentStatus !== undefined &&
+            !REPLACEABLE_ADJUSTMENT.includes(order.adjustmentStatus))
+        )
+          return undefined;
+        order.adjustmentId = proposal.id;
+        order.adjustmentStatus = 'proposed';
+        order.adjustmentLines = proposal.lines.map(copyLine);
+        order.adjustmentTotal = proposal.totalAmount;
+        order.adjustmentProposedBy = proposal.proposedBy;
+        order.adjustmentProposedAt = proposal.proposedAt;
+        order.adjustmentDecidedAt = undefined;
+        return copyOrder(order);
+      }),
+    moveAdjustment: (orderId, move) =>
+      Effect.sync(() => {
+        const order = orders.get(orderId);
+        if (order?.adjustmentId !== move.adjustmentId) return undefined;
+        if (order.adjustmentStatus === move.to) return copyOrder(order);
+        if (order.adjustmentStatus !== move.from) return undefined;
+        order.adjustmentStatus = move.to;
+        order.adjustmentDecidedAt = move.at;
+        return copyOrder(order);
+      }),
+    applyAdjustment: (orderId, application) =>
+      Effect.sync(() => {
+        const order = orders.get(orderId);
+        if (order?.adjustmentId !== application.adjustmentId) return undefined;
+        if (order.adjustmentStatus === 'applied') return copyOrder(order);
+        if (
+          order.status !== 'awaiting-payment' ||
+          order.adjustmentStatus !== 'accepted' ||
+          order.linesRevision !== application.linesRevision
+        )
+          return undefined;
+        for (const line of application.lines) {
+          // The coordinator states the lines order-service gave it.
+          const item = order.items[line.itemIndex] as OrderItem;
+          item.quantity = line.quantity;
+          item.lineTotal = line.lineTotal;
+          item.taxableBase = line.taxableBase;
+          item.taxAmount = line.taxAmount;
+          item.taxRate = line.taxRate;
+        }
+        const delta = application.totalAmount - order.totalAmount;
+        order.netAmount = application.netAmount;
+        order.taxAmount = application.taxAmount;
+        order.totalAmount = application.totalAmount;
+        order.linesRevision += 1;
+        order.adjustmentStatus = 'applied';
+        // Placed into its group, so the group is there.
+        const group = groups.get(order.groupId) as CheckoutGroup;
+        group.totals = group.totals.map(total =>
+          total.currency === order.currency
+            ? new GroupTotal(total.amount + delta, total.currency)
+            : total,
+        );
         return copyOrder(order);
       }),
     claimReturn: (productReturn, commandId) =>

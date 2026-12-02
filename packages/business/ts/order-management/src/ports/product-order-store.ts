@@ -5,6 +5,10 @@ import type { CheckoutGroup } from '../entities/checkout-group';
 import type { ProductOrder } from '../entities/product-order';
 import type { ProductReturn } from '../entities/product-return';
 import type { FiscalDocument, FiscalVoid } from '../values/fiscal-document';
+import type {
+  AdjustedLine,
+  AdjustmentStatus,
+} from '../values/order-adjustment';
 import type { OrderTransition } from '../values/order-transition';
 import type { PaymentEvidence } from '../values/payment-evidence';
 import type { PaymentLink } from '../values/payment-link';
@@ -14,6 +18,47 @@ export interface PaymentConfirmation {
   readonly reference: string;
   readonly confirmedBy: string;
   readonly confirmedAt: Date;
+}
+
+/** A seller's adjustment, priced on the placed terms (ADR 0092 §2). */
+export interface AdjustmentProposal {
+  readonly id: string;
+  readonly lines: readonly AdjustedLine[];
+  readonly totalAmount: number;
+  readonly proposedBy: string;
+  readonly proposedAt: Date;
+}
+
+/** One line as an applied adjustment rewrites it, taxed by the coordinator. */
+export interface AppliedLine {
+  readonly itemIndex: number;
+  readonly quantity: number;
+  readonly lineTotal: number;
+  readonly taxableBase: number;
+  readonly taxAmount: number;
+  readonly taxRate: number;
+}
+
+/**
+ * What an accepted adjustment writes (ADR 0092 §4): the lines it moves and
+ * the order's document as the coordinator re-taxed it, against the lines
+ * revision it was priced on.
+ */
+export interface AdjustmentApplication {
+  readonly adjustmentId: string;
+  readonly linesRevision: number;
+  readonly lines: readonly AppliedLine[];
+  readonly netAmount: number;
+  readonly taxAmount: number;
+  readonly totalAmount: number;
+}
+
+/** A move of an adjustment's status, from the one it must stand at. */
+export interface AdjustmentMove {
+  readonly adjustmentId: string;
+  readonly from: AdjustmentStatus;
+  readonly to: AdjustmentStatus;
+  readonly at: Date;
 }
 
 /** Why an order waiting on its payment stopped waiting without one. */
@@ -138,7 +183,8 @@ export interface ProductOrderStore {
    * The seller's confirmation: `awaiting-payment → paid`, recording the
    * authorization number, and announcing `order.payment-confirmed` in the
    * same unit. `undefined` when the order was not waiting — an expiry or a
-   * withdrawal won (ADR 0081 §4).
+   * withdrawal won (ADR 0081 §4) — or an adjustment stood proposed or
+   * running, which the buyer answers first (ADR 0092 §3).
    */
   readonly confirmPayment: (
     orderId: string,
@@ -159,6 +205,38 @@ export interface ProductOrderStore {
   readonly overduePayments: (
     now: Date,
   ) => Effect.Effect<readonly string[], StoreFault>;
+  /**
+   * Propose an adjustment on an order still waiting for its payment, one
+   * conditional write announced as `order.adjustment-proposed`: it replaces
+   * a proposal nobody answered, or one rejected or failed, and never one
+   * running or applied (ADR 0092 §2–§3). `undefined` when it could not.
+   */
+  readonly proposeAdjustment: (
+    orderId: string,
+    proposal: AdjustmentProposal,
+  ) => Effect.Effect<ProductOrder | undefined, StoreFault>;
+  /**
+   * Move the named adjustment's status, conditional on the one it leaves —
+   * a buyer's rejection, the flow's claim and its compensation. A move
+   * already made answers the order as it stands; `undefined` when the order
+   * holds another adjustment, or this one stands anywhere else.
+   */
+  readonly moveAdjustment: (
+    orderId: string,
+    move: AdjustmentMove,
+  ) => Effect.Effect<ProductOrder | undefined, StoreFault>;
+  /**
+   * Rewrite the order's lines and document as an accepted adjustment says,
+   * conditional on the order still waiting, on that adjustment running and
+   * on the lines revision it was priced on; bump the revision, mark it
+   * `applied`, restate the group's totals and announce `order.adjusted` — one
+   * unit. An application already made answers the order as it stands;
+   * `undefined` when it could not apply.
+   */
+  readonly applyAdjustment: (
+    orderId: string,
+    application: AdjustmentApplication,
+  ) => Effect.Effect<ProductOrder | undefined, StoreFault>;
   /**
    * Set the link the buyer pays by, on an order still waiting; the last one
    * set wins. `undefined` when the order was not waiting.

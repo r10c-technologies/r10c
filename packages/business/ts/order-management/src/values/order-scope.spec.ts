@@ -7,6 +7,7 @@ import {
   orderNarrowing,
   orderScopeFor,
   returnNarrowing,
+  returnRequestNarrowing,
   type ScopedCaller,
 } from './order-scope.js';
 
@@ -168,5 +169,9 @@ describe('the narrowing a caller reads returns under', () => {
     });
     expect(returnNarrowingOf({ partyRole: 'vendor' })).toBe('nothing');
     expect(returnNarrowingOf({ partyId: 'party-1' })).toBe('nothing');
+    expect(returnRequestNarrowing.map(rule => rule.variant.name)).toEqual([
+      'operator',
+      'vendor',
+    ]);
   });
 });

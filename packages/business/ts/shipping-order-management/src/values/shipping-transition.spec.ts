@@ -17,6 +17,9 @@ const LEGAL: Record<string, string> = {
   'dispatched record-delivery': 'delivered',
   'dispatched record-refusal': 'refused',
   'refused record-return': 'returned',
+  'awaiting-pickup withdraw': 'withdrawn',
+  'awaiting-pickup record-pickup': 'picked-up',
+  'picked-up record-receipt': 'received',
 };
 
 describe('shippingStatusAfter', () => {
@@ -34,6 +37,15 @@ describe('shippingStatusAfter', () => {
     expect(shippingStatusAfter('delivered', 'record-return')).toBeUndefined();
   });
 
+  it('keeps the two directions apart: a pickup is never dispatched, a delivery never collected', () => {
+    expect(shippingStatusAfter('awaiting-pickup', 'dispatch')).toBeUndefined();
+    expect(
+      shippingStatusAfter('awaiting-dispatch', 'record-pickup'),
+    ).toBeUndefined();
+    // One the courier already holds is not withdrawn: its flow strands.
+    expect(shippingStatusAfter('picked-up', 'withdraw')).toBeUndefined();
+  });
+
   it('never dispatches a held shipment, so a hold and a dispatch cannot both win', () => {
     expect(shippingStatusAfter('held', 'dispatch')).toBeUndefined();
     expect(shippingStatusAfter('dispatched', 'hold')).toBeUndefined();
@@ -48,6 +60,8 @@ describe('STAMP_OF', () => {
       'record-delivery': 'deliveredAt',
       'record-refusal': 'refusedAt',
       'record-return': 'returnedAt',
+      'record-pickup': 'pickedUpAt',
+      'record-receipt': 'receivedAt',
     });
   });
 });

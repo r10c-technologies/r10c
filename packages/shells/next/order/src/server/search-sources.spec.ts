@@ -13,15 +13,17 @@ import { ORDER_SERVICE_URL } from './service-urls';
  * person reads out (ADR 0076 §5).
  */
 describe('ORDER_SEARCH_SOURCES', () => {
-  it('declares the one searchable order record', () => {
+  it('declares the searchable order records', () => {
     expect(ORDER_SEARCH_SOURCES.map(source => source.key)).toEqual([
       'product-order',
+      'return-request',
     ]);
   });
 
   it('labels the group with the entity’s own plural key', () => {
     expect(ORDER_SEARCH_SOURCES.map(source => source.labelKey)).toEqual([
       'entity:product-order.plural',
+      'entity:return-request.plural',
     ]);
   });
 

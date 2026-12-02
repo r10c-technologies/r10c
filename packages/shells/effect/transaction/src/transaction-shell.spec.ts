@@ -51,6 +51,7 @@ const CONFIGURATION = fleetConfigurationOf({
   delivery: configurationRows({
     awaitDeliveryTimeout: 1_209_600_000,
     awaitReturnTimeout: 2_592_000_000,
+    awaitPickupTimeout: 1_209_600_000,
   }),
   checkout: configurationRows({
     paymentWindow: 172_800_000,

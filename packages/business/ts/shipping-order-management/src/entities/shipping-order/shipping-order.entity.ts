@@ -6,6 +6,11 @@ import {
 } from '@r10c/business-ts-sales-vocabulary';
 
 import { ShipmentDestination } from '../../values/shipment-destination';
+import {
+  type ShippingDirection,
+  ShippingDirections,
+  ShippingDirectionTones,
+} from '../../values/shipping-direction';
 import { ShippingLine } from '../../values/shipping-line';
 import {
   type ShippingStatus,
@@ -55,6 +60,11 @@ export class ShippingOrder implements Entity {
   #currency = '';
   #lines: readonly ShippingLine[] = [];
   #status: ShippingStatus = 'awaiting-dispatch';
+  #direction: ShippingDirection = 'outbound';
+  #returnId?: string;
+  #pickedUpAt?: Date;
+  #openedAt?: Date;
+  #receivedAt?: Date;
   #dispatchedAt?: Date;
   #deliveredAt?: Date;
   #refusedAt?: Date;
@@ -295,6 +305,85 @@ export class ShippingOrder implements Entity {
   }
   set status(value: ShippingStatus) {
     this.#status = value;
+  }
+
+  /**
+   * Which way the parcel goes: to the buyer, or back from them, collected by
+   * a courier for a return (ADR 0090 §4). Server-owned and writable anyway,
+   * as the stamps are.
+   */
+  @accessor({
+    type: 'enum',
+    labelKey: 'entity:shipping-order.fields.direction',
+    enumValues: ShippingDirections,
+    enumTones: ShippingDirectionTones,
+    enumLabelKey: 'entity:shipping-order.values.direction',
+    filterable: true,
+  })
+  get direction(): ShippingDirection {
+    return this.#direction;
+  }
+  set direction(value: ShippingDirection) {
+    this.#direction = value;
+  }
+
+  /** The return a pickup collects the goods of; absent on a delivery. */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:shipping-order.fields.returnId',
+    display: 'whenSet',
+    filterable: true,
+  })
+  get returnId(): string | undefined {
+    return this.#returnId;
+  }
+  set returnId(value: string | undefined) {
+    this.#returnId = value;
+  }
+
+  /** When the shipment was opened: what a pickup's courier counts from. */
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:shipping-order.fields.openedAt',
+    display: 'whenSet',
+    sortable: true,
+    filterable: true,
+  })
+  get openedAt(): Date | undefined {
+    return this.#openedAt;
+  }
+  set openedAt(value: Date | undefined) {
+    this.#openedAt = value;
+  }
+
+  /** When the courier collected a return from the buyer. */
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:shipping-order.fields.pickedUpAt',
+    display: 'whenSet',
+    sortable: true,
+    filterable: true,
+  })
+  get pickedUpAt(): Date | undefined {
+    return this.#pickedUpAt;
+  }
+  set pickedUpAt(value: Date | undefined) {
+    this.#pickedUpAt = value;
+  }
+
+  /** When a return reached the vendor's shelf: what its refund waits for. */
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:shipping-order.fields.receivedAt',
+    display: 'whenSet',
+    sortable: true,
+    filterable: true,
+  })
+  get receivedAt(): Date | undefined {
+    return this.#receivedAt;
+  }
+  set receivedAt(value: Date | undefined) {
+    this.#receivedAt = value;
   }
 
   /** When the parcel left with a courier. Server-owned and writable anyway: `readonly` would drop it from deserialization too. */

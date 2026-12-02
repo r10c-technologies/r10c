@@ -5,6 +5,7 @@ import {
   QuantityInput,
   Stack,
   Text,
+  useLocale,
   useT,
   useTranslateKey,
 } from '@entifix/react-controls';
@@ -14,6 +15,7 @@ import {
   returnableOf,
 } from '@r10c/business-ts-order-management';
 import {
+  formatQuantity,
   SALE_UNIT_SYMBOL_KEY,
   type SaleUnit,
   saleUnitScale,
@@ -35,6 +37,7 @@ export function ReturnForm({
 }: EntityVerbFormProps<ProductOrder>) {
   const t = useT('r10c');
   const translateKey = useTranslateKey();
+  const locale = useLocale();
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [reason, setReason] = useState('');
   const reasonId = `${formId}-reason`;
@@ -87,7 +90,7 @@ export function ReturnForm({
                 />
                 <Text muted>
                   {t('order.returnForm.left', {
-                    quantity: `${String(left / scale)} ${translateKey(`${SALE_UNIT_SYMBOL_KEY}.${unit}`)}`,
+                    quantity: `${formatQuantity(left, unit, locale)} ${translateKey(`${SALE_UNIT_SYMBOL_KEY}.${unit}`)}`,
                   })}
                 </Text>
               </Stack>

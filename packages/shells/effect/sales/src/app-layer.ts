@@ -1,6 +1,7 @@
 import type { MongoClientTag } from '@entifix/mongo';
 import {
   CustomerImportLimitTag,
+  ReceivablesDialsTag,
   VendorNamesTag,
 } from '@r10c/business-ts-sales-management';
 import { smtpStatementMailerLayer } from '@r10c/implementation-sales-management-smtp';
@@ -20,6 +21,8 @@ import {
 } from '@r10c/shells-effect-service';
 import { SEEDED_VENDORS, type SeededVendor } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
+
+import { startReceivablesSweep } from './receivables-sweep.js';
 
 const SERVICE_NAME = 'sales-service';
 
@@ -133,6 +136,20 @@ export const salesComposition =
         maxRows: yield* store.in('customer').getNumber('importMaxRows'),
       });
 
+      // Receivables (ADR 0091): the vendor-wide terms and reminder interval a
+      // customer without their own takes, and how often one pass runs.
+      const receivablesDials = Layer.succeed(ReceivablesDialsTag, {
+        defaultTermDays: yield* store
+          .in('customer')
+          .getNumber('defaultTermDays'),
+        dunningIntervalDays: yield* store
+          .in('customer')
+          .getNumber('dunningIntervalDays'),
+      });
+      const receivablesSweepMs = yield* store
+        .in('sales')
+        .getNumber('receivablesSweepMs');
+
       const connections = Layer.mergeAll(
         yield* fleetTenantMongoLayer(configuration, ['sales']),
         yield* fleetSecurityLayer(configuration),
@@ -147,6 +164,7 @@ export const salesComposition =
         httpPublishedPriceReaderLayer(catalogUrl),
         httpVendorNamesLayer(catalogUrl),
         smtpStatementMailerLayer(smtpOptions),
+        receivablesDials,
       );
 
       // The demo vendor's channels, written on first boot into `sales_<id>`.
@@ -164,7 +182,7 @@ export const salesComposition =
         SALES_IDEMPOTENCY_DB,
       );
 
-      return Layer.provideMerge(
+      const stored = Layer.provideMerge(
         // Every seeded vendor: `SEEDED_VENDORS` is the list auth-service
         // provisions and the catalog and stock services seed under.
         Layer.effectDiscard(
@@ -184,6 +202,12 @@ export const salesComposition =
           ),
           connections,
         ),
+      );
+
+      // Interest and reminders, once at boot and on the interval (ADR 0091 §6).
+      return Layer.provideMerge(
+        Layer.effectDiscard(startReceivablesSweep(receivablesSweepMs)),
+        stored,
       );
     });
 

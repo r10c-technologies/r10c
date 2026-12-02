@@ -28,6 +28,8 @@ import {
   CreditRefundForm,
   CUSTOMER_PRICES_FORM,
   CustomerPricesForm,
+  INTEREST_WAIVER_FORM,
+  InterestWaiverForm,
   STATEMENT_MAIL_FORM,
   StatementMailForm,
 } from './customer-forms';
@@ -128,6 +130,7 @@ export const customerCrud: EntityCrud<Customer> = makeEntityCrud(Customer, {
     [ACCOUNT_PAYMENT_FORM]: AccountPaymentForm,
     [STATEMENT_MAIL_FORM]: StatementMailForm,
     [CREDIT_REFUND_FORM]: CreditRefundForm,
+    [INTEREST_WAIVER_FORM]: InterestWaiverForm,
   },
   regions: customerRegions,
   toolbar: customerImportToolbar,
