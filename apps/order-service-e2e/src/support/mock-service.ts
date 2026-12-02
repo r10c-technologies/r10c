@@ -42,6 +42,7 @@ import {
 import {
   AccessLinkHours,
   AccessLinkIntervalSeconds,
+  AdjustMaxPercentTag,
   BuyerNotifierTag,
   CancelWindowSeconds,
   PaymentLinkProvidersTag,
@@ -166,6 +167,8 @@ const connections = Layer.mergeAll(
     makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
   ),
   Layer.succeed(CancelWindowSeconds, E2E_CANCEL_WINDOW_SECONDS),
+  // How far a seller may move a measured line, as the lab seeds it (ADR 0092).
+  Layer.succeed(AdjustMaxPercentTag, 15),
   Layer.succeed(AccessLinkHours, 24),
   Layer.succeed(AccessLinkIntervalSeconds, 300),
   Layer.succeed(StorefrontUrl, 'http://shop.test'),

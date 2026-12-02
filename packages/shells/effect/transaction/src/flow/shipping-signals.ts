@@ -8,14 +8,17 @@ import { deliveryCorrelation } from '@r10c/shells-effect-flow-catalog';
 import { Effect } from 'effect';
 
 /**
- * A vendor's record of what the courier reported, as the delivery flow's
- * waits are answered with it: `shipping-order.delivered`, `.refused` and
- * `.returned`, each the outcome of the same name.
+ * A vendor's record of what the courier reported, as a flow's waits are
+ * answered with it: `shipping-order.delivered`, `.refused` and `.returned`
+ * for a delivery, `.received` for a pickup return (ADR 0090 §5) — each the
+ * outcome of the same name. A pickup's `.picked-up` is let go, as a
+ * delivery's `.dispatched` is: nothing waits on it.
  */
 const OUTCOME_OF: Readonly<Record<string, string>> = {
   'shipping-order.delivered': 'delivered',
   'shipping-order.refused': 'refused',
   'shipping-order.returned': 'returned',
+  'shipping-order.received': 'received',
 };
 
 /**

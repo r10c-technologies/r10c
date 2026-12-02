@@ -92,6 +92,13 @@ export const settlementSlice: SliceDeclaration = {
       maxAttempts: 5,
       dedupe: 'inbox',
     },
+    // A payment-link order's sale half, the order as confirmed (ADR 0092 §5).
+    {
+      event: 'order.payment-confirmed',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
+    },
     {
       event: 'payment.captured',
       mode: 'work',

@@ -922,6 +922,9 @@ describe('charging', () => {
             available: 100_000,
             currency: 'GTQ',
             aging: { current: 0, days31to60: 0, days61to90: 0, over90: 0 },
+            overdue: 0,
+            termDays: 30,
+            interestOpen: 0,
             movements: [],
           }),
       });

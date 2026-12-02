@@ -51,6 +51,7 @@ describe('ReturnForm', () => {
     );
 
     expect(screen.queryByLabelText('Pantalla')).toBeNull();
+    expect(screen.queryByText(/Infinity/)).toBeNull();
     fireEvent.change(screen.getByLabelText('Lámpara'), {
       target: { value: '2' },
     });

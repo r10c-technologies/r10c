@@ -13,6 +13,7 @@
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — a shipment line keeps the name it was sold under, so a packing list reads as what was sold; `fulfilment.open@4` requires it (#582)
 - Revised: 2026-11-20 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — the courier is a dictionary and a recorded guide, `dispatch` is refused `guideMissing` without one, and a simulated courier feed answers the delivery wait in the lab (#669)
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a return after delivery is built: a `return` flow of its own on a fulfilled order, its refund for the returned share, its goods back with `cause: 'return'`; `payment.refund-after-delivery@2` names its cause (#808)
+- Revised: 2026-12-02 by [ADR 0090](0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) — a shipment has a `direction`: a return a courier collects is a `return` shipment, `awaiting-pickup → picked-up → received`, opened as a pickup return's pivot, and the courier feed reports both; and by [ADR 0092](0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) a link order's shipment opens from the order as confirmed (`fulfilment.open-confirmed@1`)
 
 ## Context
 

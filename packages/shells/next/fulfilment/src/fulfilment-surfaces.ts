@@ -87,12 +87,19 @@ export const SHIPPING_ORDER_SURFACE = fulfilmentSurface(ShippingOrder, {
 /**
  * The rows the shipments list opens on, which is what makes the screen a
  * **worklist**: the same record class with a default filter, never a second nav
- * place for it (ADR 0033). A vendor opens it to hand parcels to a courier; every
- * other status is one filter change away, in the panel where this shows.
+ * place for it (ADR 0033). A vendor opens it to hand parcels to a courier and
+ * to receive the returns a courier collects (ADR 0090 §4); every other status
+ * is one filter change away, in the panel where this shows.
  */
 export const SHIPPING_ORDER_WORKLIST: FilterGroup<ShippingOrder> = {
   operator: 'and',
-  values: [{ property: 'status', operator: 'eq', value: 'awaiting-dispatch' }],
+  values: [
+    {
+      property: 'status',
+      operator: 'in',
+      values: ['awaiting-dispatch', 'awaiting-pickup', 'picked-up'],
+    },
+  ],
 };
 
 /** Every fulfilment surface this shell contributes. */

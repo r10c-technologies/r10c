@@ -8,6 +8,7 @@ import {
   productOrderApi,
   productOrderEndpoints,
   productReturnApi,
+  returnRequestApi,
 } from '@r10c/implementation-order-management-http';
 import { FLOW_RECIPES, flowCatalog } from '@r10c/shells-effect-flow-catalog';
 import {
@@ -33,6 +34,9 @@ export const endpoints = [
   }),
   entityApi(checkoutGroupApi),
   entityApi(productReturnApi),
+  entityApi(returnRequestApi, {
+    compositions: { recipes: FLOW_RECIPES, catalog: flowCatalog },
+  }),
   endpointGroup('order-steps', ...productOrderEndpoints),
 ] as const;
 

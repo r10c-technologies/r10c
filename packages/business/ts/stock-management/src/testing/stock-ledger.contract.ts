@@ -26,6 +26,8 @@ const hold = (
     status: 'held',
     expiresAt,
     unit,
+    // The checkout's name for it, which a resize finds it by.
+    reference: `ref-${id}`,
   });
 
 const movement = (
@@ -190,6 +192,74 @@ export const describeStockLedgerContract = (
 
       expect([first, second]).toEqual(['transitioned', 'not-held']);
       expect(retaken._tag).toBe('held');
+    });
+
+    it('resizes a live hold within what is free, once, and gives the old size back', async () => {
+      const ledger = await make();
+      await run(ledger.record('org-a', metres('m-1', 3000)));
+      await run(
+        ledger.take('org-a', hold('r-1', 2500, undefined, 'M'), undefined),
+      );
+
+      const shrunk = await run(ledger.resize('org-a', 'ref-r-1', 2500, 2370));
+      const replayed = await run(ledger.resize('org-a', 'ref-r-1', 2500, 2370));
+      const afterShrink = await run(ledger.item('org-a', 'o-1'));
+      const restored = await run(ledger.unresize('org-a', 'ref-r-1'));
+      const again = await run(ledger.unresize('org-a', 'ref-r-1'));
+      const grown = await run(ledger.resize('org-a', 'ref-r-1', 2500, 2900));
+      const tooMuch = await refusal(
+        ledger.resize('org-a', 'ref-r-1', 2900, 3100),
+      );
+
+      expect([shrunk, replayed]).toEqual(['resized', 'resized']);
+      expect(afterShrink).toMatchObject({ reserved: 2370, available: 630 });
+      expect([restored, again]).toEqual(['restored', 'not-resized']);
+      expect(grown).toBe('resized');
+      expect(tooMuch).toMatchObject({
+        code: 'insufficientStock',
+        requested: 200,
+        available: 100,
+      });
+      expect(await run(ledger.item('org-a', 'o-1'))).toMatchObject({
+        reserved: 2900,
+        available: 100,
+      });
+    });
+
+    it('answers a resize of a hold that ended, or that holds another size, not-held', async () => {
+      const ledger = await make();
+      await run(ledger.record('org-a', movement('m-1', 5)));
+      await run(ledger.take('org-a', hold('r-1', 2), undefined));
+
+      const moved = await run(ledger.resize('org-a', 'ref-r-1', 3, 4));
+      await run(ledger.end('org-a', 'r-1', 'released'));
+      const ended = await run(ledger.resize('org-a', 'ref-r-1', 2, 3));
+      const never = await run(ledger.resize('org-a', 'ref-nope', 2, 3));
+
+      expect([moved, ended, never]).toEqual([
+        'not-held',
+        'not-held',
+        'not-held',
+      ]);
+      expect(await run(ledger.unresize('org-a', 'ref-r-1'))).toBe(
+        'not-resized',
+      );
+    });
+
+    it('does not retake a shrink given back once its stock was held by another', async () => {
+      const ledger = await make();
+      await run(ledger.record('org-a', movement('m-1', 5)));
+      await run(ledger.take('org-a', hold('r-1', 4), undefined));
+      await run(ledger.resize('org-a', 'ref-r-1', 4, 3));
+      await run(ledger.take('org-a', hold('r-2', 2), undefined));
+
+      expect(await run(ledger.unresize('org-a', 'ref-r-1'))).toBe(
+        'not-resized',
+      );
+      expect(await run(ledger.item('org-a', 'o-1'))).toMatchObject({
+        reserved: 5,
+        available: 0,
+      });
     });
 
     it('takes a converted hold off the shelf for good', async () => {

@@ -30,6 +30,16 @@ import {
   FlowNotStarted,
 } from '@r10c/business-ts-flow-contracts';
 import {
+  acceptAdjustmentAsBuyer,
+  acceptReturnRequest,
+  type AcceptReturnRequestPayload,
+  AcceptReturnRequestUC,
+  adjustLines,
+  type AdjustLinesPayload,
+  AdjustLinesUC,
+  AdjustmentApplicationBody,
+  AdjustmentClosed,
+  applyAdjustment,
   attachEvidenceAsBuyer,
   attachEvidenceAsVendor,
   AttachPaymentEvidenceUC,
@@ -43,16 +53,22 @@ import {
   CheckoutGroup,
   checkoutGroupNarrowing,
   CheckoutGroupStoreTag,
+  claimAdjustment,
   claimReturn,
   confirmPayment,
   ConfirmPaymentUC,
+  declineReturnRequest,
+  type DeclineReturnRequestPayload,
+  DeclineReturnRequestUC,
   type EvidenceFile,
   evidenceForBuyer,
   evidenceForStaff,
   EvidenceLimitReached,
   EvidenceTooLarge,
   EvidenceTypeRefused,
+  failAdjustment,
   moveOrder,
+  NoAdjustmentProposed,
   openGroup,
   type OrderGuide,
   orderNarrowing,
@@ -74,12 +90,20 @@ import {
   ReceiptDays,
   RecordReturnUC,
   redeemAccess,
+  rejectAdjustmentAsBuyer,
   releaseReturn,
+  requestReturnAsBuyer,
   ReturnClaimPayload,
   ReturnInvalid,
   returnNarrowing,
   returnOrderAsStaff,
   type ReturnPayload,
+  ReturnRequest,
+  ReturnRequestDecided,
+  returnRequestNarrowing,
+  ReturnRequestOpen,
+  ReturnRequestPayload,
+  ReturnRequestStoreTag,
   ReturnStale,
   ReturnWindowClosed,
   sendAccessLink,
@@ -88,6 +112,7 @@ import {
   setPaymentLink,
   SetPaymentLinkUC,
   settleReturn,
+  withdrawReturnRequestAsBuyer,
 } from '@r10c/business-ts-order-management';
 import { Effect, Option, Schema } from 'effect';
 
@@ -281,6 +306,25 @@ export const productOrderApi = defineEntityApi(ProductOrder, KEY, {
           orderId: idOf(request),
           scope: orderScopeFor(principalOf(context)),
           bytes: (request.payload as BinaryBody).bytes,
+        }).pipe(
+          Effect.map(order =>
+            envelopeOf(order, context.links.record(idOf(request))),
+          ),
+        ),
+    }),
+    // A measured line adjusted before payment (ADR 0092 §2): priced here on
+    // the placed terms and proposed, answered with the order as it stands.
+    // Remembered at the edge, so a double submit proposes once.
+    verbEndpoint(AdjustLinesUC, {
+      guard: { kind: 'permission' },
+      idempotent: 'edge',
+      handler: (request: EntityApiRequest, context: EntityApiContext) =>
+        adjustLines({
+          orderId: idOf(request),
+          scope: orderScopeFor(principalOf(context)),
+          payload: request.payload as AdjustLinesPayload,
+          proposedBy: actorOf(context),
+          now: new Date(),
         }).pipe(
           Effect.map(order =>
             envelopeOf(order, context.links.record(idOf(request))),
@@ -809,6 +853,184 @@ const returnSettlement = defineEndpoint({
   idempotent: 'unit',
 });
 
+const REQUEST_KEY = entityKey(ReturnRequest, 'return-request');
+const REQUEST_BASE = `/api/${REQUEST_KEY}` as const;
+
+const requestEnvelope = (request: ReturnRequest) =>
+  makeEntityEnvelope(ReturnRequest, request, [
+    {
+      rel: 'self',
+      href: `${REQUEST_BASE}/${String(request.id)}`,
+      method: 'GET',
+    },
+  ]);
+
+/**
+ * A buyer's return requests (ADR 0090), narrowed as returns are — a vendor
+ * their own, an operator every one. Written by the buyer's two routes below
+ * and the vendor's two verbs, never by a save.
+ */
+export const returnRequestApi = defineEntityApi(ReturnRequest, REQUEST_KEY, {
+  verbs: ['list', 'get'],
+  guard: { kind: 'permission' },
+  narrowing: returnRequestNarrowing,
+  useCases: [
+    // Answered `202` with the return flow to follow; remembered at the edge,
+    // so a double submit starts one flow — and the flow is keyed on the
+    // request besides.
+    verbEndpoint(AcceptReturnRequestUC, {
+      guard: { kind: 'permission' },
+      accepted: true,
+      idempotent: 'edge',
+      handler: (request: EntityApiRequest, context: EntityApiContext) =>
+        acceptReturnRequest({
+          requestId: idOf(request),
+          scope: orderScopeFor(principalOf(context)),
+          mode: (request.payload as AcceptReturnRequestPayload).mode,
+          recordedBy: actorOf(context),
+          now: new Date(),
+        }).pipe(Effect.map(acceptedEnvelope)),
+    }),
+    verbEndpoint(DeclineReturnRequestUC, {
+      guard: { kind: 'permission' },
+      idempotent: 'edge',
+      handler: (request: EntityApiRequest, context: EntityApiContext) =>
+        declineReturnRequest({
+          requestId: idOf(request),
+          scope: orderScopeFor(principalOf(context)),
+          reason: (request.payload as DeclineReturnRequestPayload).reason,
+          now: new Date(),
+        }).pipe(Effect.map(requestEnvelope)),
+    }),
+  ],
+});
+
+/** What a buyer's request carries: the receipt's nonce, and what they ask. */
+const BuyerReturnRequestBody = Schema.Struct({
+  ...ReturnRequestPayload.fields,
+  cancelNonce: Schema.optional(Schema.String),
+});
+
+/**
+ * `POST /api/product-order/:id/buyer-return-request` — a buyer asking to
+ * return lines of a fulfilled order with the receipt's capability and **no
+ * session**, as `buyer-cancellation` does (ADR 0090 §2).
+ */
+const buyerReturnRequest = defineEndpoint({
+  name: 'buyer-return-request',
+  method: 'POST',
+  path: `${BASE}/:id/buyer-return-request`,
+  params,
+  payload: BuyerReturnRequestBody,
+  success: JsonBody,
+  errors: [
+    CancelNotAuthorized,
+    OrderNotReturnable,
+    ReturnWindowClosed,
+    ReturnInvalid,
+    ReturnRequestOpen,
+  ],
+  guard: { kind: 'public' },
+});
+
+/** `POST /api/return-request/:id/buyer-withdrawal` — the same capability, taking it back. */
+const buyerReturnWithdrawal = defineEndpoint({
+  name: 'buyer-return-withdrawal',
+  method: 'POST',
+  path: `${REQUEST_BASE}/:id/buyer-withdrawal`,
+  params,
+  payload: JsonBody,
+  success: JsonBody,
+  errors: [CancelNotAuthorized, ReturnRequestDecided],
+  guard: { kind: 'public' },
+});
+
+/** What a buyer answers an adjustment with: the receipt's capability. */
+const BuyerAdjustmentBody = Schema.Struct({
+  cancelNonce: Schema.String,
+  /** The adjustment the buyer was shown, and answers (ADR 0092 §3). */
+  adjustmentId: Schema.NonEmptyString,
+  capabilityDigest: Schema.optional(Schema.String),
+});
+
+/**
+ * `POST /:id/buyer-adjustment-acceptance` — the buyer accepts the seller's
+ * adjustment with the receipt's capability and **no session**, answered `202`
+ * with the adjustment flow to follow (ADR 0092 §3–§4).
+ */
+const buyerAdjustmentAcceptance = defineEndpoint({
+  name: 'buyer-adjustment-acceptance',
+  method: 'POST',
+  path: `${BASE}/:id/buyer-adjustment-acceptance`,
+  params,
+  payload: BuyerAdjustmentBody,
+  success: JsonBody,
+  errors: [CancelNotAuthorized, NoAdjustmentProposed, FlowNotStarted],
+  guard: { kind: 'public' },
+  accepted: true,
+});
+
+/** `POST /:id/buyer-adjustment-rejection` — the same capability, saying no. */
+const buyerAdjustmentRejection = defineEndpoint({
+  name: 'buyer-adjustment-rejection',
+  method: 'POST',
+  path: `${BASE}/:id/buyer-adjustment-rejection`,
+  params,
+  payload: BuyerAdjustmentBody,
+  success: JsonBody,
+  errors: [CancelNotAuthorized, NoAdjustmentProposed],
+  guard: { kind: 'public' },
+});
+
+const adjustmentParams = { id: Schema.String, adjustmentId: Schema.String };
+
+/**
+ * `POST /:id/adjustment/:adjustmentId/claim` — the adjustment flow's claim,
+ * `proposed → accepted`. A crossing, like every move an order's flow makes.
+ */
+const adjustmentClaim = defineEndpoint({
+  name: 'adjustment-claim',
+  method: 'POST',
+  path: `${BASE}/:id/adjustment/:adjustmentId/claim`,
+  params: adjustmentParams,
+  success: JsonBody,
+  errors: [NoAdjustmentProposed],
+  guard: crossing,
+  idempotent: 'edge',
+});
+
+/** `DELETE /:id/adjustment/:adjustmentId/claim` — its compensation, `200` either way. */
+const adjustmentFailure = defineEndpoint({
+  name: 'adjustment-failure',
+  method: 'DELETE',
+  path: `${BASE}/:id/adjustment/:adjustmentId/claim`,
+  params: adjustmentParams,
+  success: Schema.Struct({
+    id: Schema.String,
+    outcome: Schema.Literals(['failed', 'not-claimed']),
+  }),
+  errors: [],
+  guard: crossing,
+  idempotent: 'edge',
+});
+
+/**
+ * `POST /:id/adjustment/:adjustmentId/application` — the adjustment's commit
+ * point: the lines and the document as the coordinator taxed them, announcing
+ * `order.adjusted` (ADR 0092 §4).
+ */
+const adjustmentApplication = defineEndpoint({
+  name: 'adjustment-application',
+  method: 'POST',
+  path: `${BASE}/:id/adjustment/:adjustmentId/application`,
+  params: adjustmentParams,
+  payload: AdjustmentApplicationBody,
+  success: JsonBody,
+  errors: [NotFound, AdjustmentClosed],
+  guard: crossing,
+  idempotent: 'edge',
+});
+
 export const productOrderEndpoints = [
   implement(buyerCancellation, ({ params: { id }, payload }) =>
     cancelOrderAsBuyer({
@@ -826,12 +1048,22 @@ export const productOrderEndpoints = [
     ),
   ),
   implement(buyerReceiptRead, ({ params: { id }, headers }) =>
-    buyerReceipt({ groupId: id, nonce: headers['x-cancel-nonce'] }).pipe(
-      Effect.map(({ group, orders }) => ({
+    Effect.gen(function* () {
+      const { group, orders } = yield* buyerReceipt({
+        groupId: id,
+        nonce: headers['x-cancel-nonce'],
+      });
+      // What the buyer asked to return, so the receipt says where each
+      // request stands (ADR 0090 §2).
+      const requests = yield* (yield* ReturnRequestStoreTag).forOrders(
+        orders.map(order => String(order.id)),
+      );
+      return {
         group: receiptGroup(group),
         orders: orders.map(order => envelopeOf(order, [])),
-      })),
-    ),
+        returnRequests: requests.map(requestEnvelope),
+      };
+    }),
   ),
   implement(accessRedemption, ({ payload }) =>
     redeemAccess({
@@ -954,5 +1186,61 @@ export const productOrderEndpoints = [
       const settled = yield* settleReturn(id, yield* commandId);
       return returnEnvelopeOf(settled);
     }),
+  ),
+  implement(buyerReturnRequest, ({ params: { id }, payload }) => {
+    const { cancelNonce, ...asked } = payload;
+    return requestReturnAsBuyer({
+      orderId: id,
+      nonce: cancelNonce,
+      payload: asked,
+      now: new Date(),
+    }).pipe(Effect.map(requestEnvelope));
+  }),
+  implement(buyerReturnWithdrawal, ({ params: { id }, payload }) =>
+    withdrawReturnRequestAsBuyer({
+      requestId: id,
+      nonce: stringOf(payload, 'cancelNonce'),
+      now: new Date(),
+    }).pipe(Effect.map(requestEnvelope)),
+  ),
+  implement(buyerAdjustmentAcceptance, ({ params: { id }, payload }) =>
+    acceptAdjustmentAsBuyer({
+      orderId: id,
+      adjustmentId: payload.adjustmentId,
+      nonce: payload.cancelNonce,
+      ...(payload.capabilityDigest === undefined
+        ? {}
+        : { capabilityDigest: payload.capabilityDigest }),
+    }).pipe(Effect.map(acceptedEnvelope)),
+  ),
+  implement(buyerAdjustmentRejection, ({ params: { id }, payload }) =>
+    rejectAdjustmentAsBuyer({
+      orderId: id,
+      adjustmentId: payload.adjustmentId,
+      nonce: payload.cancelNonce,
+      now: new Date(),
+    }).pipe(Effect.map(order => envelopeOf(order, recordLinks(id)))),
+  ),
+  implement(adjustmentClaim, ({ params: { id, adjustmentId } }) =>
+    claimAdjustment({ orderId: id, adjustmentId, now: new Date() }).pipe(
+      Effect.map(order => envelopeOf(order, recordLinks(id))),
+    ),
+  ),
+  implement(adjustmentFailure, ({ params: { id, adjustmentId } }) =>
+    Effect.map(
+      failAdjustment({ orderId: id, adjustmentId, now: new Date() }),
+      failed => ({
+        id,
+        outcome: failed ? ('failed' as const) : ('not-claimed' as const),
+      }),
+    ),
+  ),
+  implement(
+    adjustmentApplication,
+    ({ params: { id, adjustmentId }, payload }) =>
+      applyAdjustment({
+        orderId: id,
+        application: { adjustmentId, ...payload },
+      }).pipe(Effect.map(order => envelopeOf(order, recordLinks(id)))),
   ),
 ] as const;

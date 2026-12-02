@@ -6,16 +6,20 @@ import {
   AccountCurrencyMismatch,
   CreditLimitExceeded,
   CreditRefundExceedsCredit,
+  InterestWaiverExceedsInterest,
 } from '../failures/sales-failures';
 import type {
   ChargeRequest,
   CreditRefundRequest,
   CustomerLedger,
+  InterestRequest,
+  InterestWaiverRequest,
   MovementOutcome,
   PaymentRequest,
   ReturnCreditRequest,
 } from '../ports/customer-ledger';
 import type { AccountMovementKind } from '../values/account-movement-kind';
+import { interestMovementId } from '../values/interest';
 
 interface Book {
   readonly accounts: Map<string, CustomerAccount>;
@@ -65,6 +69,8 @@ export const makeInMemoryCustomerLedger = (
     const out = new CustomerAccount(account.id, account.currency);
     out.balance = account.balance;
     out.creditLimit = account.creditLimit;
+    out.interestOpen = account.interestOpen;
+    if (account.remindedAt !== undefined) out.remindedAt = account.remindedAt;
     out.version = account.version;
     return out;
   };
@@ -77,17 +83,17 @@ export const makeInMemoryCustomerLedger = (
     currency: string,
     extra: Partial<
       Pick<AccountMovement, 'orderId' | 'orderNumber' | 'reference'>
-    >,
+    > & { readonly id?: string; readonly at?: Date },
   ) => {
     const movement = new AccountMovement(
       customerId,
       kind,
       amount,
       currency,
-      now(),
+      extra.at ?? now(),
     );
     sequence += 1;
-    movement.id = `account-movement-${String(sequence)}`;
+    movement.id = extra.id ?? `account-movement-${String(sequence)}`;
     if (extra.orderId !== undefined) movement.orderId = extra.orderId;
     if (extra.orderNumber !== undefined)
       movement.orderNumber = extra.orderNumber;
@@ -96,6 +102,8 @@ export const makeInMemoryCustomerLedger = (
     // Every write that reaches here was checked against an existing account.
     const account = book.accounts.get(customerId) as CustomerAccount;
     account.balance += amount;
+    if (kind === 'interest' || kind === 'interest-waiver')
+      account.interestOpen += amount;
     account.version += 1;
     book.accounts.set(customerId, account);
     return movement;
@@ -391,11 +399,124 @@ export const makeInMemoryCustomerLedger = (
         },
       ),
 
+    postInterest: (organizationId, request: InterestRequest) =>
+      Effect.suspend(
+        (): Effect.Effect<MovementOutcome, AccountCurrencyMismatch> => {
+          const book = bookOf(organizationId);
+          const id = interestMovementId(request.customerId, request.period);
+          const seen = book.movements.find(movement => movement.id === id);
+          if (seen !== undefined)
+            return Effect.succeed<MovementOutcome>({
+              _tag: 'replayed',
+              movement: seen,
+            });
+          const account = book.accounts.get(request.customerId);
+          if (account === undefined || account.currency !== request.currency)
+            return Effect.fail(
+              new AccountCurrencyMismatch({
+                customerId: request.customerId,
+                currency: request.currency,
+                account: account?.currency ?? '',
+              }),
+            );
+          return Effect.succeed<MovementOutcome>({
+            _tag: 'recorded',
+            movement: append(
+              book,
+              request.customerId,
+              'interest',
+              request.amount,
+              request.currency,
+              { id, at: request.at, reference: request.period },
+            ),
+          });
+        },
+      ),
+
+    waiveInterest: (
+      organizationId,
+      request: InterestWaiverRequest,
+      commandId,
+    ) =>
+      Effect.suspend(
+        (): Effect.Effect<
+          MovementOutcome,
+          InterestWaiverExceedsInterest | AccountCurrencyMismatch
+        > => {
+          const book = bookOf(organizationId);
+          const seen =
+            commandId === undefined ? undefined : book.commands.get(commandId);
+          if (seen !== undefined)
+            return Effect.succeed<MovementOutcome>({
+              _tag: 'replayed',
+              movement: seen,
+            });
+          const account = book.accounts.get(request.customerId);
+          if (account !== undefined && account.currency !== request.currency)
+            return Effect.fail(
+              new AccountCurrencyMismatch({
+                customerId: request.customerId,
+                currency: request.currency,
+                account: account.currency,
+              }),
+            );
+          const interest = account?.interestOpen ?? 0;
+          if (request.amount > interest)
+            return Effect.fail(
+              new InterestWaiverExceedsInterest({
+                customerId: request.customerId,
+                interest,
+              }),
+            );
+          return claimed(book, commandId, () =>
+            Effect.succeed(
+              append(
+                book,
+                request.customerId,
+                'interest-waiver',
+                -request.amount,
+                request.currency,
+                {
+                  ...(request.reference === undefined
+                    ? {}
+                    : { reference: request.reference }),
+                },
+              ),
+            ),
+          );
+        },
+      ),
+
+    claimReminder: (organizationId, customerId, read, at) =>
+      Effect.sync(() => {
+        const account = bookOf(organizationId).accounts.get(customerId);
+        if (
+          account === undefined ||
+          account.remindedAt?.getTime() !== read?.getTime()
+        )
+          return false;
+        account.remindedAt = at;
+        return true;
+      }),
+
+    owing: () =>
+      Effect.sync(() =>
+        Array.from(books).flatMap(([organizationId, book]) =>
+          Array.from(book.accounts.values())
+            .filter(account => account.balance > 0)
+            .map(account => ({
+              organizationId,
+              customerId: String(account.id),
+            })),
+        ),
+      ),
+
     movements: (organizationId, customerId) =>
       Effect.sync(() =>
-        bookOf(organizationId).movements.filter(
-          movement => movement.customerId === customerId,
-        ),
+        bookOf(organizationId)
+          .movements.filter(movement => movement.customerId === customerId)
+          // Interest is dated at its month's close, after the fact.
+          .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime()),
       ),
   };
 };

@@ -10,6 +10,7 @@
 - Read when: a buyer pays off-platform or a file is stored — the order status arbitrates
 - Revised: 2026-11-24 — Accepted on the live fleet (#691): confirm against expiry and withdrawal leaves one winner with one `Payment` or one release; attach against withdrawal leaves the file store holding exactly what the order lists, with no orphan to sweep; and the MVP flow runs end to end in the three verticals — link, card and cash on delivery, each to delivery, its FEL document and its ledger line
 - Revised: 2026-11-26 by the MVP-6 rehearsal (#781): §5's "collected by the vendor" is a property of the sale — the tender **or** a channel of the vendor's own — decided by the placement; a counter sale had been booked as the platform's, so its payout paid the vendor's own till back to it
+- Revised: 2026-12-02 by [ADR 0092](0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) — a waiting order may carry a seller's adjustment, and `confirm-payment` is refused `adjustmentPending` while one waits or runs; the wait is `@3` and answers with the order as confirmed, its total, net, tax and lines, which `payment.record-confirmation@2` and `fulfilment.open-confirmed@1` bind instead of the start's
 
 ## Context
 

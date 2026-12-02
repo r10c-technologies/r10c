@@ -1,6 +1,8 @@
 import {
   type TenantDatabaseResolver,
   TenantDatabaseResolverTag,
+  type TenantDirectory,
+  TenantDirectoryTag,
 } from '@entifix/business';
 import {
   deserializeSingleEntity,
@@ -24,6 +26,8 @@ import {
   CreditRefundExceedsCredit,
   CustomerAccount,
   CustomerLedgerTag,
+  interestMovementId,
+  InterestWaiverExceedsInterest,
   type MovementOutcome,
 } from '@r10c/business-ts-sales-management';
 import { Effect, Layer, Option } from 'effect';
@@ -86,6 +90,7 @@ export const MongoCustomerLedgerLayer = Layer.effect(
     const client = yield* MongoClientTag;
     const resolver =
       (yield* TenantDatabaseResolverTag) as TenantDatabaseResolver<Db>;
+    const directory = (yield* TenantDirectoryTag) as TenantDirectory<Db>;
     const units = makeMongoUnitsOfWork(client);
     const ensured = new Set<string>();
 
@@ -136,6 +141,7 @@ export const MongoCustomerLedgerLayer = Layer.effect(
         readonly orderId?: string | undefined;
         readonly orderNumber?: string | undefined;
         readonly reference?: string | undefined;
+        readonly at?: Date;
       },
     ) => {
       const movement = new AccountMovement(
@@ -143,7 +149,7 @@ export const MongoCustomerLedgerLayer = Layer.effect(
         kind,
         amount,
         currency,
-        new Date(),
+        extra.at ?? new Date(),
       );
       movement.id = extra.id ?? globalThis.crypto.randomUUID();
       if (extra.orderId !== undefined) movement.orderId = extra.orderId;
@@ -162,13 +168,21 @@ export const MongoCustomerLedgerLayer = Layer.effect(
       Effect.gen(function* () {
         const moved = yield* Effect.tryPromise({
           try: () =>
-            handle.db
-              .collection(CUSTOMER_ACCOUNT_COLLECTION)
-              .findOneAndUpdate(
-                { id: movement.customerId, ...filter },
-                { $inc: { balance: movement.amount, version: 1 } },
-                { returnDocument: 'after', session: handle.session },
-              ),
+            handle.db.collection(CUSTOMER_ACCOUNT_COLLECTION).findOneAndUpdate(
+              { id: movement.customerId, ...filter },
+              {
+                $inc: {
+                  balance: movement.amount,
+                  version: 1,
+                  // What a waiver may still take off (ADR 0091 §4).
+                  ...(movement.kind === 'interest' ||
+                  movement.kind === 'interest-waiver'
+                    ? { interestOpen: movement.amount }
+                    : {}),
+                },
+              },
+              { returnDocument: 'after', session: handle.session },
+            ),
           catch: mongoUnitFault,
         });
         if (moved === null) return yield* Effect.fail(new Refused());
@@ -516,6 +530,111 @@ export const MongoCustomerLedgerLayer = Layer.effect(
                 });
               }),
           );
+        }),
+
+      // ADR 0091 §3: the month's id makes a second post a replay.
+      postInterest: (organizationId, request) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const id = interestMovementId(request.customerId, request.period);
+          const movement = movementOf(
+            request.customerId,
+            'interest',
+            request.amount,
+            request.currency,
+            { id, reference: request.period, at: request.at },
+          );
+          return yield* claimedPost(
+            db,
+            movement,
+            { currency: request.currency },
+            undefined,
+            () =>
+              Effect.gen(function* () {
+                const account = yield* accountOf(db, request.customerId);
+                return yield* new AccountCurrencyMismatch({
+                  customerId: request.customerId,
+                  currency: request.currency,
+                  account: account?.currency ?? '',
+                });
+              }),
+            () => replayedMovement(db, id),
+          );
+        }),
+
+      waiveInterest: (organizationId, request, commandId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const movement = movementOf(
+            request.customerId,
+            'interest-waiver',
+            -request.amount,
+            request.currency,
+            { reference: request.reference },
+          );
+          return yield* claimedPost(
+            db,
+            movement,
+            {
+              currency: request.currency,
+              interestOpen: { $gte: request.amount },
+            },
+            commandId,
+            () =>
+              Effect.gen(function* () {
+                const account = yield* accountOf(db, request.customerId);
+                const mismatch = mismatchOf(
+                  account,
+                  request.customerId,
+                  request.currency,
+                );
+                if (Option.isSome(mismatch)) return yield* mismatch.value;
+                return yield* new InterestWaiverExceedsInterest({
+                  customerId: request.customerId,
+                  interest: account?.interestOpen ?? 0,
+                });
+              }),
+          );
+        }),
+
+      // ADR 0091 §5: the reminder goes to whoever moves the stamp from the
+      // value they read.
+      claimReminder: (organizationId, customerId, read, at) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const claimed = yield* Effect.tryPromise({
+            try: () =>
+              db.collection(CUSTOMER_ACCOUNT_COLLECTION).updateOne(
+                {
+                  id: customerId,
+                  remindedAt: read === undefined ? { $exists: false } : read,
+                },
+                { $set: { remindedAt: at } },
+              ),
+            catch: storeUnavailable,
+          });
+          return claimed.modifiedCount === 1;
+        }),
+
+      owing: () =>
+        Effect.gen(function* () {
+          const owing: { organizationId: string; customerId: string }[] = [];
+          for (const { organizationId, handle } of yield* directory.list()) {
+            const records = yield* Effect.tryPromise({
+              try: () =>
+                handle
+                  .collection(CUSTOMER_ACCOUNT_COLLECTION)
+                  .find(
+                    { balance: { $gt: 0 } },
+                    { projection: { _id: 0, id: 1 } },
+                  )
+                  .toArray(),
+              catch: storeUnavailable,
+            });
+            for (const record of records)
+              owing.push({ organizationId, customerId: String(record['id']) });
+          }
+          return owing;
         }),
 
       movements: (organizationId, customerId) =>

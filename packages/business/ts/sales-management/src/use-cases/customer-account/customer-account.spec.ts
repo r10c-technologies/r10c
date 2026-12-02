@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { Customer } from '../../entities/customer/index.js';
 import { CustomerLedgerTag } from '../../ports/customer-ledger.js';
 import { makeInMemoryCustomerLedger } from '../../testing/in-memory-customer-ledger.js';
+import { receivablesDialsLayer } from '../../testing/receivables-dials.js';
 import {
   chargeAccount,
   creditAccountForReturn,
@@ -66,6 +67,7 @@ const world = () => {
       priceOf: offeringId => Effect.succeed(PRICES[offeringId]),
     }),
     Layer.succeed(CustomerLedgerTag, ledger),
+    receivablesDialsLayer(),
   );
   const run = <A, E>(effect: Effect.Effect<A, E, never>) =>
     Effect.runPromise(effect);
@@ -272,6 +274,7 @@ describe('the account', () => {
           }),
       } as never),
       Layer.succeed(CustomerLedgerTag, makeInMemoryCustomerLedger()),
+      receivablesDialsLayer(),
     );
 
     expect(

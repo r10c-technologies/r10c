@@ -54,7 +54,13 @@ export const CUSTOMER_TEMP_DATA: Readonly<
         taxIdType: 'nit',
         taxId: '12345679',
         phone: '+50255550200',
+        email: 'compras@constructora-sol.test',
         status: 'active',
+        // Thirty days to pay, then 1.5 % a month on what is overdue, and a
+        // reminder a week while it is (ADR 0091).
+        paymentTermDays: 30,
+        interestRatePerMonth: 150,
+        dunning: true,
         prices: [
           // Cable THHN #12: Q5.20 the metre where the list says Q5.99.
           { offeringId: 'product-offering-1', amount: 520 },

@@ -42,7 +42,7 @@ describe('payment fragments', () => {
       'payment.refund@3',
       'payment.refund-after-delivery@2',
       'payment.record-collection@2',
-      'payment.record-confirmation@1',
+      'payment.record-confirmation@2',
       'payment.record-account@1',
       'payment.cod-eligible@1',
     ]);
@@ -63,7 +63,7 @@ describe('payment fragments', () => {
     expect(PAYMENT_FRAGMENTS[6]?.readOnly).toBe(true);
   });
 
-  it('records a confirmed link on the collection route, per vendor, under the reference the flow bound', () => {
+  it('records a confirmed link on the collection route, per vendor, under the reference and the document the flow bound', () => {
     const [, , , collection, confirmation] = PAYMENT_FRAGMENTS;
     expect(confirmation).toMatchObject({
       call: collection.call,
@@ -72,6 +72,9 @@ describe('payment fragments', () => {
     expect(Object.keys(confirmation.consumes ?? {})).toEqual([
       'orderId',
       'paymentReference',
+      'amount',
+      'taxableBase',
+      'taxAmount',
     ]);
   });
 

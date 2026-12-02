@@ -125,10 +125,13 @@ export const paymentRecordCollection = defineFragment({
  * at the seller's acquirer past the slip's commit point, so this step rolls
  * forward like a cash-on-delivery collection — retried, idempotent on its key —
  * and calls the same route under the same crossing permission.
+ *
+ * Its amount, net and tax are the wait's — the order as confirmed — never the
+ * start's: a seller's adjustment may have moved them since (ADR 0092 §5).
  */
 export const paymentRecordConfirmation = defineFragment({
   id: 'payment.record-confirmation',
-  version: 1,
+  version: 2,
   module: 'payment-management',
   kind: 'retriable',
   participant: PARTICIPANT,
@@ -138,6 +141,9 @@ export const paymentRecordConfirmation = defineFragment({
   consumes: {
     orderId: Schema.String,
     paymentReference: Schema.String,
+    amount: Schema.Number,
+    taxableBase: Schema.Number,
+    taxAmount: Schema.Number,
   },
   contract: {
     input: openStruct({

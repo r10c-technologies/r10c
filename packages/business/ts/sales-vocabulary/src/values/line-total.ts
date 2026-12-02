@@ -64,6 +64,15 @@ export const lineTotal = ({
 export const amountPerThousand = ({ amount, pricePer }: UnitPrice): number =>
   safe(counted(amount) * (1000n / BigInt(pricePer)));
 
+/**
+ * How far a quantity may move either way: `percent` of it, rounded down in its
+ * own scale — the allowance a seller has to adjust a measured cut
+ * ([ADR 0092](../../../../../../docs/adr/0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) §2).
+ * Integer arithmetic on the scaled quantity, so 15% of 2.5 m is 0.375 m.
+ */
+export const quantitySlack = (quantity: number, percent: number): number =>
+  safe((counted(quantity) * counted(percent)) / 100n);
+
 /** What a presentation's line takes from its base's stock is computed from. */
 export interface StockTerms {
   readonly quantity: number;

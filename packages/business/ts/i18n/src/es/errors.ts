@@ -200,6 +200,8 @@ export const errors = {
   unsupportedMediaType: 'Este tipo de archivo no se puede subir aquí.',
   invalidPaymentDetails:
     'Revisa los datos del pago: un link es una dirección https del proveedor que elegiste, y el número de autorización no puede ir vacío.',
+  pickupAddressGone:
+    'Este pedido ya no tiene una dirección de entrega donde recoger la devolución. Recíbala en la tienda.',
   guideMissing:
     'Registra la guía del envío antes de despacharlo: el comprador lo sigue por ella.',
   invalidGuide:
@@ -281,8 +283,26 @@ export const errors = {
     'Pasó el plazo para devolver: los productos se aceptan de vuelta dentro de los días que fija la tienda.',
   returnInvalid:
     'La devolución no es válida: elige al menos una línea, cada una una sola vez, sin pasar lo que queda por devolver y que valga algo.',
+  returnRequestOpen:
+    'Ya pediste una devolución de este pedido. Espera la respuesta del vendedor o retira la solicitud.',
+  adjustmentPending:
+    'El comprador todavía no responde al ajuste de este pedido. Confirma el pago cuando lo acepte o lo rechace.',
+  adjustmentClosed:
+    'Este pedido ya tiene un ajuste en curso o aplicado, y no admite otro.',
+  noAdjustmentProposed:
+    'Este pedido no tiene un ajuste por responder: ya lo respondiste o el vendedor lo cambió.',
+  lineNotAdjustable:
+    'Esa línea no se mide en tienda: una presentación o un kit no se ajustan.',
+  adjustmentOutOfRange:
+    'La cantidad medida se aleja demasiado de la pedida. Ajústala dentro del margen permitido.',
+  reservationNotHeld:
+    'La mercadería apartada para este pedido ya no está retenida, así que el ajuste no se aplicó.',
+  returnRequestDecided:
+    'Esta solicitud ya se decidió o se retiró. Vuelve a abrirla para ver cómo quedó.',
   returnStale:
     'Otra devolución cambió este pedido mientras registrabas la tuya. Vuelve a abrirlo y registra lo que queda.',
+  interestWaiverExceedsInterest:
+    'Es más de lo que se le cobró en intereses. Condona como mucho los intereses pendientes.',
   creditRefundExceedsCredit:
     'Es más de lo que el cliente tiene a su favor. Devuelve como mucho su saldo a favor.',
   customerRetired: 'Ese cliente está retirado y ya no compra a su nombre.',

@@ -6,6 +6,7 @@ import {
   isPricePer,
   lineTotal,
   PricePers,
+  quantitySlack,
   stockQuantityOf,
 } from './line-total.js';
 import { quantityLimit } from './sale-rule.js';
@@ -102,6 +103,15 @@ describe('lineTotal', () => {
     expect(() =>
       lineTotal({ amount: 100, pricePer: 1, quantity, saleUnit: 'UN' }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('quantitySlack (ADR 0092 §2)', () => {
+  it('is a percentage of the scaled quantity, rounded down in its scale', () => {
+    expect(quantitySlack(2500, 15)).toBe(375);
+    expect(quantitySlack(1, 15)).toBe(0);
+    expect(quantitySlack(20, 15)).toBe(3);
+    expect(quantitySlack(2500, 0)).toBe(0);
   });
 });
 

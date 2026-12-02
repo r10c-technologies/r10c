@@ -66,6 +66,8 @@ describe('ProductOrder', () => {
       // Nothing came back yet (ADR 0089 §2).
       items: [{ ...lineData(1000), returnedQuantity: 0, returningQuantity: 0 }],
       paymentEvidence: [],
+      linesRevision: 0,
+      adjustmentLines: [],
       placedAt: PLACED,
       paidAt: PAID,
       // Undocumented until a checkout states them (ADR 0078 §6).

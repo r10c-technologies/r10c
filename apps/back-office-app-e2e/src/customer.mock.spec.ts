@@ -37,6 +37,7 @@ test('files customers under Definiciones and shows a customer’s statement', as
   ).toBeVisible();
   await page
     .getByRole('cell', { name: 'Constructora Sol', exact: true })
+    .getByRole('link')
     .click();
 
   const statement = page.getByRole('region', { name: 'Estado de cuenta' });
@@ -111,6 +112,28 @@ test('pays held credit back in cash (ADR 0089 §6)', async ({ page }) => {
     amount: 1000,
     currency: 'GTQ',
     reference: 'CAJA-1',
+  });
+});
+
+test('waives open interest, at most what is still charged (ADR 0091 §4)', async ({
+  page,
+}) => {
+  await page.goto('/es/sales/customer/customer-constructora-sol');
+  await openVerb(page, 'Condonar intereses');
+  const form = page.getByRole('dialog', { name: 'Condonar intereses' });
+
+  await expect(form.getByTestId('interest-waiver-open')).toHaveText(
+    /Q\s?3\.00/,
+  );
+  await form.getByRole('textbox', { name: 'Importe' }).fill('3');
+  await form.getByRole('textbox', { name: 'Referencia' }).fill('Cliente fiel');
+  await form.getByRole('button', { name: 'Condonar intereses' }).click();
+
+  await expect.poll(() => customerVerbs.at(-1)?.verb).toBe('waive-interest');
+  expect(customerVerbs.at(-1)?.body).toEqual({
+    amount: 300,
+    currency: 'GTQ',
+    reference: 'Cliente fiel',
   });
 });
 

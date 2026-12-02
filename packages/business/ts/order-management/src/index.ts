@@ -34,6 +34,7 @@ export { ORDER_DOMAIN } from './domain';
 export * from './entities/checkout-group';
 export * from './entities/product-order';
 export * from './entities/product-return';
+export * from './entities/return-request';
 export * from './failures/order-failures';
 export * from './ports';
 /**

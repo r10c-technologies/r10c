@@ -27,6 +27,27 @@ export const r10c = {
       total: 'Total: {{amount}}',
       deliveryHeading: 'Entrega',
     },
+    returnDecision: {
+      subjectAccepted: 'Tu devolución del pedido {{number}} fue aceptada',
+      subjectDeclined: 'Tu devolución del pedido {{number}} no fue aceptada',
+      accepted: 'El vendedor aceptó tu devolución del pedido {{number}}.',
+      counter:
+        'Lleva los productos a la tienda. Te devolvemos el dinero cuando los reciban.',
+      pickup:
+        'Un mensajero pasará a recogerlos a tu dirección de entrega. Te devolvemos el dinero cuando lleguen a la tienda.',
+      declined: 'El vendedor no aceptó tu devolución del pedido {{number}}.',
+      reason: 'Motivo: {{reason}}',
+      closing: 'Puedes ver el estado de tu pedido en tu recibo.',
+    },
+    adjustment: {
+      subject: 'El vendedor ajustó tu pedido {{number}}',
+      intro:
+        'El vendedor midió tu pedido {{number}} y la cantidad cambió. Revisa el ajuste antes de pagar:',
+      line: '{{name}}: {{from}} → {{to}}',
+      total: 'Nuevo total: {{amount}}',
+      closing:
+        'Acepta o rechaza el ajuste en tu recibo. Si lo rechazas, tu pedido queda como lo hiciste.',
+    },
     access: {
       subject: 'Tu enlace para ver el pedido {{number}}',
       intro: 'Pediste un enlace para volver a ver tu pedido {{number}}.',
@@ -45,6 +66,7 @@ export const r10c = {
       credit: 'Saldo a favor: {{amount}}',
       creditLimit: 'Límite de crédito: {{amount}}',
       available: 'Crédito disponible: {{amount}}',
+      overdue: 'Vencido: {{amount}}',
       agingHeading: 'Antigüedad del saldo',
       aging: '{{bucket}}: {{amount}}',
       movementsHeading: 'Movimientos',
@@ -54,6 +76,17 @@ export const r10c = {
       closed: 'Todavía no tienes una cuenta de crédito abierta.',
       closing:
         'Si algo no coincide con tus registros, responde a tu proveedor.',
+    },
+    reminder: {
+      subject: 'Recordatorio de pago de {{vendor}}',
+      subjectUnnamed: 'Recordatorio de pago',
+      greeting: 'Hola, {{name}}:',
+      intro: 'Tu cuenta con {{vendor}} tiene {{amount}} vencido al {{date}}.',
+      introUnnamed: 'Tu cuenta tiene {{amount}} vencido al {{date}}.',
+      balance: 'Saldo total: {{amount}}',
+      interest: 'El saldo vencido genera un interés de {{rate}} mensual.',
+      closing:
+        'Si ya pagaste, ignora este mensaje. Si algo no coincide, responde a tu proveedor.',
     },
     tender: {
       card: 'Tarjeta',
@@ -510,6 +543,64 @@ export const r10c = {
       cancelKeep: 'Conservar el pedido',
       refunded: 'Reembolsado:',
       returned: 'Devuelto:',
+      // Un ajuste del vendedor antes del pago (ADR 0092).
+      adjustment: {
+        status: {
+          proposed: 'El vendedor ajustó tu pedido',
+          accepted: 'Aplicando el ajuste',
+          applied: 'Ajuste aplicado',
+          rejected: 'Ajuste rechazado',
+          failed: 'El ajuste no se aplicó',
+        },
+        intro:
+          'El vendedor midió tu pedido y la cantidad cambió. El precio por unidad es el mismo; acepta el ajuste para pagar el nuevo total, o recházalo y tu pedido queda como lo hiciste.',
+        line: '{{name}}: {{from}} → {{to}}',
+        total: 'Nuevo total:',
+        accept: 'Aceptar ajuste',
+        reject: 'Rechazar ajuste',
+        asPlaced: 'Tu pedido queda como lo hiciste.',
+        done: {
+          accepted: 'Aceptaste el ajuste. Lo aplicamos en un momento.',
+          rejected: 'Rechazaste el ajuste: tu pedido queda como lo hiciste.',
+        },
+        failed: 'No pudimos registrar tu respuesta. Inténtalo de nuevo.',
+      },
+      // Lo que el comprador pide devolver, y lo que decidió el vendedor (ADR 0090).
+      returnRequest: {
+        open: 'Solicitar una devolución',
+        intro:
+          'Indica cuánto de cada producto quieres devolver. El vendedor revisa tu solicitud y te avisa por correo.',
+        left: 'Puedes devolver hasta {{quantity}}.',
+        reason: 'Motivo',
+        reasons: {
+          damaged: 'Llegó dañado',
+          'wrong-item': 'No es lo que pedí',
+          'not-needed': 'Ya no lo necesito',
+          other: 'Otro motivo',
+        },
+        note: 'Comentario para el vendedor (opcional)',
+        submit: 'Enviar solicitud',
+        withdraw: 'Retirar solicitud',
+        status: {
+          requested: 'Devolución solicitada',
+          accepted: 'Devolución aceptada',
+          declined: 'Devolución no aceptada',
+          withdrawn: 'Solicitud retirada',
+          lapsed: 'Devolución sin efecto',
+        },
+        mode: {
+          counter:
+            'Lleva los productos a la tienda; te devolvemos el dinero cuando los reciban.',
+          pickup:
+            'Un mensajero los recogerá en tu dirección de entrega; te devolvemos el dinero cuando lleguen a la tienda.',
+        },
+        declineReason: 'Motivo: {{reason}}',
+        done: {
+          requested: 'Enviamos tu solicitud al vendedor.',
+          withdrawn: 'Retiraste tu solicitud de devolución.',
+        },
+        failed: 'No pudimos enviar tu solicitud. Inténtalo de nuevo.',
+      },
       cancelledTag: 'Cancelado',
       // Por dónde va cada pedido hasta la puerta (ADR 0081 §11). Un pago en
       // curso nunca dice que el dinero se cobró.
@@ -641,6 +732,7 @@ export const r10c = {
       // El grupo y su destino: el encabezado no se repite en el elemento.
       orders: 'Pedidos',
       received: 'Pedidos recibidos',
+      returnRequests: 'Solicitudes de devolución',
     },
     // Las devoluciones de un pedido entregado (ADR 0089).
     returns: {
@@ -649,6 +741,22 @@ export const r10c = {
       failed: 'No se pudieron cargar las devoluciones.',
       retry: 'Reintentar',
       creditNote: 'Nota de crédito {{authorization}}',
+    },
+    // Lo que pidió un comprador desde su recibo (ADR 0090).
+    returnRequest: {
+      modeHint: {
+        counter:
+          'Acepta cuando el comprador traiga los productos: el dinero se devuelve al aceptar.',
+        pickup:
+          'Se pide un mensajero a la dirección de entrega; el dinero se devuelve cuando los productos lleguen a la tienda.',
+      },
+    },
+    adjustmentForm: {
+      intro:
+        'Escribe lo que midió cada línea. El comprador acepta el ajuste en su recibo antes de pagar; el precio por unidad no cambia.',
+      ordered: 'Pedido: {{quantity}}',
+      nothingMeasured:
+        'Este pedido no tiene líneas que se midan en tienda: una presentación o un kit no se ajustan.',
     },
     returnForm: {
       nothingLeft: 'Ya se devolvió todo lo de este pedido.',
@@ -824,6 +932,7 @@ export const r10c = {
           'Este cliente todavía no tiene cuenta. Define su límite de crédito para abrirla.',
         available: 'Crédito disponible',
         credit: 'Saldo a favor',
+        overdue: 'Vencido',
         aging: 'Antigüedad del saldo',
         buckets: {
           current: 'Hasta 30 días',

@@ -10,6 +10,7 @@ import {
   CustomerPricesInvalid,
   CustomerRequired,
   CustomerRetired,
+  InterestWaiverExceedsInterest,
   OfferingNotYours,
 } from './sales-failures.js';
 
@@ -50,18 +51,20 @@ describe('the customer refusals', () => {
       }),
       new CustomerPricesInvalid({ problem: 'duplicate', offeringId: 'o' }),
       new CustomerPricesInvalid({ problem: 'tooMany' }),
+      new InterestWaiverExceedsInterest({ customerId: 'k', interest: 4 }),
     ];
     expect(refusals.map(refusal => [refusal.code, refusal.message])).toEqual([
       ['creditLimitExceeded', '5 on account for k, 2 available'],
-      [
-        'creditRefundExceedsCredit',
-        'a credit refund cannot exceed the 3 held',
-      ],
+      ['creditRefundExceedsCredit', 'a credit refund cannot exceed the 3 held'],
       ['customerRetired', 'a retired customer takes no sale'],
       ['customerRequired', 'a sale on account names the customer who owes it'],
       ['accountCurrencyMismatch', 'the account is kept in GTQ, not USD'],
       ['customerPricesInvalid', 'the price list is refused (duplicate at o)'],
       ['customerPricesInvalid', 'the price list is refused (tooMany)'],
+      [
+        'interestWaiverExceedsInterest',
+        'a waiver cannot exceed the 4 of interest still charged',
+      ],
     ]);
   });
 });

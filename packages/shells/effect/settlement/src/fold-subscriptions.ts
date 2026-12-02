@@ -7,6 +7,7 @@ import {
 import {
   foldCancellation,
   foldCapture,
+  foldConfirmedOrder,
   foldPlacedOrder,
   foldRefund,
   type FoldReport,
@@ -85,8 +86,9 @@ export const logFoldReport = (report: FoldReport): Effect.Effect<void> =>
   });
 
 /**
- * The five messages the commission ledger folds: two pairs — the sale
- * (`order.placed` + `payment.captured`) and its reversal (`order.cancelled`
+ * The six messages the commission ledger folds: two pairs — the sale
+ * (`order.placed`, or for a payment-link order `order.payment-confirmed`,
+ * + `payment.captured`) and its reversal (`order.cancelled`
  * + `payment.refunded`), no member of either sufficient alone, which is why
  * the folds join on the order id rather than writing per message (ADR 0057,
  * 0058 §9) — and `order.returned`, which carries a return's own share and
@@ -99,6 +101,8 @@ export const startSettlementFold = Effect.gen(function* () {
   const join = yield* SaleJoinTag;
   for (const [pattern, fold] of [
     ['order.placed', foldPlacedOrder],
+    // A payment-link order's sale half: the order as confirmed (ADR 0092 §5).
+    ['order.payment-confirmed', foldConfirmedOrder],
     [PAYMENT_CAPTURED, foldCapture],
     ['order.cancelled', foldCancellation],
     [PAYMENT_REFUNDED, foldRefund],

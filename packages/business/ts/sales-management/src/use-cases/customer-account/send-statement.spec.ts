@@ -13,6 +13,7 @@ import {
   VendorNamesTag,
 } from '../../ports/statement-mailer.js';
 import { makeInMemoryCustomerLedger } from '../../testing/in-memory-customer-ledger.js';
+import { receivablesDialsLayer } from '../../testing/receivables-dials.js';
 import { SEND_STATEMENT, SendStatementUC } from './send-statement.js';
 
 const world = (failMail = false) => {
@@ -33,6 +34,7 @@ const world = (failMail = false) => {
         ),
     } as never),
     Layer.succeed(CustomerLedgerTag, ledger),
+    receivablesDialsLayer(),
     Layer.succeed(VendorNamesTag, {
       nameOf: () => Effect.succeed('Ferretería Demo'),
     }),

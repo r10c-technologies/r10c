@@ -5,5 +5,7 @@
  */
 export * from './fiscal-facts';
 export * from './in-memory-product-order-store';
+export * from './in-memory-return-request-store';
 export * from './product-order-store.contract';
 export * from './recording-buyer-notifier';
+export * from './return-request-store.contract';

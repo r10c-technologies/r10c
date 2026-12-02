@@ -14,10 +14,13 @@ import { Effect, Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import {
+  adjustmentRecipe,
+  type AdjustmentStart,
   cancellationRecipe,
   type CancellationStart,
   checkoutRecipe,
   CheckoutStart,
+  confirmedAnswerOf,
   deliveryCorrelation,
   deliveryRecipe,
   type DeliveryStart,
@@ -279,7 +282,7 @@ describe('the checkout recipe', () => {
       'v-2/link:payment.record-confirmation',
       'v-2/link:v-2-o-1:stock.convert',
       'v-2/link:order.confirm',
-      'v-2/link:fulfilment.open',
+      'v-2/link:fulfilment.open-confirmed',
       'v-2/link:v-2-o-1:stock.release',
     ]);
     const step = (name: string) =>
@@ -295,6 +298,11 @@ describe('the checkout recipe', () => {
     expect(
       step('v-1/card:v-1-o-1:stock.reserve')?.parameters,
     ).not.toHaveProperty('holdSeconds');
+    // Each hold is named by its group and line, for an adjustment to find
+    // it again from the order (ADR 0092 §4).
+    expect(step('v-1/card:v-1-o-1:stock.reserve')?.parameters).toMatchObject({
+      reference: 'f:v-1-o-1',
+    });
     expect(step('v-2/link:order.await-payment')?.parameters).toMatchObject({
       paymentWindowMs: WINDOW,
     });
@@ -312,6 +320,15 @@ describe('the checkout recipe', () => {
     expect(
       step('v-2/link:payment.record-confirmation')?.parameters,
     ).toMatchObject({ groupId: 'f', vendorId: 'v-2', tender: 'link' });
+    // Every amount after the wait is the order as confirmed, never the start's
+    // (ADR 0092 §5): the wait binds them, so none is pinned here.
+    for (const pinned of ['amount', 'taxableBase', 'taxAmount'])
+      expect(
+        step('v-2/link:payment.record-confirmation')?.parameters,
+      ).not.toHaveProperty(pinned);
+    expect(
+      step('v-2/link:fulfilment.open-confirmed')?.parameters,
+    ).not.toHaveProperty('lines');
     expect(step('v-2/link:order.confirm')?.guard).toEqual({
       wait: 'v-2/link:order.payment-decision',
       outcomes: ['confirmed'],
@@ -946,7 +963,10 @@ describe('the delivery recipe', () => {
 const aReturn = (
   paymentMethod: ReturnStart['paymentMethod'],
   customerId?: string,
+  mode: ReturnStart['mode'] = 'counter',
 ): ReturnStart => ({
+  mode,
+  awaitPickupMs: 1_209_600_000,
   returnId: 'ret-1',
   orderId: 'ord-1',
   orderNumber: 'ABCD-EFGH',
@@ -984,11 +1004,12 @@ describe('the return recipe', () => {
         { label: 'cod', value: aReturn('cod') },
         { label: 'link', value: aReturn('link') },
         { label: 'on account', value: aReturn('account', 'k-1') },
+        { label: 'collected', value: aReturn('card', undefined, 'pickup') },
       ],
     });
 
     expect(outcomes.map(outcome => outcome.outcome)).toEqual(
-      Array(5).fill('composed'),
+      Array(6).fill('composed'),
     );
   });
 
@@ -1029,6 +1050,54 @@ describe('the return recipe', () => {
     });
   });
 
+  it('waits for a collected return to be received before giving anything back', () => {
+    const slip = Effect.runSync(
+      compose(
+        returnRecipe,
+        flowCatalog,
+        coordinator,
+        aReturn('card', undefined, 'pickup'),
+        OPTIONS,
+      ),
+    );
+
+    expect(refsOf(slip)).toEqual([
+      'v-1/card:order.claim-return',
+      'v-1/card:fulfilment.open-pickup',
+      'v-1/card:fulfilment.await-pickup',
+      'v-1/card:payment.refund-after-delivery',
+      'v-1/card:o-1:stock.restore-collected',
+      'v-1/card:order.settle-return-collected',
+      'v-1/card:fulfilment.withdraw',
+      'v-1/card:order.release-return',
+    ]);
+    // The courier is the pivot; the refund rolls forward from it.
+    expect(slipSteps(slip)[3]?.parameters).toEqual({
+      orderId: 'ord-1',
+      amount: 1050,
+      cause: 'return',
+      returnId: 'ret-1',
+    });
+    expect(slipSteps(slip)[1]?.parameters).toEqual({
+      organizationId: 'v-1',
+      shippingOrderId: 'return-ret-1',
+      orderId: 'ord-1',
+      returnId: 'ret-1',
+      lines: [{ offeringId: 'o-1', name: 'Lámpara', unit: 'UN', quantity: 1 }],
+    });
+    expect(slipSteps(slip)[2]?.parameters).toEqual({
+      organizationId: 'v-1',
+      shippingOrderId: 'return-ret-1',
+      correlation: 'delivery:return-ret-1',
+      timeoutMs: 1_209_600_000,
+      onTimeout: { outcome: 'unanswered' },
+    });
+    expect(slipSteps(slip)[6]?.parameters).toEqual({
+      organizationId: 'v-1',
+      shippingOrderId: 'return-ret-1',
+    });
+  });
+
   it('credits a sale on account back to its customer', () => {
     const slip = Effect.runSync(
       compose(
@@ -1056,6 +1125,152 @@ describe('the return recipe', () => {
   });
 });
 
+const anAdjustment = (): AdjustmentStart => ({
+  orderId: 'ord-1',
+  adjustmentId: 'adj-1',
+  vendorId: 'v-1',
+  groupId: 'g-1',
+  currency: 'GTQ',
+  taxRegime: 'general',
+  linesRevision: 0,
+  lines: [
+    {
+      itemIndex: 0,
+      quantity: 2370,
+      lineTotal: 9480,
+      taxTreatment: 'taxed',
+      moved: {
+        offeringId: 'cable',
+        unit: 'M',
+        reference: 'g-1:cable',
+        from: 2500,
+      },
+    },
+    { itemIndex: 1, quantity: 1, lineTotal: 5000, taxTreatment: 'taxed' },
+  ],
+  entitlements: PROVISIONED,
+  capabilityDigest: 'cap',
+  buyerId: 'buyer-1',
+  document: {
+    lines: [
+      {
+        itemIndex: 0,
+        quantity: 2370,
+        lineTotal: 9480,
+        taxableBase: 8464,
+        taxAmount: 1016,
+        taxRate: 1200,
+      },
+      {
+        itemIndex: 1,
+        quantity: 1,
+        lineTotal: 5000,
+        taxableBase: 4464,
+        taxAmount: 536,
+        taxRate: 1200,
+      },
+    ],
+    netAmount: 12928,
+    taxAmount: 1552,
+    totalAmount: 14480,
+  },
+});
+
+describe('the adjustment recipe (ADR 0092)', () => {
+  it('claims, resizes each measured hold, then rewrites the order as its commit point', () => {
+    const slip = Effect.runSync(
+      compose(
+        adjustmentRecipe,
+        flowCatalog,
+        coordinator,
+        anAdjustment(),
+        OPTIONS,
+      ),
+    );
+    const step = (name: string) =>
+      slipSteps(slip).find(each => each.step === name);
+
+    expect(refsOf(slip)).toEqual([
+      'v-1:order.claim-adjustment',
+      'v-1:line-0:stock.resize',
+      'v-1:order.apply-adjustment',
+    ]);
+    expect(step('v-1:line-0:stock.resize')?.parameters).toEqual({
+      reference: 'g-1:cable',
+      from: 2500,
+      to: 2370,
+      organizationId: 'v-1',
+    });
+    expect(step('v-1:order.apply-adjustment')?.parameters).toMatchObject({
+      orderId: 'ord-1',
+      adjustmentId: 'adj-1',
+      linesRevision: 0,
+      totalAmount: 14480,
+    });
+    expect(slip.audience).toEqual([
+      { kind: 'flow', id: 'f', digest: 'cap' },
+      { kind: 'organization', id: 'v-1' },
+      { kind: 'party', id: 'buyer-1' },
+    ]);
+  });
+
+  it('holds an adjustment whose entitlements nobody stated to none', () => {
+    const { entitlements: _none, ...unstated } = anAdjustment();
+    const outcomes = enumerateCompositions(adjustmentRecipe, flowCatalog, {
+      contexts: [{ label: 'the coordinator', value: coordinator }],
+      inputs: [
+        { label: 'stated', value: anAdjustment() },
+        { label: 'unstated', value: unstated },
+      ],
+    });
+
+    expect(outcomes.map(outcome => outcome.outcome)).toEqual([
+      'composed',
+      'unmet',
+    ]);
+  });
+});
+
+describe('a confirmed link order’s answer (ADR 0092 §5)', () => {
+  it('states the order’s document and the lines its parcel carries', () => {
+    expect(
+      confirmedAnswerOf({
+        totalAmount: 14480,
+        netAmount: 12928,
+        taxAmount: 1552,
+        items: [
+          { offeringId: 'cable', name: 'Cable', saleUnit: 'M', quantity: 2370 },
+          {
+            offeringId: 'box',
+            name: 'Caja',
+            saleUnit: 'UN',
+            quantity: 1,
+            stockOfferingId: 'base',
+            stockUnit: 'UN',
+            stockQuantity: 12,
+          },
+        ],
+      }),
+    ).toEqual({
+      amount: 14480,
+      taxableBase: 12928,
+      taxAmount: 1552,
+      lines: [
+        { offeringId: 'cable', name: 'Cable', unit: 'M', quantity: 2370 },
+        {
+          offeringId: 'box',
+          name: 'Caja',
+          unit: 'UN',
+          quantity: 1,
+          stockOfferingId: 'base',
+          stockUnit: 'UN',
+          stockQuantity: 12,
+        },
+      ],
+    });
+  });
+});
+
 describe('the flow catalog', () => {
   it('names every recipe it holds', () => {
     expect(Object.keys(FLOW_RECIPES)).toEqual([
@@ -1063,6 +1278,7 @@ describe('the flow catalog', () => {
       'cancellation',
       'delivery',
       'return',
+      'adjustment',
     ]);
   });
 

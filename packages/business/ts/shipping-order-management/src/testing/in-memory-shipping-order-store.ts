@@ -7,7 +7,9 @@ import { Effect } from 'effect';
 
 import { ShippingOrder } from '../entities/shipping-order';
 import { ShippingOrderNotTransitionable } from '../failures/shipping-failures';
+import { type CourierPending, sinceOf } from '../ports/courier-tracking';
 import type { ShippingOrderStore } from '../ports/shipping-order-store';
+import { openingStatusOf } from '../values/shipping-direction';
 import { CLOSED_AT } from '../values/shipping-status';
 import { shippingStatusAfter, STAMP_OF } from '../values/shipping-transition';
 
@@ -43,7 +45,7 @@ export const makeInMemoryShippingOrderStore = (): ShippingOrderStore => {
         if (first !== undefined)
           return { _tag: 'replayed', order: copy(first) };
         const opened = copy(order);
-        opened.status = 'awaiting-dispatch';
+        opened.status = openingStatusOf(opened);
         orders.set(key(organizationId, String(order.id)), opened);
         if (commandId !== undefined) commands.set(commandId, opened);
         return { _tag: 'opened', order: copy(opened) };
@@ -88,16 +90,22 @@ export const makeInMemoryShippingOrderStore = (): ShippingOrderStore => {
     inTransit: limit =>
       Effect.sync(() =>
         Array.from(orders.entries())
-          .filter(([, order]) => order.status === 'dispatched')
-          .slice(0, limit)
-          .map(([stored, order]) => ({
-            organizationId: stored.slice(0, stored.indexOf('/')),
-            shippingOrderId: String(order.id),
-            courierKey: order.courierKey ?? '',
-            trackingNumber: order.trackingNumber ?? '',
-            // Every dispatch stamps it.
-            dispatchedAt: order.dispatchedAt as Date,
-          })),
+          .flatMap(([stored, order]) => {
+            const since = sinceOf(order);
+            return since === undefined
+              ? []
+              : [
+                  {
+                    organizationId: stored.slice(0, stored.indexOf('/')),
+                    shippingOrderId: String(order.id),
+                    status: order.status as CourierPending,
+                    courierKey: order.courierKey ?? '',
+                    trackingNumber: order.trackingNumber ?? '',
+                    since,
+                  },
+                ];
+          })
+          .slice(0, limit),
       ),
     redactClosedBefore: (before, at) =>
       Effect.sync(() => {

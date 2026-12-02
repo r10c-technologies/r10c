@@ -230,3 +230,57 @@ describe('a redelivered command takes one hold, not two', () => {
     );
   });
 });
+
+describe('resizing a hold to what was measured (ADR 0092 §4)', () => {
+  const resize = (reference: string, from: number, to: number) =>
+    service.client.post(
+      `/api/reservation/held/${reference}/resize`,
+      { from, to },
+      { headers: crossing() },
+    );
+  const unresize = (reference: string) =>
+    service.client.delete(`/api/reservation/held/${reference}/resize`, {
+      headers: crossing(),
+    });
+  const takeNamed = (quantity: number, reference: string) =>
+    service.client.post(
+      '/api/reservation',
+      { offeringId: OFFERING, unit: 'UN', quantity, reference },
+      { headers: crossing() },
+    );
+
+  it('finds the hold by its checkout’s reference, moves it and the counters, and gives the old size back', async () => {
+    const reference = `g-${crypto.randomUUID()}:${OFFERING}`;
+    const held = await takeNamed(2, reference);
+    const id = held.data.data.id as string;
+    const before = await itemFor();
+
+    const grown = await resize(reference, 2, 3);
+    const during = await itemFor();
+    const back = await unresize(reference);
+    const after = await itemFor();
+
+    expect(grown.data).toEqual({ reference, outcome: 'resized' });
+    expect(Number(during?.['reserved'])).toBe(Number(before?.['reserved']) + 1);
+    expect(back.data).toEqual({ reference, outcome: 'restored' });
+    expect(after?.['reserved']).toBe(before?.['reserved']);
+    await release(id);
+  });
+
+  it('refuses a hold that ended, and a session', async () => {
+    const reference = `g-${crypto.randomUUID()}:${OFFERING}`;
+    const held = await takeNamed(1, reference);
+    await release(held.data.data.id as string);
+
+    const ended = await resize(reference, 1, 2);
+    const asSession = await service.client.post(
+      `/api/reservation/held/${reference}/resize`,
+      { from: 1, to: 2 },
+      { headers: { Authorization: await bearerFor(['super-admin']) } },
+    );
+
+    expect(ended.status).toBe(409);
+    expect(ended.data.code).toBe('reservationNotHeld');
+    expect(asSession.status).toBe(401);
+  });
+});

@@ -48,6 +48,9 @@ export class Customer implements Entity {
   #email?: string;
   #status: CustomerStatus = 'active';
   #prices?: readonly CustomerPrice[];
+  #paymentTermDays?: number;
+  #interestRatePerMonth?: number;
+  #dunning = true;
   #revision?: number;
   // #endregion
 
@@ -156,6 +159,46 @@ export class Customer implements Entity {
   }
   set prices(value: readonly CustomerPrice[] | undefined) {
     this.#prices = value;
+  }
+
+  /**
+   * Days a debit has before it falls due (ADR 0091 §1). Absent takes the
+   * `customer.defaultTermDays` row, so a vendor who never set it is not
+   * charged interest on a sale made yesterday.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:customer.fields.paymentTermDays',
+  })
+  get paymentTermDays(): number | undefined {
+    return this.#paymentTermDays;
+  }
+  set paymentTermDays(value: number | undefined) {
+    this.#paymentTermDays = value;
+  }
+
+  /** Interest a month on what is overdue, in basis points; absent or 0 charges none. */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:customer.fields.interestRatePerMonth',
+  })
+  get interestRatePerMonth(): number | undefined {
+    return this.#interestRatePerMonth;
+  }
+  set interestRatePerMonth(value: number | undefined) {
+    this.#interestRatePerMonth = value;
+  }
+
+  /** Whether an overdue account is chased by mail (ADR 0091 §5). */
+  @accessor({
+    type: 'boolean',
+    labelKey: 'entity:customer.fields.dunning',
+  })
+  get dunning(): boolean {
+    return this.#dunning;
+  }
+  set dunning(value: boolean) {
+    this.#dunning = value;
   }
 
   @accessor({ type: 'revision', label: 'Revision' })

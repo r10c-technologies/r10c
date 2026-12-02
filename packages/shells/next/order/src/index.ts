@@ -5,6 +5,7 @@ export * from './client/order-context';
 export * from './client/order-crud';
 export * from './client/order-payment-region';
 export * from './client/reference-labels';
+export * from './client/return-request-forms';
 export * from './client/sold-order';
 export * from './order-push-topics';
 export * from './order-surfaces';

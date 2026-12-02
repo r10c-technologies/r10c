@@ -73,6 +73,21 @@ export const salesManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0091 §4 (Discussion #613): interest the receivables pass charged,
+  // forgiven by the owner.
+  {
+    id: 'sales-management:customer:waive-interest',
+    oda: null,
+    entities: [
+      'sales-management:customer',
+      'sales-management:customer-account',
+      'sales-management:account-movement',
+    ],
+    permissions: ['sales-management:customer:waive-interest'],
+    screens: ['master:customer'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   // ADR 0088 §9 (Discussion #613): the statement printed — the browser saves
   // it as PDF — or mailed to the address on file.
   {

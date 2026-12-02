@@ -69,8 +69,9 @@ const world = () => {
   };
 };
 
-const [open, hold, release, withdrawal, dispatchStep] = shippingOrderEndpoints;
-const [dispatch, guide, delivery, refusal, returned] =
+const [open, hold, release, withdrawal, dispatchStep, pickup] =
+  shippingOrderEndpoints;
+const [dispatch, guide, delivery, refusal, returned, pickedUp, received] =
   shippingOrderApi.options.useCases;
 const [couriers] = courierEndpoints;
 
@@ -237,6 +238,66 @@ describe('the flow’s steps', () => {
       [held, released, withdrawn].map(answer => answer.data.status),
     ).toEqual(['held', 'awaiting-dispatch', 'withdrawn']);
     expect(late.code).toBe('shippingOrderNotTransitionable');
+  });
+});
+
+describe('a return’s pickup', () => {
+  const PICKUP = {
+    shippingOrderId: 'return-r-1',
+    orderId: 'order-1',
+    returnId: 'r-1',
+    lines: [{ offeringId: 'o-1', name: 'Lámpara', unit: 'UN', quantity: 1 }],
+  };
+
+  it('opens a courier to where the order went, which the vendor records collected and received', async () => {
+    const w = world();
+    await opened(w);
+
+    const answer = await w.run(
+      Effect.provideService(
+        at(pickup, { payload: PICKUP }),
+        IdempotencyKeyTag,
+        'p-1',
+      ),
+    );
+    const collected = await w.run(verb(pickedUp, 'return-r-1'));
+    const back = await w.run(verb(received, 'return-r-1'));
+
+    expect(answer.data).toMatchObject({
+      id: 'return-r-1',
+      status: 'awaiting-pickup',
+      direction: 'return',
+    });
+    expect([collected, back].map(one => one.data.status)).toEqual([
+      'picked-up',
+      'received',
+    ]);
+    expect(pickup.descriptor.guard).toMatchObject({
+      permission: 'shipping-order-management:shipping-order:open-pickup',
+    });
+  });
+
+  it('refuses a pickup it cannot read, and one for an order that never shipped', async () => {
+    const w = world();
+
+    expect(
+      (await w.refusal(at(pickup, { payload: { ...PICKUP, lines: [] } }))).code,
+    ).toBe('invalidBody');
+    expect((await w.refusal(at(pickup, { payload: PICKUP }))).code).toBe(
+      'notFound',
+    );
+  });
+
+  it('opens a checkout’s shipment as a delivery, whatever the flow said', async () => {
+    const w = world();
+    const answer = await w.run(
+      at(open, { payload: shipment({ direction: 'return', returnId: 'x' }) }),
+    );
+    expect(answer.data).toMatchObject({
+      status: 'awaiting-dispatch',
+      direction: 'outbound',
+    });
+    expect(answer.data).not.toHaveProperty('returnId');
   });
 });
 

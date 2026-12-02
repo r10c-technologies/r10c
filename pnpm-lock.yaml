@@ -4578,6 +4578,9 @@ importers:
 
   packages/shells/effect/sales:
     dependencies:
+      '@entifix/business':
+        specifier: 'catalog:'
+        version: 0.23.23(effect@4.0.7)
       '@entifix/mongo':
         specifier: 'catalog:'
         version: 0.23.23(@entifix/transactions@0.23.23(effect@4.0.7))(effect@4.0.7)

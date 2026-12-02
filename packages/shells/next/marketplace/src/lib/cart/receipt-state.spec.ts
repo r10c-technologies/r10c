@@ -23,7 +23,13 @@ const item = (offeringId = 'o-1', quantity = 2, lineTotal = 200) => ({
 });
 
 /** The same line as the receipt shows it. */
-const shown = (offeringId = 'o-1', quantity = 2, lineTotal = 200) => ({
+const shown = (
+  offeringId = 'o-1',
+  quantity = 2,
+  lineTotal = 200,
+  itemIndex = 0,
+) => ({
+  itemIndex,
   offeringId,
   unit: 'UN' as const,
   quantity,
@@ -281,14 +287,27 @@ describe('receiptFromReadBack', () => {
             {
               ...item('o-1', 12, 1080),
               characteristics: [
-                { label: 'Largo', value: '50', valueType: 'number', unit: 'mm' },
+                {
+                  label: 'Largo',
+                  value: '50',
+                  valueType: 'number',
+                  unit: 'mm',
+                },
                 { label: 'Rosca', value: 'M8', valueType: 'enum', unit: '' },
                 { label: '', value: 'x', valueType: 'string' },
                 'row',
               ],
-              variantValues: [{ axis: 'color', value: 'Negro' }, { value: '' }, 7],
+              variantValues: [
+                { axis: 'color', value: 'Negro' },
+                { value: '' },
+                7,
+              ],
             },
-            { ...item('o-2', 1, 90), characteristics: 'none', variantValues: [{ value: '' }] },
+            {
+              ...item('o-2', 1, 90),
+              characteristics: 'none',
+              variantValues: [{ value: '' }],
+            },
             { ...item('o-3', 1, 90), variantValues: 'none' },
           ],
         }),
@@ -306,8 +325,8 @@ describe('receiptFromReadBack', () => {
           { label: 'Rosca', value: 'M8', valueType: 'enum' },
         ],
       },
-      shown('o-2', 1, 90),
-      shown('o-3', 1, 90),
+      shown('o-2', 1, 90, 1),
+      shown('o-3', 1, 90, 2),
     ]);
   });
 
@@ -325,6 +344,159 @@ describe('receiptFromReadBack', () => {
     );
 
     expect(built?.orders[0]?.lines).toEqual([shown()]);
+  });
+
+  it('reads what is left to return on an order handed over, and the newest request on it', () => {
+    const built = receiptFromReadBack(
+      {
+        ...readBack([
+          envelope({
+            id: 'o-a',
+            vendorId: 'v-1',
+            status: 'partially-returned',
+            items: [
+              {
+                ...item('o-1', 3, 300),
+                returnedQuantity: 1,
+                returningQuantity: 1,
+              },
+              { ...item('o-2', 1, 90), returnedQuantity: 1 },
+            ],
+          }),
+          envelope({
+            id: 'o-b',
+            vendorId: 'v-2',
+            status: 'fulfilled',
+            items: [{ ...item('o-3', 1, 90), returnedQuantity: 1 }],
+          }),
+          // A line with no counts read, as an order before any return holds.
+          envelope({
+            id: 'o-c',
+            vendorId: 'v-3',
+            status: 'fulfilled',
+            items: [item('o-4', 1, 90)],
+          }),
+        ]),
+        returnRequests: [
+          {
+            data: {
+              id: 'rq-2',
+              orderId: 'o-a',
+              status: 'declined',
+              mode: 'other',
+              declineReason: 'Usado',
+            },
+          },
+          {
+            data: {
+              id: 'rq-1',
+              orderId: 'o-a',
+              status: 'accepted',
+              mode: 'pickup',
+            },
+          },
+          {
+            data: {
+              id: 'rq-3',
+              orderId: 'o-b',
+              status: 'accepted',
+              mode: 'counter',
+            },
+          },
+          { data: { id: 'rq-x', orderId: 'o-b', status: 'lost' } },
+          { data: 'none' },
+          7,
+        ],
+      },
+      opened,
+      names,
+    );
+
+    expect(built?.orders[0]).toMatchObject({
+      returnable: true,
+      returnRequest: { id: 'rq-2', status: 'declined', declineReason: 'Usado' },
+    });
+    expect(built?.orders[0]?.returnRequest).not.toHaveProperty('mode');
+    expect(built?.orders[0]?.lines.map(line => line.returnable)).toEqual([
+      1, 0,
+    ]);
+    expect(built?.orders[1]).not.toHaveProperty('returnable');
+    expect(built?.orders[2]).toMatchObject({ returnable: true });
+    expect(built?.orders[1]?.returnRequest).toEqual({
+      id: 'rq-3',
+      status: 'accepted',
+      mode: 'counter',
+    });
+  });
+
+  it('reads no requests from an answer that carries none', () => {
+    const built = receiptFromReadBack(
+      {
+        ...readBack([
+          envelope({ id: 'o-a', vendorId: 'v-1', items: [item()] }),
+        ]),
+        returnRequests: 'x',
+      },
+      opened,
+      names,
+    );
+    expect(built?.orders[0]).not.toHaveProperty('returnRequest');
+  });
+
+  it('reads a seller’s adjustment of measured lines, and none it cannot read (ADR 0092)', () => {
+    const built = receiptFromReadBack(
+      readBack([
+        envelope({
+          id: 'o-a',
+          vendorId: 'v-1',
+          items: [item()],
+          adjustmentId: 'adj-1',
+          adjustmentStatus: 'proposed',
+          adjustmentTotal: 9480,
+          adjustmentLines: [
+            { itemIndex: 0, previousQuantity: 2, quantity: 3, lineTotal: 9480 },
+            { itemIndex: 'x' },
+            7,
+          ],
+        }),
+        envelope({
+          id: 'o-b',
+          vendorId: 'v-1',
+          items: [item()],
+          adjustmentId: 'adj-2',
+          adjustmentStatus: 'lost',
+          adjustmentTotal: 1,
+          adjustmentLines: [],
+        }),
+        envelope({
+          id: 'o-c',
+          vendorId: 'v-1',
+          items: [item()],
+          adjustmentId: 'adj-3',
+          adjustmentStatus: 'applied',
+          adjustmentTotal: '1',
+          adjustmentLines: [],
+        }),
+        envelope({
+          id: 'o-d',
+          vendorId: 'v-1',
+          items: [item()],
+          adjustmentStatus: 'applied',
+          adjustmentTotal: 1,
+        }),
+      ]),
+      opened,
+      names,
+    );
+
+    expect(built?.orders[0]?.adjustment).toEqual({
+      id: 'adj-1',
+      status: 'proposed',
+      total: 9480,
+      lines: [{ itemIndex: 0, from: 2, to: 3, lineTotal: 9480 }],
+    });
+    for (const order of built?.orders.slice(1) ?? [])
+      expect(order).not.toHaveProperty('adjustment');
   });
 
   it('refuses an answer that is not a group with its orders', () => {

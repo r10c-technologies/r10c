@@ -33,6 +33,7 @@ export const CREDIT_LIMIT_FORM = 'credit-limit';
 export const ACCOUNT_PAYMENT_FORM = 'account-payment';
 export const STATEMENT_MAIL_FORM = 'statement-mail';
 export const CREDIT_REFUND_FORM = 'credit-refund';
+export const INTEREST_WAIVER_FORM = 'interest-waiver';
 
 /** The most of the vendor's products a price list offers to pick from. */
 export const PRICE_LIST_CHOICES = 200;
@@ -395,15 +396,22 @@ export function AccountPaymentForm({
 }
 
 /**
- * What `refund-credit` asks for (ADR 0089 §6): how much of the customer's held
- * credit the cashier hands back in cash, and what they wrote on the slip. At
- * most what is held; the service refuses the rest.
+ * An amount of the account's money and what the cashier wrote: the shape
+ * `refund-credit` and `waive-interest` share. `limit` is what the service
+ * allows at most, shown beside the input; the service refuses the rest.
  */
-export function CreditRefundForm({
+function AccountAmountForm({
   record,
   formId,
   submit,
-}: EntityVerbFormProps<Customer>) {
+  limitOf,
+  limitLabel,
+  limitTestId,
+}: EntityVerbFormProps<Customer> & {
+  readonly limitOf: (statement: CustomerStatement) => number;
+  readonly limitLabel: string;
+  readonly limitTestId: string;
+}) {
   const t = useT('r10c');
   const translateKey = useTranslateKey();
   const locale = useLocale();
@@ -412,7 +420,6 @@ export function CreditRefundForm({
   const [reference, setReference] = useState('');
   const amountId = `${formId}-amount`;
   const referenceId = `${formId}-reference`;
-  const held = Math.max(0, -(statement?.balance ?? 0));
   return (
     <form
       id={formId}
@@ -427,10 +434,10 @@ export function CreditRefundForm({
     >
       <Stack gap="s">
         {statement === undefined || currency === '' ? null : (
-          <Text data-testid="credit-refund-held">
-            {t('sales.customer.statement.credit')}{' '}
+          <Text data-testid={limitTestId}>
+            {limitLabel}{' '}
             <Money
-              amount={held}
+              amount={limitOf(statement)}
               currency={currency}
               unit="minor"
               locale={locale}
@@ -468,6 +475,39 @@ export function CreditRefundForm({
         />
       </Stack>
     </form>
+  );
+}
+
+/**
+ * What `refund-credit` asks for (ADR 0089 §6): how much of the customer's held
+ * credit the cashier hands back in cash, and what they wrote on the slip. At
+ * most what is held; the service refuses the rest.
+ */
+export function CreditRefundForm(props: EntityVerbFormProps<Customer>) {
+  const t = useT('r10c');
+  return (
+    <AccountAmountForm
+      {...props}
+      limitOf={statement => Math.max(0, -statement.balance)}
+      limitLabel={t('sales.customer.statement.credit')}
+      limitTestId="credit-refund-held"
+    />
+  );
+}
+
+/**
+ * What `waive-interest` asks for (ADR 0091 §4): how much of the interest
+ * still charged the owner forgives, and why. At most what is open.
+ */
+export function InterestWaiverForm(props: EntityVerbFormProps<Customer>) {
+  const translateKey = useTranslateKey();
+  return (
+    <AccountAmountForm
+      {...props}
+      limitOf={statement => statement.interestOpen}
+      limitLabel={translateKey('entity:customer-account.fields.interestOpen')}
+      limitTestId="interest-waiver-open"
+    />
   );
 }
 

@@ -69,6 +69,9 @@ export const stockSlice: SliceDeclaration = {
     'GET|POST /api/reservation',
     'GET|DELETE /api/reservation/:id',
     'POST /api/reservation/:id/conversion',
+    // A measured adjustment resizing a hold, and giving its old size back
+    // (ADR 0092 §4).
+    'POST|DELETE /api/reservation/held/:reference/resize',
     'POST /api/stock-restoration',
     // The served affordance documents (ADR 0026), which the back office's
     // generated screens read to decide whether a Save exists at all. Listed

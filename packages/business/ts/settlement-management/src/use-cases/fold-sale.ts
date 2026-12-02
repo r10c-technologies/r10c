@@ -1,10 +1,12 @@
 import type { DomainEvent } from '@entifix/core';
 import {
+  type PlacedOrder,
   readCancelledOrder,
   readPlacedOrder,
   readReturnedOrder,
 } from '@r10c/business-ts-order-contracts';
 import { readPaymentOutcome } from '@r10c/business-ts-payment-contracts';
+import { confirmedBySeller } from '@r10c/business-ts-sales-vocabulary';
 import { Effect } from 'effect';
 
 import { type FoldOutcome, SaleJoinTag } from '../ports/settlement-ports';
@@ -47,11 +49,33 @@ const vendorsOf = (lines: readonly { readonly vendorId: string }[]) =>
  * ⚠️ A vendor with no agreement is **reported, not priced**: guessing a
  * default rate would invent a commercial term nobody negotiated. The sale still joins,
  * so a capture is not left waiting for a pricing that will never come.
+ *
+ * ⚠️ **A payment-link order is priced when its payment is confirmed, not
+ * when it is placed** (ADR 0092 §5): a seller's adjustment may rewrite its
+ * lines in between, and the capture that follows carries the adjusted total.
+ * Its placement contributes nothing; `order.payment-confirmed` is its half.
  */
 export const foldPlacedOrder = (consumer: string, event: DomainEvent) =>
   Effect.gen(function* () {
-    const join = yield* SaleJoinTag;
     const order = yield* readPlacedOrder(event.data);
+    if (confirmedBySeller(order.paymentMethod))
+      return [report(event, order.orderId, { kind: 'waiting' })];
+    return yield* priceSale(consumer, event, order);
+  });
+
+/**
+ * `order.payment-confirmed`: a payment-link order's sale half — the order as
+ * the seller confirmed it, lines and all (ADR 0092 §5).
+ */
+export const foldConfirmedOrder = (consumer: string, event: DomainEvent) =>
+  Effect.flatMap(readPlacedOrder(event.data), order =>
+    priceSale(consumer, event, order),
+  );
+
+/** Price each vendor's lines and contribute them as the order's sale half. */
+const priceSale = (consumer: string, event: DomainEvent, order: PlacedOrder) =>
+  Effect.gen(function* () {
+    const join = yield* SaleJoinTag;
     const agreements = yield* join.agreementsFor(vendorsOf(order.lines));
     const { commissions, unpriced } = yield* commissionsForOrder({
       lines: order.lines,

@@ -24,7 +24,7 @@ const REQUIRES = { entitlements: ['stock-management'] } as const;
  */
 export const stockReserve = defineFragment({
   id: 'stock.reserve',
-  version: 4,
+  version: 5,
   module: 'stock-management',
   kind: 'compensatable',
   participant: PARTICIPANT,
@@ -42,6 +42,9 @@ export const stockReserve = defineFragment({
       unit: Schema.Literals(SaleUnits),
       quantity: Schema.Int,
       holdSeconds: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
+      // What the checkout names the hold by, so a seller's adjustment finds
+      // it again from the order (ADR 0092 §4).
+      reference: Schema.NonEmptyString,
     }),
     output: openStruct({ id: ReservationId }),
     failure: participantRefusal([
@@ -133,10 +136,48 @@ export const stockRestore = defineFragment({
   },
 });
 
+/**
+ * Resize one line's hold to the quantity a seller measured (ADR 0092 §4):
+ * before the adjustment's commit point, so compensated — by giving the hold
+ * the quantity it took before, which the hold remembers. A growth is refused
+ * when the stock cannot cover it, and a hold that ended meanwhile is refused
+ * too: either undoes the adjustment.
+ */
+export const stockResize = defineFragment({
+  id: 'stock.resize',
+  version: 1,
+  module: 'stock-management',
+  kind: 'compensatable',
+  participant: PARTICIPANT,
+  call: { method: 'POST', path: '/api/reservation/held/:reference/resize' },
+  compensation: {
+    method: 'DELETE',
+    path: '/api/reservation/held/:reference/resize',
+  },
+  cardinality: 'perLine',
+  isolation: 'commutative',
+  requires: REQUIRES,
+  contract: {
+    input: openStruct({
+      // What the checkout named the hold by (ADR 0092 §4).
+      reference: Schema.NonEmptyString,
+      from: Schema.Int.check(Schema.isGreaterThan(0)),
+      to: Schema.Int.check(Schema.isGreaterThan(0)),
+    }),
+    output: openStruct({ reference: Schema.String, outcome: Schema.String }),
+    failure: participantRefusal([
+      'invalidBody',
+      'insufficientStock',
+      'reservationNotHeld',
+    ]),
+  },
+});
+
 /** Every fragment stock-management contributes. */
 export const STOCK_FRAGMENTS = [
   stockReserve,
   stockConvert,
   stockRelease,
   stockRestore,
+  stockResize,
 ] as const;

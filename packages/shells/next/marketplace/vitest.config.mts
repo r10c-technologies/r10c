@@ -85,6 +85,15 @@ export default defineEntifixTest({
     '**/lib/cart/settle-cancel-action.ts',
     '**/lib/cart/flow-ticket-cookie.ts',
     '**/lib/cart/cancel-ticket-cookie.ts',
+    // A buyer's return request and its withdrawal (ADR 0090 §2): `'use
+    // server'` actions over `cookies()` and `redirect`, like the cancel above.
+    // What they decide is `return-request-lines.ts` and
+    // `return-request-outcome.ts`, covered here; `marketplace-app-e2e` posts
+    // both.
+    '**/lib/cart/return-request-action.ts',
+    // A buyer's answer to a seller's adjustment (ADR 0092 §3), the same shape:
+    // what it decides is `adjustment-outcome.ts`, covered here.
+    '**/lib/cart/adjustment-action.ts',
     // The receipt upload and its read-back (ADR 0081 §6): a `'use server'`
     // action over `cookies()` and `redirect`, and the route's proxy over the
     // same cookie, like the cancel above. What they decide is

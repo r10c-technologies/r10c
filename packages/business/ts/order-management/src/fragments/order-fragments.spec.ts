@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ORDER_FRAGMENTS,
+  orderApplyAdjustment,
+  orderClaimAdjustment,
   orderClaimCancel,
   orderClaimReturn,
   orderMarkDispatched,
@@ -21,13 +23,16 @@ describe('order fragments', () => {
       'order.claim-cancel@3',
       'order.confirm@2',
       'order.await-payment@1',
-      'order.payment-decision@2',
+      'order.payment-decision@3',
       'order.mark-dispatched@2',
       'order.mark-shipped@1',
       'order.close@2',
       'order.notify-buyer@1',
       'order.claim-return@1',
       'order.settle-return@1',
+      'order.release-return@1',
+      'order.claim-adjustment@1',
+      'order.apply-adjustment@1',
     ]);
     expect(new Set(ORDER_FRAGMENTS.map(f => f.module))).toEqual(
       new Set(['order-management']),
@@ -55,10 +60,25 @@ describe('order fragments', () => {
     );
   });
 
-  it('wait on a seller’s decision and provide the authorization number it was answered with', () => {
+  it('wait on a seller’s decision and provide the authorization number and the document it was answered with', () => {
     expect(Object.keys(orderPaymentDecision.provides ?? {})).toEqual([
       'paymentReference',
+      'amount',
+      'taxableBase',
+      'taxAmount',
+      'lines',
     ]);
+  });
+
+  it('claim an accepted adjustment, failed if its resize or rewrite is refused, and rewrite the lines as the commit point', () => {
+    expect(orderClaimAdjustment).toMatchObject({
+      kind: 'compensatable',
+      compensation: {
+        method: 'DELETE',
+        path: '/api/product-order/:orderId/adjustment/:adjustmentId/claim',
+      },
+    });
+    expect(orderApplyAdjustment.kind).toBe('pivot');
   });
 
   it('tell a shipped order the guide its dispatch answered', () => {
@@ -87,6 +107,7 @@ describe('order fragments', () => {
       'order.close',
       'order.notify-buyer',
       'order.settle-return',
+      'order.release-return',
     ]);
   });
 });

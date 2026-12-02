@@ -2,17 +2,24 @@ import { isFailure } from '@entifix/core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  AdjustmentClosed,
+  AdjustmentOutOfRange,
+  AdjustmentPending,
   CancelNotAuthorized,
   EvidenceLimitReached,
   EvidenceTooLarge,
   EvidenceTypeRefused,
   InvalidPaymentDetails,
+  LineNotAdjustable,
+  NoAdjustmentProposed,
   OrderNotAwaitingPayment,
   OrderNotCancellable,
   OrderNotReturnable,
   OrderNotTransitionable,
   PaymentPending,
   ReturnInvalid,
+  ReturnRequestDecided,
+  ReturnRequestOpen,
   ReturnStale,
   ReturnWindowClosed,
 } from './order-failures.js';
@@ -67,6 +74,8 @@ describe('the order refusals', () => {
       new ReturnInvalid({ problem: 'empty' }),
       new ReturnInvalid({ problem: 'exceeds', itemIndex: 2 }),
       new ReturnStale({ orderId: 'o' }),
+      new ReturnRequestOpen({ orderId: 'o' }),
+      new ReturnRequestDecided({ requestId: 'r', standing: 'declined' }),
     ];
 
     expect(refusals.map(refusal => [refusal.code, refusal.message])).toEqual([
@@ -75,6 +84,55 @@ describe('the order refusals', () => {
       ['returnInvalid', 'the return is refused (empty)'],
       ['returnInvalid', 'the return is refused (exceeds at line 2)'],
       ['returnStale', 'another return moved this order; read it again'],
+      [
+        'returnRequestOpen',
+        'this order already has a return request waiting for the seller',
+      ],
+      ['returnRequestDecided', 'the request is already declined'],
+    ]);
+  });
+
+  it('say why an adjustment is refused', () => {
+    const refusals = [
+      new AdjustmentPending({ orderId: 'o' }),
+      new AdjustmentClosed({ orderId: 'o', standing: 'applied' }),
+      new NoAdjustmentProposed({ orderId: 'o' }),
+      new LineNotAdjustable({ itemIndex: 1 }),
+      new AdjustmentOutOfRange({ itemIndex: 0, minimum: 2125, maximum: 2875 }),
+    ];
+
+    expect(
+      refusals.map(refusal => [
+        refusal.code,
+        refusal.category,
+        refusal.message,
+      ]),
+    ).toEqual([
+      [
+        'adjustmentPending',
+        'conflict',
+        'order o has an adjustment the buyer has not answered',
+      ],
+      [
+        'adjustmentClosed',
+        'conflict',
+        "an order whose adjustment is 'applied' takes no other",
+      ],
+      [
+        'noAdjustmentProposed',
+        'conflict',
+        'order o has no adjustment to answer',
+      ],
+      [
+        'lineNotAdjustable',
+        'invalid',
+        'line 1 holds no stock of its own to adjust',
+      ],
+      [
+        'adjustmentOutOfRange',
+        'invalid',
+        'line 0 may be adjusted between 2125 and 2875',
+      ],
     ]);
   });
 });

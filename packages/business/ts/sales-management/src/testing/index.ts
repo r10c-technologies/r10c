@@ -7,3 +7,4 @@ export * from './customer-import-commands.contract';
 export * from './customer-ledger.contract';
 export * from './in-memory-customer-import';
 export * from './in-memory-customer-ledger';
+export * from './receivables-dials';

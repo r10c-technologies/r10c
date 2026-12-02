@@ -35,6 +35,15 @@ const DESTINATION = Object.assign(new ShipmentDestination(), {
 const addressed = (id: string) =>
   Object.assign(aShipment(id), { destination: [DESTINATION] });
 
+/** A courier collecting a return, opened at `at` (ADR 0090 §4). */
+const aPickup = (id: string, at: Date) =>
+  Object.assign(addressed(id), {
+    direction: 'return',
+    returnId: `ret-${id}`,
+    amountDue: 0,
+    openedAt: at,
+  });
+
 const LATER = new Date('2026-11-10T10:00:00.000Z');
 
 const GUIDE = {
@@ -208,14 +217,21 @@ export const describeShippingOrderStoreContract = (
       await run(store.open(ORG, addressed('s-6'), undefined));
       await move('s-6', 'dispatch', LATER);
       await move('s-6', 'record-delivery', LATER);
+      // A pickup received before the dial goes too; one still collected stays.
+      await run(store.open(ORG, aPickup('p-1', AT), undefined));
+      await move('p-1', 'record-pickup');
+      await move('p-1', 'record-receipt');
+      await run(store.open(ORG, aPickup('p-2', AT), undefined));
+      await move('p-2', 'record-pickup');
 
       const sweep = await run(store.redactClosedBefore(BEFORE, SWEPT_AT));
 
-      expect(sweep).toEqual({ redacted: 3, failed: [] });
+      expect(sweep).toEqual({ redacted: 4, failed: [] });
       for (const [organizationId, id] of [
         [ORG, 's-1'],
         [ORG, 's-2'],
         ['org-2', 's-3'],
+        [ORG, 'p-1'],
       ] as const) {
         const shipment = await run(store.get(organizationId, id));
         expect(shipment?.destination).toEqual([]);
@@ -223,7 +239,7 @@ export const describeShippingOrderStoreContract = (
           SWEPT_AT.toISOString(),
         );
       }
-      for (const id of ['s-4', 's-5', 's-6']) {
+      for (const id of ['s-4', 's-5', 's-6', 'p-2']) {
         const shipment = await run(store.get(ORG, id));
         expect(shipment?.destination).toHaveLength(1);
         expect(shipment?.redactedAt).toBeUndefined();
@@ -286,6 +302,42 @@ export const describeShippingOrderStoreContract = (
       });
     });
 
+    it('keeps a pickup beside the delivery of its own order, and one per return', async () => {
+      const store = await make();
+      await run(store.open(ORG, addressed('d-1'), undefined));
+      const pickup = (id: string) =>
+        Object.assign(aPickup(id, AT), { orderId: 'order-d-1' });
+
+      await run(store.open(ORG, pickup('p-1'), undefined));
+      await run(store.open(ORG, pickup('p-2'), undefined));
+
+      expect((await run(store.get(ORG, 'd-1')))?.direction).toBe('outbound');
+      expect((await run(store.get(ORG, 'p-1')))?.orderId).toBe('order-d-1');
+      expect((await run(store.get(ORG, 'p-2')))?.returnId).toBe('ret-p-2');
+    });
+
+    it('opens a pickup awaiting the courier, which only a return’s moves move', async () => {
+      const store = await make();
+
+      const opened = await run(store.open(ORG, aPickup('p-o', AT), 'pick-1'));
+
+      expect(opened.order).toMatchObject({
+        status: 'awaiting-pickup',
+        direction: 'return',
+        returnId: 'ret-p-o',
+      });
+      expect(
+        await refusal(store.transition(ORG, 'p-o', 'dispatch', AT, undefined)),
+      ).toBe('shippingOrderNotTransitionable');
+      const collected = await run(
+        store.transition(ORG, 'p-o', 'record-pickup', LATER, undefined),
+      );
+      expect(collected.status).toBe('picked-up');
+      expect(new Date(collected.pickedUpAt as Date).toISOString()).toBe(
+        LATER.toISOString(),
+      );
+    });
+
     it('lists the parcels in transit, and only those, up to the limit', async () => {
       const store = await make();
       await run(store.open(ORG, aShipment('s-t1'), undefined));
@@ -299,22 +351,54 @@ export const describeShippingOrderStoreContract = (
       );
       await run(store.open(ORG, aShipment('s-t4'), undefined));
       await run(store.transition(ORG, 's-t4', 'dispatch', LATER, undefined));
+      // A pickup waiting for the courier, one collected, one received.
+      await run(store.open(ORG, aPickup('p-t1', AT), undefined));
+      await run(store.open(ORG, aPickup('p-t2', AT), undefined));
+      await run(
+        store.transition(ORG, 'p-t2', 'record-pickup', LATER, undefined),
+      );
+      await run(store.open(ORG, aPickup('p-t3', AT), undefined));
+      await run(store.transition(ORG, 'p-t3', 'record-pickup', AT, undefined));
+      await run(store.transition(ORG, 'p-t3', 'record-receipt', AT, undefined));
 
-      expect(await run(store.inTransit(10))).toEqual([
+      const pending = await run(store.inTransit(10));
+      expect(
+        [...pending]
+          .sort((a, b) => a.shippingOrderId.localeCompare(b.shippingOrderId))
+          .map(parcel => ({ ...parcel, since: parcel.since.toISOString() })),
+      ).toEqual([
+        {
+          organizationId: ORG,
+          shippingOrderId: 'p-t1',
+          status: 'awaiting-pickup',
+          courierKey: '',
+          trackingNumber: '',
+          since: AT.toISOString(),
+        },
+        {
+          organizationId: ORG,
+          shippingOrderId: 'p-t2',
+          status: 'picked-up',
+          courierKey: '',
+          trackingNumber: '',
+          since: LATER.toISOString(),
+        },
         {
           organizationId: ORG,
           shippingOrderId: 's-t1',
+          status: 'dispatched',
           courierKey: 'other',
           trackingNumber: 'G-1',
-          dispatchedAt: AT,
+          since: AT.toISOString(),
         },
         // A parcel the store moved with no guide still reads as one.
         {
           organizationId: ORG,
           shippingOrderId: 's-t4',
+          status: 'dispatched',
           courierKey: '',
           trackingNumber: '',
-          dispatchedAt: LATER,
+          since: LATER.toISOString(),
         },
       ]);
       expect(await run(store.inTransit(1))).toHaveLength(1);

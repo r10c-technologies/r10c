@@ -44,8 +44,7 @@ index below.
   ([ADR 0083](docs/adr/0083-the-fleet-runs-on-gcp-on-demand.md) §6). So **do not design for
   backward compatibility** — no dual-read windows, legacy fallbacks, migration
   shims or compatibility flags — unless the user explicitly asks for a staged
-  swap. Change the seed, change the shape, and reset. A "just in case" path is
-  dead code, and can open a surface a hard cut never does.
+  swap. Change the seed, change the shape, and reset.
 - **A working convention is a check, and attribution is the first one.** No
   AI/tool co-author trailer, no session trailer and no "generated with" line —
   on a commit, a pull-request body or a document. Enforced in three places
@@ -73,10 +72,9 @@ index below.
 - **Inject with Effect.** Dependencies are `Context.Service` subclasses provided
   via `Layer` — a missing dep is a compile error.
 - **Entities describe themselves.** Private `#field` + `@accessor()` getter/setter
-  (a field without a getter is invisible to adapters). Pass `type`/`label`, and
-  `sortable`/`filterable`/`hidden` where they differ from defaults.
-  `filterable`/`sortable` is also the **server-side allowlist**: a query naming
-  a member without it is rejected `400`. See [docs/ENTIFIX.md](docs/ENTIFIX.md).
+  (a field without a getter is invisible to adapters). `filterable`/`sortable`
+  is also the **server-side allowlist**: a query naming a member without it is
+  rejected `400`. See [docs/ENTIFIX.md](docs/ENTIFIX.md).
 - **A server-owned but client-visible member must not be `@accessor({ readonly })`**,
   which drops it from serialization both ways — leave it writable, overwrite it
   in the handler, hide the input; and a hidden `required` member still
@@ -104,23 +102,19 @@ index below.
   symmetric or `@r10c/docs-check` fails.
 - **Four artifacts hold knowledge, one job each — do not merge them.** _How the
   business works_ is in **Notion**; _what we decided and why_ is an **ADR**; _the contract_ is
-  `BUSINESS-ARCHITECTURE.md` + `tools/slices/` + `tools/capabilities/`; _what is next and whether it is
-  done_ is a **GitHub issue under a milestone**. Business processes are **not**
-  put in `docs/`. The repo is public now and private later, so exposure is
-  decided per commit, permanently: commission rates, named vendors and courier
-  terms are Notion-only (ADR 0025).
+  `BUSINESS-ARCHITECTURE.md` + `tools/slices/` + `tools/capabilities/`; _what is next_ is a
+  **GitHub issue under a milestone**. Exposure is decided per commit,
+  permanently: commission rates, named vendors and courier terms are
+  Notion-only (ADR 0025).
 - **The business map is a separate document.** Which capability owns an entity,
   its plane and its ODA/SID name are in
   [BUSINESS-ARCHITECTURE.md](docs/BUSINESS-ARCHITECTURE.md) — read it before
-  adding an entity or a domain package; ADR 0005 says why a domain's name is
-  load-bearing.
+  adding an entity or a domain package.
 
 ## Decision index
 
-Every decision is an ADR, and its line names the **symptom** that should send
-you into it, generated from the record's `- Area:` and `- Read when:` headers.
-Read the record before designing in its area. To add one, write it with both
-headers and run `node tools/sync-docs.mjs`.
+Every decision is an ADR, its line generated from the record's `- Area:` and
+`- Read when:` headers. Read the record before designing in its area.
 
 <!-- docs:begin adr-triggers -->
 
@@ -144,9 +138,9 @@ headers and run `node tools/sync-docs.mjs`.
 - [0024](docs/adr/0024-selling-through-a-vendors-own-channel.md) **Selling through a vendor's own channel** — read when an in-store or non-marketplace sale — it is a channel on the same `ProductOrder`, never a second order, and commission resolves through `commissionFor`.
 - [0047](docs/adr/0047-authoring-an-offering-and-the-publish-verb.md) **Authoring an offering, and publication as a verb rather than a field** — read when authoring or publishing an offering — `published → published` is legal, and `status` is server-owned or the verb is decoration.
 - [0049](docs/adr/0049-the-publication-snapshot-carries-what-the-storefront-renders.md) **The publication snapshot carries what the storefront renders** — read when adding a member to the publication snapshot — optional is a safety property, and an absent member is written absent, never `undefined`.
-- [0056](docs/adr/0056-the-counter-sale-is-the-checkout-saga.md) **The counter sale is the checkout saga, and the till holds no secret** — read when a vendor sells somewhere other than the storefront, or a browser surface needs to start a flow that writes another slice's store — the sale is the same saga with a channel on it, and the decision is made where a session can actually be verified.
+- [0056](docs/adr/0056-the-counter-sale-is-the-checkout-saga.md) **The counter sale is the checkout saga, and the till holds no secret** — read when a vendor sells somewhere other than the storefront, or a browser surface starts a flow that writes another slice's store — the sale is the same saga with a channel, decided where a session is verified.
 - [0057](docs/adr/0057-settlement-joins-the-sale-to-its-payment.md) **Settlement joins the sale to its payment, and the ledger states its own base** — read when pricing a vendor's commission, or a consumer needs data that no single event on the bus carries — the fold joins two messages on the order id, and a payout is the gross less the cut rather than the sum of the cuts.
-- [0058](docs/adr/0058-the-order-after-payment.md) **The order after payment: fulfil, cancel, refund, and a capability the coordinator never sees** — read when a paid order has to move again, or an anonymous buyer has to be authorized for a write — the cancel is a saga whose pivot is a refund, and the buyer's capability is a digest at rest because the order write is itself a saga step.
+- [0058](docs/adr/0058-the-order-after-payment.md) **The order after payment: fulfil, cancel, refund, and a capability the coordinator never sees** — read when a paid order has to move again, or an anonymous buyer is authorized for a write — the cancel is a saga whose pivot is a refund, and the buyer's capability is a digest at rest.
 - [0061](docs/adr/0061-the-snapshot-carries-media-and-the-vendor-is-a-projection.md) **The snapshot carries media references, and the vendor's name is a projection** — read when rendering a product image or a seller's name on the storefront — media is a reference the vendor authored, and a vendor's name is its own projection.
 - [0062](docs/adr/0062-categories-form-a-tree.md) **Categories form a tree** — read when adding a category level, rendering breadcrumbs or category navigation, or retiring a category — a category with active children cannot be retired.
 - [0069](docs/adr/0069-a-checkout-group-of-per-vendor-orders.md) **A checkout group of per-vendor orders, and a capture allocated per order** — read when a basket spans vendors, a vendor acts on their part of a sale, or a refund is partial — one group, one order per vendor, and one capture allocated per order.
@@ -161,6 +155,9 @@ headers and run `node tools/sync-docs.mjs`.
 - [0087](docs/adr/0087-a-suggestion-is-authored-or-learned.md) _(Proposed)_ **A suggestion is authored or learned from orders** — read when suggesting what to buy together — a learned pair is per vendor.
 - [0088](docs/adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) **A vendor's customer: a price list and a credit account** — read when selling to a named customer at their own price or on credit — a balance moves by the ledger alone.
 - [0089](docs/adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) **A return is its own record, and a deposit is credit held** — read when goods come back after a sale, or an account holds more than is owed — a return never edits the sale.
+- [0090](docs/adr/0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) **A buyer asks for a return, the vendor decides, and a courier may bring it back** — read when a buyer asks for a return, or goods come back by courier — a request is not a return, and the refund waits for the goods.
+- [0091](docs/adr/0091-interest-is-a-movement-and-a-reminder-is-a-claim.md) **Interest is a movement, and a reminder is a claim** — read when a balance grows by itself or a customer is chased by mail — interest posts once a month, and a reminder is claimed before it is sent.
+- [0092](docs/adr/0092-a-measured-line-is-adjusted-before-payment-with-the-buyers-consent.md) **A measured line is adjusted before payment, with the buyer's consent** — read when a seller cuts other than was ordered — before payment only, with the buyer's consent, and payment reads the order.
 
 **Entities and the framework**
 
@@ -200,7 +197,7 @@ headers and run `node tools/sync-docs.mjs`.
 - [0067](docs/adr/0067-a-breaker-and-bulkhead-per-participant.md) **A circuit breaker and a bulkhead per participant** — read when a participant is down and its callers pile up, or a consumer quarantines during an outage — one breaker and bulkhead per participant per process, every dial a config row.
 - [0068](docs/adr/0068-one-outbox-ordered-per-aggregate.md) **One outbox ordered per aggregate, one idempotency header, and an event only when someone listens** — read when emitting or consuming a domain event, or making a write safe to retry — events carry aggregate and version, and `Idempotency-Key` is the one header.
 - [0072](docs/adr/0072-the-realtime-slice-flow-status-and-the-edge.md) **The realtime slice, the flow-status store, and the edge** — read when pushing anything to a browser, asking where a flow stands, or putting a listener on 3000/3001 — one realtime slice owns the stream and the flow-status projection, and the audience filter fails closed.
-- [0078](docs/adr/0078-a-new-module-joins-through-complete-events-and-starts-from-a-snapshot.md) **A new module joins through complete events, and starts from a snapshot** — read when adding accounting, cost control, services or manufacturing, or widening an event another slice keeps books from — a module consumes complete events from its activation on, starts from a snapshot, and changes no existing slice.
+- [0078](docs/adr/0078-a-new-module-joins-through-complete-events-and-starts-from-a-snapshot.md) **A new module joins through complete events, and starts from a snapshot** — read when adding accounting, cost control, services or manufacturing, or widening an event a slice keeps books from — a module consumes complete events and starts from a snapshot.
 
 **Identity, sessions and authorization**
 
@@ -212,7 +209,7 @@ headers and run `node tools/sync-docs.mjs`.
 - [0016](docs/adr/0016-zitadel-authenticates-r10c-authorizes.md) **Zitadel authenticates; r10c authorizes and mints its own tokens** — read when anything touching sign-in, credentials, lockout or account recovery — there is no password here to reset or to guess, and each field has one writer.
 - [0017](docs/adr/0017-back-channel-logout-from-the-identity-provider.md) **Back-channel logout: the provider can end an r10c session** — read when changing sign-out or session revocation — the reverse direction needs the `oidc:sid` index and its own verifier, whose missing-`nonce` check is what makes it safe.
 - [0019](docs/adr/0019-provider-user-lifecycle-events-revoke-sessions.md) **A user deactivated at the provider loses their r10c sessions** — read when a user deactivated at the provider keeps refreshing — the seam is an Actions v2 execution authenticated by HMAC, and the signing key is minted once and never served again.
-- [0053](docs/adr/0053-scoping-a-platform-plane-read-to-its-caller.md) **Scoping a platform-plane read to its caller, and a receipt that needs no session** — read when a read has to be narrowed to whoever is asking, or an anonymous buyer has to be shown something that is theirs — the scope is conjoined onto the load request and never expressed as a query, and a receipt's cookie carries only the capability that reads it back.
+- [0053](docs/adr/0053-scoping-a-platform-plane-read-to-its-caller.md) **Scoping a platform-plane read to its caller, and a receipt that needs no session** — read when a read is narrowed to whoever asks, or an anonymous buyer is shown what is theirs — the scope is conjoined onto the load request, never a query.
 
 **Platform, observability, docs and conventions**
 
@@ -228,7 +225,7 @@ headers and run `node tools/sync-docs.mjs`.
 - [0071](docs/adr/0071-http-cells-hold-descriptors-and-the-slice-shell-builds-the-api.md) **Http cells hold descriptors, and the slice shell builds the API** — read when adding a route, a verb or a guard, or an `http` cell reaches for `effect/http` — a cell declares, the slice shell serves, and `exposedAPIs` is checked.
 - [0074](docs/adr/0074-change-validation-and-the-cache-it-may-trust.md) **Change Validation, and what may trust the cache it carries** — read when a CI job rebuilds what another built, adding a job to `change_validation.yml`, or about to restore `.nx/cache` — Nx 24 ignores a restored cache, and a repository-wide check never reads it.
 - [0080](docs/adr/0080-a-capability-register-holds-one-thin-entry-per-use-case.md) _(Proposed)_ **A capability register holds one thin entry per use case** — read when adding a use case or publishing to the docs site — the id is a permission shape, and `implemented` must resolve to code.
-- [0083](docs/adr/0083-the-fleet-runs-on-gcp-on-demand.md) _(Proposed)_ **The fleet runs on GCP on demand, and the demo environment is still a lab** — read when declaring a cloud resource, choosing what runs managed and what runs in the cluster, writing the up or down command, or wondering whether "nothing runs in production" still holds once a cluster exists — one region, one zonal cluster scaled to zero, and the demo environment is reset like the lab.
+- [0083](docs/adr/0083-the-fleet-runs-on-gcp-on-demand.md) _(Proposed)_ **The fleet runs on GCP on demand, and the demo environment is still a lab** — read when declaring a cloud resource, writing the up or down command, or asking whether "nothing runs in production" still holds — one zonal cluster scaled to zero, reset like the lab.
 
 **Superseded**, for their reasoning only: [0039](docs/adr/0039-multi-step-sagas-are-orchestrated.md), [0043](docs/adr/0043-the-optimistic-mutation-contract.md), [0052](docs/adr/0052-the-checkout-saga.md), [0055](docs/adr/0055-a-coordinator-resumes-from-its-own-record.md).
 

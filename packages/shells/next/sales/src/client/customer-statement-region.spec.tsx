@@ -16,6 +16,9 @@ const STATEMENT: CustomerStatement = {
   available: 3_000,
   currency: 'GTQ',
   aging: { current: 2_000, days31to60: 0, days61to90: 0, over90: 5_000 },
+  overdue: 5000,
+  termDays: 30,
+  interestOpen: 120,
   movements: [
     {
       id: 'm-1',
@@ -77,6 +80,12 @@ describe('the customer statement region', () => {
     ).toHaveTextContent(/30[.,]00/);
     expect(screen.getByTestId('customer-aging-over90')).toHaveTextContent(
       /50[.,]00/,
+    );
+    expect(screen.getByTestId('customer-statement-overdue')).toHaveTextContent(
+      /50[.,]00/,
+    );
+    expect(screen.getByTestId('customer-statement-interest')).toHaveTextContent(
+      /1[.,]20/,
     );
     const lines = screen.getAllByTestId('customer-statement-line');
     expect(lines).toHaveLength(2);

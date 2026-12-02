@@ -21,6 +21,27 @@ export const r10c: EsR10c = {
       total: 'Total: {{amount}}',
       deliveryHeading: 'Delivery',
     },
+    returnDecision: {
+      subjectAccepted: 'Your return for order {{number}} was accepted',
+      subjectDeclined: 'Your return for order {{number}} was not accepted',
+      accepted: 'The seller accepted your return for order {{number}}.',
+      counter:
+        'Take the products to the store. We refund you once they receive them.',
+      pickup:
+        'A courier will collect them at your delivery address. We refund you once they reach the store.',
+      declined: 'The seller did not accept your return for order {{number}}.',
+      reason: 'Reason: {{reason}}',
+      closing: 'You can follow your order on your receipt.',
+    },
+    adjustment: {
+      subject: 'The seller adjusted your order {{number}}',
+      intro:
+        'The seller measured your order {{number}} and the quantity changed. Review the adjustment before you pay:',
+      line: '{{name}}: {{from}} → {{to}}',
+      total: 'New total: {{amount}}',
+      closing:
+        'Accept or reject the adjustment on your receipt. If you reject it, your order stays as you placed it.',
+    },
     access: {
       subject: 'Your link to see order {{number}}',
       intro: 'You asked for a link to see your order {{number}} again.',
@@ -39,6 +60,7 @@ export const r10c: EsR10c = {
       credit: 'Credit in your favour: {{amount}}',
       creditLimit: 'Credit limit: {{amount}}',
       available: 'Credit available: {{amount}}',
+      overdue: 'Overdue: {{amount}}',
       agingHeading: 'Age of the balance',
       aging: '{{bucket}}: {{amount}}',
       movementsHeading: 'Movements',
@@ -48,6 +70,18 @@ export const r10c: EsR10c = {
       closed: 'You have no credit account open yet.',
       closing:
         'If anything does not match your records, reply to your supplier.',
+    },
+    reminder: {
+      subject: 'Payment reminder from {{vendor}}',
+      subjectUnnamed: 'Payment reminder',
+      greeting: 'Hello, {{name}}:',
+      intro:
+        'Your account with {{vendor}} has {{amount}} overdue as of {{date}}.',
+      introUnnamed: 'Your account has {{amount}} overdue as of {{date}}.',
+      balance: 'Total balance: {{amount}}',
+      interest: 'The overdue balance earns interest of {{rate}} a month.',
+      closing:
+        'If you have already paid, ignore this message. If anything does not match, reply to your supplier.',
     },
     tender: {
       card: 'Card',
@@ -513,6 +547,65 @@ export const r10c: EsR10c = {
       cancelKeep: 'Keep the order',
       refunded: 'Refunded:',
       returned: 'Returned:',
+      // A seller's adjustment before payment (ADR 0092).
+      adjustment: {
+        status: {
+          proposed: 'The seller adjusted your order',
+          accepted: 'Applying the adjustment',
+          applied: 'Adjustment applied',
+          rejected: 'Adjustment rejected',
+          failed: 'The adjustment was not applied',
+        },
+        intro:
+          'The seller measured your order and the quantity changed. The unit price is the same; accept the adjustment to pay the new total, or reject it and your order stays as you placed it.',
+        line: '{{name}}: {{from}} → {{to}}',
+        total: 'New total:',
+        accept: 'Accept adjustment',
+        reject: 'Reject adjustment',
+        asPlaced: 'Your order stays as you placed it.',
+        done: {
+          accepted: 'You accepted the adjustment. We apply it in a moment.',
+          rejected:
+            'You rejected the adjustment: your order stays as you placed it.',
+        },
+        failed: 'We could not record your answer. Try again.',
+      },
+      // What the buyer asks to return, and what the seller decided (ADR 0090).
+      returnRequest: {
+        open: 'Ask for a return',
+        intro:
+          'Say how much of each product you want to return. The seller reviews your request and lets you know by email.',
+        left: 'You can return up to {{quantity}}.',
+        reason: 'Reason',
+        reasons: {
+          damaged: 'Arrived damaged',
+          'wrong-item': 'Not what I ordered',
+          'not-needed': 'No longer needed',
+          other: 'Another reason',
+        },
+        note: 'A note for the seller (optional)',
+        submit: 'Send request',
+        withdraw: 'Withdraw request',
+        status: {
+          requested: 'Return requested',
+          accepted: 'Return accepted',
+          declined: 'Return not accepted',
+          withdrawn: 'Request withdrawn',
+          lapsed: 'Return did not go ahead',
+        },
+        mode: {
+          counter:
+            'Take the products to the store; we refund you once they receive them.',
+          pickup:
+            'A courier will collect them at your delivery address; we refund you once they reach the store.',
+        },
+        declineReason: 'Reason: {{reason}}',
+        done: {
+          requested: 'We sent your request to the seller.',
+          withdrawn: 'You withdrew your return request.',
+        },
+        failed: 'We could not send your request. Please try again.',
+      },
       cancelledTag: 'Cancelled',
       whatsapp: {
         label: 'Message the seller on WhatsApp',
@@ -607,6 +700,7 @@ export const r10c: EsR10c = {
     nav: {
       orders: 'Orders',
       received: 'Received orders',
+      returnRequests: 'Return requests',
     },
     // The returns of a fulfilled order (ADR 0089).
     returns: {
@@ -615,6 +709,22 @@ export const r10c: EsR10c = {
       failed: 'The returns could not be loaded.',
       retry: 'Retry',
       creditNote: 'Credit note {{authorization}}',
+    },
+    // What a buyer asked for from their receipt (ADR 0090).
+    returnRequest: {
+      modeHint: {
+        counter:
+          'Accept once the buyer brings the products in: the money goes back when you accept.',
+        pickup:
+          'A courier is sent to the delivery address; the money goes back once the products reach the store.',
+      },
+    },
+    adjustmentForm: {
+      intro:
+        'Enter what each line measured. The buyer accepts the adjustment on their receipt before paying; the unit price does not change.',
+      ordered: 'Ordered: {{quantity}}',
+      nothingMeasured:
+        'This order has no line measured in store: a presentation or a kit is not adjusted.',
     },
     returnForm: {
       nothingLeft: 'Everything on this order was already returned.',
@@ -780,6 +890,7 @@ export const r10c: EsR10c = {
           'This customer has no account yet. Set their credit limit to open one.',
         available: 'Available credit',
         credit: 'Credit in their favour',
+        overdue: 'Overdue',
         aging: 'Age of the balance',
         buckets: {
           current: 'Up to 30 days',

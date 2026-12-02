@@ -635,6 +635,31 @@ const returnHandlers = [
   ),
 ];
 
+/** Every adjustment the order screen proposed in this run, with its body. */
+export const adjustmentsAsked: { orderId: string; body: unknown }[] = [];
+
+/**
+ * The staff `adjust-lines` verb, answered as order-service does (ADR 0092):
+ * the order as it stands, its adjustment proposed and waiting for the buyer.
+ */
+const adjustmentHandlers = [
+  http.post(
+    `${ORDER_SERVICE_URL}/product-order/:id/adjust-lines`,
+    async ({ params, request }) => {
+      const body = await request.json().catch(() => undefined);
+      adjustmentsAsked.push({ orderId: String(params['id']), body });
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'product-order' },
+        data: {
+          id: String(params['id']),
+          status: 'awaiting-payment',
+          adjustmentStatus: 'proposed',
+        },
+      });
+    },
+  ),
+];
+
 /** The cancellation every mocked cancel starts, and a spec settles. */
 export const CANCEL_FLOW_ID = 'cancel-flow-1';
 
@@ -1756,6 +1781,7 @@ const base = defineEntifixE2eTest({
     ...cancelHandlers,
     ...productReturns.handlers,
     ...returnHandlers,
+    ...adjustmentHandlers,
     ...shippingOrders.handlers,
     ...fulfilmentMetadataHandlers,
     ...shippingVerbHandlers,

@@ -8,4 +8,6 @@ import { entityTopic, type PushTopic } from '@entifix/react-integration';
  */
 export const ORDER_PUSH_TOPICS: readonly PushTopic[] = [
   entityTopic('product-order'),
+  // A buyer asked, or another person decided (ADR 0090).
+  entityTopic('return-request'),
 ];

@@ -26,8 +26,11 @@ import {
 } from '@entifix/transactions';
 import {
   CLOSED_AT,
+  COURIER_PENDING,
+  type CourierPending,
   type DestinationRedaction,
   EVENT_OF,
+  openingStatusOf,
   type OpenOutcome,
   type ParcelInTransit,
   ShippingOrder,
@@ -36,6 +39,7 @@ import {
   ShippingOrderStoreTag,
   shippingStatusAfter,
   ShippingStatuses,
+  SINCE_OF,
   STAMP_OF,
 } from '@r10c/business-ts-shipping-order-management';
 import { Effect, Layer, Option } from 'effect';
@@ -87,16 +91,32 @@ class NotMoved {
 }
 
 /**
- * One shipment per vendor order — the index an opening's redelivery under a
- * new command would otherwise slip past — and the vendor's worklist by status.
+ * What makes a shipment one of a kind: its order for a delivery, its order and
+ * return for a pickup (ADR 0090 §4). Written beside the record by this store
+ * alone and never read back, so a key always holds a value — a unique index
+ * over a member a delivery leaves absent would index it as `null` on the
+ * server and not at all in a driver double.
+ */
+export const shipmentKeyOf = (order: {
+  readonly orderId: string;
+  readonly returnId?: string | undefined;
+}) =>
+  order.returnId === undefined
+    ? order.orderId
+    : `${order.orderId}:${order.returnId}`;
+
+/**
+ * One delivery per vendor order, and one pickup per return of it — the index
+ * an opening's redelivery under a new command would otherwise slip past — and
+ * the vendor's worklist by status.
  */
 export const ensureShippingOrderIndexes = (db: Db) =>
   Effect.tryPromise({
     try: async () => {
       const shipments = db.collection(SHIPPING_ORDER_COLLECTION);
       await shipments.createIndex(
-        { orderId: 1 },
-        { unique: true, name: 'orderId_1' },
+        { shipmentKey: 1 },
+        { unique: true, name: 'shipmentKey_1' },
       );
       await shipments.createIndex({ status: 1 }, { name: 'status_1' });
     },
@@ -168,7 +188,9 @@ export const MongoShippingOrderStoreLayer = Layer.effect(
       open: (organizationId, order, commandId) =>
         Effect.gen(function* () {
           const db = yield* databaseOf(organizationId);
-          const opened = Object.assign(order, { status: 'awaiting-dispatch' });
+          const opened = Object.assign(order, {
+            status: openingStatusOf(order),
+          });
           const outcome = yield* units.forDatabase(db).run(
             unit =>
               Effect.tryPromise({
@@ -179,6 +201,7 @@ export const MongoShippingOrderStoreLayer = Layer.effect(
                       {
                         ...serializeEntity(ShippingOrder, opened),
                         id: opened.id,
+                        shipmentKey: shipmentKeyOf(opened),
                       },
                       { session: unit.handle.session },
                     ),
@@ -301,8 +324,9 @@ export const MongoShippingOrderStoreLayer = Layer.effect(
           return recorded === null ? undefined : yield* revive(recorded);
         }),
 
-      // What the courier feed is asked about: every organization's dispatched
-      // parcels, oldest first, until `limit`.
+      // What the courier feed is asked about: every organization's parcels a
+      // courier has yet to report on — out for delivery, or a return to
+      // collect or on its way back (ADR 0090 §4) — until `limit`.
       inTransit: limit =>
         Effect.gen(function* () {
           const parcels: ParcelInTransit[] = [];
@@ -312,34 +336,56 @@ export const MongoShippingOrderStoreLayer = Layer.effect(
           } of yield* directory.list()) {
             const room = limit - parcels.length;
             if (room <= 0) break;
-            const rows = yield* Effect.tryPromise({
-              try: () =>
-                db
-                  .collection(SHIPPING_ORDER_COLLECTION)
-                  .find(
-                    { status: 'dispatched' },
-                    {
-                      projection: {
-                        _id: 0,
-                        id: 1,
-                        courierKey: 1,
-                        trackingNumber: 1,
-                        dispatchedAt: 1,
-                      },
-                    },
-                  )
-                  .sort({ dispatchedAt: 1 })
-                  .limit(room)
-                  .toArray(),
-              catch: storeUnavailable,
-            });
+            // Each pending status oldest first by the stamp it is due from,
+            // then the oldest of them all: a batch never fills with parcels
+            // not yet due while older ones wait behind them.
+            const pending: Record<string, unknown>[] = [];
+            for (const status of COURIER_PENDING) {
+              pending.push(
+                ...(yield* Effect.tryPromise({
+                  try: () =>
+                    db
+                      .collection(SHIPPING_ORDER_COLLECTION)
+                      .find(
+                        { status },
+                        {
+                          projection: {
+                            _id: 0,
+                            id: 1,
+                            status: 1,
+                            courierKey: 1,
+                            trackingNumber: 1,
+                            dispatchedAt: 1,
+                            openedAt: 1,
+                            pickedUpAt: 1,
+                          },
+                        },
+                      )
+                      .sort({ [SINCE_OF[status]]: 1 })
+                      .limit(room)
+                      .toArray(),
+                  catch: storeUnavailable,
+                })),
+              );
+            }
+            const sinceOfRow = (row: Record<string, unknown>) =>
+              new Date(
+                row[SINCE_OF[row['status'] as CourierPending]] as Date,
+              ).getTime();
+            const rows = pending
+              .sort((a, b) => sinceOfRow(a) - sinceOfRow(b))
+              .slice(0, room);
             for (const row of rows) {
+              const status = row['status'] as CourierPending;
               parcels.push({
                 organizationId,
                 shippingOrderId: String(row['id']),
+                status,
                 courierKey: String(row['courierKey'] ?? ''),
                 trackingNumber: String(row['trackingNumber'] ?? ''),
-                dispatchedAt: new Date(row['dispatchedAt'] as Date),
+                // Every move into a pending status stamps it, and an opening
+                // stamps a pickup's.
+                since: new Date(row[SINCE_OF[status]] as Date),
               });
             }
           }

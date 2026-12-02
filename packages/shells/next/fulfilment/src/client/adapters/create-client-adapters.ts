@@ -51,8 +51,9 @@ const shippingOrderRest = Context.make(EntityRepositoryTag, {
 
 /**
  * The served affordance document. It decides which of `dispatch`,
- * `record-delivery`, `record-refusal` and `record-return` appear, filtered by
- * the caller's real grants and by where the shipment stands.
+ * `record-delivery`, `record-refusal`, `record-return` and a pickup's
+ * `record-pickup` and `record-receipt` appear, filtered by the caller's real
+ * grants and by where the shipment stands.
  */
 const metadata = makeEntityMetadataSource({
   url: name => `/api/fulfilment/${name}/$metadata`,

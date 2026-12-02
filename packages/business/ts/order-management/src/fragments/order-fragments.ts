@@ -209,11 +209,15 @@ export const orderAwaitPayment = defineFragment({
  *
  * A confirmation's signal carries the seller's authorization number, and the
  * wait provides it: the step that records the payment after it reads the
- * number from the flow, never from the order (ADR 0081 §2).
+ * number from the flow, never from the order (ADR 0081 §2). It carries the
+ * order's document as confirmed too — its total, net and tax, and the lines
+ * to ship — because a seller's adjustment may have rewritten them since the
+ * checkout started, and what follows payment reads the order, never the start
+ * (ADR 0092 §5).
  */
 export const orderPaymentDecision = defineFragment({
   id: 'order.payment-decision',
-  version: 2,
+  version: 3,
   outcomes: ['confirmed', 'cancelled'],
   module: 'order-management',
   kind: 'wait',
@@ -221,7 +225,13 @@ export const orderPaymentDecision = defineFragment({
   call: { method: 'GET', path: '/api/product-order/:orderId' },
   cardinality: 'perVendor',
   consumes: { orderId: OrderId },
-  provides: { paymentReference: Schema.String },
+  provides: {
+    paymentReference: Schema.String,
+    amount: Schema.Number,
+    taxableBase: Schema.Number,
+    taxAmount: Schema.Number,
+    lines: Schema.Array(Schema.Unknown),
+  },
   contract: {
     input: openStruct({ orderId: OrderId }),
     output: ORDER,
@@ -402,6 +412,95 @@ export const orderSettleReturn = defineFragment({
   },
 });
 
+/**
+ * Release a claimed return that will not go ahead after the commit point: a
+ * pickup the courier was sent for and that never reached the vendor inside
+ * its window (ADR 0090 §5). The claim's own compensation, as a step that is
+ * retried rather than undone; a return already released answers `200`.
+ */
+export const orderReleaseReturn = defineFragment({
+  id: 'order.release-return',
+  version: 1,
+  module: 'order-management',
+  kind: 'retriable',
+  participant: PARTICIPANT,
+  call: { method: 'DELETE', path: '/api/product-return/:returnId' },
+  cardinality: 'one',
+  isolation: 'reRead',
+  contract: {
+    input: openStruct({ returnId: ReturnId }),
+    output: RETURN,
+    failure: participantRefusal(['notFound']),
+  },
+});
+
+/**
+ * Claim a buyer's accepted adjustment (ADR 0092 §4): the proposal becomes the
+ * one running, so the seller can neither replace it nor confirm the payment.
+ * Compensated by marking it `failed`, which leaves the order as placed.
+ */
+export const orderClaimAdjustment = defineFragment({
+  id: 'order.claim-adjustment',
+  version: 1,
+  module: 'order-management',
+  kind: 'compensatable',
+  participant: PARTICIPANT,
+  call: {
+    method: 'POST',
+    path: '/api/product-order/:orderId/adjustment/:adjustmentId/claim',
+  },
+  compensation: {
+    method: 'DELETE',
+    path: '/api/product-order/:orderId/adjustment/:adjustmentId/claim',
+  },
+  cardinality: 'one',
+  isolation: 'semanticLock',
+  contract: {
+    input: openStruct({
+      orderId: OrderId,
+      adjustmentId: Schema.NonEmptyString,
+    }),
+    output: ORDER,
+    failure: participantRefusal(['notFound', 'noAdjustmentProposed']),
+  },
+});
+
+/**
+ * Rewrite the order's lines and document as the coordinator taxed them —
+ * the adjustment's commit point, conditional on the lines revision it was
+ * priced on, announced as `order.adjusted` (ADR 0092 §4). Refused when an
+ * expiry or a withdrawal won the order meanwhile, which undoes the resize.
+ */
+export const orderApplyAdjustment = defineFragment({
+  id: 'order.apply-adjustment',
+  version: 1,
+  module: 'order-management',
+  kind: 'pivot',
+  participant: PARTICIPANT,
+  call: {
+    method: 'POST',
+    path: '/api/product-order/:orderId/adjustment/:adjustmentId/application',
+  },
+  cardinality: 'one',
+  contract: {
+    input: openStruct({
+      orderId: OrderId,
+      adjustmentId: Schema.NonEmptyString,
+      linesRevision: Schema.Int,
+      lines: Schema.Array(Schema.Unknown),
+      netAmount: Schema.Int,
+      taxAmount: Schema.Int,
+      totalAmount: Schema.Int,
+    }),
+    output: ORDER,
+    failure: participantRefusal([
+      'notFound',
+      'invalidBody',
+      'adjustmentClosed',
+    ]),
+  },
+});
+
 export const ORDER_FRAGMENTS = [
   orderOpenGroup,
   orderWrite,
@@ -415,4 +514,7 @@ export const ORDER_FRAGMENTS = [
   orderNotifyBuyer,
   orderClaimReturn,
   orderSettleReturn,
+  orderReleaseReturn,
+  orderClaimAdjustment,
+  orderApplyAdjustment,
 ] as const;

@@ -1,4 +1,7 @@
-import { TenantDatabaseResolverTag } from '@entifix/business';
+import {
+  TenantDatabaseResolverTag,
+  TenantDirectoryTag,
+} from '@entifix/business';
 import { isStoreFault } from '@entifix/core';
 import { MongoClientTag } from '@entifix/mongo';
 import { COMMAND_INBOX_COLLECTION } from '@entifix/mongo/transactions';
@@ -40,6 +43,15 @@ const world = (stores: Record<string, Fake>) => {
         Layer.succeed(TenantDatabaseResolverTag, {
           forOrganization: (organizationId: string) =>
             Effect.succeed(dbs[organizationId] as Db),
+        }),
+        Layer.succeed(TenantDirectoryTag, {
+          list: () =>
+            Effect.succeed(
+              Object.entries(dbs).map(([organizationId, handle]) => ({
+                organizationId,
+                handle,
+              })),
+            ),
         }),
       ),
     ),

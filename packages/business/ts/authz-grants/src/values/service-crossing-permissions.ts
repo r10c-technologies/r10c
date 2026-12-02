@@ -48,6 +48,11 @@ export const SERVICE_CROSSING_PERMISSIONS: readonly Permission[] = [
   `${STOCK_DOMAIN}:reservation:write`,
   `${STOCK_DOMAIN}:reservation:release`,
   `${STOCK_DOMAIN}:reservation:convert`,
+  // A seller's measured adjustment resizing one hold, and its compensation
+  // giving the old size back (ADR 0092 §4) — a pair under one permission, as
+  // a shipment's hold and release are. Not `write`: a resize moves a live
+  // hold, and must not carry the authority to take a new one.
+  `${STOCK_DOMAIN}:reservation:resize`,
   // Putting the goods back when a paid order is cancelled.
   //
   // ⚠️ **Not a fourth reservation verb, and not the reversal of `convert`.** By
@@ -133,6 +138,10 @@ export const SERVICE_CROSSING_PERMISSIONS: readonly Permission[] = [
   `${SHIPPING_ORDER_DOMAIN}:shipping-order:hold`,
   `${SHIPPING_ORDER_DOMAIN}:shipping-order:withdraw`,
   `${SHIPPING_ORDER_DOMAIN}:shipping-order:dispatch-step`,
+  // A pickup return's pivot (ADR 0090 §4–§5): a courier sent to collect the
+  // goods. Unpaired: once a courier is on the way the return goes ahead, and a
+  // pickup never received is withdrawn under `withdraw` above.
+  `${SHIPPING_ORDER_DOMAIN}:shipping-order:open-pickup`,
   // A sale on account and its undoing (ADR 0088 §4): the checkout charges the
   // customer's account before its commit point, and reverses the charge when
   // it compensates — a pair, as a hold and its release are.

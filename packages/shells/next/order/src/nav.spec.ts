@@ -34,12 +34,14 @@ describe('ORDER_NAV', () => {
   it('carries the permission derived from each entity’s own decorator', () => {
     expect(ORDER_NAV[0].items.map(item => item.permission)).toEqual([
       'order-management:product-order:read',
+      'order-management:return-request:read',
     ]);
   });
 
   it('offers each item in the workspace under the operation type', () => {
     expect(ORDER_NAV[0].items.map(item => item.workspace)).toEqual([
       'operation:product-order',
+      'operation:return-request',
     ]);
   });
 

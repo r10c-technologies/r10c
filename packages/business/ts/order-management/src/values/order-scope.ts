@@ -3,11 +3,12 @@ import {
   type VerifiedContext,
   When,
 } from '@entifix/business';
-import type { FilterGroup } from '@entifix/core';
+import type { Entity, FilterGroup } from '@entifix/core';
 
 import type { CheckoutGroup } from '../entities/checkout-group';
 import type { ProductOrder } from '../entities/product-order';
 import type { ProductReturn } from '../entities/product-return';
+import type { ReturnRequest } from '../entities/return-request';
 
 /**
  * What the scope is decided from: the verified principal's routing context.
@@ -188,37 +189,44 @@ export const checkoutGroupNarrowing: readonly ResolutionRule<
   }),
 ];
 
-/** Which returns a caller may see: all, none, or the ones a filter keeps. */
-export type ReturnNarrowing =
-  'unscoped' | 'nothing' | FilterGroup<ProductReturn>;
+/** Which of a vendor's records a caller may see: all, none, or a filter's. */
+export type VendorNarrowing<T extends Entity> =
+  'unscoped' | 'nothing' | FilterGroup<T>;
 
 /**
- * Every return read narrowed to its caller (ADR 0089): platform staff
- * unscoped, a vendor to the returns of their own orders, and anybody else —
- * a buyer included, who reads what came back on the order itself — to
- * nothing.
+ * A vendor's after-sale records narrowed to their caller: platform staff
+ * unscoped, a vendor to those on their own orders, and anybody else — a buyer
+ * included, who reads them through the receipt — to nothing.
  */
-export const returnNarrowing: readonly ResolutionRule<
-  (context: VerifiedContext) => ReturnNarrowing
->[] = [
+const vendorNarrowing = <
+  T extends Entity & { readonly vendorId: string },
+>(): readonly ResolutionRule<
+  (context: VerifiedContext) => VendorNarrowing<T>
+>[] => [
   When(context => context.partyRole === OPERATOR).use({
     name: 'operator',
-    impl: () => 'unscoped',
+    impl: () => 'unscoped' as const,
   }),
   When(
     context =>
       context.partyRole === VENDOR && context.organizationId !== undefined,
   ).use({
     name: 'vendor',
-    impl: ({ organizationId }) => ({
-      operator: 'and',
-      values: [
-        {
-          property: 'vendorId',
-          operator: 'eq',
-          value: organizationId as string,
-        },
-      ],
-    }),
+    impl: ({ organizationId }) =>
+      ({
+        operator: 'and',
+        values: [
+          { property: 'vendorId', operator: 'eq', value: organizationId },
+        ],
+      }) as FilterGroup<T>,
   }),
 ];
+
+/** Which returns a caller may see (ADR 0089). */
+export type ReturnNarrowing = VendorNarrowing<ProductReturn>;
+
+/** Every return read narrowed to its caller (ADR 0089). */
+export const returnNarrowing = vendorNarrowing<ProductReturn>();
+
+/** Every return-request read narrowed to its caller, as returns are (ADR 0090). */
+export const returnRequestNarrowing = vendorNarrowing<ReturnRequest>();

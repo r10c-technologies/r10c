@@ -37,6 +37,41 @@ const MOVE_REFUSAL = participantRefusal([
   SHIPPING_ORDER_NOT_TRANSITIONABLE,
 ]);
 
+/** What opening a shipment takes, whoever states the lines. */
+const OPEN_CONTRACT = {
+  input: openStruct({
+    orderId: Schema.NonEmptyString,
+    orderNumber: Schema.NonEmptyString,
+    groupId: Schema.NonEmptyString,
+    // Who receives the parcel and where: the buyer's contact less the email
+    // (ADR 0076 §1). Checked again where the shipment is written.
+    destination: openStruct({
+      name: Schema.String,
+      phone: Schema.String,
+      destination: DeliveryDestinationSchema,
+    }),
+    paymentMethod: Schema.NonEmptyString,
+    amountDue: Schema.Number,
+    // The order's tax as the checkout stated it, for a collection to record
+    // (ADR 0078 §6).
+    taxableBase: Schema.Number,
+    taxAmount: Schema.Number,
+    taxRegime: Schema.String,
+    currency: Schema.NonEmptyString,
+    // What goes in the parcel, under the name it was sold as (#582).
+    lines: Schema.Array(
+      openStruct({
+        offeringId: Schema.NonEmptyString,
+        name: Schema.NonEmptyString,
+        unit: Schema.Literals(SaleUnits),
+        quantity: Schema.Int,
+      }),
+    ),
+  }),
+  output: SHIPMENT,
+  failure: participantRefusal(['invalidBody', 'invalid']),
+};
+
 /**
  * Open the vendor's shipment for one vendor order. After the checkout's commit
  * point, so retried rather than compensated; an open repeated on its command
@@ -58,39 +93,36 @@ export const fulfilmentOpen = defineFragment({
     groupId: Schema.String,
   },
   provides: { shippingOrderId: ShippingOrderId },
-  contract: {
-    input: openStruct({
-      orderId: Schema.NonEmptyString,
-      orderNumber: Schema.NonEmptyString,
-      groupId: Schema.NonEmptyString,
-      // Who receives the parcel and where: the buyer's contact less the email
-      // (ADR 0076 §1). Checked again where the shipment is written.
-      destination: openStruct({
-        name: Schema.String,
-        phone: Schema.String,
-        destination: DeliveryDestinationSchema,
-      }),
-      paymentMethod: Schema.NonEmptyString,
-      amountDue: Schema.Number,
-      // The order's tax as the checkout stated it, for a collection to record
-      // (ADR 0078 §6).
-      taxableBase: Schema.Number,
-      taxAmount: Schema.Number,
-      taxRegime: Schema.String,
-      currency: Schema.NonEmptyString,
-      // What goes in the parcel, under the name it was sold as (#582).
-      lines: Schema.Array(
-        openStruct({
-          offeringId: Schema.NonEmptyString,
-          name: Schema.NonEmptyString,
-          unit: Schema.Literals(SaleUnits),
-          quantity: Schema.Int,
-        }),
-      ),
-    }),
-    output: SHIPMENT,
-    failure: participantRefusal(['invalidBody', 'invalid']),
+  contract: OPEN_CONTRACT,
+});
+
+/**
+ * Open the shipment of an order paid by link, once its seller confirmed the
+ * payment: the same route as {@link fulfilmentOpen}, but what goes in the
+ * parcel and its tax are the wait's — the order as confirmed — never the
+ * checkout's start, which a seller's adjustment may have outdated
+ * (ADR 0092 §5).
+ */
+export const fulfilmentOpenConfirmed = defineFragment({
+  id: 'fulfilment.open-confirmed',
+  version: 1,
+  module: 'shipping-order-management',
+  kind: 'retriable',
+  participant: PARTICIPANT,
+  call: { method: 'POST', path: '/api/shipping-order' },
+  cardinality: 'perVendor',
+  isolation: 'none',
+  requires: REQUIRES,
+  consumes: {
+    orderId: Schema.String,
+    orderNumber: Schema.String,
+    groupId: Schema.String,
+    lines: Schema.Array(Schema.Unknown),
+    taxableBase: Schema.Number,
+    taxAmount: Schema.Number,
   },
+  provides: { shippingOrderId: ShippingOrderId },
+  contract: OPEN_CONTRACT,
 });
 
 /**
@@ -247,6 +279,71 @@ export const fulfilmentAwaitReturn = defineFragment({
   },
 });
 
+/**
+ * Send a courier to collect a return from the buyer (ADR 0090 §4–§5): a
+ * pickup return's pivot. Once a courier is on the way the return goes ahead,
+ * so the refund and everything after it roll forward from here; a pickup that
+ * never arrives is withdrawn and its claim released, never undone. Its id is
+ * the return's, so a repeated open names the same pickup.
+ */
+export const fulfilmentOpenPickup = defineFragment({
+  id: 'fulfilment.open-pickup',
+  version: 1,
+  module: 'shipping-order-management',
+  kind: 'pivot',
+  participant: PARTICIPANT,
+  call: { method: 'POST', path: '/api/shipping-order/pickup' },
+  cardinality: 'one',
+  irreversible: true,
+  isolation: 'none',
+  requires: REQUIRES,
+  provides: { shippingOrderId: ShippingOrderId },
+  contract: {
+    input: openStruct({
+      shippingOrderId: ShippingOrderId,
+      orderId: Schema.NonEmptyString,
+      returnId: Schema.NonEmptyString,
+      lines: Schema.Array(
+        openStruct({
+          offeringId: Schema.NonEmptyString,
+          name: Schema.String,
+          unit: Schema.Literals(SaleUnits),
+          quantity: Schema.Int,
+        }),
+      ),
+    }),
+    output: SHIPMENT,
+    failure: participantRefusal([
+      'notFound',
+      'invalidBody',
+      'pickupAddressGone',
+    ]),
+  },
+});
+
+/**
+ * Wait for a return to reach the vendor: answered `received` by
+ * `shipping-order.received`, and by the pickup window's timeout when nothing
+ * came — on which the flow withdraws the pickup and releases its claim.
+ */
+export const fulfilmentAwaitPickup = defineFragment({
+  id: 'fulfilment.await-pickup',
+  version: 1,
+  outcomes: ['received'],
+  module: 'shipping-order-management',
+  kind: 'wait',
+  participant: PARTICIPANT,
+  call: { method: 'GET', path: '/api/shipping-order/:shippingOrderId' },
+  cardinality: 'one',
+  requires: REQUIRES,
+  consumes: { shippingOrderId: ShippingOrderId },
+  contract: {
+    input: openStruct({ shippingOrderId: ShippingOrderId }),
+    output: SHIPMENT,
+    failure: participantRefusal([]),
+  },
+});
+
 /** Every fragment shipping-order-management contributes. */
 export const FULFILMENT_FRAGMENTS = [
   fulfilmentOpen,
@@ -256,4 +353,7 @@ export const FULFILMENT_FRAGMENTS = [
   fulfilmentDispatch,
   fulfilmentAwaitDelivery,
   fulfilmentAwaitReturn,
+  fulfilmentOpenPickup,
+  fulfilmentAwaitPickup,
+  fulfilmentOpenConfirmed,
 ] as const;

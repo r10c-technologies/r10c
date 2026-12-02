@@ -18,6 +18,9 @@ const STATEMENT: CustomerStatement = {
   available: 3_000,
   currency: 'GTQ',
   aging: { current: 2_000, days31to60: 0, days61to90: 0, over90: 5_000 },
+  overdue: 0,
+  termDays: 30,
+  interestOpen: 0,
   movements: [
     {
       id: 'm-1',

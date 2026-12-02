@@ -33,7 +33,12 @@ const CONFIGURATION = fleetConfigurationOf({
     crossingToken: 'spec-coordinator-token',
   }),
   marketplace: configurationRows({ url: 'http://catalog.invalid/api' }),
-  customer: configurationRows({ importMaxRows: 500 }),
+  customer: configurationRows({
+    importMaxRows: 500,
+    defaultTermDays: 30,
+    dunningIntervalDays: 7,
+  }),
+  sales: configurationRows({ receivablesSweepMs: 60_000 }),
   smtp: configurationRows({
     host: '127.0.0.1',
     port: 30825,

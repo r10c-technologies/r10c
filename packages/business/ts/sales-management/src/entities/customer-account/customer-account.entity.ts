@@ -23,6 +23,8 @@ export class CustomerAccount implements Entity {
   #balance = 0;
   #creditLimit = 0;
   #currency: string;
+  #interestOpen = 0;
+  #remindedAt?: Date;
   #version = 0;
 
   constructor(id?: EntityId, currency = '') {
@@ -75,6 +77,34 @@ export class CustomerAccount implements Entity {
   }
   set currency(value: string) {
     this.#currency = value;
+  }
+
+  /**
+   * Interest charged and not yet waived: the most a waiver may take off
+   * (ADR 0091 §4). Moved by `$inc` with the movement, like the balance.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:customer-account.fields.interestOpen',
+    money: { unit: 'minor', currencyMember: 'currency' },
+  })
+  get interestOpen(): number {
+    return this.#interestOpen;
+  }
+  set interestOpen(value: number) {
+    this.#interestOpen = value;
+  }
+
+  /** When the last reminder was claimed (ADR 0091 §5). */
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:customer-account.fields.remindedAt',
+  })
+  get remindedAt(): Date | undefined {
+    return this.#remindedAt;
+  }
+  set remindedAt(value: Date | undefined) {
+    this.#remindedAt = value;
   }
 
   /** Moves with every movement, so a reader can tell two balances apart. */

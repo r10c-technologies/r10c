@@ -4,6 +4,7 @@ import { Effect } from 'effect';
 
 import { ProductOrder } from '../../entities/product-order';
 import {
+  AdjustmentPending,
   EvidenceLimitReached,
   EvidenceTooLarge,
   EvidenceTypeRefused,
@@ -51,7 +52,12 @@ const awaitingOnly = (
   labelKey: 'entity:product-order.useCases.confirmPayment',
   availableWhen: { member: 'status', in: statusesBefore('confirm-payment') },
   payload: PaymentConfirmationPayload,
-  errors: [NotFound, OrderNotAwaitingPayment, InvalidPaymentDetails],
+  errors: [
+    NotFound,
+    OrderNotAwaitingPayment,
+    InvalidPaymentDetails,
+    AdjustmentPending,
+  ],
 })
 export class ConfirmPaymentUC {
   static run(

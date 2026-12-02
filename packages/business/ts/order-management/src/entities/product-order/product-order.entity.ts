@@ -15,6 +15,12 @@ import {
   type FiscalDocumentType,
   FiscalDocumentTypes,
 } from '../../values/fiscal-document';
+import {
+  AdjustedLine,
+  type AdjustmentStatus,
+  AdjustmentStatuses,
+  AdjustmentStatusTones,
+} from '../../values/order-adjustment';
 import { OrderItem } from '../../values/order-item';
 import {
   type OrderStatus,
@@ -102,6 +108,14 @@ export class ProductOrder implements Entity {
   #cancelCause?: string;
   #returnedAmount = 0;
   #returnRevision = 0;
+  #linesRevision = 0;
+  #adjustmentId?: string;
+  #adjustmentStatus?: AdjustmentStatus;
+  #adjustmentLines: readonly AdjustedLine[] = [];
+  #adjustmentTotal?: number;
+  #adjustmentProposedBy?: string;
+  #adjustmentProposedAt?: Date;
+  #adjustmentDecidedAt?: Date;
   #courierName?: string;
   #trackingNumber?: string;
   #trackingUrl?: string;
@@ -355,6 +369,118 @@ export class ProductOrder implements Entity {
   }
   set paymentEvidence(value: readonly PaymentEvidence[]) {
     this.#paymentEvidence = value;
+  }
+
+  /**
+   * Bumped each time the order's lines are rewritten — once, by an applied
+   * adjustment (ADR 0092 §4) — so a rewrite matches only the lines it was
+   * priced against. Server-owned: written by the store, never by a form.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:product-order.fields.linesRevision',
+    display: 'none',
+  })
+  get linesRevision(): number {
+    return this.#linesRevision;
+  }
+  set linesRevision(value: number) {
+    this.#linesRevision = value;
+  }
+
+  /**
+   * The seller's adjustment of measured lines before payment (ADR 0092): its
+   * id, which keys the flow that applies it, where it stands, the lines it
+   * moves, the total the buyer would pay, and who proposed it and when. All
+   * server-owned and absent until a seller adjusts.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:product-order.fields.adjustmentId',
+    display: 'none',
+  })
+  get adjustmentId(): string | undefined {
+    return this.#adjustmentId;
+  }
+  set adjustmentId(value: string | undefined) {
+    this.#adjustmentId = value;
+  }
+
+  @accessor({
+    type: 'enum',
+    labelKey: 'entity:product-order.fields.adjustmentStatus',
+    enumValues: AdjustmentStatuses,
+    enumTones: AdjustmentStatusTones,
+    enumLabelKey: 'entity:product-order.values.adjustmentStatus',
+    display: 'whenSet',
+  })
+  get adjustmentStatus(): AdjustmentStatus | undefined {
+    return this.#adjustmentStatus;
+  }
+  set adjustmentStatus(value: AdjustmentStatus | undefined) {
+    this.#adjustmentStatus = value;
+  }
+
+  @accessor({
+    type: 'composition',
+    childType: () => AdjustedLine,
+    labelKey: 'entity:product-order.fields.adjustmentLines',
+    countLabelKey: 'entity:product-order.counts.adjustmentLines',
+  })
+  get adjustmentLines(): readonly AdjustedLine[] {
+    return this.#adjustmentLines;
+  }
+  set adjustmentLines(value: readonly AdjustedLine[]) {
+    this.#adjustmentLines = value;
+  }
+
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:product-order.fields.adjustmentTotal',
+    money: { unit: 'minor', currencyMember: 'currency' },
+    display: 'whenSet',
+  })
+  get adjustmentTotal(): number | undefined {
+    return this.#adjustmentTotal;
+  }
+  set adjustmentTotal(value: number | undefined) {
+    this.#adjustmentTotal = value;
+  }
+
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:product-order.fields.adjustmentProposedBy',
+    display: 'none',
+  })
+  get adjustmentProposedBy(): string | undefined {
+    return this.#adjustmentProposedBy;
+  }
+  set adjustmentProposedBy(value: string | undefined) {
+    this.#adjustmentProposedBy = value;
+  }
+
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:product-order.fields.adjustmentProposedAt',
+    display: 'whenSet',
+  })
+  get adjustmentProposedAt(): Date | undefined {
+    return this.#adjustmentProposedAt;
+  }
+  set adjustmentProposedAt(value: Date | undefined) {
+    this.#adjustmentProposedAt = value;
+  }
+
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:product-order.fields.adjustmentDecidedAt',
+    display: 'whenSet',
+  })
+  get adjustmentDecidedAt(): Date | undefined {
+    return this.#adjustmentDecidedAt;
+  }
+  set adjustmentDecidedAt(value: Date | undefined) {
+    this.#adjustmentDecidedAt = value;
   }
 
   @accessor({

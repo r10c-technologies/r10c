@@ -34,6 +34,11 @@ export interface CustomerStatement {
   readonly aging: Readonly<
     Record<'current' | 'days31to60' | 'days61to90' | 'over90', number>
   >;
+  /** Past its due date by the customer's terms (ADR 0091 §2). */
+  readonly overdue: number;
+  readonly termDays: number;
+  /** Interest charged and not yet waived (ADR 0091 §4). */
+  readonly interestOpen: number;
   readonly movements: readonly {
     readonly id: string;
     readonly kind: string;

@@ -8,6 +8,7 @@
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a payment may exceed the balance,
   which is then credit held (§5); a return credits a sale on account and
   credit is paid back in cash (§3); §7 loses returns and deposits (#808, #809)
+- Revised: 2026-12-02 by [ADR 0091](0091-interest-is-a-movement-and-a-reminder-is-a-claim.md) — interest and dunning are in: §7 no longer lists them.
 - Area: business
 - Read when: selling to a named customer at their own price or on credit — a balance moves by the ledger alone
 
@@ -72,14 +73,14 @@ one `sales_<organizationId>` database per vendor.
 - **`AccountMovement`** is append-only. Its `kind` is one of six, and its
   `amount` is signed as it moves the balance:
 
-  | Kind              | What it records                                       | Balance |
-  | ----------------- | ----------------------------------------------------- | ------- |
-  | `charge`          | a sale on account                                     | up      |
-  | `charge-reversal` | a charge whose checkout compensated before commit     | down    |
-  | `payment`         | money paid on account at the counter                  | down    |
-  | `opening`         | what was owed before this book, from a sheet (§8)     | up      |
-  | `return-credit`   | goods from a sale on account brought back (ADR 0089)  | down    |
-  | `credit-refund`   | credit held, paid back in cash (ADR 0089 §6)          | up      |
+  | Kind              | What it records                                      | Balance |
+  | ----------------- | ---------------------------------------------------- | ------- |
+  | `charge`          | a sale on account                                    | up      |
+  | `charge-reversal` | a charge whose checkout compensated before commit    | down    |
+  | `payment`         | money paid on account at the counter                 | down    |
+  | `opening`         | what was owed before this book, from a sheet (§8)    | up      |
+  | `return-credit`   | goods from a sale on account brought back (ADR 0089) | down    |
+  | `credit-refund`   | credit held, paid back in cash (ADR 0089 §6)         | up      |
 
   A balance below zero is credit the vendor holds for the customer.
 
@@ -163,7 +164,6 @@ beside a cleared new one.
 These are features of their own, each recorded on Discussion #613:
 
 - credit for a signed-in storefront buyer;
-- interest and dunning;
 - a customer's own prices loaded from a sheet. A price row names an offering
   by SKU, which is the catalog's store, so it is the catalog sheet's job or a
   lookup this slice does not have.

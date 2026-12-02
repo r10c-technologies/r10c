@@ -35,6 +35,11 @@ export const SHIPPING_ORDER: PushEntity = {
   key: 'shipping-order',
 };
 
+export const RETURN_REQUEST: PushEntity = {
+  domain: 'order-management',
+  key: 'return-request',
+};
+
 export const STOCK_ITEM: PushEntity = {
   domain: 'stock-management',
   key: 'stock-item',
@@ -46,6 +51,7 @@ export const PUSH_ENTITIES: readonly PushEntity[] = [
   PRODUCT_OFFERING,
   STOCK_ITEM,
   SHIPPING_ORDER,
+  RETURN_REQUEST,
 ];
 
 /**
@@ -107,6 +113,43 @@ const recordChange =
   };
 
 /**
+ * A buyer's return request asked or decided (ADR 0090). The event carries a
+ * summary rather than the record, so everyone receives a hint: the vendor's
+ * worklist re-reads the request, and the order's own record topic is hinted
+ * too, which is what the buyer's open receipt listens on.
+ */
+const requestChange =
+  (change: EntityChangeEvent['change']): PushProjection =>
+  event => {
+    if (event.aggregate === undefined) return [];
+    const { id } = event.aggregate;
+    const orderId = (event.data as { orderId?: unknown } | undefined)?.orderId;
+    return [
+      {
+        event: entityHint(event, { entity: RETURN_REQUEST.key, change, id }),
+        topics: [
+          entityTopic(RETURN_REQUEST.key),
+          recordTopic(RETURN_REQUEST.key, id),
+        ],
+        gate: { to: 'all' },
+      },
+      ...(typeof orderId === 'string'
+        ? [
+            {
+              event: entityHint(event, {
+                entity: PRODUCT_ORDER.key,
+                change: 'updated',
+                id: orderId,
+              }),
+              topics: [recordTopic(PRODUCT_ORDER.key, orderId)],
+              gate: { to: 'all' } as const,
+            },
+          ]
+        : []),
+    ];
+  };
+
+/**
  * A flow's outcome, to the flow's own audience: the organizations and parties
  * the slip named, and any capability holder by digest. Pushed as it is — the
  * browser's pending-flow settlement reads `flow.completed`, `flow.failed` and
@@ -147,6 +190,11 @@ export const PUSH_PROJECTIONS: Readonly<Record<string, PushProjection>> = {
   // A parcel leaving and arriving reach the vendor's order list, and — by the
   // receipt digest the event carries — the anonymous buyer's open receipt,
   // which as a non-reader receives the hint and re-reads (ADR 0081 §11).
+  'order.return-requested': requestChange('created'),
+  'order.return-request-decided': requestChange('updated'),
+  // An adjustment applied before payment: the order's lines and totals moved
+  // (ADR 0092 §4), to the vendor and, by digest, the buyer's open receipt.
+  'order.adjusted': recordChange(PRODUCT_ORDER, 'updated', { snapshot: true }),
   'order.dispatched': recordChange(PRODUCT_ORDER, 'updated', {
     snapshot: true,
   }),
@@ -173,6 +221,13 @@ export const PUSH_PROJECTIONS: Readonly<Record<string, PushProjection>> = {
     snapshot: true,
   }),
   'shipping-order.returned': recordChange(SHIPPING_ORDER, 'updated', {
+    snapshot: true,
+  }),
+  // A return a courier collects, as it moves (ADR 0090 §4).
+  'shipping-order.picked-up': recordChange(SHIPPING_ORDER, 'updated', {
+    snapshot: true,
+  }),
+  'shipping-order.received': recordChange(SHIPPING_ORDER, 'updated', {
     snapshot: true,
   }),
   'flow.waiting': flowOutcome,

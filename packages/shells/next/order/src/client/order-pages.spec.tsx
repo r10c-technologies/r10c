@@ -54,8 +54,10 @@ let repository: ReturnType<typeof makeInMemoryEntityRepository>;
 const adapters = (): OrderAdapters => ({
   productOrderRest: Context.make(EntityRepositoryTag, repository),
   productReturnRest: real.productReturnRest,
+  returnRequestRest: real.returnRequestRest,
   metadata: real.metadata,
   productOrderUseCases: real.productOrderUseCases,
+  returnRequestUseCases: real.returnRequestUseCases,
   paymentLink: real.paymentLink,
 });
 
@@ -73,7 +75,10 @@ beforeEach(() => {
 
 describe('the order descriptors', () => {
   it('exposes the screen the workspace registry derives its tab from', () => {
-    expect(ORDER_CRUDS.map(crud => crud.entityKey)).toEqual(['product-order']);
+    expect(ORDER_CRUDS.map(crud => crud.entityKey)).toEqual([
+      'product-order',
+      'return-request',
+    ]);
   });
 
   it('names the screen from the entity’s own decorator', () => {

@@ -10,6 +10,7 @@ import {
   type EntityConstructor,
   envelopeEntityName,
   serializeEntity,
+  type StoreFailure,
   Unavailable,
 } from '@entifix/core';
 import { MongoClientTag } from '@entifix/mongo';
@@ -54,20 +55,31 @@ const BATCH = 100;
 
 /**
  * One counter per offering — the unique index the first-movement upsert rides,
- * so two first deliveries for a new offering make one item, not two.
+ * so two first deliveries for a new offering make one item, not two — and
+ * holds by the reference a checkout named them by, which an adjustment's
+ * resize finds them by (ADR 0092 §4).
  */
 export const ensureStockItemIndexes = (db: Db) =>
   Effect.tryPromise({
-    try: () =>
-      db
+    try: async () => {
+      await db
         .collection(STOCK_ITEM_COLLECTION)
-        .createIndex({ offeringId: 1 }, { unique: true, name: 'offeringId_1' }),
+        .createIndex({ offeringId: 1 }, { unique: true, name: 'offeringId_1' });
+      await db
+        .collection(RESERVATION_COLLECTION)
+        .createIndex({ reference: 1 }, { name: 'reference_1' });
+    },
     catch: () => new Unavailable({ dependency: 'mongo' }),
   });
 
 /** Not enough is free: the conditional take matched nothing. */
 class Insufficient {
   readonly _tag = 'Insufficient';
+}
+
+/** A hold that no longer takes what a resize read it at. */
+class HoldMoved {
+  readonly _tag = 'HoldMoved';
 }
 
 /**
@@ -431,6 +443,107 @@ export const MongoStockLedgerLayer = Layer.effect(
           .value;
       });
 
+    /** The live hold a caller named: its id, quantity, previous one and item. */
+    const heldReservation = (db: Db, reference: string) =>
+      Effect.tryPromise({
+        try: () =>
+          db.collection(RESERVATION_COLLECTION).findOne(
+            { reference, status: 'held' },
+            {
+              projection: {
+                _id: 0,
+                id: 1,
+                offeringId: 1,
+                unit: 1,
+                quantity: 1,
+                previousQuantity: 1,
+              },
+            },
+          ),
+        catch: storeUnavailable,
+      }) as Effect.Effect<
+        {
+          id: string;
+          offeringId: string;
+          unit: SaleUnit;
+          quantity: number;
+          previousQuantity?: number;
+        } | null,
+        StoreFailure
+      >;
+
+    /** One offering's item as stored, for the hint a refusal carries. */
+    const itemOf = (db: Db, offeringId: string) =>
+      Effect.tryPromise({
+        try: () =>
+          db
+            .collection(STOCK_ITEM_COLLECTION)
+            .findOne({ offeringId }, { projection: { _id: 0, available: 1 } }),
+        catch: storeUnavailable,
+      });
+
+    /**
+     * Move a hold `from → to` inside a unit: the hold on its quantity, then the
+     * counter by the difference — a growth only while that much is free. A
+     * hold moved since it was read, or a growth with too little free, fails
+     * the unit, which writes neither.
+     */
+    const resizeHold = (
+      unit: { readonly handle: MongoUnit } & Emitting,
+      organizationId: string,
+      held: {
+        readonly id: string;
+        readonly offeringId: string;
+        readonly unit: SaleUnit;
+      },
+      move: {
+        readonly quantity: { readonly from: number; readonly to: number };
+        readonly previousQuantity: number | undefined;
+      },
+    ) =>
+      Effect.gen(function* () {
+        const { from, to } = move.quantity;
+        const moved = yield* Effect.tryPromise({
+          try: () =>
+            unit.handle.db.collection(RESERVATION_COLLECTION).updateOne(
+              { id: held.id, status: 'held', quantity: from },
+              move.previousQuantity === undefined
+                ? { $set: { quantity: to }, $unset: { previousQuantity: '' } }
+                : {
+                    $set: {
+                      quantity: to,
+                      previousQuantity: move.previousQuantity,
+                    },
+                  },
+              { session: unit.handle.session },
+            ),
+          catch: mongoUnitFault,
+        });
+        if (moved.matchedCount === 0)
+          return yield* Effect.fail(new HoldMoved());
+        const growth = to - from;
+        const changed = yield* change(
+          unit.handle,
+          unit,
+          organizationId,
+          {
+            offeringId: held.offeringId,
+            unit: held.unit,
+            ...(growth > 0
+              ? {
+                  $expr: {
+                    $gte: [{ $subtract: ['$onHand', '$reserved'] }, growth],
+                  },
+                }
+              : {}),
+          },
+          { reserved: growth },
+          undefined,
+        );
+        if (changed === null) return yield* Effect.fail(new Insufficient());
+        return 'resized' as const;
+      });
+
     return {
       take: (organizationId, reservation, commandId) =>
         Effect.gen(function* () {
@@ -526,6 +639,59 @@ export const MongoStockLedgerLayer = Layer.effect(
         Effect.flatMap(databaseOf(organizationId), db =>
           endHold(db, organizationId, reservationId, to),
         ),
+
+      // The hold's quantity and the item's counter in one unit, each
+      // conditional: the hold on still taking `from`, a growth on that much
+      // more being free (ADR 0092 §4).
+      resize: (organizationId, reference, from, to) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const held = yield* heldReservation(db, reference);
+          if (held === null) return 'not-held' as const;
+          if (held.quantity === to && held.previousQuantity === from)
+            return 'resized' as const;
+          if (held.quantity !== from) return 'not-held' as const;
+          const outcome = yield* units.forDatabase(db).run(
+            unit =>
+              resizeHold(unit, organizationId, held, {
+                quantity: { from, to },
+                previousQuantity: from,
+              }),
+            { afterCommit: drained(db) },
+          );
+          if (outcome._tag === 'committed') return outcome.value;
+          // Ended or moved since it was read.
+          if (outcome._tag === 'aborted' && outcome.reason instanceof HoldMoved)
+            return 'not-held' as const;
+          // The growth found too little free: what is free now is a hint.
+          const item = yield* itemOf(db, held.offeringId);
+          return yield* new InsufficientStock({
+            offeringId: held.offeringId,
+            requested: to - from,
+            // The hold was taken on this item, so it is there.
+            available: Number((item as Record<string, unknown>)['available']),
+          });
+        }),
+
+      unresize: (organizationId, reference) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const held = yield* heldReservation(db, reference);
+          const previous = held?.previousQuantity;
+          if (held === null || previous === undefined)
+            return 'not-resized' as const;
+          const outcome = yield* units.forDatabase(db).run(
+            unit =>
+              resizeHold(unit, organizationId, held, {
+                quantity: { from: held.quantity, to: previous },
+                previousQuantity: undefined,
+              }),
+            { afterCommit: drained(db) },
+          );
+          return outcome._tag === 'committed'
+            ? ('restored' as const)
+            : ('not-resized' as const);
+        }),
 
       record: (organizationId, movement) =>
         Effect.gen(function* () {

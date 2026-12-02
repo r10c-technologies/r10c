@@ -57,6 +57,11 @@ export const fulfilmentSlice: SliceDeclaration = {
     'POST /api/shipping-order/:id/record-delivery',
     'POST /api/shipping-order/:id/record-refusal',
     'POST /api/shipping-order/:id/record-return',
+    // A return a courier collects: the flow opens it, the vendor records it
+    // collected and received (ADR 0090 §4).
+    'POST /api/shipping-order/pickup',
+    'POST /api/shipping-order/:id/record-pickup',
+    'POST /api/shipping-order/:id/record-receipt',
   ],
   dependantAPIs: [
     'GET /api/config/:service',
@@ -71,6 +76,8 @@ export const fulfilmentSlice: SliceDeclaration = {
     'shipping-order.delivered',
     'shipping-order.refused',
     'shipping-order.returned',
+    'shipping-order.picked-up',
+    'shipping-order.received',
   ],
   subscriptions: [],
 };

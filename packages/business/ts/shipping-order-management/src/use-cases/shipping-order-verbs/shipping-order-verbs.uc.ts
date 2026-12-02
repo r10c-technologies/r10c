@@ -200,6 +200,47 @@ export class RecordReturnUC {
   }
 }
 
+/** The courier collected a return from the buyer (ADR 0090 §4). */
+@useCase({
+  entity: ShippingOrder,
+  key: 'record-pickup',
+  binding: 'entity',
+  placement: 'context-independent',
+  labelKey: 'entity:shipping-order.useCases.record-pickup',
+  availableWhen: offeredFrom('record-pickup'),
+  emphasis: 'primary',
+  errors: [NotFound, ShippingOrderNotTransitionable],
+})
+export class RecordPickupUC {
+  static run(order: Pick<ShippingOrder, 'id' | 'status'>) {
+    return decideShippingMove(order, 'record-pickup');
+  }
+}
+
+/**
+ * A return reached the vendor's shelf: the move a pickup return's refund
+ * waits for, so it asks first (ADR 0090 §5).
+ */
+@useCase({
+  entity: ShippingOrder,
+  key: 'record-receipt',
+  binding: 'entity',
+  placement: 'context-independent',
+  labelKey: 'entity:shipping-order.useCases.record-receipt',
+  availableWhen: offeredFrom('record-receipt'),
+  emphasis: 'primary',
+  confirm: {
+    tone: 'neutral',
+    messageKey: 'entity:shipping-order.useCases.recordReceiptConfirm',
+  },
+  errors: [NotFound, ShippingOrderNotTransitionable],
+})
+export class RecordReceiptUC {
+  static run(order: Pick<ShippingOrder, 'id' | 'status'>) {
+    return decideShippingMove(order, 'record-receipt');
+  }
+}
+
 /** The permissions these verbs derive. Import them; never retype a verb. */
 export const DISPATCH_SHIPPING_ORDER = permissionForUseCase(
   DispatchShippingOrderUC,
@@ -208,3 +249,5 @@ export const RECORD_DELIVERY = permissionForUseCase(RecordDeliveryUC);
 export const RECORD_GUIDE = permissionForUseCase(RecordGuideUC);
 export const RECORD_REFUSAL = permissionForUseCase(RecordRefusalUC);
 export const RECORD_RETURN = permissionForUseCase(RecordReturnUC);
+export const RECORD_PICKUP = permissionForUseCase(RecordPickupUC);
+export const RECORD_RECEIPT = permissionForUseCase(RecordReceiptUC);

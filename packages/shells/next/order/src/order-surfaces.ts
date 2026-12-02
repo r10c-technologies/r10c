@@ -6,7 +6,10 @@ import {
 import type { Entity, EntityConstructor } from '@entifix/core';
 import { extractMetaEntity } from '@entifix/core';
 import type { EntityCatalogKey } from '@entifix/next-shell';
-import { ProductOrder } from '@r10c/business-ts-order-management';
+import {
+  ProductOrder,
+  ReturnRequest,
+} from '@r10c/business-ts-order-management';
 
 /**
  * One order screen, declared once, for everything that has to name it.
@@ -121,4 +124,20 @@ export const PRODUCT_ORDER_SURFACE = orderSurface(ProductOrder, {
  * no key to address, which is the mechanism saying the same thing
  * ([ADR 0034](../../../../../docs/adr/0034-composition-metadata.md)).
  */
-export const ORDER_SURFACES: readonly OrderSurface[] = [PRODUCT_ORDER_SURFACE];
+/**
+ * A storefront buyer's return requests, the vendor's worklist (ADR 0090 §3):
+ * Operaciones for the order's reason — a buyer asked, nobody authors one.
+ */
+export const RETURN_REQUEST_SURFACE = orderSurface(ReturnRequest, {
+  entityKey: 'return-request',
+  basePath: '/order/return-request',
+  icon: '↶',
+  navLabelKey: 'r10c:order.nav.returnRequests',
+  searchProperty: 'orderNumber',
+  sublabelProperty: 'status',
+});
+
+export const ORDER_SURFACES: readonly OrderSurface[] = [
+  PRODUCT_ORDER_SURFACE,
+  RETURN_REQUEST_SURFACE,
+];

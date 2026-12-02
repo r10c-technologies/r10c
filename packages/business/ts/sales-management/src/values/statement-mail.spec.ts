@@ -59,11 +59,13 @@ describe('the statement mail', () => {
       account: account(),
       movements,
       aging,
+      overdue: 100_000,
       asOf: AS_OF,
       vendorName: 'Ferretería Demo',
       language: 'es',
     });
 
+    expect(mail?.text).toMatch(/Vencido: Q\s?1,000\.00/);
     expect(mail?.to).toBe('compras@example.com');
     expect(mail?.subject).toBe('Tu estado de cuenta con Ferretería Demo');
     expect(mail?.text).toContain('Hola, Constructora <Sol>:');
@@ -86,6 +88,7 @@ describe('the statement mail', () => {
       account: account(),
       movements: [],
       aging,
+      overdue: 0,
       asOf: AS_OF,
       vendorName: '  ',
       language: 'en',
@@ -104,6 +107,7 @@ describe('the statement mail', () => {
       account: held,
       movements: [],
       aging: { current: 0, days31to60: 0, days61to90: 0, over90: 0 },
+      overdue: 0,
       asOf: AS_OF,
       vendorName: 'Ferretería Demo',
       language: 'es',
@@ -119,6 +123,7 @@ describe('the statement mail', () => {
       account: undefined,
       movements: [],
       aging,
+      overdue: 0,
       asOf: AS_OF,
       vendorName: undefined,
       language: 'es',
@@ -135,6 +140,7 @@ describe('the statement mail', () => {
           account: account(),
           movements,
           aging,
+          overdue: 0,
           asOf: AS_OF,
           vendorName: 'Ferretería Demo',
           language: 'es',

@@ -66,6 +66,34 @@ export const orderManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0090 (#813): a storefront buyer asks to return goods with the
+  // receipt's capability; the vendor accepts — starting the same `return`
+  // recipe, over the counter or by courier — or declines, and the buyer is
+  // mailed the decision.
+  {
+    id: 'order-management:return-request:accept',
+    oda: 'TMFC002',
+    entities: [
+      'order-management:return-request',
+      'order-management:product-return',
+    ],
+    permissions: [
+      'order-management:return-request:read',
+      'order-management:return-request:accept',
+    ],
+    screens: ['storefront:orderStatus', 'operation:return-request'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: 'order-management:return-request:decline',
+    oda: 'TMFC002',
+    entities: ['order-management:return-request'],
+    permissions: ['order-management:return-request:decline'],
+    screens: ['operation:return-request'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   // ADR 0081 (plan 4.7, 4.8): an order waits for a payment the seller
   // confirms; the receipt as a file is still planned (4.9).
   {
@@ -92,6 +120,33 @@ export const orderManagementCapabilities: readonly Capability[] = [
     entities: ['order-management:product-order'],
     permissions: ['order-management:product-order:confirm-payment'],
     screens: ['operation:product-order'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  // ADR 0092: a measured line adjusted before payment — the seller proposes
+  // it, and the buyer's acceptance on the receipt starts the `adjustment`
+  // recipe, which resizes the holds and rewrites the order.
+  {
+    id: 'order-management:product-order:adjust-lines',
+    oda: 'TMFC002',
+    entities: ['order-management:product-order'],
+    permissions: ['order-management:product-order:adjust-lines'],
+    screens: ['operation:product-order'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: 'order-management:product-order:adjustment',
+    oda: 'TMFC002',
+    entities: [
+      'order-management:product-order',
+      'stock-management:reservation',
+    ],
+    permissions: [
+      'order-management:product-order:write',
+      'stock-management:reservation:resize',
+    ],
+    screens: ['storefront:orderStatus'],
     status: 'implemented',
     verticals: 'all',
   },

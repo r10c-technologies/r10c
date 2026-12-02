@@ -11,7 +11,8 @@ import {
   CustomerLedgerTag,
   type ReturnCreditRequest,
 } from '../../ports/customer-ledger';
-import { type Aging, agingOf } from '../../values/aging';
+import { ReceivablesDialsTag, termDaysOf } from '../../ports/receivables-dials';
+import { type Aging, agingOf, overdueOf } from '../../values/aging';
 
 /** A customer of this organization, or `undefined` — never another's. */
 export const customerOf = (organizationId: string, customerId: string) =>
@@ -87,6 +88,10 @@ export interface AccountStatement {
   readonly account: CustomerAccount | undefined;
   readonly movements: readonly AccountMovement[];
   readonly aging: Aging;
+  /** What is past its due date at `asOf`, by the customer's terms (ADR 0091 §2). */
+  readonly overdue: number;
+  /** The terms `overdue` was measured by. */
+  readonly termDays: number;
   readonly asOf: Date;
 }
 
@@ -102,12 +107,15 @@ export const statementOf = (
     const ledger = yield* CustomerLedgerTag;
     const account = yield* ledger.account(organizationId, customerId);
     const movements = yield* ledger.movements(organizationId, customerId);
+    const termDays = termDaysOf(customer, yield* ReceivablesDialsTag);
     return {
       customerId,
       customer,
       account,
       movements,
       aging: agingOf(movements, asOf),
+      overdue: overdueOf(movements, termDays, asOf),
+      termDays,
       asOf,
     } satisfies AccountStatement;
   });

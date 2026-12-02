@@ -243,6 +243,7 @@ export const app: EsApp = {
         delivered: 'delivered',
         refused: 'refused',
         unanswered: 'no report in time',
+        received: 'reached the store',
       },
       lifecycles: {
         title: 'Lifecycles',
@@ -352,6 +353,16 @@ export const app: EsApp = {
           description:
             'The returned lines are held, the refund of their share is recorded, the goods go back in stock, the customer’s account is credited and the return settles.',
         },
+        'return-pickup': {
+          title: 'A return a courier collects',
+          description:
+            'The seller accepted the buyer’s request: a courier is sent, and the money goes back only once the goods reach the store. If they never arrive, the pickup is withdrawn and the return released.',
+        },
+        adjustment: {
+          title: 'Adjusting a measured line before payment',
+          description:
+            'The buyer accepts what the seller measured: the adjustment is claimed, the hold takes the new quantity and the order is rewritten at the same unit price.',
+        },
       },
       steps: {
         flow: { commit: 'Commit point: nothing to charge now' },
@@ -361,6 +372,9 @@ export const app: EsApp = {
           dispatch: 'Dispatch the parcel',
           hold: 'Hold the shipment',
           open: 'Open the shipment',
+          'open-confirmed': 'Open the confirmed order’s shipment',
+          'open-pickup': 'Send a courier to collect',
+          'await-pickup': 'Wait for the goods to reach the store',
           withdraw: 'Withdraw the shipment',
         },
         order: {
@@ -377,6 +391,10 @@ export const app: EsApp = {
           'open-group': 'Open the buyer’s receipt',
           'payment-decision': 'Wait for the seller’s decision',
           'settle-return': 'Settle the return',
+          'release-return': 'Release the return',
+          'settle-return-collected': 'Settle the return received',
+          'claim-adjustment': 'Claim the adjustment',
+          'apply-adjustment': 'Rewrite the adjusted order',
           write: 'Write the seller’s order',
         },
         payment: {
@@ -385,15 +403,20 @@ export const app: EsApp = {
           'record-collection': 'Record the cash collected',
           'record-confirmation': 'Record the confirmed payment',
           refund: 'Give the money back',
+          'refund-after-delivery': 'Give the money back once the goods arrive',
         },
         sales: {
           'credit-account': 'Credit the return to the customer’s account',
+          'credit-account-collected':
+            'Credit what arrived to the customer’s account',
         },
         stock: {
           convert: 'Turn the hold into a sale',
           release: 'Release the hold',
           reserve: 'Hold the stock',
           restore: 'Put the goods back in stock',
+          resize: 'Resize the hold to what was measured',
+          'restore-collected': 'Put what arrived back in stock',
         },
       },
     },
@@ -412,8 +435,8 @@ export const app: EsApp = {
     domains: {
       'party-management': 'People and organizations',
       'access-management': 'Access and roles',
-      'config': 'Configuration',
-      'authn': 'Sign-in',
+      config: 'Configuration',
+      authn: 'Sign-in',
       'product-configuration-management': 'Products and offerings',
       'catalog-reference': 'Brands and categories',
       'marketplace-catalog': 'Published catalog',

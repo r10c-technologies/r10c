@@ -81,9 +81,39 @@ const hold = (quantity: number) =>
 
 const record = stockMovementApi.options.override.create.handler;
 const take = reservationApi.options.override.create.handler;
-const [release, conversion, restoration] = stockCrossingEndpoints;
+const [release, conversion, resizeHold, unresizeHold, restoration] =
+  stockCrossingEndpoints;
 
 describe('the stock declarations', () => {
+  it('resizes a live hold by the reference its checkout named, refuses one held under none, and gives the old size back', async () => {
+    const { run, refusal } = world();
+    await run(record({ payload: receipt(6) }, context));
+    await run(take({ payload: { ...hold(4), reference: 'g-1:o-1' } }, context));
+    const params = { reference: 'g-1:o-1' };
+
+    const resized = await run(
+      resizeHold.handler({ params, payload: { from: 4, to: 5 } }),
+    );
+    const short = await refusal(
+      resizeHold.handler({ params, payload: { from: 5, to: 7 } }),
+    );
+    const restored = await run(unresizeHold.handler({ params }));
+    const gone = await refusal(
+      resizeHold.handler({
+        params: { reference: 'nobody' },
+        payload: { from: 1, to: 2 },
+      }),
+    );
+
+    expect(resized).toEqual({ reference: 'g-1:o-1', outcome: 'resized' });
+    expect(short).toMatchObject({ code: 'insufficientStock' });
+    expect(restored).toEqual({ reference: 'g-1:o-1', outcome: 'restored' });
+    expect(gone).toMatchObject({ code: 'reservationNotHeld' });
+    expect(resizeHold.descriptor.guard).toMatchObject({
+      permission: 'stock-management:reservation:resize',
+    });
+  });
+
   it('read every entity in the caller’s organization, and take holds by crossing', () => {
     expect(stockItemApi.options).toEqual({
       verbs: ['list', 'get'],

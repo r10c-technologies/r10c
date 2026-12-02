@@ -11,6 +11,7 @@ import type {
 } from '../ports/product-order-store';
 import { checkoutContactOf } from '../values/checkout-contact';
 import { GroupTotal } from '../values/group-total';
+import { AdjustedLine } from '../values/order-adjustment';
 import { OrderItem } from '../values/order-item';
 import { PaymentEvidence } from '../values/payment-evidence';
 import { returnLineOf } from '../values/return-share';
@@ -46,6 +47,7 @@ const anOrder = (id: string, vendorId = 'v-1', groupId = GROUP) =>
     groupId,
     paymentMethod: 'card',
     status: 'pending',
+    currency: 'GTQ',
     items: [new OrderItem('o-1', 'Lámpara Aurora', 2, 10, 'GTQ')],
   });
 
@@ -86,6 +88,37 @@ const LINK = {
   providerName: 'Mi banco',
   setBy: 'staff-1',
   setAt: new Date('2026-10-26T12:00:00.000Z'),
+};
+const PROPOSAL = {
+  id: 'adj-1',
+  lines: [
+    Object.assign(new AdjustedLine(), {
+      itemIndex: 0,
+      previousQuantity: 2,
+      quantity: 3,
+      lineTotal: 15,
+    }),
+  ],
+  totalAmount: 15,
+  proposedBy: 'staff-1',
+  proposedAt: new Date('2026-10-26T09:30:00.000Z'),
+};
+const APPLICATION = {
+  adjustmentId: 'adj-1',
+  linesRevision: 0,
+  lines: [
+    {
+      itemIndex: 0,
+      quantity: 3,
+      lineTotal: 15,
+      taxableBase: 13,
+      taxAmount: 2,
+      taxRate: 1200,
+    },
+  ],
+  netAmount: 13,
+  taxAmount: 2,
+  totalAmount: 15,
 };
 const PAID_AT = '2026-10-26T10:00:00.000Z';
 const TRIED_AT = new Date('2026-10-26T10:01:00.000Z');
@@ -686,6 +719,133 @@ export const describeProductOrderStoreContract = (
         CONFIRMATION.confirmedAt.toISOString(),
       );
       expect(twice).toBeUndefined();
+    });
+
+    it('proposes an adjustment on a waiting order, replaces one nobody answered, and holds the confirmation back', async () => {
+      const { orders } = await placed();
+      const early = await run(orders.proposeAdjustment('ord-1', PROPOSAL));
+      await run(orders.awaitPayment('ord-1', DUE, undefined));
+
+      const proposed = await run(orders.proposeAdjustment('ord-1', PROPOSAL));
+      const replaced = await run(
+        orders.proposeAdjustment('ord-1', { ...PROPOSAL, id: 'adj-2' }),
+      );
+      const held = await run(orders.confirmPayment('ord-1', CONFIRMATION));
+      await run(
+        orders.moveAdjustment('ord-1', {
+          adjustmentId: 'adj-2',
+          from: 'proposed',
+          to: 'rejected',
+          at: LATER,
+        }),
+      );
+      const confirmed = await run(orders.confirmPayment('ord-1', CONFIRMATION));
+
+      expect(early).toBeUndefined();
+      expect(proposed).toMatchObject({
+        adjustmentId: 'adj-1',
+        adjustmentStatus: 'proposed',
+        adjustmentTotal: 15,
+        adjustmentProposedBy: 'staff-1',
+      });
+      expect(proposed?.adjustmentLines[0]).toMatchObject({
+        itemIndex: 0,
+        previousQuantity: 2,
+        quantity: 3,
+        lineTotal: 15,
+      });
+      expect(replaced?.adjustmentId).toBe('adj-2');
+      expect(held).toBeUndefined();
+      expect(confirmed?.status).toBe('paid');
+    });
+
+    it('moves an adjustment only from where it stands, and only the one named', async () => {
+      const { orders } = await placed();
+      await run(orders.awaitPayment('ord-1', DUE, undefined));
+      await run(orders.proposeAdjustment('ord-1', PROPOSAL));
+      const claim = {
+        adjustmentId: 'adj-1',
+        from: 'proposed',
+        to: 'accepted',
+        at: LATER,
+      } as const;
+
+      const claimed = await run(orders.moveAdjustment('ord-1', claim));
+      const replayed = await run(orders.moveAdjustment('ord-1', claim));
+      const other = await run(
+        orders.moveAdjustment('ord-1', { ...claim, adjustmentId: 'adj-9' }),
+      );
+      const rejected = await run(
+        orders.moveAdjustment('ord-1', { ...claim, to: 'rejected' }),
+      );
+      const replacing = await run(
+        orders.proposeAdjustment('ord-1', { ...PROPOSAL, id: 'adj-2' }),
+      );
+      const failed = await run(
+        orders.moveAdjustment('ord-1', {
+          ...claim,
+          from: 'accepted',
+          to: 'failed',
+        }),
+      );
+
+      expect(claimed?.adjustmentStatus).toBe('accepted');
+      expect(new Date(claimed?.adjustmentDecidedAt as Date).toISOString()).toBe(
+        LATER.toISOString(),
+      );
+      expect(replayed?.adjustmentStatus).toBe('accepted');
+      expect(other).toBeUndefined();
+      expect(rejected).toBeUndefined();
+      expect(replacing).toBeUndefined();
+      expect(failed?.adjustmentStatus).toBe('failed');
+      expect(await run(orders.moveAdjustment('nope', claim))).toBeUndefined();
+    });
+
+    it('applies an accepted adjustment once, on the revision it was priced on, and restates the group', async () => {
+      const { orders, groups } = await placed();
+      await run(orders.awaitPayment('ord-1', DUE, undefined));
+      await run(orders.proposeAdjustment('ord-1', PROPOSAL));
+      const early = await run(orders.applyAdjustment('ord-1', APPLICATION));
+      await run(
+        orders.moveAdjustment('ord-1', {
+          adjustmentId: 'adj-1',
+          from: 'proposed',
+          to: 'accepted',
+          at: LATER,
+        }),
+      );
+      const stale = await run(
+        orders.applyAdjustment('ord-1', { ...APPLICATION, linesRevision: 4 }),
+      );
+
+      const applied = await run(orders.applyAdjustment('ord-1', APPLICATION));
+      const replayed = await run(orders.applyAdjustment('ord-1', APPLICATION));
+      const another = await run(
+        orders.applyAdjustment('ord-1', { ...APPLICATION, adjustmentId: 'x' }),
+      );
+      const again = await run(orders.proposeAdjustment('ord-1', PROPOSAL));
+      const group = await run(groups.get(GROUP));
+
+      expect(early).toBeUndefined();
+      expect(stale).toBeUndefined();
+      expect(applied).toMatchObject({
+        adjustmentStatus: 'applied',
+        linesRevision: 1,
+        netAmount: 13,
+        taxAmount: 2,
+        totalAmount: 15,
+      });
+      expect(applied?.items[0]).toMatchObject({
+        quantity: 3,
+        lineTotal: 15,
+        taxableBase: 13,
+        taxAmount: 2,
+        taxRate: 1200,
+      });
+      expect(replayed?.linesRevision).toBe(1);
+      expect(another).toBeUndefined();
+      expect(again).toBeUndefined();
+      expect(group?.totals[0]).toMatchObject({ amount: 55, currency: 'GTQ' });
     });
 
     it('expires a waiting order only once it is overdue, and then a confirmation loses', async () => {

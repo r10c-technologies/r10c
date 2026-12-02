@@ -61,6 +61,21 @@ export class UnitMismatch extends Failure.conflict<UnitMismatch>()(
   },
 ) {}
 
+/**
+ * A resize of a hold that no longer takes what it was asked to resize: it
+ * ended — released, converted or expired — or another resize moved it. The
+ * adjustment that asked is undone (ADR 0092 §4).
+ */
+export class ReservationNotHeld extends Failure.conflict<ReservationNotHeld>()(
+  'ReservationNotHeld',
+  'reservationNotHeld',
+  { reference: Schema.String },
+  {
+    message: ({ reference }) =>
+      `the hold ${reference} no longer takes what it was asked to resize`,
+  },
+) {}
+
 /** How a restoration went. */
 export type RestoreOutcome =
   | { readonly _tag: 'restored'; readonly movement: StockMovement }
@@ -102,6 +117,32 @@ export interface StockLedger {
     reservationId: string,
     to: 'released' | 'converted',
   ) => Effect.Effect<'transitioned' | 'not-held', StockStoreFailure>;
+  /**
+   * Resize the live hold named by `reference` from `from` to `to` (ADR 0092
+   * §4): conditional on the hold still taking `from`, and a growth only while
+   * that much more is free — one change to the counters, remembering `from`
+   * for the compensation. A hold already resized so answers `resized`; none
+   * held under the reference, or one holding anything else, `not-held`.
+   */
+  readonly resize: (
+    organizationId: string,
+    reference: string,
+    from: number,
+    to: number,
+  ) => Effect.Effect<
+    'resized' | 'not-held',
+    InsufficientStock | StockStoreFailure
+  >;
+  /**
+   * The resize's compensation: back to what it took before. A shrink given
+   * back is taken again only while that much is still free — the order it was
+   * shrunk for is expiring or withdrawn by then, and its release follows — so
+   * `not-resized` answers a hold never resized, ended, or not retaken.
+   */
+  readonly unresize: (
+    organizationId: string,
+    reference: string,
+  ) => Effect.Effect<'restored' | 'not-resized', StockStoreFailure>;
   /** Append a vendor's own movement and move the counter with it. */
   readonly record: (
     organizationId: string,

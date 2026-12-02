@@ -72,6 +72,8 @@ export const salesSlice: SliceDeclaration = {
     'POST /api/customer/:id/set-credit-limit',
     'POST /api/customer/:id/record-payment',
     'POST /api/customer/:id/refund-credit',
+    // Interest forgiven (ADR 0091 §4).
+    'POST /api/customer/:id/waive-interest',
     // The statement mailed to the address on file (ADR 0088 §9).
     'POST /api/customer/:id/send-statement',
     'GET /api/customer/:id/statement',

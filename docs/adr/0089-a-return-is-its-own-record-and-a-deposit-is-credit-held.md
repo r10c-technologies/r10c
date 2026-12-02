@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-01
+- Revised: 2026-12-02 by [ADR 0090](0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) — a buyer asks for a return from the storefront and a courier may collect it: §8 no longer lists them.
 - Area: business
 - Read when: goods come back after a sale, or an account holds more than is owed — a return never edits the sale
 
@@ -85,9 +86,9 @@ and lands; a claim that lost it is stale.
 The return flow's pivot is `payment.refund@3` with `cause: 'return'`, for the
 return's amount, whatever the tender:
 
-| Tender | What the refund does |
-| --- | --- |
-| card, counter cash | the provider refunds the share |
+| Tender                                     | What the refund does                                                        |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| card, counter cash                         | the provider refunds the share                                              |
 | cash on delivery, payment link, on account | recorded only: the vendor collected that money, so giving it back is theirs |
 
 Recording a refund the provider never sees keeps the payment ledger and
@@ -144,9 +145,6 @@ return.
 
 ### 8. Not in this decision
 
-- A buyer asking for a return from the storefront. The vendor records every
-  return; the buyer reads what came back on their receipt.
-- A courier picking a return up. Goods come back over the counter.
 - A return of an order not handed over: that is a cancellation.
 - Returning shipping, fees or anything not on an order line.
 
@@ -157,7 +155,7 @@ return.
   for a return is conditional on the revision it read.
 - The order slice exposes the `return` verb, three crossing routes on
   `product-order:write` — `POST /api/product-return`, `DELETE
-  /api/product-return/:id`, `POST /api/product-return/:id/settlement` — and a
+/api/product-return/:id`, `POST /api/product-return/:id/settlement` — and a
   vendor's narrowed read of returns. It publishes `order.returned`, which
   settlement folds and the realtime slice pushes.
 - The coordinator serves `POST /api/flow/return` on

@@ -45,7 +45,11 @@ describe('the fulfilment surfaces', () => {
     expect(SHIPPING_ORDER_WORKLIST).toEqual({
       operator: 'and',
       values: [
-        { property: 'status', operator: 'eq', value: 'awaiting-dispatch' },
+        {
+          property: 'status',
+          operator: 'in',
+          values: ['awaiting-dispatch', 'awaiting-pickup', 'picked-up'],
+        },
       ],
     });
   });

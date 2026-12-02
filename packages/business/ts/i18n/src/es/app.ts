@@ -258,6 +258,7 @@ export const app = {
         delivered: 'entregado',
         refused: 'rechazado',
         unanswered: 'sin reporte a tiempo',
+        received: 'llegó a la tienda',
       },
       lifecycles: {
         title: 'Ciclos de vida',
@@ -368,6 +369,16 @@ export const app = {
           description:
             'Se reservan las líneas devueltas, se registra el reembolso de su parte, la mercadería vuelve al inventario, se abona la cuenta del cliente y la devolución se liquida.',
         },
+        'return-pickup': {
+          title: 'Devolución que recoge un mensajero',
+          description:
+            'El vendedor aceptó la solicitud del comprador: se envía un mensajero, y el dinero se devuelve solo cuando la mercadería llega a la tienda. Si nunca llega, se retira la recolección y se libera la devolución.',
+        },
+        adjustment: {
+          title: 'Ajustar una línea medida antes del pago',
+          description:
+            'El comprador acepta lo que midió el vendedor: se reserva el ajuste, el apartado toma la nueva cantidad y la orden se reescribe al mismo precio por unidad.',
+        },
       },
       steps: {
         flow: { commit: 'Punto de compromiso: nada que cobrar ahora' },
@@ -377,6 +388,9 @@ export const app = {
           dispatch: 'Despachar el paquete',
           hold: 'Retener el envío',
           open: 'Abrir el envío',
+          'open-confirmed': 'Abrir el envío de la orden confirmada',
+          'open-pickup': 'Enviar al mensajero a recoger',
+          'await-pickup': 'Esperar que la mercadería llegue a la tienda',
           withdraw: 'Retirar el envío',
         },
         order: {
@@ -393,6 +407,10 @@ export const app = {
           'open-group': 'Abrir el comprobante del comprador',
           'payment-decision': 'Esperar la decisión del vendedor',
           'settle-return': 'Liquidar la devolución',
+          'release-return': 'Liberar la devolución',
+          'settle-return-collected': 'Liquidar la devolución recibida',
+          'claim-adjustment': 'Reservar el ajuste',
+          'apply-adjustment': 'Reescribir la orden ajustada',
           write: 'Escribir la orden del vendedor',
         },
         payment: {
@@ -401,15 +419,21 @@ export const app = {
           'record-collection': 'Registrar el efectivo cobrado',
           'record-confirmation': 'Registrar el pago confirmado',
           refund: 'Devolver el dinero',
+          'refund-after-delivery':
+            'Devolver el dinero al recibir la mercadería',
         },
         sales: {
           'credit-account': 'Abonar la devolución a la cuenta del cliente',
+          'credit-account-collected':
+            'Abonar a la cuenta del cliente lo que llegó',
         },
         stock: {
           convert: 'Convertir el apartado en venta',
           release: 'Liberar el apartado',
           reserve: 'Apartar el inventario',
           restore: 'Devolver la mercadería al inventario',
+          resize: 'Ajustar el apartado a lo medido',
+          'restore-collected': 'Devolver al inventario lo que llegó',
         },
       },
     },
@@ -428,8 +452,8 @@ export const app = {
     domains: {
       'party-management': 'Personas y organizaciones',
       'access-management': 'Acceso y roles',
-      'config': 'Configuración',
-      'authn': 'Inicio de sesión',
+      config: 'Configuración',
+      authn: 'Inicio de sesión',
       'product-configuration-management': 'Productos y ofertas',
       'catalog-reference': 'Marcas y categorías',
       'marketplace-catalog': 'Catálogo publicado',

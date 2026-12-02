@@ -22,6 +22,14 @@ export const ORDER_CANCELLED = 'order.cancelled';
 export const ORDER_PAYMENT_CONFIRMED = 'order.payment-confirmed';
 
 /**
+ * A seller's adjustment of measured lines was accepted and applied before
+ * payment: the order's lines and document were rewritten (ADR 0092 §4).
+ * Published because a subscriber exists: the realtime slice pushes it to the
+ * vendor and to the buyer's open receipt.
+ */
+export const ORDER_ADJUSTED = 'order.adjusted';
+
+/**
  * The parcel left with a courier, and the order carries its guide. Published
  * because a subscriber exists: the realtime slice pushes it to the buyer's
  * open receipt, so it moves to "on its way" without a reload (ADR 0081 §11).
@@ -40,8 +48,18 @@ export const ORDER_FULFILLED = 'order.fulfilled';
  */
 export const ORDER_RETURNED = 'order.returned';
 
+/**
+ * A buyer asked to return goods, or the vendor decided, or the buyer withdrew
+ * (ADR 0090). Published because a subscriber exists: the realtime slice moves
+ * the vendor's worklist and the buyer's open receipt. They carry the request,
+ * never the order: a request claims nothing.
+ */
+export const ORDER_RETURN_REQUESTED = 'order.return-requested';
+export const ORDER_RETURN_REQUEST_DECIDED = 'order.return-request-decided';
+
 export const ORDER_EVENTS = [
   ORDER_PLACED,
+  ORDER_ADJUSTED,
   ORDER_PAYMENT_CONFIRMED,
   ORDER_DISPATCHED,
   ORDER_FULFILLED,
@@ -164,6 +182,22 @@ export const OrderReturnedSchema = openStruct({
 });
 
 registerEvent(ORDER_RETURNED, OrderReturnedSchema, { versioned: true });
+
+/** `order.return-requested` / `…-decided`: the request as it now stands. */
+export const ReturnRequestEventSchema = openStruct({
+  id: Schema.NonEmptyString,
+  orderId: Schema.NonEmptyString,
+  orderNumber: Schema.String,
+  vendorId: Schema.NonEmptyString,
+  groupId: Schema.NonEmptyString,
+  status: Schema.NonEmptyString,
+  reason: Schema.NonEmptyString,
+  mode: Schema.optional(Schema.String),
+  returnId: Schema.optional(Schema.String),
+});
+
+for (const name of [ORDER_RETURN_REQUESTED, ORDER_RETURN_REQUEST_DECIDED])
+  registerEvent(name, ReturnRequestEventSchema, { versioned: true });
 
 /**
  * Who an order event is for: the buyer's party, when the buyer signed in; the
@@ -312,6 +346,8 @@ export const readOrderOfferings = (
       orderId: order.id,
       vendorId: order.vendorId,
       // `Array.from`, not a spread: SWC's loose mode miscompiles one.
-      offeringIds: Array.from(new Set(order.items.map(item => item.offeringId))),
+      offeringIds: Array.from(
+        new Set(order.items.map(item => item.offeringId)),
+      ),
     }),
   );

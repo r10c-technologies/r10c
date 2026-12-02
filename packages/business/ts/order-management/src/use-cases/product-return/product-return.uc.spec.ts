@@ -13,7 +13,10 @@ import {
   type ProductOrderStore,
   ProductOrderStoreTag,
 } from '../../ports/product-order-store.js';
+import { ReturnRequestStoreTag } from '../../ports/return-request-store.js';
 import { makeInMemoryOrderStores } from '../../testing/in-memory-product-order-store.js';
+import { makeInMemoryReturnRequestStore } from '../../testing/in-memory-return-request-store.js';
+import { aReturnRequest } from '../../testing/return-request-store.contract.js';
 import { OrderItem } from '../../values/order-item.js';
 import {
   claimReturn,
@@ -225,8 +228,10 @@ describe('RecordReturnUC.prepare', () => {
 const world = async () => {
   const stores = makeInMemoryOrderStores();
   const started: { recipe: string; input: unknown; key: string }[] = [];
+  const requests = makeInMemoryReturnRequestStore();
   const layer = Layer.mergeAll(
     Layer.succeed(ProductOrderStoreTag, stores.orders),
+    Layer.succeed(ReturnRequestStoreTag, requests),
     Layer.succeed(ReturnWindow, { days: 30 }),
     Layer.succeed(
       FlowStarterTag,
@@ -249,7 +254,7 @@ const world = async () => {
   await run(stores.orders.place(anOrder({ status: 'pending' }), undefined));
   for (const move of ['confirm', 'mark-dispatched', 'close-fulfilled'] as const)
     await run(stores.orders.move('ord-1', move, undefined));
-  return { run, started, orders: stores.orders };
+  return { run, started, orders: stores.orders, requests };
 };
 
 const vendor = { kind: 'vendor', organizationId: 'v-1' } as const;
@@ -342,7 +347,7 @@ describe('the return flow’s steps', () => {
     input as ReturnClaimPayload;
 
   it('claims, settles and announces a return, and releases one a refund refused', async () => {
-    const { run, started, orders } = await world();
+    const { run, started, orders, requests } = await world();
     const start = (itemIndex: number, quantity: number) =>
       run(
         returnOrderAsStaff({
@@ -362,7 +367,18 @@ describe('the return flow’s steps', () => {
     await start(1, 3);
     const second = claimOf(started[1]?.input);
     await run(claimReturn(second, undefined));
+    // A buyer's request the released return answered.
+    await run(requests.open(aReturnRequest('rq-1', 'ord-1')));
+    await run(
+      requests.decide('rq-1', {
+        status: 'accepted',
+        at: new Date(),
+        mode: 'pickup',
+        returnId: second.returnId,
+      }),
+    );
     const released = await run(releaseReturn(second.returnId));
+    const lapsed = await run(requests.get('rq-1'));
     await start(2, 1);
     // An order with no customer on it: a sale not on account.
     const anonymous: ProductOrderStore = {
@@ -391,6 +407,7 @@ describe('the return flow’s steps', () => {
     expect(replayed.id).toBe(first.returnId);
     expect(settled.status).toBe('settled');
     expect(released).toBe(true);
+    expect(lapsed?.status).toBe('lapsed');
     expect(boxed.customerId).toBeUndefined();
     expect(boxed.lines[0]).toMatchObject({
       stockOfferingId: 'screw',

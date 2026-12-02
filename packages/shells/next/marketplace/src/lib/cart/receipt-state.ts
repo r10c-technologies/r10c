@@ -60,6 +60,8 @@ export const receiptCookieMaxAge = (
 
 /** One line of a vendor order, as the receipt shows it. */
 export interface ReceiptLine {
+  /** Its place on the order, which a return request names it by. */
+  readonly itemIndex: number;
   readonly offeringId: string;
   /** What the quantity is counted in, as the order line stated it. */
   readonly unit: SaleUnit;
@@ -75,7 +77,86 @@ export interface ReceiptLine {
    */
   readonly variant?: string;
   readonly characteristics?: readonly SoldCharacteristic[];
+  /**
+   * How much of the line may still be asked back, in its own scale: sold,
+   * less what came back and what a return holds (ADR 0090 §2). Read only on
+   * an order that takes returns.
+   */
+  readonly returnable?: number;
 }
+
+/** The latest return request on a vendor order, as the receipt shows it. */
+export interface ReceiptReturnRequest {
+  readonly id: string;
+  readonly status:
+    'requested' | 'accepted' | 'declined' | 'withdrawn' | 'lapsed';
+  readonly mode?: 'counter' | 'pickup';
+  readonly declineReason?: string;
+}
+
+/** One line a seller measured, as ordered and as measured. */
+export interface ReceiptAdjustedLine {
+  readonly itemIndex: number;
+  readonly from: number;
+  readonly to: number;
+  readonly lineTotal: number;
+}
+
+/**
+ * A seller's adjustment of measured lines before payment (ADR 0092 §3): where
+ * it stands, the total the buyer would pay, and each line it moves.
+ */
+export interface ReceiptAdjustment {
+  /** Which proposal: what the buyer answers, so a replaced one is refused. */
+  readonly id: string;
+  readonly status: 'proposed' | 'accepted' | 'applied' | 'rejected' | 'failed';
+  readonly total: number;
+  readonly lines: readonly ReceiptAdjustedLine[];
+}
+
+const ADJUSTMENT_STATUSES: ReadonlySet<unknown> = new Set([
+  'proposed',
+  'accepted',
+  'applied',
+  'rejected',
+  'failed',
+]);
+
+/** The order's adjustment, when it holds one the receipt can read. */
+const adjustmentOf = (
+  data: Readonly<Record<string, unknown>>,
+): ReceiptAdjustment | undefined => {
+  const { adjustmentId, adjustmentStatus, adjustmentTotal, adjustmentLines } =
+    data;
+  if (
+    !filled(adjustmentId) ||
+    !ADJUSTMENT_STATUSES.has(adjustmentStatus) ||
+    typeof adjustmentTotal !== 'number' ||
+    !Array.isArray(adjustmentLines)
+  )
+    return undefined;
+  return {
+    id: adjustmentId,
+    status: adjustmentStatus as ReceiptAdjustment['status'],
+    total: adjustmentTotal,
+    lines: adjustmentLines.flatMap(line =>
+      isRecord(line) &&
+      typeof line['itemIndex'] === 'number' &&
+      typeof line['previousQuantity'] === 'number' &&
+      typeof line['quantity'] === 'number' &&
+      typeof line['lineTotal'] === 'number'
+        ? [
+            {
+              itemIndex: line['itemIndex'],
+              from: line['previousQuantity'],
+              to: line['quantity'],
+              lineTotal: line['lineTotal'],
+            },
+          ]
+        : [],
+    ),
+  };
+};
 
 export type ReceiptTotal = MoneyTotal;
 
@@ -104,6 +185,12 @@ export interface ReceiptOrder {
    * return settled (ADR 0089). Absent while nothing came back.
    */
   readonly returned?: number;
+  /** Present when the order was handed over and something is left to return. */
+  readonly returnable?: true;
+  /** The newest request the buyer made on it, when there is one (ADR 0090). */
+  readonly returnRequest?: ReceiptReturnRequest;
+  /** A seller's adjustment of measured lines, when there is one (ADR 0092). */
+  readonly adjustment?: ReceiptAdjustment;
 }
 
 /** The receipt as a render reads it back: the ticket, and what the group answers. */
@@ -148,7 +235,13 @@ const variantOf = (value: unknown): string | undefined => {
   return values.length === 0 ? undefined : values.join(' · ');
 };
 
-const readLine = (value: unknown): ReceiptLine | undefined => {
+const count = (value: unknown) => (typeof value === 'number' ? value : 0);
+
+const readLine = (
+  value: unknown,
+  itemIndex: number,
+  returnsTaken: boolean,
+): ReceiptLine | undefined => {
   if (!isRecord(value)) return undefined;
   const { offeringId, saleUnit, quantity, lineTotal, currency, tierFrom } =
     value;
@@ -160,6 +253,7 @@ const readLine = (value: unknown): ReceiptLine | undefined => {
     typeof lineTotal === 'number' &&
     filled(currency)
     ? {
+        itemIndex,
         offeringId,
         unit: saleUnit,
         quantity,
@@ -168,16 +262,66 @@ const readLine = (value: unknown): ReceiptLine | undefined => {
         ...(typeof tierFrom === 'number' ? { tierFrom } : {}),
         ...(variant === undefined ? {} : { variant }),
         ...(characteristics.length === 0 ? {} : { characteristics }),
+        ...(returnsTaken
+          ? {
+              returnable:
+                quantity -
+                count(value['returnedQuantity']) -
+                count(value['returningQuantity']),
+            }
+          : {}),
       }
     : undefined;
 };
 
-const linesOf = (value: unknown): ReceiptLine[] =>
+const linesOf = (value: unknown, returnsTaken = false): ReceiptLine[] =>
   Array.isArray(value)
     ? value
-        .map(readLine)
+        .map((line, index) => readLine(line, index, returnsTaken))
         .filter((line): line is ReceiptLine => line !== undefined)
     : [];
+
+/** The statuses an order takes a return in (ADR 0089 §1). */
+const RETURNABLE: ReadonlySet<unknown> = new Set([
+  'fulfilled',
+  'partially-returned',
+]);
+
+const REQUEST_STATUSES: ReadonlySet<unknown> = new Set([
+  'requested',
+  'accepted',
+  'declined',
+  'withdrawn',
+  'lapsed',
+]);
+
+/** The newest well-formed request on each order, by the order's id. */
+const requestsByOrder = (
+  value: unknown,
+): ReadonlyMap<string, ReceiptReturnRequest> => {
+  const latest = new Map<string, ReceiptReturnRequest>();
+  if (!Array.isArray(value)) return latest;
+  // order-service answers newest first: the first one per order wins.
+  for (const envelope of value) {
+    const data = isRecord(envelope) ? envelope['data'] : undefined;
+    if (!isRecord(data)) continue;
+    const { id, orderId, status, mode, declineReason } = data;
+    if (
+      !filled(id) ||
+      !filled(orderId) ||
+      !REQUEST_STATUSES.has(status) ||
+      latest.has(orderId)
+    )
+      continue;
+    latest.set(orderId, {
+      id,
+      status: status as ReceiptReturnRequest['status'],
+      ...(mode === 'counter' || mode === 'pickup' ? { mode } : {}),
+      ...(filled(declineReason) ? { declineReason } : {}),
+    });
+  }
+  return latest;
+};
 
 /** The ticket a receipt is kept by: its capability and nothing it read. */
 export const ticketOf = (receipt: ReceiptTicket): ReceiptTicket => ({
@@ -226,6 +370,7 @@ export const parseTicket = (
 const readBackOrder = (
   envelope: unknown,
   vendorNames: ReadonlyMap<string, string>,
+  requests: ReadonlyMap<string, ReceiptReturnRequest> = new Map(),
 ): ReceiptOrder | undefined => {
   const data = isRecord(envelope) ? envelope['data'] : undefined;
   if (!isRecord(data)) return undefined;
@@ -240,7 +385,10 @@ const readBackOrder = (
     returnedAmount,
   } = data;
   if (!filled(id) || !filled(vendorId)) return undefined;
-  const lines = linesOf(items);
+  const returnsTaken = RETURNABLE.has(status);
+  const lines = linesOf(items, returnsTaken);
+  const request = requests.get(id);
+  const adjustment = adjustmentOf(data);
   const [total] = totalsByCurrency(lines);
   if (total === undefined) return undefined;
   const name = vendorNames.get(vendorId);
@@ -259,6 +407,11 @@ const readBackOrder = (
     ...(typeof returnedAmount === 'number' && returnedAmount > 0
       ? { returned: returnedAmount }
       : {}),
+    ...(returnsTaken && lines.some(line => Number(line.returnable) > 0)
+      ? { returnable: true as const }
+      : {}),
+    ...(request === undefined ? {} : { returnRequest: request }),
+    ...(adjustment === undefined ? {} : { adjustment }),
   };
 };
 
@@ -285,7 +438,8 @@ export const receiptFromReadBack = (
   ) {
     return undefined;
   }
-  const read = orders.map(order => readBackOrder(order, vendorNames));
+  const requests = requestsByOrder(payload['returnRequests']);
+  const read = orders.map(order => readBackOrder(order, vendorNames, requests));
   if (read.length === 0 || read.some(order => order === undefined)) {
     return undefined;
   }

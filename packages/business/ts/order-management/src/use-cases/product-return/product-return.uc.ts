@@ -17,8 +17,10 @@ import {
   ReturnWindowClosed,
 } from '../../failures/order-failures';
 import { ProductOrderStoreTag } from '../../ports/product-order-store';
+import { ReturnRequestStoreTag } from '../../ports/return-request-store';
 import type { OrderScope } from '../../values/order-scope';
 import { ReturnLine } from '../../values/return-line';
+import type { ReturnMode } from '../../values/return-request';
 import {
   isReturnable,
   RETURNABLE_STATUSES,
@@ -247,6 +249,8 @@ const flowLineOf = (line: ReturnLine): ReturnFlowLine => ({
 export const returnInput = (
   productReturn: ProductReturn,
   order: Pick<ProductOrder, 'buyerId'>,
+  /** A return a buyer asked for, and how its goods come back (ADR 0090). */
+  requested?: { readonly requestId: string; readonly mode: ReturnMode },
 ) => ({
   returnId: String(productReturn.id),
   orderId: productReturn.orderId,
@@ -263,6 +267,9 @@ export const returnInput = (
     ? {}
     : { customerId: productReturn.customerId }),
   ...(order.buyerId === undefined ? {} : { buyerId: order.buyerId }),
+  // Over the counter unless the vendor accepted a request for pickup.
+  mode: requested?.mode ?? 'counter',
+  ...(requested === undefined ? {} : { requestId: requested.requestId }),
 });
 
 /**
@@ -394,7 +401,16 @@ export const claimReturn = (
 
 /** The claim's compensation; `false` when there was nothing to release. */
 export const releaseReturn = (returnId: string) =>
-  Effect.flatMap(ProductOrderStoreTag, store => store.releaseReturn(returnId));
+  Effect.gen(function* () {
+    const released = yield* (yield* ProductOrderStoreTag).releaseReturn(
+      returnId,
+    );
+    // A buyer's accepted request whose return will not go ahead lapses, so
+    // they may ask again (ADR 0090 §5). Before the answer: a retried release
+    // lapses it again, and a lapsed one stays.
+    yield* (yield* ReturnRequestStoreTag).lapse(returnId, new Date());
+    return released;
+  });
 
 /**
  * The return flow's settle (`order.settle-return`), after its refund: the

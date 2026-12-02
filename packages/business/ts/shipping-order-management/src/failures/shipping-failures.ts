@@ -54,3 +54,18 @@ export class InvalidGuide extends Failure.invalid<InvalidGuide>()(
   { field: Schema.String, reason: Schema.String },
   { message: ({ reason }) => reason },
 ) {}
+
+/**
+ * A pickup asked for on an order whose delivery address is gone: its parcel's
+ * `destination` was redacted, or it never shipped (ADR 0090 §4). The courier
+ * has nowhere to go, so the vendor takes the return at the counter instead.
+ */
+export class PickupAddressGone extends Failure.conflict<PickupAddressGone>()(
+  'PickupAddressGone',
+  'pickupAddressGone',
+  { orderId: Schema.String },
+  {
+    message: ({ orderId }) =>
+      `order ${orderId} has no delivery address left to collect from`,
+  },
+) {}

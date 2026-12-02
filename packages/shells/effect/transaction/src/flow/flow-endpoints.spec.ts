@@ -28,11 +28,13 @@ const TAX_RULES = {
   simplified: { rateBasisPoints: 1200, basis: 'inclusive' },
 } as const;
 
-const [checkout, cancellation, delivery, returnStart] = flowStartEndpoints;
+const [checkout, cancellation, delivery, returnStart, adjustmentStart] =
+  flowStartEndpoints;
 
 const DIALS = {
   awaitDeliveryMs: 1_209_600_000,
   awaitReturnMs: 2_592_000_000,
+  awaitPickupMs: 1_209_600_000,
   paymentWindowMs: 172_800_000,
   paymentGraceMs: 3_600_000,
 };
@@ -144,6 +146,7 @@ describe('the flow start routes', () => {
         ['cancellation', 'order-management:product-order:write'],
         ['delivery', 'shipping-order-management:shipping-order:dispatch-step'],
         ['return', 'order-management:product-order:write'],
+        ['adjustment', 'order-management:product-order:write'],
       ].map(([name, permission]) => [
         'POST',
         `/api/flow/${name}`,
@@ -356,10 +359,17 @@ describe('the flow start routes', () => {
         },
       ],
       entitlements: ['everything'],
+      mode: 'pickup',
+      // The caller's window is overwritten by the coordinator's dial.
+      awaitPickupMs: 1,
     });
 
     expect(answer).toMatchObject({ _tag: 'Success' });
     expect(flows.started[0]?.recipe).toBe('return');
+    const wait = flows.started[0]?.stages
+      .flatMap(stage => stage.steps)
+      .find(step => step.ref === 'fulfilment.await-pickup@1');
+    expect(wait?.parameters).toMatchObject({ timeoutMs: 1_209_600_000 });
     // A start naming no vendor is verified against none.
     const unknown = world();
     await unknown.run(returnStart, { orderId: 'ord-1' });
@@ -461,5 +471,82 @@ describe('the checkout start’s fiscal facts', () => {
     expect(
       state({ ...start, buyerTax: { idType: 'nit', taxId: '1' } }).buyerTax,
     ).toBeUndefined();
+  });
+});
+
+describe('an adjustment’s start (ADR 0092 §4)', () => {
+  const adjustment = (taxRegime: unknown = 'general') => ({
+    orderId: 'ord-1',
+    adjustmentId: 'adj-1',
+    vendorId: 'v-1',
+    groupId: 'g-1',
+    currency: 'GTQ',
+    taxRegime,
+    linesRevision: 0,
+    lines: [
+      {
+        itemIndex: 0,
+        quantity: 2370,
+        lineTotal: 9480,
+        taxTreatment: 'taxed',
+        moved: {
+          offeringId: 'cable',
+          unit: 'M',
+          reference: 'g-1:cable',
+          from: 2500,
+        },
+      },
+      { itemIndex: 1, quantity: 1, lineTotal: 5000, taxTreatment: 'exempt' },
+    ],
+    // A caller's document never survives: the coordinator taxes it.
+    document: { lines: [], netAmount: 0, taxAmount: 0, totalAmount: 1 },
+  });
+
+  it('re-taxes the whole document under the seller’s regime', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+
+    const answer = await run(adjustmentStart, adjustment());
+    const apply = flows.started[0]?.stages
+      .flatMap(stage => stage.steps)
+      .find(step => step.ref === 'order.apply-adjustment@1');
+
+    expect(answer).toMatchObject({ _tag: 'Success' });
+    expect(flows.started[0]?.recipe).toBe('adjustment');
+    expect(apply?.parameters).toMatchObject({
+      netAmount: 13464,
+      taxAmount: 1016,
+      totalAmount: 14480,
+      lines: [
+        { itemIndex: 0, taxableBase: 8464, taxAmount: 1016, taxRate: 1200 },
+        { itemIndex: 1, taxableBase: 5000, taxAmount: 0, taxRate: 0 },
+      ],
+    });
+  });
+
+  it('refuses a regime it holds no rule for, or a document with no line it can read', async () => {
+    const { run } = world({ 'v-1': PROVISIONED });
+
+    const unknown = await run(adjustmentStart, adjustment('elsewhere'));
+    const unreadable = await run(adjustmentStart, {
+      ...adjustment(),
+      lines: [{ itemIndex: 0, lineTotal: 1.5, taxTreatment: 'taxed' }, 'x'],
+    });
+    const none = await run(adjustmentStart, { ...adjustment(), lines: 'x' });
+
+    // A vendor the projection holds no entitlement for resizes no hold.
+    const unprovisioned = await world().run(adjustmentStart, adjustment());
+    // A start naming no vendor is verified against none, then refused whole.
+    const { vendorId: _vendor, ...nameless } = adjustment();
+    const anonymous = await world().run(adjustmentStart, nameless);
+
+    expect(unprovisioned).toMatchObject({
+      _tag: 'Failure',
+      failure: { _tag: 'FlowRequirementsUnmet' },
+    });
+    for (const refused of [unknown, unreadable, none, anonymous])
+      expect(refused).toMatchObject({
+        _tag: 'Failure',
+        failure: { _tag: 'Invalid' },
+      });
   });
 });

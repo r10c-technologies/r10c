@@ -21,6 +21,7 @@ import {
   CreditRefundForm,
   CUSTOMER_PRICES_FORM,
   CustomerPricesForm,
+  InterestWaiverForm,
   STATEMENT_MAIL_FORM,
   statementLanguageOf,
   StatementMailForm,
@@ -44,6 +45,9 @@ const STATEMENT: CustomerStatement = {
   available: 6_000,
   currency: 'GTQ',
   aging: { current: 4_000, days31to60: 0, days61to90: 0, over90: 0 },
+  overdue: 0,
+  termDays: 30,
+  interestOpen: 300,
   movements: [],
 };
 
@@ -296,6 +300,20 @@ describe('the customer verb forms', () => {
       amount: Number.NaN,
       currency: 'GTQ',
     });
+  });
+});
+
+describe('waiving interest', () => {
+  it('shows the interest still open, and waives what the owner typed', async () => {
+    const submit = renderForm(InterestWaiverForm, customer(), adapters());
+
+    expect(await screen.findByTestId('interest-waiver-open')).toHaveTextContent(
+      '3.00',
+    );
+    await userEvent.type(screen.getByLabelText('Importe'), '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(submit).toHaveBeenCalledWith({ amount: 100, currency: 'GTQ' });
   });
 });
 

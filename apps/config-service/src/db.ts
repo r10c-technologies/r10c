@@ -758,6 +758,16 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'awaitReturnTimeout',
     value: String(30 * 24 * 60 * 60 * 1000),
   },
+  // How long a pickup return waits for the goods to reach the seller, in
+  // milliseconds — fourteen days (ADR 0090 §5). A pickup never received inside
+  // it compensates: the pickup is withdrawn and the return released, before
+  // any money moved.
+  {
+    service: 'transaction-service',
+    group_name: 'delivery',
+    key: 'awaitPickupTimeout',
+    value: String(14 * 24 * 60 * 60 * 1000),
+  },
   // How long a payment-link order waits for the seller to confirm it was paid,
   // in milliseconds — 48 hours (ADR 0081 §3, Q16) — and the grace either side
   // of it: the order expires at the window, the flow's wait strands at window
@@ -1056,6 +1066,14 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     group_name: 'order',
     key: 'returnWindowDays',
     value: '30',
+  },
+  // How far either way a seller may move a measured line before the buyer
+  // pays, in percent of the quantity it stands at (ADR 0092 §2).
+  {
+    service: 'order-service',
+    group_name: 'order',
+    key: 'adjustMaxPercent',
+    value: '15',
   },
   // How often receipt files no order points at are looked for (§6). Each is
   // kept a day first, so an hourly pass is plenty.
@@ -2083,6 +2101,28 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     group_name: 'customer',
     key: 'importMaxRows',
     value: '500',
+  },
+  // Receivables (ADR 0091): the terms a customer without their own takes,
+  // the least time between two reminders, and how often one pass looks at
+  // every account that owes — interest is posted once per month by its id,
+  // so a short interval costs reads, never a second charge.
+  {
+    service: 'sales-service',
+    group_name: 'customer',
+    key: 'defaultTermDays',
+    value: '30',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'customer',
+    key: 'dunningIntervalDays',
+    value: '7',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'sales',
+    key: 'receivablesSweepMs',
+    value: '60000',
   },
   {
     service: 'sales-service',

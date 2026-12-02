@@ -20,6 +20,7 @@ import {
 } from '@entifix/transactions';
 import {
   drawOrderNumber,
+  ORDER_ADJUSTED,
   ORDER_CANCELLED,
   ORDER_DISPATCHED,
   ORDER_FULFILLED,
@@ -41,9 +42,11 @@ import {
   type OrderStatus,
   orderStatusAfter,
   type PaymentEvidence,
+  PENDING_ADJUSTMENT,
   ProductOrder,
   ProductOrderStoreTag,
   ProductReturn,
+  REPLACEABLE_ADJUSTMENT,
   RETURNABLE_STATUSES,
   type ReturnClaim,
   returnedStatusOf,
@@ -51,6 +54,8 @@ import {
 } from '@r10c/business-ts-order-management';
 import { Effect, Layer, Option, Predicate } from 'effect';
 import type { ClientSession, Db } from 'mongodb';
+
+import { MongoReturnRequestStoreLayer } from './return-request-store.js';
 
 export const ORDER_COLLECTION = envelopeEntityName(ProductOrder);
 export const GROUP_COLLECTION = envelopeEntityName(CheckoutGroup);
@@ -401,8 +406,12 @@ export const MongoProductOrderStoreLayer = Layer.effect(
     // A parcel leaves, then arrives or comes back refused, so dispatch ranks
     // above a confirmation and a cancellation above both. Delivered and
     // cancelled never follow each other.
+    // An adjustment is applied while the order waits for its payment, so it
+    // ranks between placing and confirming (ADR 0092 §4); one applies per
+    // order, so its version is fixed like the rest.
     type OrderEventName =
       | typeof ORDER_PLACED
+      | typeof ORDER_ADJUSTED
       | typeof ORDER_PAYMENT_CONFIRMED
       | typeof ORDER_DISPATCHED
       | typeof ORDER_FULFILLED
@@ -411,10 +420,11 @@ export const MongoProductOrderStoreLayer = Layer.effect(
     const RETURNED_VERSION = 10;
     const VERSION: Record<OrderEventName, number> = {
       [ORDER_PLACED]: 1,
-      [ORDER_PAYMENT_CONFIRMED]: 2,
-      [ORDER_DISPATCHED]: 3,
-      [ORDER_FULFILLED]: 4,
-      [ORDER_CANCELLED]: 5,
+      [ORDER_ADJUSTED]: 2,
+      [ORDER_PAYMENT_CONFIRMED]: 3,
+      [ORDER_DISPATCHED]: 4,
+      [ORDER_FULFILLED]: 5,
+      [ORDER_CANCELLED]: 6,
     };
     const event = (
       name: OrderEventName,
@@ -442,13 +452,14 @@ export const MongoProductOrderStoreLayer = Layer.effect(
       orderId: string,
       from: readonly string[],
       set: Record<string, unknown>,
+      where: Record<string, unknown> = {},
     ) =>
       Effect.tryPromise({
         try: () =>
           handle
             .collection(ORDER_COLLECTION)
             .findOneAndUpdate(
-              { id: orderId, status: { $in: [...from] } },
+              { id: orderId, status: { $in: [...from] }, ...where },
               { $set: set },
               { returnDocument: 'after', ...WITHOUT_ID, session },
             ),
@@ -765,6 +776,8 @@ export const MongoProductOrderStoreLayer = Layer.effect(
                     paymentConfirmedBy: confirmation.confirmedBy,
                     paymentConfirmedAt: confirmation.confirmedAt,
                   },
+                  // Held back while an adjustment waits or runs (ADR 0092 §3).
+                  { adjustmentStatus: { $nin: [...PENDING_ADJUSTMENT] } },
                 ),
                 moved => {
                   if (moved === null) return Effect.fail(new NotMoved());
@@ -942,6 +955,188 @@ export const MongoProductOrderStoreLayer = Layer.effect(
             ),
           catch: storeUnavailable,
         }).pipe(Effect.flatMap(reviveOrNone)),
+
+      // One conditional write: a proposal replaces one nobody answered, and
+      // never one running or applied (ADR 0092 §2–§3).
+      proposeAdjustment: (orderId, proposal) =>
+        Effect.tryPromise({
+          try: () =>
+            orders.findOneAndUpdate(
+              {
+                id: orderId,
+                status: 'awaiting-payment',
+                $or: [
+                  { adjustmentStatus: { $exists: false } },
+                  { adjustmentStatus: { $in: [...REPLACEABLE_ADJUSTMENT] } },
+                ],
+              },
+              {
+                $set: {
+                  adjustmentId: proposal.id,
+                  adjustmentStatus: 'proposed',
+                  adjustmentLines: proposal.lines.map(line => ({
+                    itemIndex: line.itemIndex,
+                    previousQuantity: line.previousQuantity,
+                    quantity: line.quantity,
+                    lineTotal: line.lineTotal,
+                  })),
+                  adjustmentTotal: proposal.totalAmount,
+                  adjustmentProposedBy: proposal.proposedBy,
+                  adjustmentProposedAt: proposal.proposedAt,
+                },
+                $unset: { adjustmentDecidedAt: '' },
+              },
+              { returnDocument: 'after', ...WITHOUT_ID },
+            ),
+          catch: storeUnavailable,
+        }).pipe(Effect.flatMap(reviveOrNone)),
+
+      // Conditional on the adjustment named and the status it leaves; a move
+      // already made answers the order as it stands.
+      moveAdjustment: (orderId, move) =>
+        Effect.gen(function* () {
+          const moved = yield* Effect.tryPromise({
+            try: () =>
+              orders.findOneAndUpdate(
+                {
+                  id: orderId,
+                  adjustmentId: move.adjustmentId,
+                  adjustmentStatus: move.from,
+                },
+                {
+                  $set: {
+                    adjustmentStatus: move.to,
+                    adjustmentDecidedAt: move.at,
+                  },
+                },
+                { returnDocument: 'after', ...WITHOUT_ID },
+              ),
+            catch: storeUnavailable,
+          });
+          if (moved !== null) return yield* revive(moved);
+          const order = yield* current(orderId);
+          return order?.adjustmentId === move.adjustmentId &&
+            order.adjustmentStatus === move.to
+            ? order
+            : undefined;
+        }),
+
+      // The lines, the document and the group's totals in one unit, matched on
+      // the revision the adjustment was priced on (ADR 0092 §4). The group's
+      // total moves by the order's difference inside the same transaction, so
+      // a concurrent write to the group aborts one of the two.
+      applyAdjustment: (orderId, application) =>
+        Effect.gen(function* () {
+          const outcome = yield* units.run(
+            unit =>
+              Effect.gen(function* () {
+                const { db: handle, session } = unit.handle;
+                const ordersIn = handle.collection(ORDER_COLLECTION);
+                const where = {
+                  id: orderId,
+                  status: 'awaiting-payment',
+                  adjustmentId: application.adjustmentId,
+                  adjustmentStatus: 'accepted',
+                  linesRevision: application.linesRevision,
+                };
+                const stored = (yield* Effect.tryPromise({
+                  try: () =>
+                    ordersIn.findOne(where, { ...WITHOUT_ID, session }),
+                  catch: mongoUnitFault,
+                })) as SerializedOrder | null;
+                if (stored === null) return yield* Effect.fail(new NotMoved());
+                const byIndex = new Map(
+                  application.lines.map(line => [line.itemIndex, line]),
+                );
+                const items = (
+                  stored['items'] as Record<string, unknown>[]
+                ).map((item, index) => {
+                  const line = byIndex.get(index);
+                  return line === undefined
+                    ? item
+                    : {
+                        ...item,
+                        quantity: line.quantity,
+                        lineTotal: line.lineTotal,
+                        taxableBase: line.taxableBase,
+                        taxAmount: line.taxAmount,
+                        taxRate: line.taxRate,
+                      };
+                });
+                // Matched on the very filter just read inside this
+                // transaction: a writer racing it aborts the unit instead.
+                const written = (yield* Effect.tryPromise({
+                  try: () =>
+                    ordersIn.findOneAndUpdate(
+                      where,
+                      {
+                        $set: {
+                          items,
+                          netAmount: application.netAmount,
+                          taxAmount: application.taxAmount,
+                          totalAmount: application.totalAmount,
+                          adjustmentStatus: 'applied',
+                        },
+                        $inc: { linesRevision: 1 },
+                      },
+                      { returnDocument: 'after', ...WITHOUT_ID, session },
+                    ),
+                  catch: mongoUnitFault,
+                })) as SerializedOrder;
+                const groupsIn = handle.collection(GROUP_COLLECTION);
+                const group = (yield* Effect.tryPromise({
+                  try: () =>
+                    groupsIn.findOne(
+                      { id: written['groupId'] },
+                      { ...WITHOUT_ID, session },
+                    ),
+                  catch: mongoUnitFault,
+                })) as Record<string, unknown>;
+                const delta =
+                  application.totalAmount - (stored['totalAmount'] as number);
+                yield* Effect.tryPromise({
+                  try: () =>
+                    groupsIn.updateOne(
+                      { id: written['groupId'] },
+                      {
+                        $set: {
+                          totals: (
+                            group['totals'] as Record<string, unknown>[]
+                          ).map(total =>
+                            total['currency'] === written['currency']
+                              ? {
+                                  ...total,
+                                  amount: (total['amount'] as number) + delta,
+                                }
+                              : total,
+                          ),
+                        },
+                      },
+                      { session },
+                    ),
+                  catch: mongoUnitFault,
+                });
+                const digest = group['cancelDigest'];
+                unit.emit(
+                  event(
+                    ORDER_ADJUSTED,
+                    orderId,
+                    written,
+                    typeof digest === 'string' ? digest : undefined,
+                  ),
+                );
+                return written;
+              }),
+            { afterCommit },
+          );
+          if (outcome._tag === 'committed') return yield* revive(outcome.value);
+          // Applied already by a redelivery: answered as it stands.
+          const order = yield* current(orderId);
+          return order?.adjustmentId === application.adjustmentId &&
+            order.adjustmentStatus === 'applied'
+            ? order
+            : undefined;
+        }),
 
       claimReturn: (productReturn, commandId) =>
         Effect.gen(function* () {
@@ -1592,8 +1787,9 @@ export const MongoCheckoutGroupStoreLayer = Layer.effect(
   }),
 );
 
-/** Both of the `order` store's ports over one database. */
+/** The `order` store's ports over one database. */
 export const MongoOrderStoresLayer = Layer.mergeAll(
   MongoProductOrderStoreLayer,
   MongoCheckoutGroupStoreLayer,
+  MongoReturnRequestStoreLayer,
 );

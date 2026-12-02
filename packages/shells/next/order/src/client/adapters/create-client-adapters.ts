@@ -13,6 +13,7 @@ import {
 import {
   ProductOrder,
   ProductReturn,
+  ReturnRequest,
 } from '@r10c/business-ts-order-management';
 import { Context } from 'effect';
 
@@ -70,6 +71,7 @@ function createRestRepositoryContext<TEntity extends Entity>(
 
 export const productOrderRest = createRestRepositoryContext(ProductOrder);
 export const productReturnRest = createRestRepositoryContext(ProductReturn);
+export const returnRequestRest = createRestRepositoryContext(ReturnRequest);
 
 /**
  * The served affordance document, through the host's same-origin proxy.
@@ -95,6 +97,12 @@ const metadata = makeEntityMetadataSource({
  */
 const productOrderUseCases = makeEntityRestUseCaseRunner(
   ProductOrder,
+  ORDER_SERVICE,
+);
+
+/** A buyer's return request's verbs, `accept` and `decline` (ADR 0090). */
+const returnRequestUseCases = makeEntityRestUseCaseRunner(
+  ReturnRequest,
   ORDER_SERVICE,
 );
 
@@ -163,5 +171,7 @@ export function createClientAdapters(): OrderAdapters {
     metadata,
     productOrderUseCases,
     paymentLink,
+    returnRequestRest,
+    returnRequestUseCases,
   };
 }

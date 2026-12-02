@@ -56,6 +56,8 @@ export interface StatementMailInput {
   readonly account: CustomerAccount | undefined;
   readonly movements: readonly AccountMovement[];
   readonly aging: Aging;
+  /** What is past its due date (ADR 0091 §2); shown only when positive. */
+  readonly overdue: number;
   readonly asOf: Date;
   /** The name the vendor sells under, when it could be read. */
   readonly vendorName: string | undefined;
@@ -110,6 +112,13 @@ export const composeStatementMail = (
       fillStatementTemplate(copy.available, {
         amount: money(locale, account.available, currency),
       }),
+      ...(input.overdue > 0
+        ? [
+            fillStatementTemplate(copy.overdue, {
+              amount: money(locale, input.overdue, currency),
+            }),
+          ]
+        : []),
     ]);
     paragraphs.push([
       copy.agingHeading,
@@ -141,6 +150,72 @@ export const composeStatementMail = (
   }
   paragraphs.push([copy.closing]);
 
+  return {
+    to,
+    subject: named
+      ? fillStatementTemplate(copy.subject, { vendor })
+      : copy.subjectUnnamed,
+    text: paragraphs.map(lines => lines.join('\n')).join('\n\n'),
+    html: paragraphs
+      .map(lines => `<p>${lines.map(escapeHtml).join('<br>')}</p>`)
+      .join('\n'),
+  };
+};
+
+/** What a reminder says: who owes, how much is overdue, and what it costs. */
+export interface ReminderMailInput {
+  readonly customer: Customer;
+  /** The balance after this pass's interest, in `currency`. */
+  readonly balance: number;
+  readonly currency: string;
+  readonly overdue: number;
+  readonly asOf: Date;
+  readonly vendorName: string | undefined;
+  readonly language: StatementLanguage;
+}
+
+/**
+ * A reminder that part of an account is overdue (ADR 0091 §5): the overdue
+ * amount, the balance, and the interest rate when there is one. `undefined`
+ * for a customer with no email.
+ */
+export const composeReminderMail = (
+  input: ReminderMailInput,
+): StatementMail | undefined => {
+  const { customer, currency } = input;
+  const to = customer.email?.trim();
+  if (to === undefined || to === '') return undefined;
+  const catalog = input.language === 'en' ? r10cCatalogs.en : r10cCatalogs.es;
+  const copy = catalog.r10c.mail.reminder;
+  const locale = formattingLocale(input.language);
+  const vendor = input.vendorName?.trim() ?? '';
+  const named = vendor !== '';
+  const date = day(locale, input.asOf);
+  const overdue = money(locale, input.overdue, currency);
+  const rate = customer.interestRatePerMonth ?? 0;
+
+  const paragraphs: (readonly string[])[] = [
+    [fillStatementTemplate(copy.greeting, { name: customer.name })],
+    [
+      named
+        ? fillStatementTemplate(copy.intro, { vendor, date, amount: overdue })
+        : fillStatementTemplate(copy.introUnnamed, { date, amount: overdue }),
+      fillStatementTemplate(copy.balance, {
+        amount: money(locale, input.balance, currency),
+      }),
+      ...(rate > 0
+        ? [
+            fillStatementTemplate(copy.interest, {
+              rate: new Intl.NumberFormat(locale, {
+                style: 'percent',
+                maximumFractionDigits: 2,
+              }).format(rate / 10_000),
+            }),
+          ]
+        : []),
+    ],
+    [copy.closing],
+  ];
   return {
     to,
     subject: named
