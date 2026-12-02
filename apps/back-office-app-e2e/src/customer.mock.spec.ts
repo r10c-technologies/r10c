@@ -97,6 +97,23 @@ test('takes a payment on account, beside what the customer owes', async ({
   });
 });
 
+test('pays held credit back in cash (ADR 0089 §6)', async ({ page }) => {
+  await page.goto('/es/sales/customer/customer-constructora-sol');
+  await openVerb(page, 'Devolver saldo a favor');
+  const form = page.getByRole('dialog', { name: 'Devolver saldo a favor' });
+
+  await form.getByRole('textbox', { name: 'Importe' }).fill('10');
+  await form.getByRole('textbox', { name: 'Referencia' }).fill('CAJA-1');
+  await form.getByRole('button', { name: 'Devolver saldo a favor' }).click();
+
+  await expect.poll(() => customerVerbs.at(-1)?.verb).toBe('refund-credit');
+  expect(customerVerbs.at(-1)?.body).toEqual({
+    amount: 1000,
+    currency: 'GTQ',
+    reference: 'CAJA-1',
+  });
+});
+
 test('offers the customer import from the customers’ list', async ({
   page,
 }) => {
