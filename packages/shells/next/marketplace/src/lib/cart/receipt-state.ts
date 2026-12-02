@@ -99,6 +99,11 @@ export interface ReceiptOrder {
    * order cancelled before it was paid has nothing to give back.
    */
   readonly refunded?: true;
+  /**
+   * What goods brought back from the order gave back, in minor units, once a
+   * return settled (ADR 0089). Absent while nothing came back.
+   */
+  readonly returned?: number;
 }
 
 /** The receipt as a render reads it back: the ticket, and what the group answers. */
@@ -224,7 +229,16 @@ const readBackOrder = (
 ): ReceiptOrder | undefined => {
   const data = isRecord(envelope) ? envelope['data'] : undefined;
   if (!isRecord(data)) return undefined;
-  const { id, number, vendorId, paymentMethod, items, status, paidAt } = data;
+  const {
+    id,
+    number,
+    vendorId,
+    paymentMethod,
+    items,
+    status,
+    paidAt,
+    returnedAmount,
+  } = data;
   if (!filled(id) || !filled(vendorId)) return undefined;
   const lines = linesOf(items);
   const [total] = totalsByCurrency(lines);
@@ -241,6 +255,9 @@ const readBackOrder = (
     ...(status === 'cancelled' ? { cancelled: true as const } : {}),
     ...(status === 'cancelled' && filled(paidAt)
       ? { refunded: true as const }
+      : {}),
+    ...(typeof returnedAmount === 'number' && returnedAmount > 0
+      ? { returned: returnedAmount }
       : {}),
   };
 };
@@ -387,7 +404,14 @@ export interface ReceiptFiscal {
 }
 
 /** The statuses a paid-for order's document is owed from. */
-const FISCAL_OWED = new Set(['paid', 'confirmed', 'dispatched', 'fulfilled']);
+const FISCAL_OWED = new Set([
+  'paid',
+  'confirmed',
+  'dispatched',
+  'fulfilled',
+  'partially-returned',
+  'returned',
+]);
 
 /** An order's FEL document as its buyer reads it, or `undefined` when none is owed. */
 const fiscalOf = (data: Record<string, unknown>): ReceiptFiscal | undefined => {

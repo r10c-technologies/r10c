@@ -84,6 +84,15 @@ describe('the customer statement region', () => {
     expect(lines[1]).toHaveTextContent('REC-1');
   });
 
+  it('shows a balance below zero as the credit the customer holds', async () => {
+    renderRegion(() => Promise.resolve({ ...STATEMENT, balance: -1_500 }));
+
+    expect(
+      await screen.findByTestId('customer-statement-credit'),
+    ).toHaveTextContent('15.00');
+    expect(screen.queryByTestId('customer-statement-balance')).toBeNull();
+  });
+
   it('says an account was never opened, and that nothing moved yet', async () => {
     renderRegion(() =>
       Promise.resolve({ ...STATEMENT, currency: '', movements: [] }),

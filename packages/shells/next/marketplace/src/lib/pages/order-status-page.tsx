@@ -438,6 +438,8 @@ const chatStepOf = (status: string | undefined) => {
     case 'dispatched':
       return 'dispatched';
     case 'fulfilled':
+    case 'partially-returned':
+    case 'returned':
       return 'delivered';
     default:
       return 'placed';
@@ -535,6 +537,17 @@ async function VendorOrderCard({
             />
           </Text>
         ) : undefined}
+        {order.returned === undefined ? undefined : (
+          <Text data-testid="vendor-order-returned">
+            {t('storefront.order.returned')}{' '}
+            <Money
+              amount={order.returned}
+              currency={order.total.currency}
+              unit="minor"
+              locale={locale}
+            />
+          </Text>
+        )}
         {tracking === undefined || order.cancelled === true ? undefined : (
           <OrderTracker locale={locale} tracking={tracking} />
         )}

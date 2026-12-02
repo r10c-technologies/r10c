@@ -54,7 +54,9 @@ describe('OrderPaymentRegion', () => {
 
   it('lists the configured providers first, chosen, and "other" last in words (#783)', async () => {
     mount(anOrder());
-    await screen.findByRole('option', { name: /^(Otro proveedor|Another provider)$/ });
+    await screen.findByRole('option', {
+      name: /^(Otro proveedor|Another provider)$/,
+    });
     const select = document.querySelector(
       'select[name="providerKey"]',
     ) as HTMLSelectElement;
@@ -74,10 +76,15 @@ describe('OrderPaymentRegion', () => {
         ),
       }),
     );
-    await screen.findByRole('option', { name: /^(Otro proveedor|Another provider)$/ });
+    await screen.findByRole('option', {
+      name: /^(Otro proveedor|Another provider)$/,
+    });
     expect(
-      (document.querySelector('select[name="providerKey"]') as HTMLSelectElement)
-        .value,
+      (
+        document.querySelector(
+          'select[name="providerKey"]',
+        ) as HTMLSelectElement
+      ).value,
     ).toBe('other');
   });
 
@@ -105,7 +112,9 @@ describe('OrderPaymentRegion', () => {
 
   it('sends the seller’s own provider name for `other`, and none left blank', async () => {
     const { paymentLink } = mount(anOrder());
-    await screen.findByRole('option', { name: /^(Otro proveedor|Another provider)$/ });
+    await screen.findByRole('option', {
+      name: /^(Otro proveedor|Another provider)$/,
+    });
     // The configured one is chosen first; the vendor picks "other" (#783).
     fireEvent.change(
       document.querySelector('select[name="providerKey"]') as HTMLSelectElement,
