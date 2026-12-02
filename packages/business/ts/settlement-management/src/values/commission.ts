@@ -178,6 +178,29 @@ export const reversalOf = (
   };
 };
 
+/**
+ * The mirror of a sale entry for **one return** of part of it (ADR 0089 §4):
+ * the reversal of everything returned so far, less the reversal of what was
+ * returned before this one. Rounding the difference rather than the share
+ * makes the returns of one sale telescope — all of it returned reverses to
+ * exactly the sale, however many returns it came back in.
+ */
+export const returnReversalOf = (
+  entry: VendorCommission,
+  before: number,
+  returned: number,
+  captured: number,
+): VendorCommission => {
+  const through = reversalOf(entry, (before + returned) / captured);
+  const earlier = reversalOf(entry, before / captured);
+  return {
+    vendorId: entry.vendorId,
+    saleAmount: through.saleAmount - earlier.saleAmount,
+    commissionAmount: through.commissionAmount - earlier.commissionAmount,
+    currency: entry.currency,
+  };
+};
+
 /** One ledger line a payout sums, and a balance reads. */
 export interface PayoutEntry {
   readonly saleAmount: number;

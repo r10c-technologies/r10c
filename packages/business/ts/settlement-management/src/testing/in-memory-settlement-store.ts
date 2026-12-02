@@ -6,6 +6,7 @@ import type { FoldOutcome, SaleHalf } from '../ports/settlement-ports';
 import {
   type CollectedBy,
   payoutFor,
+  returnReversalOf,
   reversalOf,
   type VendorCommission,
 } from '../values/commission';
@@ -20,6 +21,12 @@ interface Join {
   cancelledAt?: string;
   refundedAt?: string;
   refunded?: number;
+  returns: {
+    returnId: string;
+    returnedAt: string;
+    returned: number;
+    reversed: boolean;
+  }[];
   folded: boolean;
   reversed: boolean;
   voided: boolean;
@@ -61,10 +68,15 @@ export const makeInMemorySettlementStore = (
   };
 
   const fold = (orderId: string, half: SaleHalf): FoldOutcome => {
-    const join: Join = Object.assign(
-      joins.get(orderId) ?? { folded: false, reversed: false, voided: false },
-      half,
-    );
+    const join: Join =
+      joins.get(orderId) ??
+      ({ returns: [], folded: false, reversed: false, voided: false } as Join);
+    if ('returnId' in half) {
+      if (!join.returns.some(each => each.returnId === half.returnId))
+        join.returns.push({ ...half, reversed: false });
+    } else {
+      Object.assign(join, half);
+    }
     joins.set(orderId, join);
     const byVendor =
       join.paymentMethod !== undefined &&
@@ -117,6 +129,32 @@ export const makeInMemorySettlementStore = (
         'reversal',
         collectedBy,
       );
+    }
+    if (join.folded && join.captured !== undefined) {
+      const sold = ledger.filter(
+        line => line.orderId === orderId && line.kind === 'sale',
+      );
+      let before = join.returns
+        .filter(each => each.reversed)
+        .reduce((sum, each) => sum + each.returned, 0);
+      for (const each of join.returns.filter(each => !each.reversed)) {
+        each.reversed = true;
+        reversed += linesFor(
+          orderId,
+          sold.map(line =>
+            returnReversalOf(
+              line,
+              before,
+              each.returned,
+              join.captured as number,
+            ),
+          ),
+          each.returnedAt,
+          'reversal',
+          collectedBy,
+        );
+        before += each.returned;
+      }
     }
     return folded > 0 || reversed > 0
       ? { kind: 'written', folded, reversed }

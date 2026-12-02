@@ -39,8 +39,8 @@ describe('payment fragments', () => {
   it('are two irreversible pivots, a retried refund and three collections, and a read-only check', () => {
     expect(PAYMENT_FRAGMENTS.map(fragmentRef)).toEqual([
       'payment.capture@4',
-      'payment.refund@2',
-      'payment.refund-after-delivery@1',
+      'payment.refund@3',
+      'payment.refund-after-delivery@2',
       'payment.record-collection@2',
       'payment.record-confirmation@1',
       'payment.record-account@1',

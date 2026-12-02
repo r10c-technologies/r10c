@@ -30,6 +30,18 @@ describe('Refund', () => {
       decidedAt,
       taxableBase: 0,
       taxAmount: 0,
+      cause: 'cancellation',
+    });
+  });
+
+  it('names a return it gave money back for', () => {
+    const refund = Object.assign(new Refund('order-1', 'alloc-1', 10, 'GTQ'), {
+      cause: 'return',
+      returnId: 'ret-1',
+    });
+    expect(serializeEntity(Refund, refund)).toMatchObject({
+      cause: 'return',
+      returnId: 'ret-1',
     });
   });
 

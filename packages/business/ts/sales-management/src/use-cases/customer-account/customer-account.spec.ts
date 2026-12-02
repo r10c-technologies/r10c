@@ -13,12 +13,15 @@ import { CustomerLedgerTag } from '../../ports/customer-ledger.js';
 import { makeInMemoryCustomerLedger } from '../../testing/in-memory-customer-ledger.js';
 import {
   chargeAccount,
+  creditAccountForReturn,
   reverseAccountCharge,
   statementOf,
 } from './account-flows.js';
 import {
   RECORD_ACCOUNT_PAYMENT,
   RecordAccountPaymentUC,
+  REFUND_CREDIT,
+  RefundCreditUC,
   SET_CREDIT_LIMIT,
   SET_CUSTOMER_PRICES,
   SetCreditLimitUC,
@@ -280,15 +283,115 @@ describe('the account', () => {
     ).toMatchObject({ _tag: 'Unavailable' });
   });
 
+  it('credits a return, holds what is past the debt, and pays it back in cash', async () => {
+    const { ok, refused } = world();
+    const scope = { organizationId: 'org-1', id: 'k-1' };
+    await ok(
+      SetCreditLimitUC.run({
+        ...scope,
+        payload: { creditLimit: 1_000, currency: 'GTQ' },
+      }),
+    );
+    await ok(
+      chargeAccount(
+        'org-1',
+        { customerId: 'k-1', orderId: 'o-1', amount: 400, currency: 'GTQ' },
+        'c-1',
+      ),
+    );
+
+    const credit = await ok(
+      creditAccountForReturn(
+        'org-1',
+        {
+          customerId: 'k-1',
+          orderId: 'o-1',
+          returnId: 'ret-1',
+          amount: 400,
+          currency: 'GTQ',
+        },
+        'r-1',
+      ),
+    );
+    await ok(
+      RecordAccountPaymentUC.run({
+        ...scope,
+        payload: { amount: 250, currency: 'GTQ' },
+        idempotencyKey: 'p-1',
+      }),
+    );
+    expect(credit).toMatchObject({ kind: 'return-credit', amount: -400 });
+    expect(
+      await refused(
+        RefundCreditUC.run({
+          ...scope,
+          payload: { amount: 251, currency: 'GTQ' },
+          idempotencyKey: 'x-1',
+        }),
+      ),
+    ).toMatchObject({ code: 'creditRefundExceedsCredit', credit: 250 });
+    const refund = await ok(
+      RefundCreditUC.run({
+        ...scope,
+        payload: { amount: 200, currency: 'GTQ', reference: ' CAJA ' },
+        idempotencyKey: 'x-2',
+      }),
+    );
+    const bare = await ok(
+      RefundCreditUC.run({
+        ...scope,
+        payload: { amount: 50, currency: 'GTQ', reference: ' ' },
+        idempotencyKey: undefined,
+      }),
+    );
+    expect(refund).toMatchObject({
+      kind: 'credit-refund',
+      amount: 200,
+      reference: 'CAJA',
+    });
+    expect(bare.reference).toBeUndefined();
+    const statement = await ok(statementOf('org-1', 'k-1', new Date()));
+    expect(statement.account).toMatchObject({ balance: 0 });
+    expect(statement.aging).toEqual({
+      current: 0,
+      days31to60: 0,
+      days61to90: 0,
+      over90: 0,
+    });
+  });
+
+  it('credits a retired customer’s return, and never a stranger’s', async () => {
+    const { ok, refused } = world();
+    const credit = (customerId: string) =>
+      creditAccountForReturn(
+        'org-1',
+        {
+          customerId,
+          orderId: 'o',
+          returnId: `ret-${customerId}`,
+          amount: 10,
+          currency: 'GTQ',
+        },
+        undefined,
+      );
+
+    expect(await ok(credit('k-gone'))).toMatchObject({
+      kind: 'return-credit',
+    });
+    expect(await refused(credit('k-x'))).toMatchObject({ _tag: 'NotFound' });
+  });
+
   it('derives its permissions from the verbs', () => {
     expect([
       SET_CUSTOMER_PRICES,
       SET_CREDIT_LIMIT,
       RECORD_ACCOUNT_PAYMENT,
+      REFUND_CREDIT,
     ]).toEqual([
       'sales-management:customer:set-prices',
       'sales-management:customer:set-credit-limit',
       'sales-management:customer:record-payment',
+      'sales-management:customer:refund-credit',
     ]);
   });
 });

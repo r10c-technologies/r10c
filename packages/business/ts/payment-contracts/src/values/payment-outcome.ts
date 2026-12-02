@@ -147,7 +147,20 @@ export interface PaymentOutcome {
    * what the deduplication key is built from.
    */
   readonly refundId?: string;
+  /**
+   * Why the money went back, on a `payment.refunded`: the sale is off
+   * (`cancellation`) or goods came back from it (`return`). Settlement joins
+   * the first with `order.cancelled` and leaves the second to `order.returned`,
+   * which carries the return's own share (ADR 0089 §4). Absent on a capture.
+   */
+  readonly refundCause?: RefundCause;
+  /** The return a `return` refund gave money back for (ADR 0089). */
+  readonly returnId?: string;
 }
+
+/** Why a refund was made: the sale cancelled, or goods returned from it. */
+export const RefundCauses = ['cancellation', 'return'] as const;
+export type RefundCause = (typeof RefundCauses)[number];
 
 /**
  * The message id, and therefore the **deduplication key**.
@@ -302,5 +315,11 @@ export const readPaymentOutcome = (
       providerReference: optionalString(raw['providerReference']),
       failureReason: optionalString(raw['failureReason']),
       refundId: optionalString(raw['refundId']),
+      refundCause: (RefundCauses as readonly unknown[]).includes(
+        raw['refundCause'],
+      )
+        ? (raw['refundCause'] as RefundCause)
+        : undefined,
+      returnId: optionalString(raw['returnId']),
     }),
   );

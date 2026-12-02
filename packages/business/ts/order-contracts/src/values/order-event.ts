@@ -31,6 +31,15 @@ export const ORDER_DISPATCHED = 'order.dispatched';
 /** The order reached its buyer. Published for the buyer's receipt, as above. */
 export const ORDER_FULFILLED = 'order.fulfilled';
 
+/**
+ * Goods from a fulfilled order came back, and the return settled: its money
+ * went back and its stock is on the shelf (ADR 0089). Published because
+ * subscribers exist: settlement reverses the returned share of commission,
+ * and the realtime slice moves the vendor's and the buyer's open pages.
+ * Carries the order as a whole fact, like every `order.*`, plus the return.
+ */
+export const ORDER_RETURNED = 'order.returned';
+
 export const ORDER_EVENTS = [
   ORDER_PLACED,
   ORDER_PAYMENT_CONFIRMED,
@@ -105,7 +114,7 @@ const SellerTaxSchema = openStruct({
  * decodes against this one schema (ADR 0068). Decoding stays open: a member a
  * consumer does not read is let through.
  */
-export const OrderEventSchema = openStruct({
+const ORDER_EVENT_FIELDS = {
   id: Schema.NonEmptyString,
   vendorId: Schema.NonEmptyString,
   groupId: Schema.NonEmptyString,
@@ -118,10 +127,43 @@ export const OrderEventSchema = openStruct({
   totalAmount: Schema.Finite,
   currency: Schema.NonEmptyString,
   channel: Schema.optional(Schema.NullOr(openStruct({ type: Schema.String }))),
-});
+};
+
+export const OrderEventSchema = openStruct(ORDER_EVENT_FIELDS);
 
 for (const name of ORDER_EVENTS)
   registerEvent(name, OrderEventSchema, { versioned: true });
+
+/** One returned line: which offering, how much of it, and its share. */
+const ReturnedLineSchema = openStruct({
+  offeringId: Schema.NonEmptyString,
+  /** In the order line's scale, as the order line's own quantity is. */
+  quantity: Schema.Int.check(Schema.isGreaterThan(0)),
+  amount: Schema.Int,
+  taxableBase: Schema.Int,
+  taxAmount: Schema.Int,
+});
+
+/**
+ * What `order.returned` adds to the order: the return that settled — its id,
+ * which a consumer keys its fold on, what it gave back, and its lines.
+ */
+export const OrderReturnSchema = openStruct({
+  id: Schema.NonEmptyString,
+  amount: Schema.Int.check(Schema.isGreaterThan(0)),
+  taxableBase: Schema.Int,
+  taxAmount: Schema.Int,
+  currency: Schema.NonEmptyString,
+  lines: Schema.Array(ReturnedLineSchema).check(Schema.isMinLength(1)),
+});
+
+/** `order.returned`: the order as a whole fact, and the return that settled. */
+export const OrderReturnedSchema = openStruct({
+  ...ORDER_EVENT_FIELDS,
+  return: OrderReturnSchema,
+});
+
+registerEvent(ORDER_RETURNED, OrderReturnedSchema, { versioned: true });
 
 /**
  * Who an order event is for: the buyer's party, when the buyer signed in; the
@@ -206,6 +248,39 @@ export const readPlacedOrder = (
       ...(order.channel === undefined || order.channel === null
         ? {}
         : { channelType: order.channel.type }),
+    }),
+  );
+
+/** A settled return, as a reader reversing its share of a sale sees it. */
+export interface ReturnedOrder {
+  readonly orderId: string;
+  readonly vendorId: string;
+  readonly returnId: string;
+  /** Minor units given back for the return, never more than the order. */
+  readonly amount: number;
+  readonly totalAmount: number;
+  readonly currency: string;
+}
+
+/** Reads `order.returned`'s `data` through its registered schema. */
+export const readReturnedOrder = (
+  data: unknown,
+): Effect.Effect<ReturnedOrder, Invalid> =>
+  Effect.map(
+    Schema.decodeUnknownEffect(OrderReturnedSchema)(data, {
+      errors: 'all',
+    }).pipe(
+      Effect.mapError(error =>
+        invalidPayload(`order return payload is malformed: ${error.message}`),
+      ),
+    ),
+    order => ({
+      orderId: order.id,
+      vendorId: order.vendorId,
+      returnId: order.return.id,
+      amount: order.return.amount,
+      totalAmount: order.totalAmount,
+      currency: order.return.currency,
     }),
   );
 

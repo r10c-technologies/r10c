@@ -162,18 +162,11 @@ export const describeCustomerLedgerContract = (
       ]);
     });
 
-    it('takes a payment up to what is owed, and refuses one past it', async () => {
+    it('takes a payment past what is owed, and holds the rest as credit', async () => {
       const ledger = await make();
       await run(ledger.setLimit('org-a', 'c-1', 10_000, 'GTQ'));
       await run(ledger.charge('org-a', charge('o-1', 4_000), 'k-1'));
 
-      const refused = await refusal(
-        ledger.pay(
-          'org-a',
-          { customerId: 'c-1', amount: 4_001, currency: 'GTQ' },
-          'p-1',
-        ),
-      );
       const paid = await run(
         ledger.pay(
           'org-a',
@@ -183,38 +176,238 @@ export const describeCustomerLedgerContract = (
             currency: 'GTQ',
             reference: 'REC-9',
           },
-          'p-2',
+          'p-1',
         ),
       );
       const again = await run(
         ledger.pay(
           'org-a',
           { customerId: 'c-1', amount: 1_500, currency: 'GTQ' },
+          'p-1',
+        ),
+      );
+      await run(
+        ledger.pay(
+          'org-a',
+          { customerId: 'c-1', amount: 3_500, currency: 'GTQ' },
           'p-2',
         ),
       );
 
-      expect(refused).toMatchObject({
-        code: 'paymentExceedsBalance',
-        balance: 4_000,
-      });
       expect(paid).toMatchObject({
         _tag: 'recorded',
         movement: { kind: 'payment', amount: -1_500, reference: 'REC-9' },
       });
       expect(again._tag).toBe('replayed');
       expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
-        balance: 2_500,
+        balance: -1_000,
+        available: 11_000,
       });
       expect(
         await refusal(
           ledger.pay(
             'org-a',
+            { customerId: 'c-1', amount: 1, currency: 'USD' },
+            undefined,
+          ),
+        ),
+      ).toMatchObject({ code: 'accountCurrencyMismatch' });
+    });
+
+    it('opens an account for a deposit made before any limit', async () => {
+      const ledger = await make();
+
+      await run(
+        ledger.pay(
+          'org-a',
+          { customerId: 'c-1', amount: 700, currency: 'GTQ' },
+          'p-1',
+        ),
+      );
+
+      expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
+        balance: -700,
+        creditLimit: 0,
+        currency: 'GTQ',
+      });
+    });
+
+    it('draws held credit first, and still bounds what is owed by the limit', async () => {
+      const ledger = await make();
+      await run(ledger.setLimit('org-a', 'c-1', 1_000, 'GTQ'));
+      await run(
+        ledger.pay(
+          'org-a',
+          { customerId: 'c-1', amount: 2_000, currency: 'GTQ' },
+          'p-1',
+        ),
+      );
+
+      await run(ledger.charge('org-a', charge('o-1', 2_500), 'k-1'));
+      const refused = await refusal(
+        ledger.charge('org-a', charge('o-2', 501), 'k-2'),
+      );
+
+      expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
+        balance: 500,
+      });
+      expect(refused).toMatchObject({
+        code: 'creditLimitExceeded',
+        available: 500,
+      });
+    });
+
+    it('credits a return once, whatever the redelivery', async () => {
+      const ledger = await make();
+      await run(ledger.setLimit('org-a', 'c-1', 10_000, 'GTQ'));
+      await run(ledger.charge('org-a', charge('o-1', 1_000), 'k-1'));
+      const credit = {
+        customerId: 'c-1',
+        orderId: 'o-1',
+        orderNumber: 'R-1',
+        returnId: 'ret-1',
+        amount: 1_600,
+        currency: 'GTQ',
+      };
+
+      const first = await run(ledger.credit('org-a', credit, 'r-1'));
+      const redelivered = await run(ledger.credit('org-a', credit, 'r-1'));
+      const otherCommand = await run(ledger.credit('org-a', credit, 'r-2'));
+
+      expect(first).toMatchObject({
+        _tag: 'recorded',
+        movement: {
+          kind: 'return-credit',
+          amount: -1_600,
+          orderId: 'o-1',
+          orderNumber: 'R-1',
+          reference: 'ret-1',
+        },
+      });
+      expect(redelivered._tag).toBe('replayed');
+      expect(otherCommand._tag).toBe('replayed');
+      expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
+        balance: -600,
+      });
+      expect(
+        await refusal(
+          ledger.credit(
+            'org-a',
+            { ...credit, returnId: 'ret-2', currency: 'USD' },
+            'r-3',
+          ),
+        ),
+      ).toMatchObject({ code: 'accountCurrencyMismatch' });
+      await run(
+        ledger.credit(
+          'org-a',
+          {
+            customerId: 'c-2',
+            orderId: 'o-9',
+            returnId: 'ret-9',
+            amount: 10,
+            currency: 'GTQ',
+          },
+          undefined,
+        ),
+      );
+      expect(await run(ledger.account('org-a', 'c-2'))).toMatchObject({
+        balance: -10,
+      });
+    });
+
+    it('pays held credit back, never past it', async () => {
+      const ledger = await make();
+      await run(ledger.setLimit('org-a', 'c-1', 10_000, 'GTQ'));
+      await run(
+        ledger.pay(
+          'org-a',
+          { customerId: 'c-1', amount: 900, currency: 'GTQ' },
+          'p-1',
+        ),
+      );
+
+      const refused = await refusal(
+        ledger.refundCredit(
+          'org-a',
+          { customerId: 'c-1', amount: 901, currency: 'GTQ' },
+          'x-1',
+        ),
+      );
+      const refunded = await run(
+        ledger.refundCredit(
+          'org-a',
+          {
+            customerId: 'c-1',
+            amount: 600,
+            currency: 'GTQ',
+            reference: 'CAJA-2',
+          },
+          'x-2',
+        ),
+      );
+      const again = await run(
+        ledger.refundCredit(
+          'org-a',
+          { customerId: 'c-1', amount: 600, currency: 'GTQ' },
+          'x-2',
+        ),
+      );
+
+      expect(refused).toMatchObject({
+        code: 'creditRefundExceedsCredit',
+        credit: 900,
+      });
+      expect(refunded).toMatchObject({
+        _tag: 'recorded',
+        movement: { kind: 'credit-refund', amount: 600, reference: 'CAJA-2' },
+      });
+      expect(again._tag).toBe('replayed');
+      expect(await run(ledger.account('org-a', 'c-1'))).toMatchObject({
+        balance: -300,
+      });
+      expect(
+        await refusal(
+          ledger.refundCredit(
+            'org-a',
             { customerId: 'c-9', amount: 1, currency: 'GTQ' },
             undefined,
           ),
         ),
-      ).toMatchObject({ code: 'paymentExceedsBalance', balance: 0 });
+      ).toMatchObject({ code: 'creditRefundExceedsCredit', credit: 0 });
+      expect(
+        await refusal(
+          ledger.refundCredit(
+            'org-a',
+            { customerId: 'c-1', amount: 1, currency: 'USD' },
+            undefined,
+          ),
+        ),
+      ).toMatchObject({ code: 'accountCurrencyMismatch' });
+    });
+
+    it('lets one of two tills give the same credit back', async () => {
+      const ledger = await make();
+      await run(
+        ledger.pay(
+          'org-a',
+          { customerId: 'c-1', amount: 500, currency: 'GTQ' },
+          'p-1',
+        ),
+      );
+      const give = (till: string) =>
+        ledger.refundCredit(
+          'org-a',
+          { customerId: 'c-1', amount: 500, currency: 'GTQ' },
+          `x-${till}`,
+        );
+
+      expect((await run(give('a')))._tag).toBe('recorded');
+      expect(await refusal(give('b'))).toMatchObject({
+        code: 'creditRefundExceedsCredit',
+        credit: 0,
+      });
+      expect((await run(ledger.account('org-a', 'c-1')))?.balance).toBe(0);
     });
 
     it('lists one customer’s movements oldest first', async () => {

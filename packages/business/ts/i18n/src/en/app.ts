@@ -347,6 +347,11 @@ export const app: EsApp = {
           description:
             'The order is locked against dispatch, the money given back, the goods put back in stock and the order closed.',
         },
+        return: {
+          title: 'Taking back goods sold on account',
+          description:
+            'The returned lines are held, the refund of their share is recorded, the goods go back in stock, the customer’s account is credited and the return settles.',
+        },
       },
       steps: {
         flow: { commit: 'Commit point: nothing to charge now' },
@@ -360,6 +365,7 @@ export const app: EsApp = {
         },
         order: {
           'await-payment': 'Wait for the payment',
+          'claim-return': 'Hold the returned lines',
           'claim-cancel': 'Claim the order for cancelling',
           close: 'Close the order',
           'close-cancelled': 'Close the order cancelled',
@@ -370,6 +376,7 @@ export const app: EsApp = {
           'notify-buyer': 'Mail the buyer the receipt',
           'open-group': 'Open the buyer’s receipt',
           'payment-decision': 'Wait for the seller’s decision',
+          'settle-return': 'Settle the return',
           write: 'Write the seller’s order',
         },
         payment: {
@@ -378,6 +385,9 @@ export const app: EsApp = {
           'record-collection': 'Record the cash collected',
           'record-confirmation': 'Record the confirmed payment',
           refund: 'Give the money back',
+        },
+        sales: {
+          'credit-account': 'Credit the return to the customer’s account',
         },
         stock: {
           convert: 'Turn the hold into a sale',

@@ -42,6 +42,7 @@ export const r10c = {
       intro: 'Este es tu estado de cuenta con {{vendor}} al {{date}}.',
       introUnnamed: 'Este es tu estado de cuenta al {{date}}.',
       balance: 'Saldo: {{amount}}',
+      credit: 'Saldo a favor: {{amount}}',
       creditLimit: 'Límite de crédito: {{amount}}',
       available: 'Crédito disponible: {{amount}}',
       agingHeading: 'Antigüedad del saldo',
@@ -508,6 +509,7 @@ export const r10c = {
       cancelConfirm: 'Cancelar pedido y reembolsar',
       cancelKeep: 'Conservar el pedido',
       refunded: 'Reembolsado:',
+      returned: 'Devuelto:',
       cancelledTag: 'Cancelado',
       // Por dónde va cada pedido hasta la puerta (ADR 0081 §11). Un pago en
       // curso nunca dice que el dinero se cobró.
@@ -639,6 +641,18 @@ export const r10c = {
       // El grupo y su destino: el encabezado no se repite en el elemento.
       orders: 'Pedidos',
       received: 'Pedidos recibidos',
+    },
+    // Las devoluciones de un pedido entregado (ADR 0089).
+    returns: {
+      title: 'Devoluciones',
+      none: 'Este pedido no tiene devoluciones.',
+      failed: 'No se pudieron cargar las devoluciones.',
+      retry: 'Reintentar',
+      creditNote: 'Nota de crédito {{authorization}}',
+    },
+    returnForm: {
+      nothingLeft: 'Ya se devolvió todo lo de este pedido.',
+      left: 'Se puede devolver hasta {{quantity}}',
     },
     home: {
       latest: 'Últimos pedidos',
@@ -809,6 +823,7 @@ export const r10c = {
         closed:
           'Este cliente todavía no tiene cuenta. Define su límite de crédito para abrirla.',
         available: 'Crédito disponible',
+        credit: 'Saldo a favor',
         aging: 'Antigüedad del saldo',
         buckets: {
           current: 'Hasta 30 días',

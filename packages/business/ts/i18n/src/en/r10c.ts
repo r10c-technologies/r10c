@@ -36,6 +36,7 @@ export const r10c: EsR10c = {
       intro: 'This is your statement with {{vendor}} as of {{date}}.',
       introUnnamed: 'This is your statement as of {{date}}.',
       balance: 'Balance: {{amount}}',
+      credit: 'Credit in your favour: {{amount}}',
       creditLimit: 'Credit limit: {{amount}}',
       available: 'Credit available: {{amount}}',
       agingHeading: 'Age of the balance',
@@ -511,6 +512,7 @@ export const r10c: EsR10c = {
       cancelConfirm: 'Cancel order and refund',
       cancelKeep: 'Keep the order',
       refunded: 'Refunded:',
+      returned: 'Returned:',
       cancelledTag: 'Cancelled',
       whatsapp: {
         label: 'Message the seller on WhatsApp',
@@ -605,6 +607,18 @@ export const r10c: EsR10c = {
     nav: {
       orders: 'Orders',
       received: 'Received orders',
+    },
+    // The returns of a fulfilled order (ADR 0089).
+    returns: {
+      title: 'Returns',
+      none: 'This order has no returns.',
+      failed: 'The returns could not be loaded.',
+      retry: 'Retry',
+      creditNote: 'Credit note {{authorization}}',
+    },
+    returnForm: {
+      nothingLeft: 'Everything on this order was already returned.',
+      left: 'Up to {{quantity}} can be returned',
     },
     home: {
       latest: 'Latest orders',
@@ -765,6 +779,7 @@ export const r10c: EsR10c = {
         closed:
           'This customer has no account yet. Set their credit limit to open one.',
         available: 'Available credit',
+        credit: 'Credit in their favour',
         aging: 'Age of the balance',
         buckets: {
           current: 'Up to 30 days',

@@ -126,3 +126,66 @@ export class EvidenceLimitReached extends Failure.declined<EvidenceLimitReached>
     message: ({ maxCount }) => `an order holds at most ${maxCount} receipts`,
   },
 ) {}
+
+/**
+ * A return on an order that has nothing to give back: not handed over yet, or
+ * already returned whole (ADR 0089 §1). A cancellation is the way back for an
+ * order still on its way.
+ */
+export class OrderNotReturnable extends Failure.conflict<OrderNotReturnable>()(
+  'OrderNotReturnable',
+  'orderNotReturnable',
+  { orderId: Schema.String, standing: Schema.String },
+  {
+    message: ({ standing }) => `an order in '${standing}' takes no return`,
+  },
+) {}
+
+/** A return past the window the vendor takes goods back in (ADR 0089 §1). */
+export class ReturnWindowClosed extends Failure.conflict<ReturnWindowClosed>()(
+  'ReturnWindowClosed',
+  'returnWindowClosed',
+  { orderId: Schema.String, windowDays: Schema.Number },
+  {
+    message: ({ windowDays }) =>
+      `goods come back within ${String(windowDays)} days of the sale`,
+  },
+) {}
+
+/**
+ * A return of more of a line than is still the customer's — sold, less what
+ * earlier returns took. Or a return that names no line, or one twice, or one
+ * worth nothing: a free line, or a part of one too small to price.
+ */
+export class ReturnInvalid extends Failure.invalid<ReturnInvalid>()(
+  'ReturnInvalid',
+  'returnInvalid',
+  {
+    problem: Schema.Literals([
+      'empty',
+      'duplicate',
+      'unknownLine',
+      'exceeds',
+      'noValue',
+    ]),
+    itemIndex: Schema.optional(Schema.Number),
+  },
+  {
+    message: ({ problem, itemIndex }) =>
+      `the return is refused (${problem}${itemIndex === undefined ? '' : ` at line ${String(itemIndex)}`})`,
+  },
+) {}
+
+/**
+ * A return priced against a line that another return has moved since
+ * (ADR 0089 §2): its shares would no longer sum to the sale. Reading the order
+ * again and returning what is left is the remedy.
+ */
+export class ReturnStale extends Failure.conflict<ReturnStale>()(
+  'ReturnStale',
+  'returnStale',
+  { orderId: Schema.String },
+  {
+    message: () => 'another return moved this order; read it again',
+  },
+) {}

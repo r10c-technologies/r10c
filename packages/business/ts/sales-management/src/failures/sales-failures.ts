@@ -64,17 +64,17 @@ export class CreditLimitExceeded extends Failure.conflict<CreditLimitExceeded>()
 ) {}
 
 /**
- * A payment on account larger than what the customer owes. There is no
- * advance credit in v1 (ADR 0088 §5): money paid ahead is a deposit, and a
- * deposit is a different promise.
+ * Credit paid back in cash past what the customer holds (ADR 0089 §6). A
+ * refund of credit never takes the balance above zero: that would be lending
+ * the customer money, not giving theirs back.
  */
-export class PaymentExceedsBalance extends Failure.conflict<PaymentExceedsBalance>()(
-  'PaymentExceedsBalance',
-  'paymentExceedsBalance',
-  { customerId: Schema.String, balance: Schema.Number },
+export class CreditRefundExceedsCredit extends Failure.conflict<CreditRefundExceedsCredit>()(
+  'CreditRefundExceedsCredit',
+  'creditRefundExceedsCredit',
+  { customerId: Schema.String, credit: Schema.Number },
   {
-    message: ({ balance }) =>
-      `a payment on account cannot exceed the ${String(balance)} owed`,
+    message: ({ credit }) =>
+      `a credit refund cannot exceed the ${String(credit)} held`,
   },
 ) {}
 

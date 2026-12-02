@@ -9,3 +9,5 @@ export * from './order-transition';
 export * from './payment-evidence';
 export * from './payment-link';
 export * from './related-channel';
+export * from './return-line';
+export * from './return-share';

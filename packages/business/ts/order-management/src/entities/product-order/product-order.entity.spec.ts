@@ -63,7 +63,8 @@ describe('ProductOrder', () => {
       paymentMethod: 'cod',
       channel: { id: 'ch-1', type: 'counter' },
       status: 'pending',
-      items: [lineData(1000)],
+      // Nothing came back yet (ADR 0089 §2).
+      items: [{ ...lineData(1000), returnedQuantity: 0, returningQuantity: 0 }],
       paymentEvidence: [],
       placedAt: PLACED,
       paidAt: PAID,
@@ -79,6 +80,8 @@ describe('ProductOrder', () => {
       taxAmount: 0,
       totalAmount: 0,
       currency: '',
+      returnedAmount: 0,
+      returnRevision: 0,
     });
   });
 

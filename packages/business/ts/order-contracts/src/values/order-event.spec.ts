@@ -7,6 +7,7 @@ import {
   readCancelledOrder,
   readOrderOfferings,
   readPlacedOrder,
+  readReturnedOrder,
 } from './order-event.js';
 
 const line = {
@@ -121,6 +122,53 @@ describe('readPlacedOrder', () => {
 
     for (const payload of payloads) {
       expect(await refused(payload)).toBeInstanceOf(Invalid);
+    }
+  });
+});
+
+describe('readReturnedOrder', () => {
+  const returned = {
+    ...order,
+    status: 'partially-returned',
+    return: {
+      id: 'ret-1',
+      amount: 10,
+      taxableBase: 9,
+      taxAmount: 1,
+      currency: 'GTQ',
+      lines: [
+        {
+          offeringId: 'off-1',
+          quantity: 1,
+          amount: 10,
+          taxableBase: 9,
+          taxAmount: 1,
+        },
+      ],
+    },
+  };
+
+  it('reads the return and the order it came back from', async () => {
+    expect(await Effect.runPromise(readReturnedOrder(returned))).toEqual({
+      orderId: 'o-1',
+      vendorId: 'v-1',
+      returnId: 'ret-1',
+      amount: 10,
+      totalAmount: 20,
+      currency: 'GTQ',
+    });
+  });
+
+  it('refuses an order with no return, or a return of nothing', async () => {
+    for (const payload of [
+      order,
+      { ...returned, return: { ...returned.return, amount: 0 } },
+      { ...returned, return: { ...returned.return, lines: [] } },
+      { ...returned, return: { ...returned.return, id: '' } },
+    ]) {
+      expect(
+        await Effect.runPromise(Effect.flip(readReturnedOrder(payload))),
+      ).toBeInstanceOf(Invalid);
     }
   });
 });

@@ -100,6 +100,8 @@ export class ProductOrder implements Entity {
   #paymentLinkSetAt?: Date;
   #paymentEvidence: readonly PaymentEvidence[] = [];
   #cancelCause?: string;
+  #returnedAmount = 0;
+  #returnRevision = 0;
   #courierName?: string;
   #trackingNumber?: string;
   #trackingUrl?: string;
@@ -744,6 +746,40 @@ export class ProductOrder implements Entity {
   }
   set cancelCause(value: string | undefined) {
     this.#cancelCause = value;
+  }
+  /**
+   * What settled returns gave back, in minor units (ADR 0089 §2): the sum of
+   * their amounts, moved as each settles under the order's `returnRevision`,
+   * so two settles never write it from the same read. The sale's totals stand —
+   * a return is its own record, never an edit of the order.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:product-order.fields.returnedAmount',
+    money: { unit: 'minor', currencyMember: 'currency' },
+    display: 'whenSet',
+  })
+  get returnedAmount(): number {
+    return this.#returnedAmount;
+  }
+  set returnedAmount(value: number) {
+    this.#returnedAmount = value;
+  }
+  /**
+   * Moves with every return claimed, released or settled on the order: what
+   * those writes are conditional on, so two of them racing on one order never
+   * both rewrite its lines from the same read (ADR 0089 §2).
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:product-order.fields.returnRevision',
+    display: 'none',
+  })
+  get returnRevision(): number {
+    return this.#returnRevision;
+  }
+  set returnRevision(value: number) {
+    this.#returnRevision = value;
   }
   /** The courier the parcel left with, copied from the shipment by the delivery flow (ADR 0081 §11): the buyer reads order-service and never a vendor's fulfilment store. */
   @accessor({

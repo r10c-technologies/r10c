@@ -96,9 +96,14 @@ export const composeStatementMail = (
   } else {
     const { currency } = account;
     paragraphs.push([
-      fillStatementTemplate(copy.balance, {
-        amount: money(locale, account.balance, currency),
-      }),
+      // Below zero, the vendor holds the customer's money (ADR 0089 §6).
+      account.balance < 0
+        ? fillStatementTemplate(copy.credit, {
+            amount: money(locale, -account.balance, currency),
+          })
+        : fillStatementTemplate(copy.balance, {
+            amount: money(locale, account.balance, currency),
+          }),
       fillStatementTemplate(copy.creditLimit, {
         amount: money(locale, account.creditLimit, currency),
       }),

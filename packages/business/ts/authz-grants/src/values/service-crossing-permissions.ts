@@ -138,6 +138,10 @@ export const SERVICE_CROSSING_PERMISSIONS: readonly Permission[] = [
   // it compensates — a pair, as a hold and its release are.
   `${SALES_DOMAIN}:customer-account:charge`,
   `${SALES_DOMAIN}:customer-account:reverse-charge`,
+  // A return's share credited to the account of the sale on account it came
+  // from (ADR 0089 §5) — after the return's refund, so never undone; unpaired
+  // for the reason a refund is: un-crediting is charging the customer again.
+  `${SALES_DOMAIN}:customer-account:credit`,
 ];
 
 /**

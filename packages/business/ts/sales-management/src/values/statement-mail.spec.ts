@@ -96,6 +96,23 @@ describe('the statement mail', () => {
     expect(mail?.text).toContain('No movements yet.');
   });
 
+  it('writes a negative balance as the credit the customer holds', () => {
+    const held = account();
+    held.balance = -30_000;
+    const mail = composeStatementMail({
+      customer: customer(EMAIL),
+      account: held,
+      movements: [],
+      aging: { current: 0, days31to60: 0, days61to90: 0, over90: 0 },
+      asOf: AS_OF,
+      vendorName: 'Ferretería Demo',
+      language: 'es',
+    });
+
+    expect(mail?.text).toMatch(/Saldo a favor: Q\s?300\.00/);
+    expect(mail?.text).not.toMatch(/Saldo: /);
+  });
+
   it('says an account was never opened, and writes nothing to nobody', () => {
     const closed = composeStatementMail({
       customer: customer(EMAIL),

@@ -83,6 +83,11 @@ const refundOf = (refunded: number): SaleHalf => ({
   refunded,
 });
 const refunded = refundOf(100);
+const returnOf = (returnId: string, returned: number): SaleHalf => ({
+  returnId,
+  returnedAt: '2026-03-05T10:00:00.000Z',
+  returned,
+});
 
 /**
  * What every settlement store must guarantee to the fold and the run, through
@@ -229,6 +234,73 @@ export const describeSettlementStoreContract = (
         ['ord-a', 'v-1', 12],
         ['ord-b', 'v-2', 3],
       ]);
+    });
+
+    it('reverses each return of a sale once, and three thirds to exactly the sale', async () => {
+      const ports = await make();
+      await contribute(ports, 'ord-1', sale);
+      await contribute(ports, 'ord-1', paid);
+
+      const first = await contribute(
+        ports,
+        'ord-1',
+        returnOf('r-1', 33),
+        'ret-1',
+      );
+      const again = await contribute(
+        ports,
+        'ord-1',
+        returnOf('r-1', 33),
+        'ret-1b',
+      );
+      const replay = await contribute(
+        ports,
+        'ord-1',
+        returnOf('r-2', 33),
+        'ret-1',
+      );
+      await contribute(ports, 'ord-1', returnOf('r-2', 33), 'ret-2');
+      await contribute(ports, 'ord-1', returnOf('r-3', 34), 'ret-3');
+
+      expect(first).toEqual({ kind: 'written', folded: 0, reversed: 1 });
+      expect(again).toEqual({ kind: 'waiting' });
+      expect(replay).toEqual({ kind: 'duplicate' });
+      const reversals = (await run(ports.entries())).filter(
+        line => line.orderId === 'ord-1' && line.kind === 'reversal',
+      );
+      expect(reversals.map(line => line.saleAmount)).toEqual([-33, -33, -34]);
+      expect(
+        reversals.reduce((sum, line) => sum + line.commissionAmount, 0),
+      ).toBe(-12);
+    });
+
+    it('reverses nothing for the return of a sale nobody priced', async () => {
+      const ports = await make();
+      await contribute(ports, 'ord-1', {
+        commissions: [],
+        unpriced: ['v-9'],
+        paymentMethod: 'card',
+      });
+      await contribute(ports, 'ord-1', paid);
+
+      expect(await contribute(ports, 'ord-1', returnOf('r-1', 10))).toEqual({
+        kind: 'waiting',
+      });
+      expect(await run(ports.entries())).toEqual([]);
+    });
+
+    it('reverses a return that arrived before its sale, once the sale is folded', async () => {
+      const ports = await make();
+      await contribute(ports, 'ord-1', sale);
+
+      const early = await contribute(ports, 'ord-1', returnOf('r-1', 50));
+      const settled = await contribute(ports, 'ord-1', paid);
+
+      expect(early).toEqual({ kind: 'waiting' });
+      expect(settled).toEqual({ kind: 'written', folded: 1, reversed: 1 });
+      expect(
+        (await run(ports.entries())).filter(line => line.kind === 'reversal'),
+      ).toMatchObject([{ saleAmount: -50, commissionAmount: -6 }]);
     });
 
     it('mirrors half the sale for a refund of half the capture', async () => {

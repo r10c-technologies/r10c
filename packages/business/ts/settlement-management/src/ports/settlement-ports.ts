@@ -10,6 +10,10 @@ import type { PayoutEntry, VendorCommission } from '../values/commission';
  * `order.placed` (the lines, priced) joined with `payment.captured` (that money
  * moved); its reversal is `order.cancelled` joined with `payment.refunded`.
  * No message in either pair is sufficient alone.
+ *
+ * A **return** is one message, `order.returned`, which carries its own share
+ * and settles only once its money went back (ADR 0089 §4): it needs no refund
+ * to pair with, only the sale it mirrors.
  */
 export type SaleHalf =
   | {
@@ -35,6 +39,12 @@ export type SaleHalf =
       readonly refundedAt: string;
       /** Minor units given back for this order. */
       readonly refunded: number;
+    }
+  | {
+      readonly returnId: string;
+      readonly returnedAt: string;
+      /** Minor units the return gave back. */
+      readonly returned: number;
     };
 
 /** What contributing a half did. */
@@ -54,6 +64,9 @@ export type FoldOutcome =
  *
  * ⚠️ **Both pairs land on one join record per order**, and the reversal will
  * not run until the sale has: a reversal cannot precede the sale it mirrors.
+ * Each return lands there too, reversed once, its share telescoped onto the
+ * returns before it so that a sale returned in parts reverses to exactly the
+ * sale (ADR 0089 §4).
  * Whichever message completes a pair writes its entries, in the same unit as
  * that message's claim, so a redelivery folds nothing twice.
  */

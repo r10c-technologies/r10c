@@ -13,9 +13,9 @@ import { Effect, Schema } from 'effect';
 import { Customer } from '../../entities/customer';
 import {
   AccountCurrencyMismatch,
+  CreditRefundExceedsCredit,
   CustomerPricesInvalid,
   CustomerRetired,
-  PaymentExceedsBalance,
 } from '../../failures/sales-failures';
 import { CustomerLedgerTag } from '../../ports/customer-ledger';
 import {
@@ -161,9 +161,9 @@ export class SetCreditLimitUC {
 
 /**
  * Take a payment on account at the counter (ADR 0088 §5). The cashier takes
- * it, so it is granted to every member; at most what the customer owes, and
- * idempotent on the request's key, so a till that retries records it once.
- * A retired customer still pays what they owe.
+ * it, so it is granted to every member; idempotent on the request's key, so a
+ * till that retries records it once. A retired customer still pays what they
+ * owe, and a payment past it is credit held for them (ADR 0089 §6).
  */
 @useCase({
   entity: Customer,
@@ -173,7 +173,7 @@ export class SetCreditLimitUC {
   labelKey: 'entity:customer.useCases.recordPayment',
   payload: AccountPaymentPayload,
   form: 'account-payment',
-  errors: [NotFound, PaymentExceedsBalance, AccountCurrencyMismatch],
+  errors: [NotFound, AccountCurrencyMismatch],
 })
 export class RecordAccountPaymentUC {
   static run(input: {
@@ -207,9 +207,61 @@ export class RecordAccountPaymentUC {
   }
 }
 
+/** What `refund-credit` accepts: the cash handed back, at most the credit. */
+export const CreditRefundPayload = AccountPaymentPayload;
+export type CreditRefundPayload = AccountPaymentPayload;
+
+/**
+ * Pay a customer's held credit back in cash (ADR 0089 §6): the cashier hands
+ * it over, so every member may; never past what is held, and idempotent on
+ * the request's key. A retired customer is still owed their credit.
+ */
+@useCase({
+  entity: Customer,
+  key: 'refund-credit',
+  binding: 'entity',
+  placement: 'context-independent',
+  labelKey: 'entity:customer.useCases.refundCredit',
+  payload: CreditRefundPayload,
+  form: 'credit-refund',
+  errors: [NotFound, CreditRefundExceedsCredit, AccountCurrencyMismatch],
+})
+export class RefundCreditUC {
+  static run(input: {
+    readonly organizationId: string;
+    readonly id: EntityId;
+    readonly payload: CreditRefundPayload;
+    readonly idempotencyKey: string | undefined;
+  }) {
+    return Effect.gen(function* () {
+      const factory = yield* EntityRepositoryFactoryTag;
+      const customers = yield* factory.for(Customer, {
+        organizationId: input.organizationId,
+      });
+      const customer = yield* customers.get<Customer>(input.id);
+      const ledger = yield* CustomerLedgerTag;
+      const outcome = yield* ledger.refundCredit(
+        input.organizationId,
+        {
+          customerId: String(customer.id),
+          amount: input.payload.amount,
+          currency: input.payload.currency,
+          ...(input.payload.reference === undefined ||
+          input.payload.reference.trim() === ''
+            ? {}
+            : { reference: input.payload.reference.trim() }),
+        },
+        input.idempotencyKey,
+      );
+      return outcome.movement;
+    });
+  }
+}
+
 /** The permissions these use cases derive. Import them; never retype a verb. */
 export const SET_CUSTOMER_PRICES = permissionForUseCase(SetCustomerPricesUC);
 export const SET_CREDIT_LIMIT = permissionForUseCase(SetCreditLimitUC);
 export const RECORD_ACCOUNT_PAYMENT = permissionForUseCase(
   RecordAccountPaymentUC,
 );
+export const REFUND_CREDIT = permissionForUseCase(RefundCreditUC);

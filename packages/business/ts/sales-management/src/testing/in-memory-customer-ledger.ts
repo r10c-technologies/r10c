@@ -5,13 +5,15 @@ import { CustomerAccount } from '../entities/customer-account';
 import {
   AccountCurrencyMismatch,
   CreditLimitExceeded,
-  PaymentExceedsBalance,
+  CreditRefundExceedsCredit,
 } from '../failures/sales-failures';
 import type {
   ChargeRequest,
+  CreditRefundRequest,
   CustomerLedger,
   MovementOutcome,
   PaymentRequest,
+  ReturnCreditRequest,
 } from '../ports/customer-ledger';
 import type { AccountMovementKind } from '../values/account-movement-kind';
 
@@ -244,9 +246,106 @@ export const makeInMemoryCustomerLedger = (
 
     pay: (organizationId, request: PaymentRequest, commandId) =>
       Effect.suspend(
+        (): Effect.Effect<MovementOutcome, AccountCurrencyMismatch> => {
+          const book = bookOf(organizationId);
+          const seen =
+            commandId === undefined ? undefined : book.commands.get(commandId);
+          if (seen !== undefined)
+            return Effect.succeed<MovementOutcome>({
+              _tag: 'replayed',
+              movement: seen,
+            });
+          const account = book.accounts.get(request.customerId);
+          if (account !== undefined && account.currency !== request.currency)
+            return Effect.fail(
+              new AccountCurrencyMismatch({
+                customerId: request.customerId,
+                currency: request.currency,
+                account: account.currency,
+              }),
+            );
+          if (account === undefined)
+            book.accounts.set(
+              request.customerId,
+              new CustomerAccount(request.customerId, request.currency),
+            );
+          return claimed(book, commandId, () =>
+            Effect.succeed(
+              append(
+                book,
+                request.customerId,
+                'payment',
+                -request.amount,
+                request.currency,
+                {
+                  ...(request.reference === undefined
+                    ? {}
+                    : { reference: request.reference }),
+                },
+              ),
+            ),
+          );
+        },
+      ),
+
+    credit: (organizationId, request: ReturnCreditRequest, commandId) =>
+      Effect.suspend(
+        (): Effect.Effect<MovementOutcome, AccountCurrencyMismatch> => {
+          const book = bookOf(organizationId);
+          const seen =
+            (commandId === undefined
+              ? undefined
+              : book.commands.get(commandId)) ??
+            book.movements.find(
+              movement =>
+                movement.kind === 'return-credit' &&
+                movement.reference === request.returnId,
+            );
+          if (seen !== undefined)
+            return Effect.succeed<MovementOutcome>({
+              _tag: 'replayed',
+              movement: seen,
+            });
+          const account = book.accounts.get(request.customerId);
+          if (account !== undefined && account.currency !== request.currency)
+            return Effect.fail(
+              new AccountCurrencyMismatch({
+                customerId: request.customerId,
+                currency: request.currency,
+                account: account.currency,
+              }),
+            );
+          if (account === undefined)
+            book.accounts.set(
+              request.customerId,
+              new CustomerAccount(request.customerId, request.currency),
+            );
+          return claimed(book, commandId, () =>
+            Effect.succeed(
+              append(
+                book,
+                request.customerId,
+                'return-credit',
+                -request.amount,
+                request.currency,
+                {
+                  orderId: request.orderId,
+                  ...(request.orderNumber === undefined
+                    ? {}
+                    : { orderNumber: request.orderNumber }),
+                  reference: request.returnId,
+                },
+              ),
+            ),
+          );
+        },
+      ),
+
+    refundCredit: (organizationId, request: CreditRefundRequest, commandId) =>
+      Effect.suspend(
         (): Effect.Effect<
           MovementOutcome,
-          PaymentExceedsBalance | AccountCurrencyMismatch
+          CreditRefundExceedsCredit | AccountCurrencyMismatch
         > => {
           const book = bookOf(organizationId);
           const seen =
@@ -265,12 +364,12 @@ export const makeInMemoryCustomerLedger = (
                 account: account.currency,
               }),
             );
-          const balance = account?.balance ?? 0;
-          if (request.amount > balance)
+          const credit = Math.max(0, -(account?.balance ?? 0));
+          if (request.amount > credit)
             return Effect.fail(
-              new PaymentExceedsBalance({
+              new CreditRefundExceedsCredit({
                 customerId: request.customerId,
-                balance,
+                credit,
               }),
             );
           return claimed(book, commandId, () =>
@@ -278,8 +377,8 @@ export const makeInMemoryCustomerLedger = (
               append(
                 book,
                 request.customerId,
-                'payment',
-                -request.amount,
+                'credit-refund',
+                request.amount,
                 request.currency,
                 {
                   ...(request.reference === undefined
