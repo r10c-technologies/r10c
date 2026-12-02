@@ -46,6 +46,7 @@ export const transactionSlice: SliceDeclaration = {
     'POST /api/flow/cancellation',
     // Started by fulfilment-service when a vendor dispatches (ADR 0070).
     'POST /api/flow/delivery',
+    'POST /api/flow/return',
   ],
   dependantAPIs: [
     'GET /api/config/:service',
@@ -88,6 +89,12 @@ export const transactionSlice: SliceDeclaration = {
     // A sale on account's charge, and its reversal (ADR 0088 §4).
     'POST /api/customer-account/charge',
     'DELETE /api/customer-account/charge/:id',
+    // A return's claim, its release and its settle, and the credit of a sale
+    // on account back to its customer (ADR 0089).
+    'POST /api/product-return',
+    'DELETE /api/product-return/:id',
+    'POST /api/product-return/:id/settlement',
+    'POST /api/customer-account/credit',
   ],
   // What the durable engine announces through the `workflow` store's outbox
   // (ADR 0066): a flow's outcome, which the realtime slice pushes to the flow's

@@ -28,7 +28,7 @@ const TAX_RULES = {
   simplified: { rateBasisPoints: 1200, basis: 'inclusive' },
 } as const;
 
-const [checkout, cancellation, delivery] = flowStartEndpoints;
+const [checkout, cancellation, delivery, returnStart] = flowStartEndpoints;
 
 const DIALS = {
   awaitDeliveryMs: 1_209_600_000,
@@ -143,6 +143,7 @@ describe('the flow start routes', () => {
         ['checkout', 'order-management:product-order:write'],
         ['cancellation', 'order-management:product-order:write'],
         ['delivery', 'shipping-order-management:shipping-order:dispatch-step'],
+        ['return', 'order-management:product-order:write'],
       ].map(([name, permission]) => [
         'POST',
         `/api/flow/${name}`,
@@ -321,6 +322,49 @@ describe('the flow start routes', () => {
     expect(flows.started[0]?.recipe).toBe('cancellation');
     expect(flows.started[0]?.stages[0]?.steps[0]?.ref).toBe(
       'fulfilment.hold@2',
+    );
+    expect(flows.started[0]?.stages[0]?.steps[0]?.segment).toMatchObject({
+      entitlements: PROVISIONED,
+    });
+  });
+
+  it('starts a return from the order and return it names, and the vendor it verified', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+
+    const answer = await run(returnStart, {
+      returnId: 'ret-1',
+      orderId: 'ord-1',
+      orderNumber: 'ABCD-EFGH',
+      vendorId: 'v-1',
+      paymentMethod: 'card',
+      amount: 1000,
+      currency: 'GTQ',
+      reason: '',
+      recordedBy: 'staff-1',
+      recordedAt: '2026-11-30T12:00:00.000Z',
+      lines: [
+        {
+          itemIndex: 0,
+          offeringId: 'o-1',
+          name: 'Lámpara',
+          unit: 'UN',
+          quantity: 1,
+          prior: 0,
+          amount: 1000,
+          taxableBase: 893,
+          taxAmount: 107,
+        },
+      ],
+      entitlements: ['everything'],
+    });
+
+    expect(answer).toMatchObject({ _tag: 'Success' });
+    expect(flows.started[0]?.recipe).toBe('return');
+    // A start naming no vendor is verified against none.
+    const unknown = world();
+    await unknown.run(returnStart, { orderId: 'ord-1' });
+    expect(flows.started[0]?.stages[0]?.steps[0]?.ref).toBe(
+      'order.claim-return@1',
     );
     expect(flows.started[0]?.stages[0]?.steps[0]?.segment).toMatchObject({
       entitlements: PROVISIONED,

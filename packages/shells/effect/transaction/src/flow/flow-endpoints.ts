@@ -30,6 +30,7 @@ import {
   checkoutRecipe,
   deliveryRecipe,
   flowCatalog,
+  returnRecipe,
 } from '@r10c/shells-effect-flow-catalog';
 import { Effect } from 'effect';
 
@@ -205,6 +206,22 @@ export const FLOW_STARTS = {
       awaitReturnMs: dials.awaitReturnMs,
     }),
   },
+  /**
+   * Started by order-service when a vendor records a return (ADR 0089), from
+   * the stored order and the return it priced. On
+   * `order-management:product-order:write`, as a cancellation is: a flow that
+   * moves an order is started by whoever may have it moved, and no new line
+   * joins `SERVICE_CROSSING_PERMISSIONS`.
+   */
+  return: {
+    recipe: returnRecipe,
+    permission: 'order-management:product-order:write' as Permission,
+    vendorsOf: input => [input['vendorId']].filter(isString),
+    state: (input, entitlements) => ({
+      ...input,
+      entitlements: entitlements.get(String(input['vendorId'])) ?? [],
+    }),
+  },
 } as const satisfies Readonly<Record<string, FlowStart>>;
 
 /**
@@ -292,7 +309,7 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
 };
 
 /**
- * `POST /api/flow/checkout`, `/cancellation` and `/delivery` — a flow
+ * `POST /api/flow/checkout`, `/cancellation`, `/delivery` and `/return` — a flow
  * started, answered `202` with what to follow, never with its outcome
  * (ADR 0066, ADR 0073). One endpoint per recipe so each carries its own
  * permission; the coordinator composes from what it verified, validates, and
@@ -302,4 +319,5 @@ export const flowStartEndpoints = [
   startEndpoint('checkout'),
   startEndpoint('cancellation'),
   startEndpoint('delivery'),
+  startEndpoint('return'),
 ] as const;

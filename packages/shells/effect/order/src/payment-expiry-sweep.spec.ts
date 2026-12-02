@@ -59,7 +59,9 @@ const ordersThat = (
   }) as unknown as ProductOrderStore;
 
 const pass = (orders: ProductOrderStore) =>
-  sweepOverduePayments.pipe(Effect.provideService(ProductOrderStoreTag, orders));
+  sweepOverduePayments.pipe(
+    Effect.provideService(ProductOrderStoreTag, orders),
+  );
 
 describe('one payment-expiry sweep pass', () => {
   it('logs how many unpaid orders it expired', async () => {
@@ -71,9 +73,7 @@ describe('one payment-expiry sweep pass', () => {
   });
 
   it('logs nothing for a pass with nothing to do', async () => {
-    expect(await logs(pass(ordersThat(() => Effect.succeed([]))))).toEqual(
-      [],
-    );
+    expect(await logs(pass(ordersThat(() => Effect.succeed([]))))).toEqual([]);
   });
 
   it('logs a pass that could not run, and does not fail', async () => {

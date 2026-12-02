@@ -1819,6 +1819,324 @@
       }
     },
     {
+      "name": "order.returned",
+      "versioned": true,
+      "audience": "required",
+      "fingerprint": "39298d02089f2a80",
+      "schema": {
+        "dialect": "draft-2020-12",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "vendorId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "groupId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "paymentMethod": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "offeringId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "specificationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "specificationVersion": {
+                    "type": "number"
+                  },
+                  "amount": {
+                    "type": "number"
+                  },
+                  "pricePer": {
+                    "type": "number",
+                    "enum": [
+                      1,
+                      100,
+                      1000
+                    ]
+                  },
+                  "saleUnit": {
+                    "type": "string",
+                    "enum": [
+                      "UN",
+                      "PAR",
+                      "M",
+                      "YD",
+                      "FT",
+                      "M2",
+                      "FT2",
+                      "DM2",
+                      "KG",
+                      "LB",
+                      "L",
+                      "GAL"
+                    ]
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "lineTotal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "taxTreatment": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "taxRate": {
+                    "type": "number"
+                  },
+                  "taxableBase": {
+                    "type": "number"
+                  },
+                  "taxAmount": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "offeringId",
+                  "name",
+                  "specificationId",
+                  "specificationVersion",
+                  "amount",
+                  "pricePer",
+                  "saleUnit",
+                  "quantity",
+                  "lineTotal",
+                  "currency",
+                  "kind",
+                  "taxTreatment",
+                  "taxRate",
+                  "taxableBase",
+                  "taxAmount"
+                ],
+                "allOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                ]
+              },
+              "minItems": 1
+            },
+            "sellerTax": {
+              "type": "object",
+              "properties": {
+                "taxId": {
+                  "type": "string"
+                },
+                "legalName": {
+                  "type": "string"
+                },
+                "taxRegime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "establishmentCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "taxId",
+                "legalName",
+                "taxRegime",
+                "establishmentCode"
+              ],
+              "allOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "netAmount": {
+              "type": "number"
+            },
+            "taxAmount": {
+              "type": "number"
+            },
+            "totalAmount": {
+              "type": "number"
+            },
+            "currency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "channel": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {}
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "return": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amount": {
+                  "type": "integer",
+                  "maximum": 9007199254740991,
+                  "exclusiveMinimum": 0
+                },
+                "taxableBase": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "taxAmount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "offeringId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "maximum": 9007199254740991,
+                        "exclusiveMinimum": 0
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "taxableBase": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "taxAmount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offeringId",
+                      "quantity",
+                      "amount",
+                      "taxableBase",
+                      "taxAmount"
+                    ],
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    ]
+                  },
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "id",
+                "amount",
+                "taxableBase",
+                "taxAmount",
+                "currency",
+                "lines"
+              ],
+              "allOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "vendorId",
+            "groupId",
+            "paymentMethod",
+            "status",
+            "items",
+            "sellerTax",
+            "netAmount",
+            "taxAmount",
+            "totalAmount",
+            "currency",
+            "return"
+          ],
+          "allOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "definitions": {}
+      }
+    },
+    {
       "name": "organization.announced",
       "versioned": true,
       "audience": "none",

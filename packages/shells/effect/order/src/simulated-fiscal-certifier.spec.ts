@@ -1,4 +1,7 @@
-import { ProductOrder } from '@r10c/business-ts-order-management';
+import {
+  ProductOrder,
+  ProductReturn,
+} from '@r10c/business-ts-order-management';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
@@ -72,6 +75,31 @@ describe('the simulated FEL certifier', () => {
     ).not.toBe(
       (certified as { value: { authorization: string } }).value.authorization,
     );
+  });
+
+  it('issues a credit note per return, of its own authorization', async () => {
+    const order = anOrder('o-1', 'general');
+    const first = Object.assign(new ProductReturn(), { id: 'r-1' });
+    const note = await Effect.runPromise(
+      certifier.creditNote(order, first, AT),
+    );
+    const again = await Effect.runPromise(
+      certifier.creditNote(order, first, AT),
+    );
+    const other = await Effect.runPromise(
+      certifier.creditNote(
+        order,
+        Object.assign(new ProductReturn(), { id: 'r-2' }),
+        AT,
+      ),
+    );
+
+    expect(note).toMatchObject({
+      _tag: 'done',
+      value: { type: 'NCRE', certifiedAt: AT },
+    });
+    expect(again).toEqual(note);
+    expect(other).not.toEqual(note);
   });
 
   it('refuses when told to, with a reason', async () => {

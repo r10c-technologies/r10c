@@ -88,6 +88,18 @@ export const makeSimulatedFiscalCertifier = (
         hex => ({ authorization: authorizationOf(hex), voidedAt }),
         `void:${String(order.id)}`,
       ),
+    // A credit note is keyed on its return, as a document is on its order.
+    creditNote: (_order, productReturn, issuedAt) =>
+      answer(
+        hex => ({
+          type: 'NCRE' as const,
+          authorization: authorizationOf(hex),
+          series: hex.slice(0, 8),
+          number: String(Number.parseInt(hex.slice(8, 16), 16)),
+          certifiedAt: issuedAt,
+        }),
+        `credit:${String(productReturn.id)}`,
+      ),
   };
 };
 

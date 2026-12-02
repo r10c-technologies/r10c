@@ -10,6 +10,7 @@ import {
   foldPlacedOrder,
   foldRefund,
   type FoldReport,
+  foldReturn,
   SaleJoinTag,
 } from '@r10c/business-ts-settlement-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
@@ -84,11 +85,12 @@ export const logFoldReport = (report: FoldReport): Effect.Effect<void> =>
   });
 
 /**
- * The four messages the commission ledger folds, in two pairs: the sale
+ * The five messages the commission ledger folds: two pairs — the sale
  * (`order.placed` + `payment.captured`) and its reversal (`order.cancelled`
- * + `payment.refunded`). No member of either pair is sufficient alone, which
- * is why the folds join on the order id rather than writing per message
- * (ADR 0057, 0058 §9). A refused capture announces nothing: it compensates the
+ * + `payment.refunded`), no member of either sufficient alone, which is why
+ * the folds join on the order id rather than writing per message (ADR 0057,
+ * 0058 §9) — and `order.returned`, which carries a return's own share and
+ * reverses it once the sale is folded (ADR 0089 §4). A refused capture announces nothing: it compensates the
  * flow and deletes the order, so there is nothing to settle (ADR 0068).
  */
 export const startSettlementFold = Effect.gen(function* () {
@@ -100,6 +102,7 @@ export const startSettlementFold = Effect.gen(function* () {
     [PAYMENT_CAPTURED, foldCapture],
     ['order.cancelled', foldCancellation],
     [PAYMENT_REFUNDED, foldRefund],
+    ['order.returned', foldReturn],
   ] as const) {
     const consumes = subscription(pattern);
     const consumer = queueNameFor(consumes);

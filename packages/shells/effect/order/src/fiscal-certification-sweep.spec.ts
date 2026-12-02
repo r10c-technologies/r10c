@@ -69,6 +69,14 @@ const ordersThat = (
     recordFiscalDocument: () => Effect.succeed(true),
     recordFiscalVoid: () => Effect.succeed(true),
     recordFiscalFailure: () => Effect.succeed(true),
+    get: (orderId: string) =>
+      Effect.succeed({ id: orderId, fiscalAuthorization: 'A' }),
+    getReturn: (returnId: string) =>
+      Effect.succeed({ id: returnId, orderId: 'o-1' }),
+    claimReturnFiscalAttempt: (returnId: string) =>
+      Effect.succeed({ id: returnId }),
+    recordCreditNote: () => Effect.succeed(true),
+    recordReturnFiscalFailure: () => Effect.succeed(true),
   }) as unknown as ProductOrderStore;
 
 const certifier = (refuse: boolean): FiscalCertifier => ({
@@ -83,6 +91,8 @@ const certifier = (refuse: boolean): FiscalCertifier => ({
       _tag: 'done',
       value: { authorization: 'V', voidedAt: new Date() },
     }),
+  creditNote: () =>
+    Effect.succeed({ _tag: 'done', value: { ...DOCUMENT, type: 'NCRE' } }),
 });
 
 const pass = (orders: ProductOrderStore, refuse = false) =>
@@ -95,19 +105,26 @@ describe('one fiscal sweep pass', () => {
   it('logs what it certified and voided', async () => {
     const logged = await logs(
       pass(
-        ordersThat(() => Effect.succeed({ certify: ['o-1'], void: ['o-2'] })),
+        ordersThat(() =>
+          Effect.succeed({ certify: ['o-1'], void: ['o-2'], credit: ['r-1'] }),
+        ),
       ),
     );
 
     expect(logged).toEqual([
-      { level: 'Debug', annotations: { certified: 1, voided: 1 } },
+      {
+        level: 'Debug',
+        annotations: { certified: 1, voided: 1, credited: 1 },
+      },
     ]);
   });
 
   it('warns about a refusal, and leaves the order to the next pass', async () => {
     const logged = await logs(
       pass(
-        ordersThat(() => Effect.succeed({ certify: ['o-1'], void: [] })),
+        ordersThat(() =>
+          Effect.succeed({ certify: ['o-1'], void: [], credit: [] }),
+        ),
         true,
       ),
     );
@@ -118,7 +135,11 @@ describe('one fiscal sweep pass', () => {
   it('logs nothing for a pass with nothing to do', async () => {
     expect(
       await logs(
-        pass(ordersThat(() => Effect.succeed({ certify: [], void: [] }))),
+        pass(
+          ordersThat(() =>
+            Effect.succeed({ certify: [], void: [], credit: [] }),
+          ),
+        ),
       ),
     ).toEqual([]);
   });
@@ -147,7 +168,9 @@ describe('the fiscal sweep daemon', () => {
       }).pipe(
         Effect.provideService(
           ProductOrderStoreTag,
-          ordersThat(() => Effect.succeed({ certify: [], void: [] })),
+          ordersThat(() =>
+            Effect.succeed({ certify: [], void: [], credit: [] }),
+          ),
         ),
         Effect.provideService(FiscalCertifierTag, certifier(false)),
         Effect.provideService(ShutdownRegistryTag, registry(hooks)),

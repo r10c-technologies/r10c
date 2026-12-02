@@ -1282,6 +1282,150 @@
       "fingerprint": "0305c417f5c821"
     },
     {
+      "ref": "order.claim-return@1",
+      "id": "order.claim-return",
+      "version": 1,
+      "module": "order-management",
+      "kind": "compensatable",
+      "cardinality": "one",
+      "participant": "order-service",
+      "call": {
+        "method": "POST",
+        "path": "/api/product-return"
+      },
+      "compensation": {
+        "method": "DELETE",
+        "path": "/api/product-return/:returnId"
+      },
+      "readOnly": false,
+      "irreversible": false,
+      "isolation": "semanticLock",
+      "requires": {},
+      "excludedFrom": {},
+      "consumes": {},
+      "provides": {},
+      "contract": {
+        "input": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "returnId": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "recordedBy": {
+                "type": "string"
+              },
+              "recordedAt": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "returnId",
+              "orderId",
+              "reason",
+              "recordedBy",
+              "recordedAt",
+              "lines"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "output": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string"
+              },
+              "amount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "orderId",
+              "amount"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "failure": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalidBody",
+                  "notFound",
+                  "orderNotReturnable",
+                  "returnStale"
+                ]
+              },
+              "category": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "category"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        }
+      },
+      "fingerprint": "19b7c07d5dd051"
+    },
+    {
       "ref": "order.close@2",
       "id": "order.close",
       "version": 2,
@@ -2179,6 +2323,127 @@
         }
       },
       "fingerprint": "177153e1e826d6"
+    },
+    {
+      "ref": "order.settle-return@1",
+      "id": "order.settle-return",
+      "version": 1,
+      "module": "order-management",
+      "kind": "retriable",
+      "cardinality": "one",
+      "participant": "order-service",
+      "call": {
+        "method": "POST",
+        "path": "/api/product-return/:returnId/settlement"
+      },
+      "readOnly": false,
+      "irreversible": false,
+      "isolation": "reRead",
+      "requires": {},
+      "excludedFrom": {},
+      "consumes": {},
+      "provides": {},
+      "contract": {
+        "input": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "returnId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "returnId"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "output": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string"
+              },
+              "amount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "orderId",
+              "amount"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "failure": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "notFound"
+                    ]
+                  }
+                ]
+              },
+              "category": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "category"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        }
+      },
+      "fingerprint": "095294423269d7"
     },
     {
       "ref": "order.write@7",
@@ -3398,9 +3663,9 @@
       "fingerprint": "041c2c4e5555fd"
     },
     {
-      "ref": "payment.refund-after-delivery@1",
+      "ref": "payment.refund-after-delivery@2",
       "id": "payment.refund-after-delivery",
-      "version": 1,
+      "version": 2,
       "module": "payment-management",
       "kind": "retriable",
       "cardinality": "one",
@@ -3443,10 +3708,29 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "cancellation",
+                  "return"
+                ]
+              },
+              "returnId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
-              "orderId"
+              "orderId",
+              "cause"
             ],
             "allOf": [
               {
@@ -3514,12 +3798,12 @@
           "definitions": {}
         }
       },
-      "fingerprint": "0e059779e57d19"
+      "fingerprint": "121ca2b2070efb"
     },
     {
-      "ref": "payment.refund@2",
+      "ref": "payment.refund@3",
       "id": "payment.refund",
-      "version": 2,
+      "version": 3,
       "module": "payment-management",
       "kind": "pivot",
       "cardinality": "one",
@@ -3562,10 +3846,29 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "cancellation",
+                  "return"
+                ]
+              },
+              "returnId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
-              "orderId"
+              "orderId",
+              "cause"
             ],
             "allOf": [
               {
@@ -3633,7 +3936,7 @@
           "definitions": {}
         }
       },
-      "fingerprint": "0e059779e57d19"
+      "fingerprint": "121ca2b2070efb"
     },
     {
       "ref": "sales.charge-account@1",
@@ -3795,6 +4098,133 @@
         }
       },
       "fingerprint": "19fc03fc4432d8"
+    },
+    {
+      "ref": "sales.credit-account@1",
+      "id": "sales.credit-account",
+      "version": 1,
+      "module": "sales-management",
+      "kind": "retriable",
+      "cardinality": "perVendor",
+      "participant": "sales-service",
+      "call": {
+        "method": "POST",
+        "path": "/api/customer-account/credit"
+      },
+      "readOnly": false,
+      "irreversible": false,
+      "isolation": "commutative",
+      "requires": {},
+      "excludedFrom": {},
+      "consumes": {},
+      "provides": {},
+      "contract": {
+        "input": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "customerId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "orderId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "orderNumber": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "returnId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount": {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "customerId",
+              "orderId",
+              "returnId",
+              "amount",
+              "currency"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "output": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        },
+        "failure": {
+          "dialect": "draft-2020-12",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalidBody",
+                  "notFound",
+                  "accountCurrencyMismatch"
+                ]
+              },
+              "category": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "category"
+            ],
+            "allOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            ]
+          },
+          "definitions": {}
+        }
+      },
+      "fingerprint": "0047e313208e6f"
     },
     {
       "ref": "stock.convert@3",

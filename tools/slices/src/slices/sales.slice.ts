@@ -71,6 +71,7 @@ export const salesSlice: SliceDeclaration = {
     'POST /api/customer/:id/set-prices',
     'POST /api/customer/:id/set-credit-limit',
     'POST /api/customer/:id/record-payment',
+    'POST /api/customer/:id/refund-credit',
     // The statement mailed to the address on file (ADR 0088 §9).
     'POST /api/customer/:id/send-statement',
     'GET /api/customer/:id/statement',
@@ -91,6 +92,8 @@ export const salesSlice: SliceDeclaration = {
     // account charged and, on compensation, reversed.
     'POST /api/customer-account/charge',
     'DELETE /api/customer-account/charge/:id',
+    // A return's credit to the account of a sale on account (ADR 0089 §5).
+    'POST /api/customer-account/credit',
   ],
   dependantAPIs: [
     'GET /api/config/:service',
