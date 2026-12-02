@@ -17,6 +17,7 @@ const repository = () =>
 
 const adapters: OrderAdapters = {
   productOrderRest: repository(),
+  productReturnRest: repository(),
   metadata: real.metadata,
   productOrderUseCases: real.productOrderUseCases,
   paymentLink: real.paymentLink,

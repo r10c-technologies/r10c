@@ -16,7 +16,11 @@ import {
   UpstreamUnavailable,
 } from '@entifix/core';
 import { InvalidBody } from '@r10c/business-ts-common';
-import { RefundDeclined } from '@r10c/business-ts-payment-contracts';
+import {
+  type RefundCause,
+  RefundCauses,
+  RefundDeclined,
+} from '@r10c/business-ts-payment-contracts';
 import {
   capturePayment,
   checkCodEligibility,
@@ -132,8 +136,9 @@ export const paymentApi = defineEntityApi(
 );
 
 /**
- * `POST /api/refund` — the cancellation's pivot, addressed by **order**: the
- * flow holds an order and has never seen a payment. Without an `amount` it
+ * `POST /api/refund` — the pivot of a cancellation and of a return, addressed
+ * by **order**: the flow holds an order and has never seen a payment. `cause`
+ * says which, and a return names itself (ADR 0089 §4). Without an `amount` it
  * gives back all that is left of the order's share; with one, that part of it,
  * and never more than is left. A declined refund is still written, and
  * answered `refundDeclined`.
@@ -150,17 +155,23 @@ export const refundApi = defineEntityApi(Refund, entityKey(Refund, 'refund'), {
       payload: Schema.Struct({
         orderId: Schema.NonEmptyString,
         amount: Schema.optional(Schema.Number),
+        cause: Schema.Literals(RefundCauses),
+        returnId: Schema.optional(Schema.NonEmptyString),
       }),
       errors: [NothingToRefund, RefundDeclined, RefundExceedsCapture],
       handler: (request: EntityApiRequest, context: EntityApiContext) =>
         Effect.gen(function* () {
-          const { orderId, amount } = request.payload as {
+          const { orderId, amount, cause, returnId } = request.payload as {
             readonly orderId: string;
             readonly amount?: number;
+            readonly cause: RefundCause;
+            readonly returnId?: string;
           };
           const { refund } = yield* refundPayment({
             orderId,
             amount,
+            cause,
+            returnId,
             commandId: yield* commandId,
           });
           return makeEntityEnvelope(

@@ -3,6 +3,7 @@ import { Context, type Effect } from 'effect';
 
 import type { CheckoutGroup } from '../entities/checkout-group';
 import type { ProductOrder } from '../entities/product-order';
+import type { ProductReturn } from '../entities/product-return';
 import type { FiscalDocument, FiscalVoid } from '../values/fiscal-document';
 import type { OrderTransition } from '../values/order-transition';
 import type { PaymentEvidence } from '../values/payment-evidence';
@@ -37,7 +38,19 @@ export type AwaitingPaymentEnd = 'payment-expired' | 'buyer';
 export interface FiscalDue {
   readonly certify: readonly string[];
   readonly void: readonly string[];
+  /** Settled returns with no credit note yet (ADR 0089 §7): return ids. */
+  readonly credit: readonly string[];
 }
+
+/** How claiming a return went. */
+export type ReturnClaim =
+  | { readonly _tag: 'claimed'; readonly productReturn: ProductReturn }
+  | { readonly _tag: 'replayed'; readonly productReturn: ProductReturn }
+  /** The order is not handed over, or already returned whole. */
+  | { readonly _tag: 'notReturnable'; readonly standing: string }
+  /** A line moved since the return was priced (`prior` no longer holds). */
+  | { readonly _tag: 'stale' }
+  | { readonly _tag: 'notFound' };
 
 /** How placing an order went: a new order, or the one a repeated command placed. */
 export type OrderPlacement =
@@ -154,6 +167,39 @@ export interface ProductOrderStore {
     orderId: string,
     link: PaymentLink & { readonly setBy: string; readonly setAt: Date },
   ) => Effect.Effect<ProductOrder | undefined, StoreFault>;
+  /**
+   * Claim a return (ADR 0089 §2): hold each line's quantity on the order —
+   * one conditional write, matching only while the order is returnable and
+   * every line still holds the `prior` its share was priced against — and
+   * write the return `pending`, in one unit. Keyed on the return's id, so a
+   * redelivery answers the first claim.
+   */
+  readonly claimReturn: (
+    productReturn: ProductReturn,
+    commandId: string | undefined,
+  ) => Effect.Effect<ReturnClaim, StoreFault>;
+  /**
+   * The claim's compensation: give the held quantities back and mark the
+   * return `released`. `false` when it was never claimed or is no longer
+   * pending — a compensation is delivered at least once.
+   */
+  readonly releaseReturn: (
+    returnId: string,
+  ) => Effect.Effect<boolean, StoreFault>;
+  /**
+   * Settle a claimed return once its money went back: move each held
+   * quantity to the line's returned one, add the amount to the order's
+   * `returnedAmount`, set its status, mark the return `settled`, and announce
+   * `order.returned` — all in one unit. A settled return answers as it
+   * stands; `undefined` when it was never claimed or was released.
+   */
+  readonly settleReturn: (
+    returnId: string,
+    commandId: string | undefined,
+  ) => Effect.Effect<ProductReturn | undefined, StoreFault>;
+  readonly getReturn: (
+    returnId: string,
+  ) => Effect.Effect<ProductReturn | undefined, StoreFault>;
   /** The orders a fiscal pass has work on, at most one batch of each. */
   readonly fiscalDue: (
     retryBefore: Date,
@@ -184,6 +230,29 @@ export interface ProductOrderStore {
   readonly recordFiscalVoid: (
     orderId: string,
     annulment: FiscalVoid,
+  ) => Effect.Effect<boolean, StoreFault>;
+  /**
+   * Take a settled return for one credit-note attempt, as
+   * {@link claimFiscalAttempt} takes an order. `undefined` when another pass
+   * holds it, or it holds a note already.
+   */
+  readonly claimReturnFiscalAttempt: (
+    returnId: string,
+    now: Date,
+    retryBefore: Date,
+  ) => Effect.Effect<ProductReturn | undefined, StoreFault>;
+  /**
+   * Record the credit note, only on a settled return holding none; clears the
+   * attempt and any failure. `false` when it already held one.
+   */
+  readonly recordCreditNote: (
+    returnId: string,
+    document: FiscalDocument,
+  ) => Effect.Effect<boolean, StoreFault>;
+  /** Record why a credit-note attempt failed. It never moves the return. */
+  readonly recordReturnFiscalFailure: (
+    returnId: string,
+    reason: string,
   ) => Effect.Effect<boolean, StoreFault>;
   /** Record why an attempt failed. It never moves the order. */
   readonly recordFiscalFailure: (

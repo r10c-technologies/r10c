@@ -46,6 +46,8 @@ export interface PaymentLinkPort {
 /** The repositories the order pages read through, one per entity. */
 export interface OrderAdapters {
   productOrderRest: Context<EntityRepositoryTag>;
+  /** An order's returns, read-only (ADR 0089). */
+  productReturnRest: Context<EntityRepositoryTag>;
   /** The served affordance document, through the host's same-origin proxy. */
   metadata: EntityMetadataSource;
   /** The order's verbs, posted to the paths the service derives from each key. */

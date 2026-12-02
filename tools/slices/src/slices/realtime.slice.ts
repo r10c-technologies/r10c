@@ -48,6 +48,7 @@ export const realtimeSlice: SliceDeclaration = {
       'order.dispatched',
       'order.fulfilled',
       'order.cancelled',
+      'order.returned',
       'catalog.published',
       'catalog.unpublished',
       'stock-item.changed',

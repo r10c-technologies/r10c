@@ -55,6 +55,13 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // So is handing a customer their statement, which goes only to the
     // address on file (ADR 0088 §9).
     `${SALES_DOMAIN}:customer:send-statement`,
+    // And paying a customer's credit back in cash: the drawer gives back
+    // what a payment or a return left in their favour (ADR 0089 §6).
+    `${SALES_DOMAIN}:customer:refund-credit`,
+    // Taking goods back over the counter is the cashier's too, as the sale
+    // was (ADR 0089): the verb on the order, and reading the returns it made.
+    `${ORDER_DOMAIN}:product-order:return`,
+    `${ORDER_DOMAIN}:product-return:read`,
     // Confirming that a buyer paid a payment link, with its authorization
     // number — staff work at the counter, as `sell` is (ADR 0081). A verb on
     // the order rather than a `write`, narrowed to the vendor's own orders.
@@ -183,6 +190,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${SALES_DOMAIN}:customer:set-credit-limit`,
     `${SALES_DOMAIN}:customer:record-payment`,
     `${SALES_DOMAIN}:customer:send-statement`,
+    `${SALES_DOMAIN}:customer:refund-credit`,
     // Loading the vendor's customers, their limits and what they already owed
     // from a sheet (ADR 0088 §8): each row through the rules a save and
     // `set-credit-limit` meet, so the owner's decision as both are.
@@ -245,6 +253,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // depend only on `layer:entifix`/`layer:utils`, so it cannot reach a domain
     // package. The source scan in `@r10c/slices` keeps the two from drifting.
     `${ORDER_DOMAIN}:product-order:cancel`,
+    // Taking goods back on a fulfilled order (ADR 0089), a verb for the reason
+    // `cancel` is one: its money goes back by a flow behind a crossing token,
+    // and what this grants is the authority to ask. The returns it made are
+    // read narrowed to the vendor's own.
+    `${ORDER_DOMAIN}:product-order:return`,
+    `${ORDER_DOMAIN}:product-return:read`,
     // A payment-link order's two verbs (ADR 0081): setting the link the buyer
     // pays by, and confirming the payment with its authorization number. Each
     // is one conditional write on `awaiting-payment`, on the vendor's own

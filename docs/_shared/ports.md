@@ -236,6 +236,14 @@ is written `collectedBy: 'vendor'` — the payout debits only the cut, since the
 vendor already holds the gross. A cash-on-delivery order cancelled before its cash
 was collected voids its join: nothing settles and nothing reverses.
 
+⚠️ **A fifth event reverses a return, and needs no pair.** `order.returned`
+carries the return's own share, and arrives only once its money went back, so
+settlement writes a reversal per return and vendor from it alone — mirrored
+from its own ledger and telescoped onto the returns before it, so a sale
+returned in parts reverses to exactly the sale. A refund made for a return says
+`refundCause: 'return'` and is not folded into the cancellation's pair
+([ADR 0089](../adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) §4).
+
 ⚠️ **Both halves of both pairs land on one join record**, and the second pair's
 fold refuses to run until the first has. A reversal cannot precede the sale it
 mirrors, and a placement that arrives after its order was already cancelled and
@@ -404,11 +412,22 @@ redelivery, or the data would leave the record and stay in the store. A group
 redacted this way no longer answers "find my order", by design: its receipt
 window is over.
 
+⚠️ **Goods come back by a return of their own**
+([ADR 0089](../adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md)).
+A vendor's `return` verb on a fulfilled order prices the returned lines and
+starts `POST /api/flow/return`; the flow's claim, release and settle are
+crossings on `product-order:write` — `POST /api/product-return`, `DELETE
+/api/product-return/:id`, `POST /api/product-return/:id/settlement` — and the
+settle announces `order.returned`. A claim matches only while each line holds
+the quantity the return was priced against, so two returns racing on one line
+never return more than was sold. A vendor reads their own returns, narrowed as
+orders are.
+
 ⚠️ **A paid order gets its FEL document here, and a cancelled one loses it**
 ([ADR 0078](../adr/0078-a-new-module-joins-through-complete-events-and-starts-from-a-snapshot.md) §6, #668).
 A sweep every `order.fiscalSweepMs` certifies each order paid for and not yet
 certified through the `FiscalCertifier` port — simulated in the lab, its answer
-set by the `fiscal.simulatorOutcome` row — and annuls the document of each
+set by the `fiscal.simulatorOutcome` row — issues a `NCRE` credit note for each settled return of a certified sale (ADR 0089 §7), and annuls the document of each
 order cancelled after it. A refusal is recorded on the order and retried after
 `order.fiscalRetryBackoffMs`; it never moves the order, so the payment stands.
 Nothing is published.
@@ -460,6 +479,16 @@ redelivery of one command, and a guarded `$inc` on the allocation
 (`refunded + amount <= captured`), taken **before** the provider is called,
 covers any number of commands aimed at one share.
 
+⚠️ **It is a return's pivot too, and says which**
+([ADR 0089](../adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) §3).
+Every refund names its `cause` — `cancellation` or `return`, with the
+`returnId` — and `payment.refunded` carries it as `refundCause`, so settlement
+reverses a cancellation by its pair and a return by `order.returned`. Money the
+vendor collected — cash on delivery, a payment link, a sale on account — is
+refunded **without the provider**: the platform never held it, so giving it
+back is the vendor's act and the refund is recorded only, under the same
+guarded `$inc`.
+
 ⚠️ **Cash on delivery is two crossing routes** ([ADR 0070](../adr/0070-fulfilment-and-cash-on-delivery.md)).
 `POST /api/cod-eligibility` refuses a seller's order over `cod.maxAmount` (GTQ
 1,500 per vendor order, seeded) or from a seller the published vendor
@@ -504,7 +533,9 @@ statement with `send-statement` — to the address on file only, through a
 Mailpit in the lab** as order-service does
 ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §8–§9).
 
-⚠️ **Two routes take a crossing token inbound, and nothing else does**
+⚠️ **Three routes take a crossing token inbound, and nothing else does.** A return's credit to a sale on account, `POST /api/customer-account/credit` on `customer-account:credit`, joins the two below, never refused for a limit and never undone; and a balance below zero is credit held, paid back by the cashier's `refund-credit` verb ([ADR 0089](../adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) §5–§6).
+
+⚠️ **The first two**
 ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
 A sale on account is charged to the customer's account by the checkout flow —
 `POST /api/customer-account/charge` — and reversed by `DELETE …/charge/:id`

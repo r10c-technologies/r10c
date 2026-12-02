@@ -85,3 +85,45 @@ export const orderEventDataOf = (
     },
   };
 };
+
+/** A settled return, as `order.returned` carries it beside its order. */
+export interface ReturnEventFacts {
+  readonly id: string;
+  readonly amount: number;
+  readonly taxableBase: number;
+  readonly taxAmount: number;
+  readonly currency: string;
+  readonly lines: readonly {
+    readonly offeringId: string;
+    readonly quantity: number;
+    readonly amount: number;
+    readonly taxableBase: number;
+    readonly taxAmount: number;
+  }[];
+}
+
+/**
+ * The `data` of `order.returned`: the order as every `order.*` carries it,
+ * and the return that settled, member by member (ADR 0089 §4). Who recorded
+ * the return and why stay on the return; neither is a bus fact.
+ */
+export const orderReturnedDataOf = (
+  order: OrderRecord,
+  settled: ReturnEventFacts,
+): Record<string, unknown> => ({
+  ...orderEventDataOf(order),
+  return: {
+    id: settled.id,
+    amount: settled.amount,
+    taxableBase: settled.taxableBase,
+    taxAmount: settled.taxAmount,
+    currency: settled.currency,
+    lines: settled.lines.map(line => ({
+      offeringId: line.offeringId,
+      quantity: line.quantity,
+      amount: line.amount,
+      taxableBase: line.taxableBase,
+      taxAmount: line.taxAmount,
+    })),
+  },
+});

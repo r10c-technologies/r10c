@@ -2,6 +2,7 @@ import type { Unavailable } from '@entifix/core';
 import { Context, type Effect } from 'effect';
 
 import type { ProductOrder } from '../entities/product-order';
+import type { ProductReturn } from '../entities/product-return';
 import type { FiscalDocument, FiscalVoid } from '../values/fiscal-document';
 
 /**
@@ -20,10 +21,11 @@ export type CertifierAnswer<A> =
  * it, behind this port, with a simulated adapter until a real certifier is
  * contracted).
  *
- * ⚠️ **The order id is the idempotency key.** A real certifier takes an
- * internal identifier so that the same document asked for twice is issued
- * once; two replicas, or a retry after a lost answer, must never issue two
- * DTEs for one sale. Both calls carry it, and an adapter must honour it.
+ * ⚠️ **The order id is the idempotency key** — and a return's id for its
+ * credit note. A real certifier takes an internal identifier so that the same
+ * document asked for twice is issued once; two replicas, or a retry after a
+ * lost answer, must never issue two DTEs for one sale. Every call carries it,
+ * and an adapter must honour it.
  */
 export interface FiscalCertifier {
   /** Certify the document for a paid `order`. */
@@ -37,6 +39,15 @@ export interface FiscalCertifier {
     reason: string,
     voidedAt: Date,
   ) => Effect.Effect<CertifierAnswer<FiscalVoid>, Unavailable>;
+  /**
+   * Issue the credit note (`NCRE`) for a settled `productReturn`, against the
+   * document certified for its `order` (ADR 0089 §7).
+   */
+  readonly creditNote: (
+    order: ProductOrder,
+    productReturn: ProductReturn,
+    issuedAt: Date,
+  ) => Effect.Effect<CertifierAnswer<FiscalDocument>, Unavailable>;
 }
 
 export class FiscalCertifierTag extends Context.Service<

@@ -13,6 +13,7 @@ import {
   foldCapture,
   foldPlacedOrder,
   foldRefund,
+  foldReturn,
 } from './fold-sale.js';
 
 const eventOf = (name: string, data: unknown): DomainEvent => ({
@@ -102,7 +103,7 @@ const joinThat = (outcome: FoldOutcome) => {
   return { run, contributed };
 };
 
-describe('the four folds', () => {
+describe('the five folds', () => {
   it('prices a vendor’s order through their agreement, and names a vendor with none', async () => {
     const { run, contributed } = joinThat({
       kind: 'written',
@@ -251,5 +252,61 @@ describe('the four folds', () => {
     expect(
       await waiting.run(foldCapture('c', eventOf('payment.captured', payment))),
     ).toMatchObject([{ outcome: { kind: 'waiting' }, unpriced: [] }]);
+  });
+
+  it('reverses a return by its own share, and leaves its refund to it', async () => {
+    const { run, contributed } = joinThat({
+      kind: 'written',
+      folded: 0,
+      reversed: 1,
+    });
+
+    const reversed = await run(
+      foldReturn(
+        'c',
+        eventOf('order.returned', {
+          ...order,
+          status: 'partially-returned',
+          return: {
+            id: 'ret-1',
+            amount: 10,
+            taxableBase: 9,
+            taxAmount: 1,
+            currency: 'GTQ',
+            lines: [
+              {
+                offeringId: 'off-1',
+                quantity: 1,
+                amount: 10,
+                taxableBase: 9,
+                taxAmount: 1,
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    const refund = await run(
+      foldRefund(
+        'c',
+        eventOf('payment.refunded', {
+          ...payment,
+          refundCause: 'return',
+          returnId: 'ret-1',
+        }),
+      ),
+    );
+
+    expect(reversed).toMatchObject([
+      { event: 'order.returned', orderId: 'o-1' },
+    ]);
+    expect(refund).toEqual([]);
+    expect(contributed.map(entry => entry.half)).toEqual([
+      {
+        returnId: 'ret-1',
+        returnedAt: '2026-10-25T12:00:00.000Z',
+        returned: 10,
+      },
+    ]);
   });
 });

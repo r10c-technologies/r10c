@@ -3,15 +3,25 @@
 import type { EntityCrud } from '@entifix/next-shell';
 import { makeEntityCrud } from '@entifix/next-shell';
 import { EntityColumn } from '@entifix/react-controls';
-import { ProductOrder } from '@r10c/business-ts-order-management';
+import { isReturnable, ProductOrder } from '@r10c/business-ts-order-management';
 
 import { PRODUCT_ORDER_SURFACE } from '../order-surfaces';
 import { useOrderAdapters } from './order-context';
-import {
-  OrderItemsCell,
-  PRODUCT_ORDER_LIST_VIEW,
-} from './order-list-cells';
+import { OrderItemsCell, PRODUCT_ORDER_LIST_VIEW } from './order-list-cells';
 import { OrderPaymentRegion } from './order-payment-region';
+import { PRODUCT_RETURN_FORM, ReturnForm } from './order-return-form';
+import { OrderReturnsRegion } from './order-returns-region';
+
+/**
+ * What an order's record page shows beside its lines: a payment-link order's
+ * link and confirmation, and — once the order was handed over — its returns.
+ */
+export const orderRegions = (order: ProductOrder) => [
+  <OrderPaymentRegion key="payment" order={order} />,
+  ...(isReturnable(order.status) || order.status === 'returned'
+    ? [<OrderReturnsRegion key="returns" order={order} />]
+    : []),
+];
 
 export const productOrderCrud: EntityCrud<ProductOrder> = makeEntityCrud(
   ProductOrder,
@@ -51,9 +61,12 @@ export const productOrderCrud: EntityCrud<ProductOrder> = makeEntityCrud(
       />
     ),
     useListView: () => PRODUCT_ORDER_LIST_VIEW,
+    // A return's lines and reason: a verb with a body (ADR 0089).
+    verbForms: { [PRODUCT_RETURN_FORM]: ReturnForm },
     // A payment-link order's link and confirmation: two verbs with a body,
-    // which the header's buttons cannot send (ADR 0081).
-    regions: order => [<OrderPaymentRegion key="payment" order={order} />],
+    // which the header's buttons cannot send (ADR 0081). The returns of an
+    // order handed over, beside it (ADR 0089).
+    regions: orderRegions,
   },
 );
 

@@ -18,6 +18,7 @@ export const VOID_REASON = 'Venta cancelada';
 export interface FiscalPass {
   readonly certified: number;
   readonly voided: number;
+  readonly credited: number;
   readonly failed: number;
 }
 
@@ -56,9 +57,50 @@ const attempt = <A>(
   });
 
 /**
+ * One credit-note attempt on one settled return (ADR 0089 §7): claimed like an
+ * order's, issued against the sale's document, and recorded — or its refusal
+ * recorded on the return, which never moves. A return whose sale holds no
+ * document yet is let go untouched until the sale is certified.
+ */
+const creditAttempt = (returnId: string, now: Date, retryBefore: Date) =>
+  Effect.gen(function* () {
+    const store = yield* ProductOrderStoreTag;
+    const certifier = yield* FiscalCertifierTag;
+    const productReturn = yield* store.getReturn(returnId);
+    if (productReturn === undefined) return 'skipped' as Outcome;
+    const order = yield* store.get(productReturn.orderId);
+    if (order === undefined || order.fiscalAuthorization === undefined)
+      return 'skipped' as Outcome;
+    const claimed = yield* store.claimReturnFiscalAttempt(
+      returnId,
+      now,
+      retryBefore,
+    );
+    if (claimed === undefined) return 'skipped' as Outcome;
+    const answer = yield* certifier.creditNote(order, claimed, now).pipe(
+      Effect.catchTag('Unavailable', () =>
+        Effect.succeed({
+          _tag: 'rejected',
+          reason: CERTIFIER_UNAVAILABLE,
+        } as const),
+      ),
+    );
+    if (answer._tag === 'rejected') {
+      yield* store.recordReturnFiscalFailure(returnId, answer.reason);
+      return 'failed' as Outcome;
+    }
+    return (
+      (yield* store.recordCreditNote(returnId, answer.value))
+        ? 'done'
+        : 'skipped'
+    ) as Outcome;
+  });
+
+/**
  * One pass of the fiscal sweep (ADR 0078 §6, Q12): certify the document of
- * every order paid for and not yet certified, and void the document of every
- * order cancelled after it was certified.
+ * every order paid for and not yet certified, void the document of every
+ * order cancelled after it was certified, and issue a credit note for every
+ * settled return of a certified sale (ADR 0089 §7).
  *
  * One code path covers every way an order becomes paid — a capture, a cash
  * collection, a seller confirming a payment link — because it reads the
@@ -72,7 +114,7 @@ export const certifyFiscalDocuments = (now: Date, retryBackoffMs: number) =>
     const certifier = yield* FiscalCertifierTag;
     const retryBefore = new Date(now.getTime() - retryBackoffMs);
     const due = yield* store.fiscalDue(retryBefore);
-    const tally = { certified: 0, voided: 0, failed: 0 };
+    const tally = { certified: 0, voided: 0, credited: 0, failed: 0 };
 
     for (const orderId of due.certify) {
       const outcome = yield* attempt(
@@ -94,6 +136,13 @@ export const certifyFiscalDocuments = (now: Date, retryBackoffMs: number) =>
         annulment => store.recordFiscalVoid(orderId, annulment),
       );
       if (outcome === 'done') tally.voided += 1;
+      if (outcome === 'failed') tally.failed += 1;
+    }
+    // After the orders: a return is credited against its sale's document,
+    // so one whose sale is not certified yet waits for a later pass.
+    for (const returnId of due.credit) {
+      const outcome = yield* creditAttempt(returnId, now, retryBefore);
+      if (outcome === 'done') tally.credited += 1;
       if (outcome === 'failed') tally.failed += 1;
     }
     return tally as FiscalPass;

@@ -8,6 +8,7 @@
 - Area: business
 - Read when: a basket spans vendors, a vendor acts on their part of a sale, or a refund is partial — one group, one order per vendor, and one capture allocated per order
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — an order line keeps the name it was sold under, copied from the projection it was priced from and never updated; `order.write@5` requires it (#582)
+- Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a refund for a return is recorded with `cause: 'return'`, and a refund of money the vendor collected (cash on delivery, link, account) is recorded without the provider (#808)
 
 ## Context
 

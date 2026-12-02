@@ -40,6 +40,7 @@ describe('The capability register matches the source tree (ADR 0080)', () => {
       'cancellation',
       'checkout',
       'delivery',
+      'return',
     ]);
     expect(world.screens.size).toBeGreaterThanOrEqual(20);
     expect(world.screens.has('storefront:cart')).toBe(true);

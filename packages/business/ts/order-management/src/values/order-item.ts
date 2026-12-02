@@ -93,6 +93,8 @@ export class OrderItem {
   #taxRate = 0;
   #taxableBase = 0;
   #taxAmount = 0;
+  #returnedQuantity = 0;
+  #returningQuantity = 0;
   // #endregion
 
   // #region constructors
@@ -363,6 +365,46 @@ export class OrderItem {
   }
   set kitComponents(value: readonly KitStock[] | undefined) {
     this.#kitComponents = value;
+  }
+
+  /**
+   * How much of the line came back by a settled return (ADR 0089 §2), in the
+   * line's own scale. Server-owned and writable anyway, as every stamp is:
+   * only a return's settle moves it, under the order's `returnRevision`, so
+   * two returns never write it from the same read.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:product-order.fields.item.returnedQuantity',
+    display: 'whenSet',
+    scaled: {
+      unitMember: 'saleUnit',
+      units: SALE_UNIT_SCALES,
+      unitLabelKey: SALE_UNIT_SYMBOL_KEY,
+    },
+  })
+  get returnedQuantity(): number {
+    return this.#returnedQuantity;
+  }
+  set returnedQuantity(value: number) {
+    this.#returnedQuantity = value;
+  }
+
+  /**
+   * How much of the line a return in flight has claimed: held so no second
+   * return can take it, given back if that return's refund is refused, and
+   * moved to {@link returnedQuantity} when it settles.
+   */
+  @accessor({
+    type: 'number',
+    labelKey: 'entity:product-order.fields.item.returningQuantity',
+    display: 'none',
+  })
+  get returningQuantity(): number {
+    return this.#returningQuantity;
+  }
+  set returningQuantity(value: number) {
+    this.#returningQuantity = value;
   }
 
   /**

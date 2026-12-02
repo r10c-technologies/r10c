@@ -6,7 +6,7 @@ import type { CustomerAccount } from '../entities/customer-account';
 import type {
   AccountCurrencyMismatch,
   CreditLimitExceeded,
-  PaymentExceedsBalance,
+  CreditRefundExceedsCredit,
 } from '../failures/sales-failures';
 
 /** What reaching an organization's `sales` store can fail with. */
@@ -26,6 +26,25 @@ export interface ChargeRequest {
 }
 
 export interface PaymentRequest {
+  readonly customerId: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly reference?: string;
+}
+
+/** Goods from a sale on account brought back, credited at their share. */
+export interface ReturnCreditRequest {
+  readonly customerId: string;
+  readonly orderId: string;
+  readonly orderNumber?: string;
+  /** The return whose share this is; the movement's reference. */
+  readonly returnId: string;
+  readonly amount: number;
+  readonly currency: string;
+}
+
+/** Credit the customer holds, paid back to them in cash. */
+export interface CreditRefundRequest {
   readonly customerId: string;
   readonly amount: number;
   readonly currency: string;
@@ -80,14 +99,44 @@ export interface CustomerLedger {
     organizationId: string,
     chargeId: string,
   ) => Effect.Effect<'reversed' | 'not-charged', SalesStoreFailure>;
-  /** A payment on account, at most what is owed; claimed on the command. */
+  /**
+   * A payment on account; claimed on the command. It may exceed what is owed:
+   * the rest is credit the customer holds, which the next charge draws first
+   * (ADR 0089 §6).
+   */
   readonly pay: (
     organizationId: string,
     request: PaymentRequest,
     commandId: string | undefined,
   ) => Effect.Effect<
     MovementOutcome,
-    PaymentExceedsBalance | AccountCurrencyMismatch | SalesStoreFailure
+    AccountCurrencyMismatch | SalesStoreFailure
+  >;
+  /**
+   * Credit a return's share to the account of the sale it came from
+   * (ADR 0089 §5) — never conditional, since the return's refund already
+   * stands. One `return-credit` per return, whatever the redelivery: claimed
+   * on the command, and keyed on the return.
+   */
+  readonly credit: (
+    organizationId: string,
+    request: ReturnCreditRequest,
+    commandId: string | undefined,
+  ) => Effect.Effect<
+    MovementOutcome,
+    AccountCurrencyMismatch | SalesStoreFailure
+  >;
+  /**
+   * Pay held credit back in cash: a conditional write that matches only while
+   * `balance + amount <= 0`, so two tills cannot both give it back.
+   */
+  readonly refundCredit: (
+    organizationId: string,
+    request: CreditRefundRequest,
+    commandId: string | undefined,
+  ) => Effect.Effect<
+    MovementOutcome,
+    CreditRefundExceedsCredit | AccountCurrencyMismatch | SalesStoreFailure
   >;
   /** One customer's movements, oldest first. */
   readonly movements: (

@@ -24,6 +24,8 @@ import {
   FLOW_RECIPES,
   flowCatalog,
   paymentCorrelation,
+  returnRecipe,
+  type ReturnStart,
 } from './catalog.js';
 
 /** A vendor provisioned for everything a checkout's steps require. */
@@ -941,12 +943,126 @@ describe('the delivery recipe', () => {
   });
 });
 
+const aReturn = (
+  paymentMethod: ReturnStart['paymentMethod'],
+  customerId?: string,
+): ReturnStart => ({
+  returnId: 'ret-1',
+  orderId: 'ord-1',
+  orderNumber: 'ABCD-EFGH',
+  vendorId: 'v-1',
+  paymentMethod,
+  amount: 1050,
+  currency: 'GTQ',
+  reason: 'Roto',
+  recordedBy: 'staff-1',
+  recordedAt: '2026-11-30T12:00:00.000Z',
+  lines: [
+    {
+      itemIndex: 0,
+      offeringId: 'o-1',
+      name: 'Lámpara',
+      unit: 'UN',
+      quantity: 1,
+      prior: 0,
+      amount: 1050,
+      taxableBase: 937,
+      taxAmount: 113,
+    },
+  ],
+  ...(customerId === undefined ? {} : { customerId }),
+  entitlements: PROVISIONED,
+});
+
+describe('the return recipe', () => {
+  it('composes a return of every tender', () => {
+    const outcomes = enumerateCompositions(returnRecipe, flowCatalog, {
+      contexts: [{ label: 'the coordinator', value: coordinator }],
+      inputs: [
+        { label: 'card', value: aReturn('card') },
+        { label: 'cash', value: aReturn('cash') },
+        { label: 'cod', value: aReturn('cod') },
+        { label: 'link', value: aReturn('link') },
+        { label: 'on account', value: aReturn('account', 'k-1') },
+      ],
+    });
+
+    expect(outcomes.map(outcome => outcome.outcome)).toEqual(
+      Array(5).fill('composed'),
+    );
+  });
+
+  it('holds a return whose entitlements nobody stated to none', () => {
+    const { entitlements: _none, ...unstated } = aReturn('card');
+    const outcomes = enumerateCompositions(returnRecipe, flowCatalog, {
+      contexts: [{ label: 'the coordinator', value: coordinator }],
+      inputs: [{ label: 'unstated', value: unstated }],
+    });
+
+    expect(outcomes.map(outcome => outcome.outcome)).toEqual(['unmet']);
+  });
+
+  it('claims, refunds its share, puts the goods back and settles', () => {
+    const slip = Effect.runSync(
+      compose(returnRecipe, flowCatalog, coordinator, aReturn('card'), OPTIONS),
+    );
+
+    expect(refsOf(slip)).toEqual([
+      'v-1/card:order.claim-return',
+      'v-1/card:payment.refund',
+      'v-1/card:o-1:stock.restore',
+      'v-1/card:order.settle-return',
+    ]);
+    expect(slipSteps(slip)[1]?.parameters).toEqual({
+      orderId: 'ord-1',
+      amount: 1050,
+      cause: 'return',
+      returnId: 'ret-1',
+    });
+    expect(slipSteps(slip)[2]?.parameters).toEqual({
+      offeringId: 'o-1',
+      unit: 'UN',
+      quantity: 1,
+      organizationId: 'v-1',
+      orderId: 'ord-1',
+      cause: 'return',
+    });
+  });
+
+  it('credits a sale on account back to its customer', () => {
+    const slip = Effect.runSync(
+      compose(
+        returnRecipe,
+        flowCatalog,
+        coordinator,
+        aReturn('account', 'k-1'),
+        OPTIONS,
+      ),
+    );
+
+    expect(refsOf(slip)).toContain('v-1/account:sales.credit-account');
+    expect(
+      slipSteps(slip).find(step => step.step.endsWith('sales.credit-account'))
+        ?.parameters,
+    ).toEqual({
+      organizationId: 'v-1',
+      customerId: 'k-1',
+      orderId: 'ord-1',
+      orderNumber: 'ABCD-EFGH',
+      returnId: 'ret-1',
+      amount: 1050,
+      currency: 'GTQ',
+    });
+  });
+});
+
 describe('the flow catalog', () => {
   it('names every recipe it holds', () => {
     expect(Object.keys(FLOW_RECIPES)).toEqual([
       'checkout',
       'cancellation',
       'delivery',
+      'return',
     ]);
   });
 

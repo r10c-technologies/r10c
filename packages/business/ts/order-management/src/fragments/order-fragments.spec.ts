@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   ORDER_FRAGMENTS,
   orderClaimCancel,
+  orderClaimReturn,
   orderMarkDispatched,
   orderMarkShipped,
   orderOpenGroup,
   orderPaymentDecision,
+  orderSettleReturn,
   orderWrite,
 } from './order-fragments.js';
 
@@ -24,6 +26,8 @@ describe('order fragments', () => {
       'order.mark-shipped@1',
       'order.close@2',
       'order.notify-buyer@1',
+      'order.claim-return@1',
+      'order.settle-return@1',
     ]);
     expect(new Set(ORDER_FRAGMENTS.map(f => f.module))).toEqual(
       new Set(['order-management']),
@@ -39,6 +43,16 @@ describe('order fragments', () => {
       'orderNumber',
     ]);
     expect(orderClaimCancel.isolation).toBe('semanticLock');
+  });
+
+  it('claim a return before its refund, released if the refund is refused', () => {
+    expect(orderClaimReturn).toMatchObject({
+      kind: 'compensatable',
+      compensation: { method: 'DELETE', path: '/api/product-return/:returnId' },
+    });
+    expect(orderSettleReturn.call?.path).toBe(
+      '/api/product-return/:returnId/settlement',
+    );
   });
 
   it('wait on a seller’s decision and provide the authorization number it was answered with', () => {
@@ -72,6 +86,7 @@ describe('order fragments', () => {
       'order.mark-shipped',
       'order.close',
       'order.notify-buyer',
+      'order.settle-return',
     ]);
   });
 });

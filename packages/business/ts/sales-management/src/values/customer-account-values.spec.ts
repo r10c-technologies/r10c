@@ -38,6 +38,20 @@ describe('agingOf', () => {
     ).toEqual({ current: 30, days31to60: 0, days61to90: 0, over90: 0 });
   });
 
+  it('settles with a return credit, and pays held credit back from the pool', () => {
+    expect(
+      agingOf(
+        [
+          { kind: 'charge', amount: 300, recordedAt: ago(70) },
+          { kind: 'return-credit', amount: -500, recordedAt: ago(40) },
+          { kind: 'credit-refund', amount: 150, recordedAt: ago(20) },
+          { kind: 'charge', amount: 100, recordedAt: ago(10) },
+        ],
+        asOf,
+      ),
+    ).toEqual({ current: 50, days31to60: 0, days61to90: 0, over90: 0 });
+  });
+
   it('cancels the charge a reversal names, never the oldest one', () => {
     expect(
       agingOf(
@@ -96,6 +110,8 @@ describe('the customer values', () => {
   it('knows a debit and a status', () => {
     expect(isDebit('charge')).toBe(true);
     expect(isDebit('payment')).toBe(false);
+    expect(isDebit('credit-refund')).toBe(true);
+    expect(isDebit('return-credit')).toBe(false);
     expect(isCustomerStatus('retired')).toBe(true);
     expect(isCustomerStatus('gone')).toBe(false);
   });

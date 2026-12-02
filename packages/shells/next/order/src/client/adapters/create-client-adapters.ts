@@ -10,7 +10,10 @@ import {
   makeEntityMetadataSource,
   makeEntityRestUseCaseRunner,
 } from '@entifix/rest';
-import { ProductOrder } from '@r10c/business-ts-order-management';
+import {
+  ProductOrder,
+  ProductReturn,
+} from '@r10c/business-ts-order-management';
 import { Context } from 'effect';
 
 import type {
@@ -66,6 +69,7 @@ function createRestRepositoryContext<TEntity extends Entity>(
 }
 
 export const productOrderRest = createRestRepositoryContext(ProductOrder);
+export const productReturnRest = createRestRepositoryContext(ProductReturn);
 
 /**
  * The served affordance document, through the host's same-origin proxy.
@@ -153,5 +157,11 @@ const paymentLink: PaymentLinkPort = {
 };
 
 export function createClientAdapters(): OrderAdapters {
-  return { productOrderRest, metadata, productOrderUseCases, paymentLink };
+  return {
+    productOrderRest,
+    productReturnRest,
+    metadata,
+    productOrderUseCases,
+    paymentLink,
+  };
 }

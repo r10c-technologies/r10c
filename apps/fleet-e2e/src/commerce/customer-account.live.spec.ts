@@ -155,10 +155,10 @@ it('undoes a sale that would pass the limit before its commit point', async () =
   }
 });
 
-it('takes a payment on account, and refuses one past what is owed', async () => {
+it('holds a payment past what is owed as credit, and gives it back once to a burst of tills (ADR 0089 §6)', async () => {
   const before = await statement();
-  const pay = async (amount: number) =>
-    fetch(`${FLEET.sales}/api/customer/${CUSTOMER}/record-payment`, {
+  const post = async (verb: string, amount: number) =>
+    fetch(`${FLEET.sales}/api/customer/${CUSTOMER}/${verb}`, {
       method: 'POST',
       headers: {
         authorization: await bearer(),
@@ -168,18 +168,29 @@ it('takes a payment on account, and refuses one past what is owed', async () => 
       body: JSON.stringify({ amount, currency: 'GTQ', reference: 'REC-LIVE' }),
     });
 
-  const refused = await pay(before.balance + 1);
-  expect(refused.status).toBe(409);
-  expect(((await refused.json()) as { code?: string }).code).toBe(
-    'paymentExceedsBalance',
+  expect((await post('record-payment', before.balance + 700)).status).toBe(200);
+  const held = await statement();
+  expect(held.balance).toBe(-700);
+  expect(held.available).toBe(held.creditLimit + 700);
+  expect(held.movements.at(-1)).toMatchObject({ kind: 'payment' });
+
+  // Four tills hand the same credit back at once: one wins.
+  const answers = await Promise.all(
+    Array.from({ length: 4 }, () => post('refund-credit', 700)),
+  );
+  const codes = await Promise.all(
+    answers
+      .filter(answer => answer.status !== 200)
+      .map(async answer => ((await answer.json()) as { code?: string }).code),
   );
 
-  expect((await pay(500)).status).toBe(200);
+  expect(answers.filter(answer => answer.status === 200)).toHaveLength(1);
+  expect(codes).toEqual(Array(3).fill('creditRefundExceedsCredit'));
   const after = await statement();
-  expect(after.balance).toBe(before.balance - 500);
+  expect(after.balance).toBe(0);
   expect(after.movements.at(-1)).toMatchObject({
-    kind: 'payment',
-    amount: -500,
+    kind: 'credit-refund',
+    amount: 700,
   });
 });
 

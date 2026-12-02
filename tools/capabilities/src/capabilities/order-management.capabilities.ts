@@ -43,6 +43,29 @@ export const orderManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0089 (Discussion #613): goods back on a fulfilled order, part of it or
+  // all, at the counter or after delivery — the verb starts the `return`
+  // recipe, which refunds the share, restocks, credits an account sale and
+  // settles; the credit note follows from the fiscal sweep.
+  {
+    id: 'order-management:product-order:return',
+    oda: 'TMFC002',
+    entities: [
+      'order-management:product-order',
+      'order-management:product-return',
+      'payment-management:refund',
+      'stock-management:stock-movement',
+      'sales-management:account-movement',
+      'settlement-management:commission-entry',
+    ],
+    permissions: [
+      'order-management:product-order:return',
+      'order-management:product-return:read',
+    ],
+    screens: ['operation:product-order'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   // ADR 0081 (plan 4.7, 4.8): an order waits for a payment the seller
   // confirms; the receipt as a file is still planned (4.9).
   {

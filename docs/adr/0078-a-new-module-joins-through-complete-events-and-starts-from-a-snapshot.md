@@ -6,6 +6,7 @@
 - Revised: 2026-11-18 by the fiscal facts build (#659–#661): §6's open states decided as below
 - Revised: 2026-11-19 by the contracts build (#662, #663): §2 and §3 as built below
 - Revised: 2026-11-20 by the fiscal certifier build (#668): open question 1 decided — order-service issues the DTE, §6 as built below
+- Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — §6: a settled return of a certified sale is issued a `NCRE` credit note by the same sweep; `order.returned` carries the order as a whole fact and the return (#808, #810)
 - Area: messaging
 - Read when: adding accounting, cost control, services or manufacturing, or widening an event another slice keeps books from — a module consumes complete events from its activation on, starts from a snapshot, and changes no existing slice
 

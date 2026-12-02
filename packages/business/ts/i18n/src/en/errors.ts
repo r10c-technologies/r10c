@@ -243,8 +243,16 @@ export const errors: EsErrors = {
     'This account already has movements, so an opening balance cannot be loaded onto it. Record what they owe as a sale on account, or settle it with a payment.',
   creditLimitExceeded:
     'This sale passes the customer’s credit limit. Take part of it another way, or record a payment first.',
-  paymentExceedsBalance:
-    'The payment is more than the customer owes. Record at most the balance.',
+  orderNotReturnable:
+    'This order takes no returns: it was not handed over yet, or it was already returned in full.',
+  returnWindowClosed:
+    'The return window has passed: goods are taken back within the days the store sets.',
+  returnInvalid:
+    'The return is not valid: pick at least one line, each once, no more than is left to return, and worth something.',
+  returnStale:
+    'Another return changed this order while you recorded yours. Open it again and return what is left.',
+  creditRefundExceedsCredit:
+    'That is more than the customer holds in credit. Refund at most their credit.',
   customerRetired:
     'That customer is retired and buys nothing more on their name.',
   customerRequired:

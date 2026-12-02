@@ -50,7 +50,9 @@
     "@entifix/core": "catalog:",
     "@entifix/rest": "catalog:",
     "@entifix/next-shell": "catalog:",
-    "effect": "4.0.7"
+    "effect": "4.0.7",
+    "@r10c/business-ts-sales-vocabulary": "workspace:*",
+    "@entifix/react-controls": "catalog:"
   },
   "devDependencies": {
     "@r10c/business-ts-i18n": "workspace:*",

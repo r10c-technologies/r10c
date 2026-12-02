@@ -80,7 +80,13 @@ const capture = (
 
 const refund = (orderId: string, amount?: number) =>
   refundApi.options.override.create.handler(
-    { payload: { orderId, ...(amount === undefined ? {} : { amount }) } },
+    {
+      payload: {
+        orderId,
+        cause: 'cancellation',
+        ...(amount === undefined ? {} : { amount }),
+      },
+    },
     context,
   );
 
@@ -173,10 +179,35 @@ describe('a refund', () => {
     const more = await refusal(refund('group-4-a', 1));
     const unpaid = await refusal(refund('order-5'));
 
-    expect(part).toMatchObject({ data: { amount: 10, status: 'refunded' } });
+    expect(part).toMatchObject({
+      data: { amount: 10, status: 'refunded', cause: 'cancellation' },
+    });
     expect(rest).toMatchObject({ data: { amount: 20 } });
     expect(more).toMatchObject({ code: 'refundExceedsCapture' });
     expect(unpaid).toMatchObject({ code: 'noCapturedPayment' });
+  });
+
+  it('names the return a refund gave money back for', async () => {
+    const { run } = world();
+    await run(capture('group-6', 40));
+
+    const returned = await run(
+      refundApi.options.override.create.handler(
+        {
+          payload: {
+            orderId: 'group-6-a',
+            amount: 5,
+            cause: 'return',
+            returnId: 'ret-1',
+          },
+        },
+        context,
+      ),
+    );
+
+    expect(returned).toMatchObject({
+      data: { amount: 5, cause: 'return', returnId: 'ret-1' },
+    });
   });
 });
 

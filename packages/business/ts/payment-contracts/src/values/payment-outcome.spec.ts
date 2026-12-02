@@ -110,7 +110,25 @@ describe('readPaymentOutcome', () => {
       providerReference: undefined,
       failureReason: undefined,
       refundId: undefined,
+      refundCause: undefined,
+      returnId: undefined,
     });
+  });
+
+  it('reads why a refund was made, and the return it was for', () => {
+    expect(
+      Result.getOrThrow(
+        read({
+          ...captured,
+          refundId: 'ref-1',
+          refundCause: 'return',
+          returnId: 'ret-1',
+        }),
+      ),
+    ).toMatchObject({ refundCause: 'return', returnId: 'ret-1' });
+    expect(
+      Result.getOrThrow(read({ ...captured, refundCause: 'gift' })).refundCause,
+    ).toBeUndefined();
   });
 
   it('rejects an outcome that allocates the money to no order', () => {

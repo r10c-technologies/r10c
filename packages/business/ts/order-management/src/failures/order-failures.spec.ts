@@ -9,8 +9,12 @@ import {
   InvalidPaymentDetails,
   OrderNotAwaitingPayment,
   OrderNotCancellable,
+  OrderNotReturnable,
   OrderNotTransitionable,
   PaymentPending,
+  ReturnInvalid,
+  ReturnStale,
+  ReturnWindowClosed,
 } from './order-failures.js';
 
 describe('the order refusals', () => {
@@ -53,6 +57,24 @@ describe('the order refusals', () => {
       'a receipt is a JPEG, PNG, WebP or PDF file',
       'a receipt is at most 5 bytes',
       'an order holds at most 3 receipts',
+    ]);
+  });
+
+  it('say why a return is refused', () => {
+    const refusals = [
+      new OrderNotReturnable({ orderId: 'o', standing: 'dispatched' }),
+      new ReturnWindowClosed({ orderId: 'o', windowDays: 30 }),
+      new ReturnInvalid({ problem: 'empty' }),
+      new ReturnInvalid({ problem: 'exceeds', itemIndex: 2 }),
+      new ReturnStale({ orderId: 'o' }),
+    ];
+
+    expect(refusals.map(refusal => [refusal.code, refusal.message])).toEqual([
+      ['orderNotReturnable', "an order in 'dispatched' takes no return"],
+      ['returnWindowClosed', 'goods come back within 30 days of the sale'],
+      ['returnInvalid', 'the return is refused (empty)'],
+      ['returnInvalid', 'the return is refused (exceeds at line 2)'],
+      ['returnStale', 'another return moved this order; read it again'],
     ]);
   });
 });

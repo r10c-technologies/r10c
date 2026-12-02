@@ -32,6 +32,7 @@ export const CUSTOMER_PRICES_FORM = 'customer-prices';
 export const CREDIT_LIMIT_FORM = 'credit-limit';
 export const ACCOUNT_PAYMENT_FORM = 'account-payment';
 export const STATEMENT_MAIL_FORM = 'statement-mail';
+export const CREDIT_REFUND_FORM = 'credit-refund';
 
 /** The most of the vendor's products a price list offers to pick from. */
 export const PRICE_LIST_CHOICES = 200;
@@ -353,6 +354,83 @@ export function AccountPaymentForm({
             {t('sales.customer.payment.owed')}{' '}
             <Money
               amount={statement.balance}
+              currency={currency}
+              unit="minor"
+              locale={locale}
+            />
+          </Text>
+        )}
+        {currency === '' ? (
+          <Text muted data-testid="account-no-currency">
+            {t('sales.customer.noCurrency')}
+          </Text>
+        ) : (
+          <>
+            <label htmlFor={amountId} className="text-step--1 font-semibold">
+              {translateKey('entity:account-movement.fields.amount')}
+            </label>
+            <MoneyInput
+              id={amountId}
+              value={amount}
+              onChange={setAmount}
+              currency={currency}
+              unit="minor"
+              locale={formattingLocale(locale)}
+              className="w-40"
+            />
+          </>
+        )}
+        <label htmlFor={referenceId} className="text-step--1 font-semibold">
+          {translateKey('entity:account-movement.fields.reference')}
+        </label>
+        <TextInput
+          id={referenceId}
+          value={reference}
+          autoComplete="off"
+          onChange={event => setReference(event.target.value)}
+        />
+      </Stack>
+    </form>
+  );
+}
+
+/**
+ * What `refund-credit` asks for (ADR 0089 §6): how much of the customer's held
+ * credit the cashier hands back in cash, and what they wrote on the slip. At
+ * most what is held; the service refuses the rest.
+ */
+export function CreditRefundForm({
+  record,
+  formId,
+  submit,
+}: EntityVerbFormProps<Customer>) {
+  const t = useT('r10c');
+  const translateKey = useTranslateKey();
+  const locale = useLocale();
+  const { statement, currency } = useAccountCurrency(String(record.id));
+  const [amount, setAmount] = useState('');
+  const [reference, setReference] = useState('');
+  const amountId = `${formId}-amount`;
+  const referenceId = `${formId}-reference`;
+  const held = Math.max(0, -(statement?.balance ?? 0));
+  return (
+    <form
+      id={formId}
+      onSubmit={event => {
+        event.preventDefault();
+        submit({
+          amount: Number(amount === '' ? Number.NaN : amount),
+          currency,
+          ...(reference.trim() === '' ? {} : { reference: reference.trim() }),
+        });
+      }}
+    >
+      <Stack gap="s">
+        {statement === undefined || currency === '' ? null : (
+          <Text data-testid="credit-refund-held">
+            {t('sales.customer.statement.credit')}{' '}
+            <Money
+              amount={held}
               currency={currency}
               unit="minor"
               locale={locale}

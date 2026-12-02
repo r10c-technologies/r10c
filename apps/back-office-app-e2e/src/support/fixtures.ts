@@ -31,7 +31,10 @@ import { InvalidBody } from '@r10c/business-ts-common';
 import { Configuration } from '@r10c/business-ts-configuration';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 import { PublishedVendor } from '@r10c/business-ts-marketplace-vendor';
-import { ProductOrder } from '@r10c/business-ts-order-management';
+import {
+  ProductOrder,
+  ProductReturn,
+} from '@r10c/business-ts-order-management';
 import {
   CatalogImport,
   ProductOffering,
@@ -443,6 +446,15 @@ export const PAID_ORDER_NUMBER = '7KQ4-M2XD';
 /** A payment-link order still waiting for its payment (ADR 0081). */
 export const AWAITING_LINK_ORDER_ID = 'product-order-awaiting-link-1';
 
+/** A fulfilled order a return journey takes goods back from (ADR 0089). */
+export const FULFILLED_ORDER_ID = 'product-order-fulfilled-1';
+
+/** The return every mocked `return` verb starts, and a spec settles. */
+export const RETURN_FLOW_ID = 'return-flow-1';
+
+/** Every return the order screen asked for in this run, with its body. */
+export const returnsAsked: { orderId: string; body: unknown }[] = [];
+
 /** The order a mocked till sale writes, under the checkout's own id. */
 export const TILL_ORDER_NUMBER = '7KQ4-T1LL';
 
@@ -482,6 +494,35 @@ const productOrders = entityBackendHandlers(ProductOrder, {
           amount: 25,
           pricePer: 1,
           lineTotal: 25,
+          currency: 'GTQ',
+        },
+      ],
+    },
+    {
+      id: FULFILLED_ORDER_ID,
+      number: '7KQ4-RTRN',
+      buyerId: 'buyer-1',
+      vendorId: 'e2e-organization',
+      groupId: 'group-3',
+      paymentMethod: 'cash',
+      status: 'partially-returned',
+      currency: 'GTQ',
+      placedAt: '2026-11-02T10:00:00.000Z',
+      fulfilledAt: '2026-11-02T10:05:00.000Z',
+      returnedAmount: 25,
+      items: [
+        {
+          offeringId: 'product-offering-1',
+          name: 'Aurora Desk Lamp',
+          specificationId: 'spec-1',
+          specificationVersion: 1,
+          saleUnit: 'UN',
+          quantity: 3,
+          returnedQuantity: 1,
+          returningQuantity: 0,
+          amount: 25,
+          pricePer: 1,
+          lineTotal: 75,
           currency: 'GTQ',
         },
       ],
@@ -531,6 +572,65 @@ const orderMetadataHandlers = [
         actions: ['read'],
         useCases: describeEntityUseCases(ProductOrder),
       },
+    }),
+  ),
+];
+
+/** The returns of the fulfilled order: one settled, with its credit note. */
+const productReturns = entityBackendHandlers(ProductReturn, {
+  baseUrl: `${ORDER_SERVICE_URL}/product-return`,
+  seed: [
+    {
+      id: 'product-return-1',
+      orderId: FULFILLED_ORDER_ID,
+      orderNumber: '7KQ4-RTRN',
+      vendorId: 'e2e-organization',
+      groupId: 'group-3',
+      paymentMethod: 'cash',
+      status: 'settled',
+      lines: [],
+      amount: 25,
+      currency: 'GTQ',
+      reason: 'No encendía',
+      recordedBy: 'staff-1',
+      recordedAt: '2026-11-03T10:00:00.000Z',
+      fiscalDocumentType: 'NCRE',
+      fiscalAuthorization: 'NC-0001',
+    },
+  ],
+});
+
+/**
+ * The staff `return` verb, answered as order-service does (ADR 0089): `202`
+ * with the return to follow, whose outcome the push stream brings.
+ */
+const returnHandlers = [
+  http.post(
+    `${ORDER_SERVICE_URL}/product-order/:id/return`,
+    async ({ params, request }) => {
+      returnsAsked.push({
+        orderId: String(params['id']),
+        body: await request.json().catch(() => undefined),
+      });
+      return HttpResponse.json(
+        {
+          meta: { type: 'flowAccepted', entity: 'product-order' },
+          data: {
+            flowId: RETURN_FLOW_ID,
+            links: [
+              { rel: 'status', href: `/api/realtime/flow/${RETURN_FLOW_ID}` },
+              { rel: 'stream', href: '/api/realtime/stream' },
+            ],
+          },
+        },
+        { status: 202 },
+      );
+    },
+  ),
+  http.get(`${APP_URL}/api/order/product-return/$metadata`, () =>
+    HttpResponse.json({
+      meta: { type: 'entityMetadata', entity: 'product-return' },
+      data: { actions: ['read'], useCases: [] },
     }),
   ),
 ];
@@ -1654,6 +1754,8 @@ const base = defineEntifixE2eTest({
     ...productOrders.handlers,
     ...orderMetadataHandlers,
     ...cancelHandlers,
+    ...productReturns.handlers,
+    ...returnHandlers,
     ...shippingOrders.handlers,
     ...fulfilmentMetadataHandlers,
     ...shippingVerbHandlers,

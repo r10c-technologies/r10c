@@ -21,6 +21,8 @@ import {
   type DeliveryStart,
   FLOW_RECIPES,
   flowCatalog,
+  returnRecipe,
+  type ReturnStart,
 } from '@r10c/shells-effect-flow-catalog';
 import { Effect } from 'effect';
 
@@ -105,6 +107,35 @@ const cancellation: CancellationStart = {
   entitlements: PROVISIONED,
 };
 
+/** A sale on account brought back, so the credit to its customer is drawn too. */
+const goodsBack: ReturnStart = {
+  returnId: 'return',
+  orderId: 'order',
+  orderNumber: 'ABCD-EFGH',
+  vendorId: VENDOR,
+  paymentMethod: 'account',
+  amount: 100,
+  currency: 'GTQ',
+  reason: '',
+  recordedBy: 'staff',
+  recordedAt: '2026-01-01T00:00:00.000Z',
+  customerId: 'customer',
+  lines: [
+    {
+      itemIndex: 0,
+      offeringId: 'offering',
+      name: 'Offering',
+      unit: 'UN',
+      quantity: 1,
+      prior: 0,
+      amount: 100,
+      taxableBase: 89,
+      taxAmount: 11,
+    },
+  ],
+  entitlements: PROVISIONED,
+};
+
 const delivery: DeliveryStart = {
   shippingOrderId: 'order',
   orderId: 'order',
@@ -186,6 +217,11 @@ export const SCENARIOS = [
         cancellation,
         OPTIONS,
       ),
+  },
+  {
+    id: 'return',
+    slip: () =>
+      compose(returnRecipe, flowCatalog, COORDINATOR, goodsBack, OPTIONS),
   },
 ] as const;
 

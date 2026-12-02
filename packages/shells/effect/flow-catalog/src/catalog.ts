@@ -865,9 +865,12 @@ export const cancellationRecipe: Recipe<CancellationStart> = {
       perSegment: true,
       steps: [
         {
-          ref: 'payment.refund@2',
+          ref: 'payment.refund@3',
           when: (_context, start) => start.paymentMethod !== 'cod',
-          parameters: theOrder,
+          parameters: (context, start) => ({
+            ...theOrder(context, start),
+            cause: 'cancellation',
+          }),
         },
         {
           ref: 'flow.commit@1',
@@ -1075,9 +1078,144 @@ export const deliveryRecipe: Recipe<DeliveryStart> = {
           }),
         },
         {
-          ref: 'payment.refund-after-delivery@1',
+          ref: 'payment.refund-after-delivery@2',
           when: (_context, start) => start.paymentMethod !== 'cod',
-          parameters: theShipment,
+          // A parcel refused or returned undelivered cancels its order.
+          parameters: (context, start) => ({
+            ...theShipment(context, start),
+            cause: 'cancellation',
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+/** One line of a return: where on the order, how much, its share, its stock. */
+const ReturnLineStart = openStruct({
+  itemIndex: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  offeringId: Schema.NonEmptyString,
+  name: Schema.String,
+  /** The order line's unit: the goods go back in what they were sold in. */
+  unit: Schema.Literals(SaleUnits),
+  quantity: PositiveInt,
+  prior: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  amount: Schema.Int,
+  taxableBase: Schema.Int,
+  taxAmount: Schema.Int,
+  ...StockTaken,
+});
+
+/**
+ * What a return starts from — all of it stated by order-service from the
+ * stored order and the return it priced, the authority on both (ADR 0089):
+ * the return's id, whose order, how it was paid, the customer an account
+ * sale is credited to, the money and the lines.
+ */
+export const ReturnStart = openStruct({
+  returnId: Schema.NonEmptyString,
+  orderId: Schema.NonEmptyString,
+  orderNumber: Schema.String,
+  vendorId: Schema.NonEmptyString,
+  paymentMethod: Schema.Literals(PAYMENT_METHODS),
+  amount: PositiveInt,
+  currency: Schema.NonEmptyString,
+  reason: Schema.String,
+  recordedBy: Schema.String,
+  recordedAt: Schema.String,
+  lines: Schema.Array(ReturnLineStart).check(Schema.isMinLength(1)),
+  customerId: Schema.optionalKey(Schema.NonEmptyString),
+  buyerId: Schema.optionalKey(Schema.String),
+  entitlements: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+export type ReturnStart = typeof ReturnStart.Type;
+
+/** A sale on account is credited back on the customer's account. */
+const onCustomerAccount = (start: ReturnStart) =>
+  onAccount(start.paymentMethod) && start.customerId !== undefined;
+
+/**
+ * A return, of part of one fulfilled vendor order or all of it (ADR 0089):
+ * claim the lines, give their share back by the sale's tender — the pivot —
+ * then put the goods back, credit a sale on account to its customer, and
+ * settle the return, which announces `order.returned`.
+ */
+export const returnRecipe: Recipe<ReturnStart> = {
+  name: 'return',
+  input: ReturnStart,
+  requiresCommitPoint: true,
+  provides: { orderId: Schema.String },
+  segments: start => [
+    {
+      vendor: start.vendorId,
+      paymentMethod: start.paymentMethod,
+      entitlements: start.entitlements ?? [],
+    },
+  ],
+  lines: start => linesOf(start.lines),
+  audience: (start, _context, flowId) =>
+    audienceOf(flowId, [start.vendorId], undefined, start.buyerId),
+  stages: [
+    {
+      name: 'claim',
+      perSegment: true,
+      steps: [
+        {
+          ref: 'order.claim-return@1',
+          parameters: (_context, start) => ({
+            returnId: start.returnId,
+            orderId: start.orderId,
+            reason: start.reason,
+            recordedBy: start.recordedBy,
+            recordedAt: start.recordedAt,
+            lines: start.lines,
+          }),
+        },
+      ],
+    },
+    {
+      name: 'refund',
+      perSegment: true,
+      steps: [
+        {
+          ref: 'payment.refund@3',
+          parameters: (_context, start) => ({
+            orderId: start.orderId,
+            amount: start.amount,
+            cause: 'return',
+            returnId: start.returnId,
+          }),
+        },
+      ],
+    },
+    {
+      name: 'restore',
+      perSegment: true,
+      steps: [
+        {
+          ref: 'stock.restore@5',
+          parameters: (_context, start) => ({
+            organizationId: start.vendorId,
+            orderId: start.orderId,
+            cause: 'return',
+          }),
+        },
+        {
+          ref: 'sales.credit-account@1',
+          when: (_context, start) => onCustomerAccount(start),
+          parameters: (_context, start) => ({
+            organizationId: start.vendorId,
+            customerId: start.customerId,
+            orderId: start.orderId,
+            orderNumber: start.orderNumber,
+            returnId: start.returnId,
+            amount: start.amount,
+            currency: start.currency,
+          }),
+        },
+        {
+          ref: 'order.settle-return@1',
+          parameters: (_context, start) => ({ returnId: start.returnId }),
         },
       ],
     },
@@ -1089,4 +1227,5 @@ export const FLOW_RECIPES = {
   checkout: checkoutRecipe,
   cancellation: cancellationRecipe,
   delivery: deliveryRecipe,
+  return: returnRecipe,
 } as const;

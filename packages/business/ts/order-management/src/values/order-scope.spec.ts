@@ -6,6 +6,7 @@ import {
   checkoutGroupNarrowing,
   orderNarrowing,
   orderScopeFor,
+  returnNarrowing,
   type ScopedCaller,
 } from './order-scope.js';
 
@@ -145,5 +146,27 @@ describe('the narrowing a caller reads checkout groups under', () => {
 
   it('shows nothing to a caller no rule fits', () => {
     expect(groupNarrowingOf({})).toBe('nothing');
+  });
+});
+
+describe('the narrowing a caller reads returns under', () => {
+  const returnNarrowingOf = (facts: Facts) => {
+    const context = contextOf(facts);
+    const chosen = dryRun(returnNarrowing, context);
+    return chosen === undefined
+      ? 'nothing'
+      : returnNarrowing[chosen.rule]?.variant.impl(context);
+  };
+
+  it('leaves staff unscoped, narrows a vendor to their own, and shows a buyer nothing', () => {
+    expect(returnNarrowingOf({ partyRole: 'operator' })).toBe('unscoped');
+    expect(
+      returnNarrowingOf({ partyRole: 'vendor', organizationId: 'org-1' }),
+    ).toEqual({
+      operator: 'and',
+      values: [{ property: 'vendorId', operator: 'eq', value: 'org-1' }],
+    });
+    expect(returnNarrowingOf({ partyRole: 'vendor' })).toBe('nothing');
+    expect(returnNarrowingOf({ partyId: 'party-1' })).toBe('nothing');
   });
 });

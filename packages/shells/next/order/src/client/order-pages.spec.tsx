@@ -53,6 +53,7 @@ let repository: ReturnType<typeof makeInMemoryEntityRepository>;
 
 const adapters = (): OrderAdapters => ({
   productOrderRest: Context.make(EntityRepositoryTag, repository),
+  productReturnRest: real.productReturnRest,
   metadata: real.metadata,
   productOrderUseCases: real.productOrderUseCases,
   paymentLink: real.paymentLink,

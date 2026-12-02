@@ -1,8 +1,11 @@
 import { Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
 
-import { OrderEventSchema } from './order-event.js';
-import { orderEventDataOf } from './order-event-data.js';
+import { OrderEventSchema, OrderReturnedSchema } from './order-event.js';
+import {
+  orderEventDataOf,
+  orderReturnedDataOf,
+} from './order-event-data.js';
 
 const STORED = {
   _id: 'mongo-internal',
@@ -106,5 +109,50 @@ describe('orderEventDataOf', () => {
 
   it('carries no lines for a record that holds none', () => {
     expect(orderEventDataOf({ id: 'order-2' }).items).toEqual([]);
+  });
+});
+
+describe('orderReturnedDataOf', () => {
+  it('adds the settled return to the order, member by member', () => {
+    const data = orderReturnedDataOf(
+      { ...STORED, status: 'returned' },
+      {
+        id: 'ret-1',
+        amount: 1120,
+        taxableBase: 1000,
+        taxAmount: 120,
+        currency: 'GTQ',
+        lines: [
+          Object.assign(
+            {
+              offeringId: 'o-1',
+              quantity: 1,
+              amount: 1120,
+              taxableBase: 1000,
+              taxAmount: 120,
+            },
+            { reason: 'not a bus fact' },
+          ),
+        ],
+      },
+    );
+
+    expect(Schema.is(OrderReturnedSchema)(data)).toBe(true);
+    expect(data['return']).toEqual({
+      id: 'ret-1',
+      amount: 1120,
+      taxableBase: 1000,
+      taxAmount: 120,
+      currency: 'GTQ',
+      lines: [
+        {
+          offeringId: 'o-1',
+          quantity: 1,
+          amount: 1120,
+          taxableBase: 1000,
+          taxAmount: 120,
+        },
+      ],
+    });
   });
 });

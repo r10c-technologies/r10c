@@ -1,6 +1,7 @@
 import { defineFragment } from '@entifix/business/flow';
 import { openStruct } from '@entifix/core';
 import { participantRefusal } from '@r10c/business-ts-flow-contracts';
+import { RefundCauses } from '@r10c/business-ts-payment-contracts';
 import { Schema } from 'effect';
 
 /** The participant every payment fragment calls. */
@@ -55,12 +56,12 @@ export const paymentCapture = defineFragment({
 
 /**
  * Give money back for one vendor order — all of what is left of its share, or
- * the part asked for: the cancellation's pivot, irreversible for the reason a
+ * the part asked for: the pivot of a cancellation and of a return (ADR 0089), irreversible for the reason a
  * capture is — un-refunding is charging a customer again (ADR 0058).
  */
 export const paymentRefund = defineFragment({
   id: 'payment.refund',
-  version: 2,
+  version: 3,
   module: 'payment-management',
   kind: 'pivot',
   participant: PARTICIPANT,
@@ -71,6 +72,10 @@ export const paymentRefund = defineFragment({
     input: openStruct({
       orderId: Schema.NonEmptyString,
       amount: Schema.optional(Schema.Number),
+      // Why the money goes back, carried to settlement on `payment.refunded`:
+      // a cancellation's join, or a return's own share (ADR 0089 §4).
+      cause: Schema.Literals(RefundCauses),
+      returnId: Schema.optional(Schema.NonEmptyString),
     }),
     output: PAYMENT,
     failure: participantRefusal([
@@ -235,7 +240,7 @@ export const paymentCodEligible = defineFragment({
 export const paymentRefundAfterDelivery = defineFragment({
   ...paymentRefund,
   id: 'payment.refund-after-delivery',
-  version: 1,
+  version: 2,
   kind: 'retriable',
 });
 

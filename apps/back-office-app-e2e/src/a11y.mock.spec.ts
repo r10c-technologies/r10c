@@ -280,6 +280,16 @@ const DIALOGS = [
     verb: 'Indicar características',
   },
   {
+    screen: 'dialog-product-return',
+    path: '/es/order/product-order/product-order-fulfilled-1',
+    verb: 'Registrar devolución',
+  },
+  {
+    screen: 'dialog-credit-refund',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Devolver saldo a favor',
+  },
+  {
     screen: 'dialog-suggestions',
     path: '/es/catalog/product-offering/offering-priced',
     verb: 'Sugerir con este producto',

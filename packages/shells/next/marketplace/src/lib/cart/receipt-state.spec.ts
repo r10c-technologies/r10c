@@ -225,6 +225,34 @@ describe('receiptFromReadBack', () => {
     ]);
   });
 
+  it('says what came back from an order, once a return settled (ADR 0089)', () => {
+    const built = receiptFromReadBack(
+      readBack([
+        envelope({
+          id: 'o-a',
+          vendorId: 'v-1',
+          status: 'partially-returned',
+          returnedAmount: 500,
+          items: [item()],
+        }),
+        envelope({
+          id: 'o-b',
+          vendorId: 'v-1',
+          status: 'fulfilled',
+          returnedAmount: 0,
+          items: [item()],
+        }),
+      ]),
+      opened,
+      names,
+    );
+
+    expect(built?.orders.map(order => order.returned)).toEqual([
+      500,
+      undefined,
+    ]);
+  });
+
   it('keeps where the volume price a line was charged starts', () => {
     const built = receiptFromReadBack(
       readBack([

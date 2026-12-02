@@ -1049,6 +1049,14 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'evidenceMaxCount',
     value: '3',
   },
+  // How many days after a sale is handed over — delivered, or closed at the
+  // counter — the vendor takes its goods back (ADR 0089 §1).
+  {
+    service: 'order-service',
+    group_name: 'order',
+    key: 'returnWindowDays',
+    value: '30',
+  },
   // How often receipt files no order points at are looked for (§6). Each is
   // kept a day first, so an hourly pass is plenty.
   {

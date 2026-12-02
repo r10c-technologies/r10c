@@ -335,6 +335,73 @@ export const orderNotifyBuyer = defineFragment({
 });
 
 /** Every fragment order-management contributes. */
+/** A return's id — minted when the vendor recorded it, stated at the start. */
+const ReturnId = Schema.String;
+
+const RETURN = openStruct({
+  id: ReturnId,
+  status: Schema.String,
+  orderId: OrderId,
+  amount: Schema.Number,
+});
+
+/**
+ * Claim a return (ADR 0089 §2): hold each returned line's quantity on the
+ * order and write the return `pending`, refused when the order is no longer
+ * returnable or a line moved since the return was priced (`returnStale`).
+ * Before the return's pivot — its refund — so compensated by releasing the
+ * held quantities, which answers `200` when there is nothing to release.
+ */
+export const orderClaimReturn = defineFragment({
+  id: 'order.claim-return',
+  version: 1,
+  module: 'order-management',
+  kind: 'compensatable',
+  participant: PARTICIPANT,
+  call: { method: 'POST', path: '/api/product-return' },
+  compensation: { method: 'DELETE', path: '/api/product-return/:returnId' },
+  cardinality: 'one',
+  isolation: 'semanticLock',
+  contract: {
+    input: openStruct({
+      returnId: ReturnId,
+      orderId: OrderId,
+      reason: Schema.String,
+      recordedBy: Schema.String,
+      recordedAt: Schema.String,
+      lines: Schema.Array(Schema.Unknown),
+    }),
+    output: RETURN,
+    failure: participantRefusal([
+      'invalidBody',
+      'notFound',
+      'orderNotReturnable',
+      'returnStale',
+    ]),
+  },
+});
+
+/**
+ * Settle a return after its refund: the held quantities become returned, the
+ * order's status follows, and `order.returned` is announced in the same unit.
+ * After the pivot, so retried; a settled return answers as it stands.
+ */
+export const orderSettleReturn = defineFragment({
+  id: 'order.settle-return',
+  version: 1,
+  module: 'order-management',
+  kind: 'retriable',
+  participant: PARTICIPANT,
+  call: { method: 'POST', path: '/api/product-return/:returnId/settlement' },
+  cardinality: 'one',
+  isolation: 'reRead',
+  contract: {
+    input: openStruct({ returnId: ReturnId }),
+    output: RETURN,
+    failure: participantRefusal(['notFound']),
+  },
+});
+
 export const ORDER_FRAGMENTS = [
   orderOpenGroup,
   orderWrite,
@@ -346,4 +413,6 @@ export const ORDER_FRAGMENTS = [
   orderMarkShipped,
   orderClose,
   orderNotifyBuyer,
+  orderClaimReturn,
+  orderSettleReturn,
 ] as const;

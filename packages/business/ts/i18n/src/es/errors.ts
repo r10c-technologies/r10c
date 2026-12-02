@@ -275,8 +275,16 @@ export const errors = {
     'Esta cuenta ya tiene movimientos, así que no se le puede cargar un saldo inicial. Registra lo que debe con una venta al crédito o ajusta el saldo con un abono.',
   creditLimitExceeded:
     'Esta venta pasa el límite de crédito del cliente. Cobra una parte con otra forma de pago o registra un abono antes.',
-  paymentExceedsBalance:
-    'El abono es mayor que lo que el cliente debe. Registra como mucho el saldo pendiente.',
+  orderNotReturnable:
+    'Este pedido no admite devoluciones: todavía no se entregó, o ya se devolvió completo.',
+  returnWindowClosed:
+    'Pasó el plazo para devolver: los productos se aceptan de vuelta dentro de los días que fija la tienda.',
+  returnInvalid:
+    'La devolución no es válida: elige al menos una línea, cada una una sola vez, sin pasar lo que queda por devolver y que valga algo.',
+  returnStale:
+    'Otra devolución cambió este pedido mientras registrabas la tuya. Vuelve a abrirlo y registra lo que queda.',
+  creditRefundExceedsCredit:
+    'Es más de lo que el cliente tiene a su favor. Devuelve como mucho su saldo a favor.',
   customerRetired: 'Ese cliente está retirado y ya no compra a su nombre.',
   customerRequired:
     'Una venta al crédito necesita un cliente. Elige uno antes de cobrar.',

@@ -25,8 +25,10 @@ import {
   ORDER_FULFILLED,
   ORDER_PAYMENT_CONFIRMED,
   ORDER_PLACED,
+  ORDER_RETURNED,
   orderAudience,
   orderEventDataOf,
+  orderReturnedDataOf,
 } from '@r10c/business-ts-order-contracts';
 import {
   type CancellationClaim,
@@ -41,13 +43,18 @@ import {
   type PaymentEvidence,
   ProductOrder,
   ProductOrderStoreTag,
+  ProductReturn,
+  RETURNABLE_STATUSES,
+  type ReturnClaim,
+  returnedStatusOf,
   statusesBefore,
 } from '@r10c/business-ts-order-management';
-import { Effect, Layer, Option } from 'effect';
+import { Effect, Layer, Option, Predicate } from 'effect';
 import type { ClientSession, Db } from 'mongodb';
 
 export const ORDER_COLLECTION = envelopeEntityName(ProductOrder);
 export const GROUP_COLLECTION = envelopeEntityName(CheckoutGroup);
+export const RETURN_COLLECTION = envelopeEntityName(ProductReturn);
 
 /**
  * Removes `member` from the record each matching command claim remembered for
@@ -83,7 +90,12 @@ const forgetRemembered = async (
 const BATCH = 100;
 
 /** The statuses a group's contact waits for every order to reach. */
-const CLOSED_STATUSES: readonly OrderStatus[] = ['fulfilled', 'cancelled'];
+const CLOSED_STATUSES: readonly OrderStatus[] = [
+  'fulfilled',
+  'partially-returned',
+  'returned',
+  'cancelled',
+];
 
 /** The members of a serialized order an event's audience is read from. */
 type SerializedOrder = Record<string, unknown> & {
@@ -183,6 +195,22 @@ export const ensureProductOrderIndexes = (db: Db) =>
         { status: 1, fiscalAuthorization: 1, fiscalAttemptAt: 1 },
         { name: 'status_1_fiscalAuthorization_1_fiscalAttemptAt_1' },
       );
+      // One return per id — what makes a claim happen once, whatever races
+      // it — found by its order, and walked by the credit-note sweep.
+      const returns = db.collection(RETURN_COLLECTION);
+      await returns.createIndex({ id: 1 }, { name: 'id_1', unique: true });
+      await returns.createIndex(
+        { orderId: 1, recordedAt: -1 },
+        { name: 'orderId_1_recordedAt_-1' },
+      );
+      await returns.createIndex(
+        { vendorId: 1, recordedAt: -1 },
+        { name: 'vendorId_1_recordedAt_-1' },
+      );
+      await returns.createIndex(
+        { status: 1, fiscalAuthorization: 1, fiscalAttemptAt: 1 },
+        { name: 'status_1_fiscalAuthorization_1_fiscalAttemptAt_1' },
+      );
       const groups = db.collection(GROUP_COLLECTION);
       await groups.createIndex(
         { buyerId: 1, placedAt: -1 },
@@ -207,6 +235,25 @@ class NotMoved {
   readonly _tag = 'NotMoved';
 }
 
+/** Why a return claim wrote nothing, decided inside its unit. */
+class ClaimRefused {
+  readonly _tag = 'ClaimRefused';
+  constructor(readonly claim: ReturnClaim) {}
+}
+
+/** How many times a release or a settle re-reads lines another return moved. */
+const LINE_ATTEMPTS = 5;
+
+/** Another return rewrote the order's lines between the read and the write. */
+class LinesMoved {
+  readonly _tag = 'LinesMoved';
+}
+
+/** A return already written under this id: a redelivered claim. */
+class ReturnTaken {
+  readonly _tag = 'ReturnTaken';
+}
+
 /**
  * The `order` store over one named database: its vendor orders and the
  * checkout groups they were placed in. Every transition is a conditional write
@@ -223,6 +270,7 @@ export const MongoProductOrderStoreLayer = Layer.effect(
     const maxAttempts = yield* OutboxMaxAttempts;
     const source = yield* EventSourceTag;
     const orders = db.collection(ORDER_COLLECTION);
+    const returns = db.collection(RETURN_COLLECTION);
 
     yield* ensureProductOrderIndexes(db);
 
@@ -241,6 +289,111 @@ export const MongoProductOrderStoreLayer = Layer.effect(
         ? Effect.succeed(undefined)
         : revive(document);
 
+    const reviveReturn = (document: unknown) =>
+      deserializeSingleEntity(ProductReturn, document).pipe(
+        Effect.mapError(storeUnavailable),
+        Effect.map(read => read as ProductReturn),
+      );
+
+    const returnOrNone = (document: unknown) =>
+      document === null || document === undefined
+        ? Effect.succeed(undefined)
+        : reviveReturn(document);
+
+    const getReturn = (returnId: string) =>
+      Effect.tryPromise({
+        try: () => returns.findOne({ id: returnId }, WITHOUT_ID),
+        catch: storeUnavailable,
+      }).pipe(Effect.flatMap(returnOrNone));
+
+    /**
+     * Run a unit again while it lost its order's lines to another return:
+     * a release or a settle has to land, and the next read sees the winner.
+     */
+    const untilLinesHeld = <A extends { readonly _tag: string }, E, R>(
+      attempt: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.gen(function* () {
+        let outcome = yield* attempt;
+        for (
+          let tries = 1;
+          tries < LINE_ATTEMPTS &&
+          outcome._tag === 'aborted' &&
+          Predicate.isTagged(
+            (outcome as unknown as { reason: unknown }).reason,
+            'LinesMoved',
+          );
+          tries += 1
+        )
+          outcome = yield* attempt;
+        return outcome;
+      });
+
+    /**
+     * A stored order's lines with each of a return's lines moved, as plain
+     * documents — written back whole, under the order's `returnRevision`.
+     */
+    const movedItems = (
+      stored: SerializedOrder,
+      productReturn: ProductReturn,
+      moves: readonly ['returnedQuantity' | 'returningQuantity', 1 | -1][],
+    ) =>
+      (stored['items'] as Record<string, number>[]).map((item, index) => {
+        const line = productReturn.lines.find(each => each.itemIndex === index);
+        if (line === undefined) return item;
+        const moved = { ...item };
+        for (const [field, sign] of moves)
+          // A sign, never a price: the held count moves by the line's
+          // quantity, up or down.
+          moved[field] =
+            (moved[field] as number) +
+            (sign > 0 ? line.quantity : -line.quantity);
+        return moved;
+      });
+
+    /**
+     * Rewrite a return's lines on its order inside a unit: read the order,
+     * move the lines, write them back only while `returnRevision` is still
+     * what was read. A write that lost the race to another fails `Moved`.
+     */
+    const rewriteLines = (
+      unit: { readonly db: Db; readonly session: ClientSession },
+      productReturn: ProductReturn,
+      moves: readonly ['returnedQuantity' | 'returningQuantity', 1 | -1][],
+      extra: (
+        items: Record<string, number>[],
+        stored: SerializedOrder,
+      ) => Record<string, unknown> = () => ({}),
+    ) =>
+      Effect.gen(function* () {
+        const ordersIn = unit.db.collection(ORDER_COLLECTION);
+        const stored = (yield* Effect.tryPromise({
+          try: () =>
+            ordersIn.findOne(
+              { id: productReturn.orderId },
+              { ...WITHOUT_ID, session: unit.session },
+            ),
+          catch: mongoUnitFault,
+        })) as SerializedOrder | null;
+        if (stored === null) return yield* Effect.fail(new NotMoved());
+        const items = movedItems(stored, productReturn, moves);
+        const revision = stored['returnRevision'] as number;
+        const written = yield* Effect.tryPromise({
+          try: () =>
+            ordersIn.findOneAndUpdate(
+              { id: productReturn.orderId, returnRevision: revision },
+              {
+                $set: { items, ...extra(items, stored) },
+                $inc: { returnRevision: 1 },
+              },
+              { returnDocument: 'after', ...WITHOUT_ID, session: unit.session },
+            ),
+          catch: mongoUnitFault,
+        });
+        if (written === null) return yield* Effect.fail(new LinesMoved());
+        return written as SerializedOrder;
+      });
+
     // A vendor order's announced lifecycle is linear — placed, its payment
     // confirmed when a seller confirms one, then possibly cancelled — so each
     // event is a fixed version of its order, and a cancellation outranks a
@@ -254,6 +407,8 @@ export const MongoProductOrderStoreLayer = Layer.effect(
       | typeof ORDER_DISPATCHED
       | typeof ORDER_FULFILLED
       | typeof ORDER_CANCELLED;
+    /** A return's event outranks every lifecycle event, and each return the last. */
+    const RETURNED_VERSION = 10;
     const VERSION: Record<OrderEventName, number> = {
       [ORDER_PLACED]: 1,
       [ORDER_PAYMENT_CONFIRMED]: 2,
@@ -788,6 +943,297 @@ export const MongoProductOrderStoreLayer = Layer.effect(
           catch: storeUnavailable,
         }).pipe(Effect.flatMap(reviveOrNone)),
 
+      claimReturn: (productReturn, commandId) =>
+        Effect.gen(function* () {
+          const returnId = String(productReturn.id);
+          const earlier = yield* getReturn(returnId);
+          if (earlier !== undefined)
+            return {
+              _tag: 'replayed',
+              productReturn: earlier,
+            } as ReturnClaim;
+          const outcome = yield* units.run(
+            unit =>
+              Effect.gen(function* () {
+                const { db: handle, session } = unit.handle;
+                const ordersIn = handle.collection(ORDER_COLLECTION);
+                const stored = yield* Effect.tryPromise({
+                  try: () =>
+                    ordersIn.findOne(
+                      { id: productReturn.orderId },
+                      { ...WITHOUT_ID, session },
+                    ),
+                  catch: mongoUnitFault,
+                });
+                if (stored === null)
+                  return yield* Effect.fail(
+                    new ClaimRefused({ _tag: 'notFound' }),
+                  );
+                const order = (yield* revive(stored).pipe(
+                  Effect.mapError(mongoUnitFault),
+                )) as ProductOrder;
+                if (
+                  !(RETURNABLE_STATUSES as readonly string[]).includes(
+                    order.status,
+                  )
+                )
+                  return yield* Effect.fail(
+                    new ClaimRefused({
+                      _tag: 'notReturnable',
+                      standing: order.status,
+                    }),
+                  );
+                // Each line must still hold the `prior` its share was priced
+                // against: the conditional write matches the exact counts read
+                // inside this unit, so a return racing in between moves first
+                // and this one is refused, never priced twice (ADR 0089 §2).
+                for (const line of productReturn.lines) {
+                  const item = order.items[line.itemIndex];
+                  if (
+                    item === undefined ||
+                    item.returnedQuantity + item.returningQuantity !==
+                      line.prior ||
+                    line.prior + line.quantity > item.quantity
+                  )
+                    return yield* Effect.fail(
+                      new ClaimRefused({ _tag: 'stale' }),
+                    );
+                }
+                yield* rewriteLines(unit.handle, productReturn, [
+                  ['returningQuantity', 1],
+                ]).pipe(
+                  Effect.mapError(failure =>
+                    Predicate.isTagged(failure, 'LinesMoved')
+                      ? new ClaimRefused({ _tag: 'stale' })
+                      : failure,
+                  ),
+                );
+                const claimed = Object.assign(productReturn, {
+                  status: 'pending',
+                }) as ProductReturn;
+                yield* Effect.tryPromise({
+                  try: () =>
+                    handle.collection(RETURN_COLLECTION).insertOne(
+                      {
+                        ...serializeEntity(ProductReturn, claimed),
+                        id: returnId,
+                      },
+                      { session },
+                    ),
+                  catch: error =>
+                    (error as { code?: number }).code === 11000
+                      ? new ReturnTaken()
+                      : mongoUnitFault(error),
+                });
+                return claimed;
+              }),
+            // The command remembers which return it claimed, so a retry that
+            // drew a new id still answers the first.
+            { ...claimFor(commandId), replay: () => ({ returnId }) },
+          );
+          if (outcome._tag === 'committed')
+            return {
+              _tag: 'claimed',
+              productReturn: outcome.value,
+            } as ReturnClaim;
+          if (
+            outcome._tag === 'aborted' &&
+            Predicate.isTagged(outcome.reason, 'ClaimRefused')
+          )
+            return (outcome.reason as ClaimRefused).claim;
+          // A redelivered claim, by its command or by its id: the return
+          // as the first claim wrote it.
+          const remembered =
+            outcome._tag === 'duplicate'
+              ? yield* units.replay(commandId as string)
+              : Option.none();
+          const first = yield* getReturn(
+            Option.match(remembered, {
+              onNone: () => returnId,
+              onSome: value => (value as { returnId: string }).returnId,
+            }),
+          );
+          if (first === undefined)
+            return yield* Effect.fail(storeUnavailable());
+          return { _tag: 'replayed', productReturn: first } as ReturnClaim;
+        }),
+
+      releaseReturn: returnId =>
+        Effect.gen(function* () {
+          const outcome = yield* untilLinesHeld(
+            units.run(unit =>
+              Effect.gen(function* () {
+                const { db: handle, session } = unit.handle;
+                const released = yield* Effect.tryPromise({
+                  try: () =>
+                    handle
+                      .collection(RETURN_COLLECTION)
+                      .findOneAndUpdate(
+                        { id: returnId, status: 'pending' },
+                        { $set: { status: 'released' } },
+                        { returnDocument: 'after', ...WITHOUT_ID, session },
+                      ),
+                  catch: mongoUnitFault,
+                });
+                if (released === null)
+                  return yield* Effect.fail(new NotMoved());
+                const productReturn = yield* reviveReturn(released).pipe(
+                  Effect.mapError(mongoUnitFault),
+                );
+                yield* rewriteLines(unit.handle, productReturn, [
+                  ['returningQuantity', -1],
+                ]);
+              }),
+            ),
+          );
+          return outcome._tag === 'committed';
+        }),
+
+      settleReturn: (returnId, commandId) =>
+        Effect.gen(function* () {
+          const outcome = yield* untilLinesHeld(
+            units.run(
+              unit =>
+                Effect.gen(function* () {
+                  const { db: handle, session } = unit.handle;
+                  const settledAt = new Date();
+                  const stored = yield* Effect.tryPromise({
+                    try: () =>
+                      handle
+                        .collection(RETURN_COLLECTION)
+                        .findOneAndUpdate(
+                          { id: returnId, status: 'pending' },
+                          { $set: { status: 'settled', settledAt } },
+                          { returnDocument: 'after', ...WITHOUT_ID, session },
+                        ),
+                    catch: mongoUnitFault,
+                  });
+                  if (stored === null)
+                    return yield* Effect.fail(new NotMoved());
+                  const productReturn = yield* reviveReturn(stored).pipe(
+                    Effect.mapError(mongoUnitFault),
+                  );
+                  const moved = yield* rewriteLines(
+                    unit.handle,
+                    productReturn,
+                    [
+                      ['returningQuantity', -1],
+                      ['returnedQuantity', 1],
+                    ],
+                    (items, order) => ({
+                      status: returnedStatusOf(
+                        items as unknown as {
+                          readonly quantity: number;
+                          readonly returnedQuantity: number;
+                        }[],
+                      ),
+                      returnedAmount:
+                        (order['returnedAmount'] as number) +
+                        productReturn.amount,
+                    }),
+                  );
+                  const status = moved['status'] as string;
+                  // Each settled return of the order a later version, so a
+                  // reader keeping the newest never drops one for another.
+                  const settledCount = yield* Effect.tryPromise({
+                    try: () =>
+                      handle
+                        .collection(RETURN_COLLECTION)
+                        .countDocuments(
+                          { orderId: productReturn.orderId, status: 'settled' },
+                          { session },
+                        ),
+                    catch: mongoUnitFault,
+                  });
+                  const data = { ...moved, status };
+                  unit.emit({
+                    name: ORDER_RETURNED,
+                    id: `${productReturn.orderId}:returned:${returnId}`,
+                    source,
+                    at: settledAt.toISOString(),
+                    correlationId: productReturn.orderId,
+                    aggregate: {
+                      type: 'product-order',
+                      id: productReturn.orderId,
+                    },
+                    version: RETURNED_VERSION + settledCount,
+                    audience: orderAudience(data),
+                    data: orderReturnedDataOf(data, {
+                      id: returnId,
+                      amount: productReturn.amount,
+                      taxableBase: productReturn.taxableBase,
+                      taxAmount: productReturn.taxAmount,
+                      currency: productReturn.currency,
+                      lines: productReturn.lines,
+                    }),
+                  });
+                  return productReturn;
+                }),
+              { ...claimFor(commandId), afterCommit },
+            ),
+          );
+          if (outcome._tag === 'committed') return outcome.value;
+          // Settled already — by this command, or the return's last
+          // redelivery — answers as it stands; anything else was never
+          // claimed or was released.
+          const standing = yield* getReturn(returnId);
+          return standing?.status === 'settled' ? standing : undefined;
+        }),
+
+      getReturn,
+
+      claimReturnFiscalAttempt: (returnId, now, retryBefore) =>
+        Effect.tryPromise({
+          try: () =>
+            returns.findOneAndUpdate(
+              {
+                id: returnId,
+                status: 'settled',
+                fiscalAuthorization: { $exists: false },
+                $or: [
+                  { fiscalAttemptAt: { $exists: false } },
+                  { fiscalAttemptAt: { $lt: retryBefore } },
+                ],
+              },
+              { $set: { fiscalAttemptAt: now } },
+              { returnDocument: 'after', ...WITHOUT_ID },
+            ),
+          catch: storeUnavailable,
+        }).pipe(Effect.flatMap(returnOrNone)),
+
+      recordCreditNote: (returnId, document) =>
+        Effect.tryPromise({
+          try: () =>
+            returns.updateOne(
+              {
+                id: returnId,
+                status: 'settled',
+                fiscalAuthorization: { $exists: false },
+              },
+              {
+                $set: {
+                  fiscalDocumentType: document.type,
+                  fiscalAuthorization: document.authorization,
+                  fiscalSeries: document.series,
+                  fiscalNumber: document.number,
+                  fiscalCertifiedAt: document.certifiedAt,
+                },
+                $unset: { fiscalAttemptAt: '', fiscalFailure: '' },
+              },
+            ),
+          catch: storeUnavailable,
+        }).pipe(Effect.map(result => result.modifiedCount === 1)),
+
+      recordReturnFiscalFailure: (returnId, reason) =>
+        Effect.tryPromise({
+          try: () =>
+            returns.updateOne(
+              { id: returnId },
+              { $set: { fiscalFailure: reason } },
+            ),
+          catch: storeUnavailable,
+        }).pipe(Effect.map(result => result.matchedCount === 1)),
+
       fiscalDue: retryBefore => {
         const free = {
           $or: [
@@ -795,10 +1241,13 @@ export const MongoProductOrderStoreLayer = Layer.effect(
             { fiscalAttemptAt: { $lt: retryBefore } },
           ],
         };
-        const ids = (filter: Record<string, unknown>) =>
+        const ids = (
+          filter: Record<string, unknown>,
+          collection: typeof orders = orders,
+        ) =>
           Effect.tryPromise({
             try: () =>
-              orders
+              collection
                 .find(
                   { $and: [filter, free] },
                   { projection: { _id: 0, id: 1 } },
@@ -817,6 +1266,10 @@ export const MongoProductOrderStoreLayer = Layer.effect(
             fiscalAuthorization: { $exists: true },
             fiscalVoidedAt: { $exists: false },
           }),
+          credit: ids(
+            { status: 'settled', fiscalAuthorization: { $exists: false } },
+            returns,
+          ),
         });
       },
 

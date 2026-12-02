@@ -10,6 +10,8 @@ import {
   OrderItem,
   ProductOrder,
   ProductOrderStoreTag,
+  ProductReturn,
+  returnLineOf,
 } from '@r10c/business-ts-order-management';
 import {
   describeProductOrderStoreContract,
@@ -17,12 +19,14 @@ import {
 } from '@r10c/business-ts-order-management/testing';
 import { mongoCellWorld } from '@r10c/testing-cells/mongo';
 import { Effect } from 'effect';
+import type { Db } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 
 import {
   GROUP_COLLECTION,
   MongoOrderStoresLayer,
   ORDER_COLLECTION,
+  RETURN_COLLECTION,
 } from './product-order-store.js';
 
 type Fake = ReturnType<typeof makeFakeMongoDb>;
@@ -405,5 +409,172 @@ describe('MongoOrderStoresLayer', () => {
     fake.failOn('createIndex', new Error('not primary'));
 
     await expect(run(() => Effect.void)).rejects.toThrow();
+  });
+});
+
+describe('a return', () => {
+  /** Two lines handed over: two lamps and a shade. */
+  const handedOver = async (run: ReturnType<typeof world>['run']) => {
+    await run(({ groups }) => groups.open(aGroup(), undefined));
+    await run(({ orders }) =>
+      orders.place(
+        Object.assign(anOrder('ord-1'), {
+          items: [
+            Object.assign(new OrderItem('o-1', 'Lámpara', 2, 10, 'GTQ'), {
+              lineTotal: 20,
+              saleUnit: 'UN',
+            }),
+            Object.assign(new OrderItem('o-2', 'Pantalla', 1, 5, 'GTQ'), {
+              lineTotal: 5,
+              saleUnit: 'UN',
+            }),
+          ],
+        }),
+        undefined,
+      ),
+    );
+    for (const move of ['confirm', 'mark-dispatched', 'close-fulfilled'] as const)
+      await run(({ orders }) => orders.move('ord-1', move, undefined));
+    return (await run(({ orders }) => orders.get('ord-1'))) as ProductOrder;
+  };
+
+  const aReturn = (order: ProductOrder, id: string) =>
+    Object.assign(new ProductReturn(), {
+      id,
+      orderId: 'ord-1',
+      vendorId: 'v-1',
+      lines: [returnLineOf(order.items[0] as OrderItem, 0, 1)],
+      amount: 10,
+      currency: 'GTQ',
+    });
+
+  /**
+   * Another return's write landing between this unit's read and its write:
+   * the next conditional rewrite of the order's lines (up to `times` of them)
+   * finds the revision moved.
+   */
+  const race = (fake: Fake, times = 1) => {
+    const db = fake.db as Db;
+    const collection = db.collection.bind(db);
+    let left = times;
+    (db as { collection: unknown }).collection = (name: string) => {
+      const real = collection(name);
+      if (name !== ORDER_COLLECTION) return real;
+      return Object.assign(Object.create(real) as object, {
+        findOneAndUpdate: async (
+          filter: Record<string, unknown>,
+          ...rest: unknown[]
+        ) => {
+          if ('returnRevision' in filter && left > 0) {
+            left -= 1;
+            await real.updateOne({ id: filter['id'] }, { $inc: { returnRevision: 1 } });
+          }
+          return (real.findOneAndUpdate as (...args: unknown[]) => unknown)(
+            filter,
+            ...rest,
+          );
+        },
+      });
+    };
+  };
+
+  const itemsOf = (fake: Fake) =>
+    fake.read(ORDER_COLLECTION).find(doc => doc['id'] === 'ord-1')?.[
+      'items'
+    ] as Record<string, number>[];
+
+  it('holds only the lines it returns, and refuses a claim another return raced', async () => {
+    const { fake, run } = world();
+    const order = await handedOver(run);
+    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    race(fake);
+
+    const raced = await run(({ orders }) =>
+      orders.claimReturn(
+        Object.assign(aReturn(order, 'r-2'), {
+          lines: [returnLineOf(order.items[1] as OrderItem, 1, 1)],
+        }),
+        undefined,
+      ),
+    );
+
+    expect(raced).toEqual({ _tag: 'stale' });
+    expect(itemsOf(fake).map(item => item['returningQuantity'])).toEqual([1, 0]);
+  });
+
+  it('lands a release and a settle that another return raced, on the next read', async () => {
+    const { fake, run } = world();
+    const order = await handedOver(run);
+    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    const now = (await run(({ orders }) => orders.get('ord-1'))) as ProductOrder;
+    await run(({ orders }) =>
+      orders.claimReturn(
+        Object.assign(aReturn(now, 'r-2'), {
+          lines: [returnLineOf(now.items[1] as OrderItem, 1, 1)],
+        }),
+        undefined,
+      ),
+    );
+    race(fake);
+    const released = await run(({ orders }) => orders.releaseReturn('r-2'));
+    race(fake);
+    const settled = await run(({ orders }) => orders.settleReturn('r-1', undefined));
+
+    expect(released).toBe(true);
+    expect(settled).toMatchObject({ id: 'r-1', status: 'settled' });
+    expect(itemsOf(fake)).toMatchObject([
+      { returnedQuantity: 1, returningQuantity: 0 },
+      { returnedQuantity: 0, returningQuantity: 0 },
+    ]);
+    expect(
+      eventsOf(fake).filter(event => event.name === 'order.returned'),
+    ).toHaveLength(1);
+  });
+
+  it('gives a settle up after five races in a row, leaving the return pending', async () => {
+    const { fake, run } = world();
+    const order = await handedOver(run);
+    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    race(fake, 5);
+
+    expect(
+      await run(({ orders }) => orders.settleReturn('r-1', undefined)),
+    ).toBeUndefined();
+    expect(
+      fake.read(RETURN_COLLECTION).find(doc => doc['id'] === 'r-1')?.['status'],
+    ).toBe('pending');
+  });
+
+  it('releases nothing when the order it held lines on is gone', async () => {
+    const { run } = world();
+    const order = await handedOver(run);
+    await run(({ orders }) => orders.claimReturn(aReturn(order, 'r-1'), undefined));
+    await run(({ orders }) => orders.remove('ord-1'));
+
+    expect(await run(({ orders }) => orders.releaseReturn('r-1'))).toBe(false);
+  });
+
+  it('reports a claim whose return the driver failed to write, or wrote as taken, as a store failure', async () => {
+    const taken = world();
+    const order = await handedOver(taken.run);
+    taken.fake.failOnce(
+      'insertOne',
+      Object.assign(new Error('E11000'), { code: 11000 }),
+    );
+    const lost = world();
+    await handedOver(lost.run);
+    lost.fake.failOnce('findOneAndUpdate', new Error('network down'));
+    const down = world();
+    await handedOver(down.run);
+    down.fake.failOnce('insertOne', new Error('network down'));
+
+    for (const { run } of [taken, lost, down])
+      expect(
+        isStoreFault(
+          await run(({ orders }) =>
+            Effect.flip(orders.claimReturn(aReturn(order, 'r-1'), undefined)),
+          ),
+        ),
+      ).toBe(true);
   });
 });

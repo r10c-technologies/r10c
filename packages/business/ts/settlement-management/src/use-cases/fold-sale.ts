@@ -2,6 +2,7 @@ import type { DomainEvent } from '@entifix/core';
 import {
   readCancelledOrder,
   readPlacedOrder,
+  readReturnedOrder,
 } from '@r10c/business-ts-order-contracts';
 import { readPaymentOutcome } from '@r10c/business-ts-payment-contracts';
 import { Effect } from 'effect';
@@ -118,6 +119,10 @@ export const foldRefund = (consumer: string, event: DomainEvent) =>
   Effect.gen(function* () {
     const join = yield* SaleJoinTag;
     const payment = yield* readPaymentOutcome(event.data);
+    // A return's money is reversed by `order.returned`, which carries the
+    // return's own share; folding its refund here would overwrite the
+    // cancellation half of the join with it (ADR 0089 §4).
+    if (payment.refundCause === 'return') return [];
     // A refund gives money back for exactly one order, all of it or a part.
     const { orderId, amount } = payment.allocations[0] as {
       readonly orderId: string;
@@ -129,4 +134,26 @@ export const foldRefund = (consumer: string, event: DomainEvent) =>
       { refundedAt: payment.decidedAt, refunded: amount },
     );
     return [report(event, orderId, outcome)];
+  });
+
+/**
+ * `order.returned`: goods came back and their money went back (ADR 0089 §4).
+ * Reverses the return's share of the sale's commission, mirrored from the
+ * ledger like a cancellation's, and keyed on the return — so a redelivery,
+ * or a second return of the same order, reverses each return once.
+ */
+export const foldReturn = (consumer: string, event: DomainEvent) =>
+  Effect.gen(function* () {
+    const join = yield* SaleJoinTag;
+    const returned = yield* readReturnedOrder(event.data);
+    const outcome = yield* join.contribute(
+      { consumer, eventId: event.id },
+      returned.orderId,
+      {
+        returnId: returned.returnId,
+        returnedAt: event.at,
+        returned: returned.amount,
+      },
+    );
+    return [report(event, returned.orderId, outcome)];
   });

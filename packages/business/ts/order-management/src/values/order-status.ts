@@ -18,6 +18,11 @@ import type { EnumTone } from '@entifix/core';
  * silently wrong, which is the state a sweep or a person can act on
  * ([ADR 0058](../../../../../docs/adr/0058-the-order-after-payment.md) §3).
  *
+ * A `fulfilled` order takes goods back by a **return** of its own (ADR 0089):
+ * part of it makes the order `partially-returned`, all of it `returned`.
+ * Neither is a phase a cancellation reaches — the money of a return goes back
+ * by its share, and the sale it came from stands.
+ *
  * ⚠️ **`pending` is not cancellable.** A `pending` order is a checkout still in
  * flight or a flow that stranded, and undoing one is the coordinator's job — a
  * second actor cancelling underneath it would race the compensation already on
@@ -33,6 +38,8 @@ export const OrderStatuses = [
   'cancelling',
   'dispatched',
   'fulfilled',
+  'partially-returned',
+  'returned',
   'cancelled',
 ] as const;
 
@@ -50,6 +57,8 @@ export const OrderStatusTones = {
   cancelling: 'warning',
   dispatched: 'info',
   fulfilled: 'success',
+  'partially-returned': 'info',
+  returned: 'neutral',
   cancelled: 'danger',
 } as const satisfies Readonly<Partial<Record<OrderStatus, EnumTone>>>;
 

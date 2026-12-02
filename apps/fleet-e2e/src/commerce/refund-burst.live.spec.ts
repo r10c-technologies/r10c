@@ -57,7 +57,7 @@ it('never refunds more than was captured, however many refunds race', async () =
       const res = await fetch(`${FLEET.payment}/api/refund`, {
         method: 'POST',
         headers: await headers(),
-        body: JSON.stringify({ orderId, amount: slice }),
+        body: JSON.stringify({ orderId, amount: slice, cause: 'cancellation' }),
       });
       return { status: res.status, body: (await res.json()) as unknown };
     }),

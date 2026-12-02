@@ -7,6 +7,7 @@ import type { FilterGroup } from '@entifix/core';
 
 import type { CheckoutGroup } from '../entities/checkout-group';
 import type { ProductOrder } from '../entities/product-order';
+import type { ProductReturn } from '../entities/product-return';
 
 /**
  * What the scope is decided from: the verified principal's routing context.
@@ -181,6 +182,41 @@ export const checkoutGroupNarrowing: readonly ResolutionRule<
           property: 'buyerId',
           operator: 'eq',
           value: context.partyId as string,
+        },
+      ],
+    }),
+  }),
+];
+
+/** Which returns a caller may see: all, none, or the ones a filter keeps. */
+export type ReturnNarrowing =
+  'unscoped' | 'nothing' | FilterGroup<ProductReturn>;
+
+/**
+ * Every return read narrowed to its caller (ADR 0089): platform staff
+ * unscoped, a vendor to the returns of their own orders, and anybody else —
+ * a buyer included, who reads what came back on the order itself — to
+ * nothing.
+ */
+export const returnNarrowing: readonly ResolutionRule<
+  (context: VerifiedContext) => ReturnNarrowing
+>[] = [
+  When(context => context.partyRole === OPERATOR).use({
+    name: 'operator',
+    impl: () => 'unscoped',
+  }),
+  When(
+    context =>
+      context.partyRole === VENDOR && context.organizationId !== undefined,
+  ).use({
+    name: 'vendor',
+    impl: ({ organizationId }) => ({
+      operator: 'and',
+      values: [
+        {
+          property: 'vendorId',
+          operator: 'eq',
+          value: organizationId as string,
         },
       ],
     }),

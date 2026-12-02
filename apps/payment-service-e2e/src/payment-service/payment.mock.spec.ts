@@ -265,7 +265,7 @@ const refund = (
 ) =>
   service.client.post(
     '/api/refund',
-    { orderId: 'order-1', ...body },
+    { orderId: 'order-1', cause: 'cancellation', ...body },
     { headers: crossing(extra) },
   );
 

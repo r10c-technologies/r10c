@@ -567,6 +567,62 @@ describe('refundPayment', () => {
     ).toMatchObject({ refunded: 0 });
   });
 
+  it('names why it refunded, and the return it refunded for', async () => {
+    const ledger = await captured();
+
+    const result = await run(
+      refundPayment({
+        orderId: 'order-1',
+        amount: 10,
+        cause: 'return',
+        returnId: 'ret-1',
+        commandId: 'r-1',
+      }),
+      { ledger },
+    );
+
+    expect(result).toMatchObject({
+      refund: { cause: 'return', returnId: 'ret-1', amount: 10 },
+    });
+  });
+
+  it('records the refund of money the vendor collected, without the provider', async () => {
+    const ledger = makeInMemoryPaymentLedger();
+    await run(
+      recordCollection({
+        groupId: 'group-1',
+        share: {
+          orderId: 'order-3',
+          vendorId: 'vendor-3',
+          amount: 25,
+          taxableBase: 0,
+          taxAmount: 0,
+          taxRegime: 'general',
+        },
+        currency: 'GTQ',
+        tender: 'account',
+        providerReference: 'charge-1',
+        commandId: undefined,
+      }),
+      { ledger },
+    );
+
+    // A provider that declines everything is never asked.
+    const result = await run(
+      refundPayment({ orderId: 'order-3', cause: 'return', commandId: 'r-1' }),
+      { ledger, declines: () => true },
+    );
+
+    expect(result).toMatchObject({
+      _tag: 'refunded',
+      refund: { amount: 25, status: 'refunded', cause: 'return' },
+    });
+    expect(
+      (result as { refund: { providerReference?: string } }).refund
+        .providerReference,
+    ).toBeUndefined();
+  });
+
   it('answers what a racing refund left, when the guarded take loses', async () => {
     const ledger = await captured();
     const pending = Object.assign(new Refund('order-1', 'a', 5, 'GTQ'), {

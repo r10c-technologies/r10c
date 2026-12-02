@@ -8,15 +8,18 @@ import { Effect } from 'effect';
 
 import { CheckoutGroup } from '../entities/checkout-group';
 import { ProductOrder } from '../entities/product-order';
+import { ProductReturn } from '../entities/product-return';
 import type {
   CheckoutGroupStore,
   OrderPlacement,
   ProductOrderStore,
+  ReturnClaim,
 } from '../ports/product-order-store';
 import { FISCAL_DUE_STATUSES } from '../values/fiscal-document';
 import { type OrderStatus } from '../values/order-status';
 import { MOVE_STAMP_OF, orderStatusAfter } from '../values/order-transition';
 import type { PaymentEvidence } from '../values/payment-evidence';
+import { isReturnable, returnedStatusOf } from '../values/return-share';
 
 /**
  * A receipt's record as the Mongo store holds it: its members, not the class.
@@ -37,7 +40,12 @@ const plain = (entry: PaymentEvidence) =>
   ) as unknown as PaymentEvidence;
 
 /** The statuses a group's contact waits for every order to reach. */
-const CLOSED: readonly OrderStatus[] = ['fulfilled', 'cancelled'];
+const CLOSED: readonly OrderStatus[] = [
+  'fulfilled',
+  'partially-returned',
+  'returned',
+  'cancelled',
+];
 
 /**
  * A {@link ProductOrderStore} and a {@link CheckoutGroupStore} held in memory
@@ -54,6 +62,7 @@ export const makeInMemoryOrderStores = (): {
   const claimedFrom = new Map<string, OrderStatus>();
   const commands = new Map<string, unknown>();
   const events = new Set<string>();
+  const returns = new Map<string, ProductReturn>();
 
   /**
    * A number unique among `taken`: the one drawn, or a fresh draw while it
@@ -82,6 +91,29 @@ export const makeInMemoryOrderStores = (): {
         id: group.id,
       }),
     ) as CheckoutGroup;
+
+  const copyReturn = (productReturn: ProductReturn) =>
+    Effect.runSync(
+      deserializeSingleEntity(ProductReturn, {
+        ...serializeEntity(ProductReturn, productReturn),
+        id: productReturn.id,
+      }),
+    ) as ProductReturn;
+
+  /** Move each of a return's lines on its order by `field += sign × quantity`. */
+  const shiftLines = (
+    order: ProductOrder,
+    productReturn: ProductReturn,
+    moves: readonly ['returnedQuantity' | 'returningQuantity', 1 | -1][],
+  ) => {
+    order.items.forEach((item, index) => {
+      const line = productReturn.lines.find(each => each.itemIndex === index);
+      if (line === undefined) return;
+      // Through the member, whether the line is a class or a plain object.
+      for (const [field, sign] of moves)
+        item[field] += sign > 0 ? line.quantity : -line.quantity;
+    });
+  };
 
   /** Runs `step` once per command, the way a unit's command claim does. */
   const once = <A>(
@@ -285,11 +317,116 @@ export const makeInMemoryOrderStores = (): {
         order.paymentLinkSetAt = link.setAt;
         return copyOrder(order);
       }),
+    claimReturn: (productReturn, commandId) =>
+      Effect.sync((): ReturnClaim => {
+        const returnId = String(productReturn.id);
+        const claimedBy =
+          commandId === undefined ? undefined : commands.get(commandId);
+        const first = returns.get(returnId) ?? returns.get(String(claimedBy));
+        if (first !== undefined)
+          return { _tag: 'replayed', productReturn: copyReturn(first) };
+        const order = orders.get(productReturn.orderId);
+        if (order === undefined) return { _tag: 'notFound' };
+        if (!isReturnable(order.status))
+          return { _tag: 'notReturnable', standing: order.status };
+        const holds = productReturn.lines.every(line => {
+          const item = order.items[line.itemIndex];
+          return (
+            item !== undefined &&
+            item.returnedQuantity + item.returningQuantity === line.prior &&
+            line.prior + line.quantity <= item.quantity
+          );
+        });
+        if (!holds) return { _tag: 'stale' };
+        shiftLines(order, productReturn, [['returningQuantity', 1]]);
+        const claimed = copyReturn(productReturn);
+        claimed.status = 'pending';
+        returns.set(returnId, claimed);
+        if (commandId !== undefined) commands.set(commandId, returnId);
+        return { _tag: 'claimed', productReturn: copyReturn(claimed) };
+      }),
+    releaseReturn: returnId =>
+      Effect.sync(() => {
+        const productReturn = returns.get(returnId);
+        if (productReturn?.status !== 'pending') return false;
+        const order = orders.get(productReturn.orderId) as ProductOrder;
+        shiftLines(order, productReturn, [['returningQuantity', -1]]);
+        productReturn.status = 'released';
+        return true;
+      }),
+    settleReturn: (returnId, commandId) =>
+      Effect.sync(() => {
+        const productReturn = returns.get(returnId);
+        if (productReturn === undefined) return undefined;
+        if (productReturn.status === 'settled')
+          return copyReturn(productReturn);
+        if (productReturn.status !== 'pending') return undefined;
+        const order = orders.get(productReturn.orderId) as ProductOrder;
+        shiftLines(order, productReturn, [
+          ['returningQuantity', -1],
+          ['returnedQuantity', 1],
+        ]);
+        order.returnedAmount += productReturn.amount;
+        order.status = returnedStatusOf(order.items);
+        productReturn.status = 'settled';
+        productReturn.settledAt = new Date();
+        if (commandId !== undefined) commands.set(commandId, returnId);
+        return copyReturn(productReturn);
+      }),
+    getReturn: returnId =>
+      Effect.sync(() => {
+        const productReturn = returns.get(returnId);
+        return productReturn === undefined
+          ? undefined
+          : copyReturn(productReturn);
+      }),
+    claimReturnFiscalAttempt: (returnId, now, retryBefore) =>
+      Effect.sync(() => {
+        const productReturn = returns.get(returnId);
+        if (
+          productReturn?.status !== 'settled' ||
+          productReturn.fiscalAuthorization !== undefined
+        )
+          return undefined;
+        const last = productReturn.fiscalAttemptAt;
+        if (last !== undefined && last.getTime() >= retryBefore.getTime()) {
+          return undefined;
+        }
+        productReturn.fiscalAttemptAt = now;
+        return copyReturn(productReturn);
+      }),
+    recordCreditNote: (returnId, document) =>
+      Effect.sync(() => {
+        const productReturn = returns.get(returnId);
+        if (
+          productReturn?.status !== 'settled' ||
+          productReturn.fiscalAuthorization !== undefined
+        ) {
+          return false;
+        }
+        productReturn.fiscalDocumentType = document.type;
+        productReturn.fiscalAuthorization = document.authorization;
+        productReturn.fiscalSeries = document.series;
+        productReturn.fiscalNumber = document.number;
+        productReturn.fiscalCertifiedAt = document.certifiedAt;
+        productReturn.fiscalAttemptAt = undefined;
+        productReturn.fiscalFailure = undefined;
+        return true;
+      }),
+    recordReturnFiscalFailure: (returnId, reason) =>
+      Effect.sync(() => {
+        const productReturn = returns.get(returnId);
+        if (productReturn === undefined) return false;
+        productReturn.fiscalFailure = reason;
+        return true;
+      }),
     fiscalDue: retryBefore =>
       Effect.sync(() => {
-        const free = (order: ProductOrder) =>
-          order.fiscalAttemptAt === undefined ||
-          order.fiscalAttemptAt.getTime() < retryBefore.getTime();
+        const free = (record: {
+          readonly fiscalAttemptAt?: Date | undefined;
+        }) =>
+          record.fiscalAttemptAt === undefined ||
+          record.fiscalAttemptAt.getTime() < retryBefore.getTime();
         const all = Array.from(orders.values()).filter(free);
         return {
           certify: all
@@ -308,6 +445,14 @@ export const makeInMemoryOrderStores = (): {
                 order.fiscalVoidedAt === undefined,
             )
             .map(order => String(order.id)),
+          credit: Array.from(returns.values())
+            .filter(
+              productReturn =>
+                productReturn.status === 'settled' &&
+                productReturn.fiscalAuthorization === undefined &&
+                free(productReturn),
+            )
+            .map(productReturn => String(productReturn.id)),
         };
       }),
     claimFiscalAttempt: (orderId, now, retryBefore) =>

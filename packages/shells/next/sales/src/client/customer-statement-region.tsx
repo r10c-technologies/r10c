@@ -147,10 +147,23 @@ export function CustomerStatementBody({
   return (
     <Stack gap="s">
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-s gap-y-3xs">
-        <dt>{translateKey('entity:customer-account.fields.balance')}</dt>
-        <dd className="m-0" data-testid="customer-statement-balance">
-          {money(statement.balance)}
-        </dd>
+        {statement.balance < 0 ? (
+          // Below zero the vendor holds the customer's money: a deposit, or
+          // what a return left (ADR 0089 §6).
+          <>
+            <dt>{t('sales.customer.statement.credit')}</dt>
+            <dd className="m-0" data-testid="customer-statement-credit">
+              {money(-statement.balance)}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>{translateKey('entity:customer-account.fields.balance')}</dt>
+            <dd className="m-0" data-testid="customer-statement-balance">
+              {money(statement.balance)}
+            </dd>
+          </>
+        )}
         <dt>{translateKey('entity:customer-account.fields.creditLimit')}</dt>
         <dd className="m-0">{money(statement.creditLimit)}</dd>
         <dt>{t('sales.customer.statement.available')}</dt>

@@ -5,6 +5,9 @@
 - Revised: 2026-11-30 — customers are imported from a sheet, with what each
   already owed as an `opening` movement (§3, §8), and a statement is printed
   or mailed (§9); §7 loses both (#805, #806)
+- Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a payment may exceed the balance,
+  which is then credit held (§5); a return credits a sale on account and
+  credit is paid back in cash (§3); §7 loses returns and deposits (#808, #809)
 - Area: business
 - Read when: selling to a named customer at their own price or on credit — a balance moves by the ledger alone
 
@@ -66,23 +69,27 @@ one `sales_<organizationId>` database per vendor.
 
 - **`CustomerAccount`** (id = the customer's) holds `balance`, `creditLimit`,
   `currency` and `version`. It is read-only over HTTP, like a stock item.
-- **`AccountMovement`** is append-only. Its `kind` is one of four, and its
+- **`AccountMovement`** is append-only. Its `kind` is one of six, and its
   `amount` is signed as it moves the balance:
 
-  | Kind              | What it records                                   | Balance |
-  | ----------------- | ------------------------------------------------- | ------- |
-  | `charge`          | a sale on account                                 | up      |
-  | `charge-reversal` | a charge whose checkout compensated before commit | down    |
-  | `payment`         | money paid on account at the counter              | down    |
-  | `opening`         | what was owed before this book, from a sheet (§8) | up      |
+  | Kind              | What it records                                       | Balance |
+  | ----------------- | ----------------------------------------------------- | ------- |
+  | `charge`          | a sale on account                                     | up      |
+  | `charge-reversal` | a charge whose checkout compensated before commit     | down    |
+  | `payment`         | money paid on account at the counter                  | down    |
+  | `opening`         | what was owed before this book, from a sheet (§8)     | up      |
+  | `return-credit`   | goods from a sale on account brought back (ADR 0089)  | down    |
+  | `credit-refund`   | credit held, paid back in cash (ADR 0089 §6)          | up      |
+
+  A balance below zero is credit the vendor holds for the customer.
 
 - **The balance moves by `$inc`,** beside the movement that explains it, in one
   unit of work (ADR 0010).
 - **A charge is a conditional write:** it matches only while
   `balance + amount <= creditLimit`. Two tills charging one customer at once
   cannot both pass the limit.
-- **A payment is a conditional write too:** it matches only while the balance
-  covers it.
+- **A refund of held credit is a conditional write too:** it matches only
+  while `balance + amount <= 0`, so two tills cannot hand back the same credit.
 - **A reversal carries an id derived from the charge it undoes**
   (`<chargeId>:reversal`). A unique index makes it happen once, whatever races
   it.
@@ -135,9 +142,9 @@ session and no token.
 moves the ledger directly, with no flow (same store), and is idempotent on the
 till's key.
 
-**It refuses more than the balance** (`paymentExceedsBalance`). There is no
-advance credit in v1: money paid ahead is a deposit, and a deposit is a
-different promise.
+A payment past what is owed is credit the customer holds — a deposit — which
+the next sale on account draws first and the cashier can pay back in cash
+(ADR 0089 §6).
 
 The credit limit is the owner's decision: `set-credit-limit` is `admin` only.
 A limit below the balance stops new charges and moves nothing.
@@ -155,10 +162,8 @@ beside a cleared new one.
 
 These are features of their own, each recorded on Discussion #613:
 
-- returns: crediting an account for goods a customer brings back;
 - credit for a signed-in storefront buyer;
 - interest and dunning;
-- advance payments (deposits);
 - a customer's own prices loaded from a sheet. A price row names an offering
   by SKU, which is the catalog's store, so it is the catalog sheet's job or a
   lookup this slice does not have.

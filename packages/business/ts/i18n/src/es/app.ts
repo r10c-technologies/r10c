@@ -363,6 +363,11 @@ export const app = {
           description:
             'La orden se bloquea contra el despacho, se devuelve el dinero, la mercadería vuelve al inventario y la orden se cierra.',
         },
+        return: {
+          title: 'Devolver mercadería de una venta al crédito',
+          description:
+            'Se reservan las líneas devueltas, se registra el reembolso de su parte, la mercadería vuelve al inventario, se abona la cuenta del cliente y la devolución se liquida.',
+        },
       },
       steps: {
         flow: { commit: 'Punto de compromiso: nada que cobrar ahora' },
@@ -376,6 +381,7 @@ export const app = {
         },
         order: {
           'await-payment': 'Esperar el pago',
+          'claim-return': 'Reservar las líneas devueltas',
           'claim-cancel': 'Reservar la orden para cancelarla',
           close: 'Cerrar la orden',
           'close-cancelled': 'Cerrar la orden como cancelada',
@@ -386,6 +392,7 @@ export const app = {
           'notify-buyer': 'Enviar el comprobante al comprador',
           'open-group': 'Abrir el comprobante del comprador',
           'payment-decision': 'Esperar la decisión del vendedor',
+          'settle-return': 'Liquidar la devolución',
           write: 'Escribir la orden del vendedor',
         },
         payment: {
@@ -394,6 +401,9 @@ export const app = {
           'record-collection': 'Registrar el efectivo cobrado',
           'record-confirmation': 'Registrar el pago confirmado',
           refund: 'Devolver el dinero',
+        },
+        sales: {
+          'credit-account': 'Abonar la devolución a la cuenta del cliente',
         },
         stock: {
           convert: 'Convertir el apartado en venta',

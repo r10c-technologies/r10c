@@ -107,6 +107,8 @@ describe('CommissionEntry', () => {
     expect(entry.currency).toBe('GBP');
     expect(entry.occurredAt).toBe(OCCURRED_AT);
     expect(entry.runId).toBe('run-2');
+    entry.returnId = 'ret-1';
+    expect(entry.returnId).toBe('ret-1');
   });
 
   it('captures the amount rather than a rate to recompute from', () => {
@@ -128,6 +130,7 @@ describe('CommissionEntry', () => {
       'runId',
       'kind',
       'collectedBy',
+      'returnId',
     ]);
     expect(names).not.toContain('commissionBasisPoints');
   });

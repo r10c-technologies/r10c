@@ -62,6 +62,7 @@ export class CommissionEntry implements Entity {
   #runId?: string;
   #kind: CommissionEntryKind;
   #collectedBy: CollectedBy = 'platform';
+  #returnId?: string;
   // #endregion
 
   // #region constructors
@@ -291,6 +292,24 @@ export class CommissionEntry implements Entity {
   }
   set collectedBy(value: CollectedBy) {
     this.#collectedBy = value;
+  }
+
+  /**
+   * The return a reversal mirrors, when it mirrors one rather than a
+   * cancellation (ADR 0089 §4). One reversal per return and vendor, so a sale
+   * returned in parts holds one line for each part.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:commission-entry.fields.returnId',
+    display: 'whenSet',
+    filterable: true,
+  })
+  get returnId(): string | undefined {
+    return this.#returnId;
+  }
+  set returnId(value: string | undefined) {
+    this.#returnId = value;
   }
   // #endregion
 }

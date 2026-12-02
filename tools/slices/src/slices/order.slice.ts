@@ -89,6 +89,14 @@ export const orderSlice: SliceDeclaration = {
     'GET /api/product-order/:id/payment-evidence/:evidenceId',
     'POST /api/product-order/:id/dispatched',
     'POST /api/product-order/:id/closed',
+    // A return (ADR 0089): the vendor's verb, behind a session; the return
+    // flow's claim, its release and its settle, crossings; and the vendor's
+    // narrowed read of the returns themselves.
+    'POST /api/product-order/:id/return',
+    'GET|POST /api/product-return',
+    'GET|DELETE /api/product-return/:id',
+    'GET /api/product-return/$metadata',
+    'POST /api/product-return/:id/settlement',
     'GET|POST /api/checkout-group',
     'GET|DELETE /api/checkout-group/:id',
     'GET /api/checkout-group/$metadata',
@@ -110,6 +118,8 @@ export const orderSlice: SliceDeclaration = {
     // storefront and sales-service
     // ([ADR 0058](../../../docs/adr/0058-the-order-after-payment.md) §6).
     'POST /api/flow/cancellation',
+    // The same holds for a return: the vendor's session is verified here.
+    'POST /api/flow/return',
   ],
   // `order.payment-confirmed` exists because the checkout flow waits on it
   // (ADR 0068, ADR 0081 §4).
@@ -119,6 +129,9 @@ export const orderSlice: SliceDeclaration = {
     'order.dispatched',
     'order.fulfilled',
     'order.cancelled',
+    // A return settled (ADR 0089): settlement reverses its share, and the
+    // realtime slice moves the order's open pages.
+    'order.returned',
   ],
   subscriptions: [
     // `inbox`: advancing an order's state on a capture is not a rewrite of the

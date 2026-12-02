@@ -14,6 +14,7 @@ import {
   paymentLinkProviderOf,
   PaymentLinkProvidersTag,
   ReceiptDays,
+  ReturnWindow,
   StorefrontUrl,
 } from '@r10c/business-ts-order-management';
 import { smtpBuyerNotifierLayer } from '@r10c/implementation-order-management-smtp';
@@ -142,6 +143,10 @@ export const orderComposition = (configuration: FleetConfiguration) =>
       maxBytes: yield* store.in('order').getNumber('evidenceMaxBytes'),
       maxCount: yield* store.in('order').getNumber('evidenceMaxCount'),
     };
+    // How many days after a sale is handed over its goods come back (ADR 0089 §1).
+    const returnWindowDays = yield* store
+      .in('order')
+      .getNumber('returnWindowDays');
     const evidenceOrphanSweepMs = yield* store
       .in('order')
       .getNumber('evidenceOrphanSweepMs');
@@ -203,6 +208,7 @@ export const orderComposition = (configuration: FleetConfiguration) =>
       Layer.succeed(StorefrontUrl, storefrontUrl.replace(/\/+$/, '')),
       Layer.succeed(PaymentLinkProvidersTag, providers),
       Layer.succeed(EvidenceLimits, evidenceLimits),
+      Layer.succeed(ReturnWindow, { days: returnWindowDays }),
       Layer.succeed(ObjectStoreTag, objectStore),
       smtpBuyerNotifierLayer(smtpOptions),
       // The FEL certifier, simulated until one is contracted (Q12).

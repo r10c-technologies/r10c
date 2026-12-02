@@ -12,6 +12,8 @@ describe('OrderStatuses', () => {
       'cancelling',
       'dispatched',
       'fulfilled',
+      'partially-returned',
+      'returned',
       'cancelled',
     ]);
   });

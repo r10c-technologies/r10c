@@ -3,6 +3,7 @@ import { InvalidBody } from '@r10c/business-ts-common';
 import {
   type PaymentOutcome,
   type PaymentShare,
+  type RefundCause,
   RefundDeclined,
 } from '@r10c/business-ts-payment-contracts';
 import { taxShareOf } from '@r10c/business-ts-tax-policy';
@@ -18,7 +19,10 @@ import {
 } from '../failures/payment-failures';
 import { CodAcceptanceTag, CodPolicyTag } from '../ports/cod';
 import { PaymentLedgerTag } from '../ports/payment-ledger';
-import { PaymentProviderTag } from '../ports/payment-provider';
+import {
+  PaymentProviderTag,
+  type RefundProviderOutcome,
+} from '../ports/payment-provider';
 
 /**
  * An order with no captured payment, so nothing to send back. A refusal
@@ -304,6 +308,9 @@ export const recordCollection = (input: {
 export const refundPayment = (input: {
   readonly orderId: string;
   readonly amount?: number | undefined;
+  /** Why: the order cancelled (the default), or goods returned (ADR 0089). */
+  readonly cause?: RefundCause | undefined;
+  readonly returnId?: string | undefined;
   readonly commandId: string | undefined;
 }) =>
   Effect.gen(function* () {
@@ -343,6 +350,8 @@ export const refundPayment = (input: {
         // each see the other's amount missing and round a centavo apart; the
         // guarded `$inc` below still bounds the money itself.
         ...taxShareOf(allocation, allocation.refunded, amount),
+        cause: input.cause ?? 'cancellation',
+        ...(input.returnId === undefined ? {} : { returnId: input.returnId }),
       },
     );
     const reservation = yield* ledger.reserveRefund(refund, commandId);
@@ -359,17 +368,26 @@ export const refundPayment = (input: {
         : yield* declinedRefund(reservation.refund, undefined);
     }
 
+    // Money the vendor collected — cash on delivery, a payment link their own
+    // acquirer took, a sale on account — never passed through the platform's
+    // provider, so giving it back is the vendor's act and the platform only
+    // records it (ADR 0089 §3). The allocation's guard above still bounds it.
+    const collected = (CollectedTenders as readonly string[]).includes(
+      allocation.paymentMethod,
+    );
     const provider = yield* PaymentProviderTag;
-    const outcome = yield* provider.refund({
-      // Our id for *this* attempt, which a real adapter sends as the provider's
-      // idempotency key — deliberately not the capture's, which would make the
-      // refund and the charge one idempotent operation at the far end.
-      paymentId: String(refund.id),
-      reference: orderId,
-      amount,
-      currency: allocation.currency,
-      paymentMethod: allocation.paymentMethod,
-    });
+    const outcome: RefundProviderOutcome = collected
+      ? { status: 'refunded' }
+      : yield* provider.refund({
+          // Our id for *this* attempt, which a real adapter sends as the provider's
+          // idempotency key — deliberately not the capture's, which would make the
+          // refund and the charge one idempotent operation at the far end.
+          paymentId: String(refund.id),
+          reference: orderId,
+          amount,
+          currency: allocation.currency,
+          paymentMethod: allocation.paymentMethod,
+        });
     const decidedAt = new Date();
     refund.status = outcome.status === 'refunded' ? 'refunded' : 'failed';
     refund.providerReference = outcome.providerReference;
@@ -399,6 +417,8 @@ export const refundPayment = (input: {
       providerReference: outcome.providerReference,
       failureReason: outcome.failureReason,
       refundId: String(refund.id),
+      refundCause: refund.cause,
+      ...(refund.returnId === undefined ? {} : { returnId: refund.returnId }),
     });
     if (decided.status !== 'refunded')
       return yield* declinedRefund(decided, outcome.failureReason);

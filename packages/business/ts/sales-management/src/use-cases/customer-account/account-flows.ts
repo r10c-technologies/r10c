@@ -9,6 +9,7 @@ import { CustomerRetired } from '../../failures/sales-failures';
 import {
   type ChargeRequest,
   CustomerLedgerTag,
+  type ReturnCreditRequest,
 } from '../../ports/customer-ledger';
 import { type Aging, agingOf } from '../../values/aging';
 
@@ -58,6 +59,25 @@ export const reverseAccountCharge = (
   Effect.flatMap(CustomerLedgerTag, ledger =>
     ledger.reverseCharge(organizationId, chargeId),
   );
+
+/**
+ * Credit a return's share to the customer's account, as the return flow's
+ * `sales.credit-account` dispatches it after its refund (ADR 0089 §5). Not
+ * refused for a retired customer: the goods came back and the money is
+ * theirs, whatever the vendor decided about future sales.
+ */
+export const creditAccountForReturn = (
+  organizationId: string,
+  request: ReturnCreditRequest,
+  commandId: string | undefined,
+) =>
+  Effect.gen(function* () {
+    const customer = yield* customerOf(organizationId, request.customerId);
+    if (customer === undefined)
+      return yield* new NotFound({ entity: 'customer' });
+    const ledger = yield* CustomerLedgerTag;
+    return (yield* ledger.credit(organizationId, request, commandId)).movement;
+  });
 
 /** A customer's statement: the account, every movement, and how old the debt is. */
 export interface AccountStatement {

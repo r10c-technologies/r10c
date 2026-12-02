@@ -5,12 +5,12 @@ import {
   ChannelInactive,
   ChannelNotAtCounter,
   CreditLimitExceeded,
+  CreditRefundExceedsCredit,
   CustomerEmailMissing,
   CustomerPricesInvalid,
   CustomerRequired,
   CustomerRetired,
   OfferingNotYours,
-  PaymentExceedsBalance,
 } from './sales-failures.js';
 
 describe('the customer refusals', () => {
@@ -40,7 +40,7 @@ describe('the customer refusals', () => {
   it('say what was refused, under the codes the errors catalog keys', () => {
     const refusals = [
       new CreditLimitExceeded({ customerId: 'k', requested: 5, available: 2 }),
-      new PaymentExceedsBalance({ customerId: 'k', balance: 3 }),
+      new CreditRefundExceedsCredit({ customerId: 'k', credit: 3 }),
       new CustomerRetired({ customerId: 'k' }),
       new CustomerRequired({}),
       new AccountCurrencyMismatch({
@@ -54,8 +54,8 @@ describe('the customer refusals', () => {
     expect(refusals.map(refusal => [refusal.code, refusal.message])).toEqual([
       ['creditLimitExceeded', '5 on account for k, 2 available'],
       [
-        'paymentExceedsBalance',
-        'a payment on account cannot exceed the 3 owed',
+        'creditRefundExceedsCredit',
+        'a credit refund cannot exceed the 3 held',
       ],
       ['customerRetired', 'a retired customer takes no sale'],
       ['customerRequired', 'a sale on account names the customer who owes it'],

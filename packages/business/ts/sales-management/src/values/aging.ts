@@ -1,4 +1,4 @@
-import type { AccountMovementKind } from './account-movement-kind';
+import { type AccountMovementKind, isDebit } from './account-movement-kind';
 
 /** The aging buckets a statement shows, by days since the charge. */
 export const AgingBuckets = [
@@ -27,7 +27,10 @@ const bucketOf = (ageMs: number): AgingBucket =>
  * the charge it names; every payment settles the **oldest** charge still open
  * first, so the buckets sum to the balance and a payment on account never
  * leaves an old debt standing beside a cleared new one. An opening balance
- * ages like a charge from the day it arose (ADR 0088 §8).
+ * ages like a charge from the day it arose (ADR 0088 §8). A return credit
+ * settles like a payment, and credit paid back in cash leaves the pool it
+ * came from; what credit is left over is the account's negative balance, not
+ * an age (ADR 0089 §6).
  */
 export const agingOf = (
   movements: ReadonlyArray<{
@@ -49,15 +52,18 @@ export const agingOf = (
   const ordered = [...movements]
     .filter(
       movement =>
-        movement.kind === 'payment' ||
-        movement.kind === 'opening' ||
-        (movement.kind === 'charge' && !reversed.has(String(movement.id))),
+        movement.kind === 'charge'
+          ? !reversed.has(String(movement.id))
+          : movement.kind !== 'charge-reversal',
     )
     .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
   const open: { at: number; left: number }[] = [];
   let credit = 0;
   for (const movement of ordered) {
-    if (movement.kind !== 'payment') {
+    if (movement.kind === 'credit-refund') {
+      // Only credit already held can be paid back (the ledger's guard).
+      credit -= movement.amount;
+    } else if (isDebit(movement.kind)) {
       open.push({ at: movement.recordedAt.getTime(), left: movement.amount });
     } else {
       credit += Math.abs(movement.amount);

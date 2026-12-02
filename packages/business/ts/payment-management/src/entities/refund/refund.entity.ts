@@ -1,5 +1,9 @@
 import type { Entity, EntityId } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
+import {
+  type RefundCause,
+  RefundCauses,
+} from '@r10c/business-ts-payment-contracts';
 
 import { type RefundStatus, RefundStatuses } from '../../values/refund-status';
 
@@ -51,6 +55,8 @@ export class Refund implements Entity {
   #decidedAt?: Date;
   #taxableBase = 0;
   #taxAmount = 0;
+  #cause: RefundCause = 'cancellation';
+  #returnId?: string;
   // #endregion
 
   // #region constructors
@@ -217,6 +223,38 @@ export class Refund implements Entity {
   }
   set taxAmount(value: number) {
     this.#taxAmount = value;
+  }
+
+  /**
+   * Why the money went back (ADR 0089 §4): the order cancelled, or goods
+   * returned from it. Carried on `payment.refunded`, so settlement reverses a
+   * cancellation by its join and a return by the return's own share.
+   */
+  @accessor({
+    type: 'enum',
+    labelKey: 'entity:refund.fields.cause',
+    enumValues: RefundCauses,
+    enumLabelKey: 'entity:refund.values.cause',
+    filterable: true,
+  })
+  get cause(): RefundCause {
+    return this.#cause;
+  }
+  set cause(value: RefundCause) {
+    this.#cause = value;
+  }
+
+  /** The return a `return` refund gave money back for. */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:refund.fields.returnId',
+    display: 'whenSet',
+  })
+  get returnId(): string | undefined {
+    return this.#returnId;
+  }
+  set returnId(value: string | undefined) {
+    this.#returnId = value;
   }
   // #endregion
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CheckoutGroup } from '../entities/checkout-group';
 import { ProductOrder } from '../entities/product-order';
+import { ProductReturn } from '../entities/product-return';
 import type {
   CheckoutGroupStore,
   ProductOrderStore,
@@ -12,6 +13,7 @@ import { checkoutContactOf } from '../values/checkout-contact';
 import { GroupTotal } from '../values/group-total';
 import { OrderItem } from '../values/order-item';
 import { PaymentEvidence } from '../values/payment-evidence';
+import { returnLineOf } from '../values/return-share';
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 
@@ -97,6 +99,29 @@ const DOCUMENT = {
   certifiedAt: TRIED_AT,
 } as const;
 const ANNULMENT = { authorization: 'VOID-1', voidedAt: LATER };
+
+/** A return of `quantity` of the order's first line, priced as it stands. */
+const aReturn = (order: ProductOrder, id: string, quantity: number) =>
+  Object.assign(new ProductReturn(), {
+    id,
+    orderId: String(order.id),
+    orderNumber: order.number,
+    vendorId: order.vendorId,
+    groupId: order.groupId,
+    paymentMethod: order.paymentMethod,
+    lines: [returnLineOf(order.items[0] as OrderItem, 0, quantity)],
+    amount: 0,
+    currency: 'GTQ',
+    reason: 'Talla equivocada',
+    recordedBy: 'staff-1',
+    recordedAt: TRIED_AT,
+  });
+
+const CREDIT_NOTE = {
+  ...DOCUMENT,
+  type: 'NCRE',
+  authorization: 'NC-1',
+} as const;
 
 /** The two stores over one `order` store, as one world. */
 export interface OrderStores {
@@ -426,11 +451,11 @@ export const describeProductOrderStoreContract = (
         orders.recordFiscalDocument('ord-1', { ...DOCUMENT, number: '43' }),
       );
 
-      expect(unpaid).toEqual({ certify: [], void: [] });
-      expect(due).toEqual({ certify: ['ord-1'], void: [] });
+      expect(unpaid).toEqual({ certify: [], void: [], credit: [] });
+      expect(due).toEqual({ certify: ['ord-1'], void: [], credit: [] });
       expect(first).toMatchObject({ id: 'ord-1', status: 'paid' });
       expect(second).toBeUndefined();
-      expect(held).toEqual({ certify: [], void: [] });
+      expect(held).toEqual({ certify: [], void: [], credit: [] });
       expect([recorded, again]).toEqual([true, false]);
       const order = await run(orders.get('ord-1'));
       expect(order).toMatchObject({
@@ -443,6 +468,7 @@ export const describeProductOrderStoreContract = (
       expect(await run(orders.fiscalDue(LATER))).toEqual({
         certify: [],
         void: [],
+        credit: [],
       });
       expect(
         await run(orders.claimFiscalAttempt('nope', TRIED_AT, RETRY_BEFORE)),
@@ -470,10 +496,12 @@ export const describeProductOrderStoreContract = (
       expect(await run(orders.fiscalDue(RETRY_BEFORE))).toEqual({
         certify: [],
         void: [],
+        credit: [],
       });
       expect(await run(orders.fiscalDue(LATER))).toEqual({
         certify: ['ord-1'],
         void: [],
+        credit: [],
       });
       await run(orders.recordFiscalDocument('ord-1', DOCUMENT));
       expect((await run(orders.get('ord-1')))?.fiscalFailure).toBeUndefined();
@@ -497,7 +525,7 @@ export const describeProductOrderStoreContract = (
       const again = await run(orders.recordFiscalVoid('ord-1', ANNULMENT));
 
       expect([uncertified, notCancelled]).toEqual([false, false]);
-      expect(due).toEqual({ certify: [], void: ['ord-1'] });
+      expect(due).toEqual({ certify: [], void: ['ord-1'], credit: [] });
       expect([voided, again]).toEqual([true, false]);
       expect(await run(orders.get('ord-1'))).toMatchObject({
         status: 'cancelled',
@@ -507,6 +535,7 @@ export const describeProductOrderStoreContract = (
       expect(await run(orders.fiscalDue(LATER))).toEqual({
         certify: [],
         void: [],
+        credit: [],
       });
     });
 
@@ -789,6 +818,196 @@ export const describeProductOrderStoreContract = (
       expect(
         await run(orders.referencedEvidence(['evidence/ord-1/e-1'])),
       ).toEqual(new Set());
+    });
+
+    describe('returns', () => {
+      /** An order of two units at 10 each, handed over. */
+      const fulfilled = async () => {
+        const stores = await make();
+        await run(stores.groups.open(aGroup(), undefined));
+        const item = Object.assign(
+          new OrderItem('o-1', 'Lámpara Aurora', 2, 10, 'GTQ'),
+          { lineTotal: 21, taxableBase: 19, taxAmount: 2, saleUnit: 'UN' },
+        );
+        await run(
+          stores.orders.place(
+            Object.assign(anOrder('ord-1'), { items: [item], currency: 'GTQ' }),
+            undefined,
+          ),
+        );
+        await run(stores.orders.move('ord-1', 'confirm', undefined));
+        await run(stores.orders.move('ord-1', 'mark-dispatched', undefined));
+        await run(stores.orders.move('ord-1', 'close-fulfilled', undefined));
+        const order = (await run(stores.orders.get('ord-1'))) as ProductOrder;
+        return { ...stores, order };
+      };
+
+      it('claims a return once, holding its quantity, and refuses one priced against a moved line', async () => {
+        const { orders, order } = await fulfilled();
+
+        const claimed = await run(
+          orders.claimReturn(aReturn(order, 'ret-1', 1), 'c-1'),
+        );
+        const replayed = await run(
+          orders.claimReturn(aReturn(order, 'ret-1', 1), 'c-2'),
+        );
+        // The same command again, under an id a retry drew afresh.
+        const redelivered = await run(
+          orders.claimReturn(aReturn(order, 'ret-9', 1), 'c-1'),
+        );
+        // Priced against the order as it was before ret-1: stale now.
+        const stale = await run(
+          orders.claimReturn(aReturn(order, 'ret-2', 1), undefined),
+        );
+        const held = (await run(orders.get('ord-1'))) as ProductOrder;
+
+        expect(claimed).toMatchObject({
+          _tag: 'claimed',
+          productReturn: { id: 'ret-1', status: 'pending', amount: 0 },
+        });
+        expect(replayed._tag).toBe('replayed');
+        expect(redelivered).toMatchObject({
+          _tag: 'replayed',
+          productReturn: { id: 'ret-1' },
+        });
+        expect(stale).toEqual({ _tag: 'stale' });
+        expect(held.items[0]).toMatchObject({ returningQuantity: 1 });
+        expect(held.status).toBe('fulfilled');
+        expect(
+          await run(orders.claimReturn(aReturn(held, 'ret-3', 2), undefined)),
+        ).toEqual({ _tag: 'stale' });
+        expect(
+          await run(
+            orders.claimReturn(
+              Object.assign(aReturn(held, 'ret-4', 1), { orderId: 'nope' }),
+              undefined,
+            ),
+          ),
+        ).toEqual({ _tag: 'notFound' });
+      });
+
+      it('refuses a return on an order not handed over', async () => {
+        const stores = await placed();
+        const order = (await run(stores.orders.get('ord-1'))) as ProductOrder;
+
+        expect(
+          await run(
+            stores.orders.claimReturn(aReturn(order, 'ret-1', 1), undefined),
+          ),
+        ).toEqual({ _tag: 'notReturnable', standing: 'pending' });
+      });
+
+      it('releases a claim once, giving its quantity back', async () => {
+        const { orders, order } = await fulfilled();
+        await run(orders.claimReturn(aReturn(order, 'ret-1', 2), undefined));
+
+        const released = await run(orders.releaseReturn('ret-1'));
+        const again = await run(orders.releaseReturn('ret-1'));
+        const back = (await run(orders.get('ord-1'))) as ProductOrder;
+
+        expect([released, again]).toEqual([true, false]);
+        expect((back.items[0] as OrderItem).returningQuantity).toBe(0);
+        expect(await run(orders.getReturn('ret-1'))).toMatchObject({
+          status: 'released',
+        });
+        expect(await run(orders.releaseReturn('nope'))).toBe(false);
+        expect(
+          await run(orders.settleReturn('ret-1', undefined)),
+        ).toBeUndefined();
+      });
+
+      it('settles a return into the order, and the last one returns it whole', async () => {
+        const { orders, order } = await fulfilled();
+        const first = aReturn(order, 'ret-1', 1);
+        first.amount = first.lines.reduce((sum, line) => sum + line.amount, 0);
+        await run(orders.claimReturn(first, undefined));
+
+        const settled = await run(orders.settleReturn('ret-1', 's-1'));
+        const again = await run(orders.settleReturn('ret-1', 's-2'));
+        const partly = (await run(orders.get('ord-1'))) as ProductOrder;
+        const second = aReturn(partly, 'ret-2', 1);
+        second.amount = second.lines.reduce(
+          (sum, line) => sum + line.amount,
+          0,
+        );
+        await run(orders.claimReturn(second, undefined));
+        await run(orders.settleReturn('ret-2', undefined));
+        const whole = (await run(orders.get('ord-1'))) as ProductOrder;
+
+        expect(settled).toMatchObject({ id: 'ret-1', status: 'settled' });
+        expect(settled?.settledAt).toBeInstanceOf(Date);
+        expect(again).toMatchObject({ id: 'ret-1', status: 'settled' });
+        expect(partly).toMatchObject({
+          status: 'partially-returned',
+          returnedAmount: 10,
+        });
+        expect(partly.items[0]).toMatchObject({
+          returnedQuantity: 1,
+          returningQuantity: 0,
+        });
+        // The two shares telescope to the line: 10 + 11 = 21.
+        expect(whole).toMatchObject({ status: 'returned', returnedAmount: 21 });
+        expect(
+          await run(orders.claimReturn(aReturn(whole, 'ret-3', 1), undefined)),
+        ).toEqual({ _tag: 'notReturnable', standing: 'returned' });
+        expect(
+          await run(orders.settleReturn('nope', undefined)),
+        ).toBeUndefined();
+        expect(await run(orders.getReturn('nope'))).toBeUndefined();
+      });
+
+      it('lists a settled return for its credit note, lets one attempt take it, and records the note once', async () => {
+        const { orders, order } = await fulfilled();
+        await run(orders.claimReturn(aReturn(order, 'ret-1', 1), undefined));
+        const pending = await run(orders.fiscalDue(RETRY_BEFORE));
+        const early = await run(
+          orders.claimReturnFiscalAttempt('ret-1', TRIED_AT, RETRY_BEFORE),
+        );
+        await run(orders.settleReturn('ret-1', undefined));
+        const due = await run(orders.fiscalDue(RETRY_BEFORE));
+
+        const first = await run(
+          orders.claimReturnFiscalAttempt('ret-1', TRIED_AT, RETRY_BEFORE),
+        );
+        const second = await run(
+          orders.claimReturnFiscalAttempt('ret-1', TRIED_AT, RETRY_BEFORE),
+        );
+        const held = await run(orders.fiscalDue(RETRY_BEFORE));
+        const failed = await run(
+          orders.recordReturnFiscalFailure('ret-1', 'rechazado'),
+        );
+        const recorded = await run(
+          orders.recordCreditNote('ret-1', CREDIT_NOTE),
+        );
+        const twice = await run(orders.recordCreditNote('ret-1', CREDIT_NOTE));
+
+        expect(pending.credit).toEqual([]);
+        expect(early).toBeUndefined();
+        expect(due.credit).toEqual(['ret-1']);
+        expect(first).toMatchObject({ id: 'ret-1', status: 'settled' });
+        expect(second).toBeUndefined();
+        expect(held.credit).toEqual([]);
+        expect([failed, recorded, twice]).toEqual([true, true, false]);
+        const noted = await run(orders.getReturn('ret-1'));
+        expect(noted).toMatchObject({
+          fiscalDocumentType: 'NCRE',
+          fiscalAuthorization: 'NC-1',
+          fiscalSeries: 'SER1',
+          fiscalNumber: '42',
+        });
+        expect(noted?.fiscalFailure).toBeUndefined();
+        expect(noted?.fiscalAttemptAt).toBeUndefined();
+        expect((await run(orders.fiscalDue(LATER))).credit).toEqual([]);
+        expect(
+          await run(orders.claimReturnFiscalAttempt('ret-1', LATER, LATER)),
+        ).toBeUndefined();
+        expect(await run(orders.recordReturnFiscalFailure('nope', 'x'))).toBe(
+          false,
+        );
+        expect(await run(orders.recordCreditNote('nope', CREDIT_NOTE))).toBe(
+          false,
+        );
+      });
     });
   });
 };

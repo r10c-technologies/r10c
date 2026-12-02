@@ -58,6 +58,21 @@ export const salesManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0089 §6 (Discussion #613): a deposit — credit the customer holds from
+  // a payment past the debt or a return — paid back in cash at the till.
+  {
+    id: 'sales-management:customer:refund-credit',
+    oda: null,
+    entities: [
+      'sales-management:customer',
+      'sales-management:customer-account',
+      'sales-management:account-movement',
+    ],
+    permissions: ['sales-management:customer:refund-credit'],
+    screens: ['master:customer'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   // ADR 0088 §9 (Discussion #613): the statement printed — the browser saves
   // it as PDF — or mailed to the address on file.
   {

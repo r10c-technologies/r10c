@@ -16,7 +16,9 @@ import {
   ACCOUNT_PAYMENT_FORM,
   AccountPaymentForm,
   CREDIT_LIMIT_FORM,
+  CREDIT_REFUND_FORM,
   CreditLimitForm,
+  CreditRefundForm,
   CUSTOMER_PRICES_FORM,
   CustomerPricesForm,
   STATEMENT_MAIL_FORM,
@@ -106,11 +108,13 @@ describe('the customer verb forms', () => {
       CREDIT_LIMIT_FORM,
       ACCOUNT_PAYMENT_FORM,
       STATEMENT_MAIL_FORM,
+      CREDIT_REFUND_FORM,
     ]).toEqual([
       'customer-prices',
       'credit-limit',
       'account-payment',
       'statement-mail',
+      'credit-refund',
     ]);
     expect(vendorFiltering(undefined)).toBeUndefined();
   });
@@ -292,6 +296,50 @@ describe('the customer verb forms', () => {
       amount: Number.NaN,
       currency: 'GTQ',
     });
+  });
+});
+
+describe('paying credit back', () => {
+  it('shows the credit held, and pays back what the cashier typed', async () => {
+    const submit = renderForm(
+      CreditRefundForm,
+      customer(),
+      adapters({ ...STATEMENT, balance: -2_500, available: 12_500 }),
+    );
+
+    expect(await screen.findByTestId('credit-refund-held')).toHaveTextContent(
+      '25.00',
+    );
+    await userEvent.type(screen.getByLabelText('Importe'), '20');
+    await userEvent.type(screen.getByLabelText('Referencia'), ' CAJA-1 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(submit).toHaveBeenCalledWith({
+      amount: 2_000,
+      currency: 'GTQ',
+      reference: 'CAJA-1',
+    });
+  });
+
+  it('asks for nothing it cannot keep, and sends what was not typed as unreadable', async () => {
+    const submit = renderForm(
+      CreditRefundForm,
+      customer(),
+      adapters({ ...STATEMENT, currency: '' }, () => []),
+    );
+
+    expect(
+      await screen.findByTestId('account-no-currency'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(submit).toHaveBeenCalledWith({ amount: Number.NaN, currency: '' });
+  });
+
+  it('holds nothing to show before the statement answered', async () => {
+    renderForm(CreditRefundForm, customer(), adapters(null));
+
+    expect(await screen.findByLabelText('Importe')).toBeInTheDocument();
+    expect(screen.queryByTestId('credit-refund-held')).toBeNull();
   });
 });
 

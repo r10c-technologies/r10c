@@ -110,5 +110,12 @@ export const settlementSlice: SliceDeclaration = {
       maxAttempts: 5,
       dedupe: 'inbox',
     },
+    // A return's own share, reversed once per return (ADR 0089 §4).
+    {
+      event: 'order.returned',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
+    },
   ],
 };
