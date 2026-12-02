@@ -61,7 +61,7 @@ export const makeInMemoryReturnRequestStore = (): ReturnRequestStore & {
     announced,
     open: request =>
       Effect.sync(() => {
-        const open = [...requests.values()].some(
+        const open = Array.from(requests.values()).some(
           stored =>
             stored.orderId === request.orderId && stored.status === 'requested',
         );
@@ -82,7 +82,7 @@ export const makeInMemoryReturnRequestStore = (): ReturnRequestStore & {
 
     forOrders: orderIds =>
       Effect.sync(() =>
-        [...requests.values()]
+        Array.from(requests.values())
           .filter(request => orderIds.includes(request.orderId))
           .sort((a, b) => Number(b.requestedAt) - Number(a.requestedAt))
           .map(copy),
@@ -107,7 +107,7 @@ export const makeInMemoryReturnRequestStore = (): ReturnRequestStore & {
 
     lapse: (returnId, at) =>
       Effect.sync(() => {
-        const request = [...requests.values()].find(
+        const request = Array.from(requests.values()).find(
           one => one.returnId === returnId && one.status === 'accepted',
         );
         if (request === undefined) return false;

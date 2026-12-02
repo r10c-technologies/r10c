@@ -116,9 +116,11 @@ const CONFIGURATION = {
  *
  * - **A cable sold by the metre.** Its quantities are in the metre's scale,
  *   so 3.5 m is `3500` everywhere it is held.
+ * - **A tote bought and delivered.** Its receipt offers the return the buyer
+ *   asks for (ADR 0090).
  *
  * All of them are old, uncategorized and out of stock, so no home strip or
- * category count picks them up; the whole catalog's count does (40).
+ * category count picks them up; the whole catalog's count does (41).
  */
 const SELLER_DOWN_VENDOR = 'e2e-vendor-down';
 /** A media host not on `STOREFRONT_IMAGE_HOSTS`; the browser is told it does not resolve. */

@@ -69,7 +69,9 @@ test('accepts a seller’s adjustment of a measured line before paying', async (
 
   await page.waitForURL(/adjustment=accepted/);
   await expect(page.getByTestId('adjustment-done')).toBeVisible();
-  await expect(
-    page.locator('[data-testid^="adjustment-"]').first(),
-  ).toContainText('Aplicando el ajuste');
+  // The seller's own panel, not the alert above it that also says the answer
+  // was sent.
+  await expect(page.getByTestId('adjustment-e2e-vendor-down')).toContainText(
+    'Aplicando el ajuste',
+  );
 });

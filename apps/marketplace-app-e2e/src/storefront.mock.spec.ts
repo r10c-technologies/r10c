@@ -376,7 +376,7 @@ test.describe('browsing the catalog', () => {
 
     await page.getByRole('link', { name: 'Quitar' }).click();
     await page.waitForURL(url => !url.search.includes('model='));
-    await expect(page.getByText('40 productos')).toBeVisible();
+    await expect(page.getByText('41 productos')).toBeVisible();
   });
 
   /**
@@ -485,12 +485,12 @@ test.describe('browsing the catalog', () => {
     await expect(page.getByText('Aurora Desk Lamp')).toBeVisible();
   });
 
-  // With no term, search lists the whole catalog (36 fixtures, 24 a page), so
+  // With no term, search lists the whole catalog (41 offerings, 24 a page), so
   // the 25th result by name is on page 2 and reachable by a link.
   test('search pages through the whole catalog', async ({ page }) => {
     await page.goto('/es/search');
-    // The 36 shared fixtures and the three this suite's mock adds (#567).
-    await expect(page.getByText('40 productos')).toBeVisible();
+    // The 36 shared fixtures and the five this suite's mock adds (#567).
+    await expect(page.getByText('41 productos')).toBeVisible();
     await expect(page.getByText('Solano Reading Light')).toHaveCount(0);
 
     await page
@@ -585,7 +585,7 @@ test.describe('browsing the catalog', () => {
 
   test('the in-stock toggle leaves out what is sold out', async ({ page }) => {
     await page.goto('/es/search');
-    await expect(page.getByText('40 productos')).toBeVisible();
+    await expect(page.getByText('41 productos')).toBeVisible();
 
     await page
       .getByRole('complementary', { name: 'Filtrar' })
