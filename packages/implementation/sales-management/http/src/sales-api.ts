@@ -25,8 +25,10 @@ import {
   type AccountPaymentPayload,
   chargeAccount,
   type CounterSalePayload,
+  creditAccountForReturn,
   CreditLimitExceeded,
   type CreditLimitPayload,
+  type CreditRefundPayload,
   Customer,
   CustomerAccount,
   CustomerImport,
@@ -38,6 +40,7 @@ import {
   ImportCustomersUC,
   prepareCustomer,
   RecordAccountPaymentUC,
+  RefundCreditUC,
   reverseAccountCharge,
   SalesChannel,
   SellAtChannelUC,
@@ -159,6 +162,21 @@ export const customerApi = defineEntityApi(
               organizationId: organizationOf(context),
               id: request.params?.id as string,
               payload: request.payload as AccountPaymentPayload,
+              idempotencyKey: yield* commandId,
+            });
+            return makeEntityEnvelope(AccountMovement, movement, []);
+          }),
+      }),
+      // Held credit paid back in cash (ADR 0089 §6), idempotent on the till's
+      // key like a payment, so a retried refund hands the money over once.
+      verbEndpoint(RefundCreditUC, {
+        idempotent: 'unit',
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.gen(function* () {
+            const movement = yield* RefundCreditUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: request.payload as CreditRefundPayload,
               idempotencyKey: yield* commandId,
             });
             return makeEntityEnvelope(AccountMovement, movement, []);
@@ -361,7 +379,42 @@ const reverse = defineEndpoint({
   idempotent: 'edge',
 });
 
-/** The statement, and the two routes the checkout reaches a customer's account by. */
+/**
+ * `POST /api/customer-account/credit` — the return flow's
+ * `sales.credit-account` step (ADR 0089 §5): a crossing token and **no
+ * session**, the vendor named in `x-organization-id`. After the return's
+ * refund, so never refused for a limit; one credit per return.
+ */
+const credit = defineEndpoint({
+  name: 'customer-account-credit',
+  method: 'POST',
+  path: '/api/customer-account/credit',
+  payload: Schema.Struct({
+    customerId: Schema.NonEmptyString,
+    orderId: Schema.NonEmptyString,
+    orderNumber: Schema.optionalKey(Schema.String),
+    returnId: Schema.NonEmptyString,
+    amount: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
+    currency: Schema.NonEmptyString,
+  }),
+  success: Schema.Struct({ id: Schema.String }),
+  errors: [
+    InvalidBody,
+    NotFound,
+    AccountCurrencyMismatch,
+    Invalid,
+    DuplicateKey,
+    StaleRevision,
+  ],
+  guard: {
+    kind: 'crossing',
+    permission: 'sales-management:customer-account:credit',
+    organization: true,
+  },
+  idempotent: 'unit',
+});
+
+/** The statement, and the routes the checkout and a return reach a customer's account by. */
 export const customerAccountEndpoints = [
   implement(statement, ({ params }) =>
     Effect.gen(function* () {
@@ -398,6 +451,25 @@ export const customerAccountEndpoints = [
         {
           customerId: payload.customerId,
           orderId: payload.orderId,
+          amount: payload.amount,
+          currency: payload.currency,
+          ...(payload.orderNumber === undefined
+            ? {}
+            : { orderNumber: payload.orderNumber }),
+        },
+        yield* commandId,
+      );
+      return { id: String(movement.id) };
+    }),
+  ),
+  implement(credit, ({ payload }) =>
+    Effect.gen(function* () {
+      const movement = yield* creditAccountForReturn(
+        yield* OrganizationIdTag,
+        {
+          customerId: payload.customerId,
+          orderId: payload.orderId,
+          returnId: payload.returnId,
           amount: payload.amount,
           currency: payload.currency,
           ...(payload.orderNumber === undefined

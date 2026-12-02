@@ -21,10 +21,10 @@ import {
   AccountMovement,
   type AccountMovementKind,
   CreditLimitExceeded,
+  CreditRefundExceedsCredit,
   CustomerAccount,
   CustomerLedgerTag,
   type MovementOutcome,
-  PaymentExceedsBalance,
 } from '@r10c/business-ts-sales-management';
 import { Effect, Layer, Option } from 'effect';
 import type { ClientSession, Db } from 'mongodb';
@@ -71,10 +71,11 @@ class AlreadyWritten {
  * Every write is one unit of work over the organization's own database: the
  * balance moves by `$inc` beside the movement that explains it, a charge is a
  * conditional write that matches only while the balance plus the charge stays
- * within the limit, and a payment one that matches only while the balance
- * covers it — so two tills cannot both pass a limit, or both take the last of
- * a debt. A reversal carries an id derived from the charge it undoes, which
- * the unique index makes happen once.
+ * within the limit, and a refund of held credit one that matches only while
+ * the balance stays at or below zero — so two tills cannot both pass a limit,
+ * or both hand back the same credit. A payment past the debt is credit the
+ * customer holds (ADR 0089 §6). A reversal and a return's credit carry an id
+ * derived from what they answer, which the unique index makes happen once.
  *
  * Nothing here is announced: no slice subscribes to a customer's account
  * (ADR 0068).
@@ -210,6 +211,8 @@ export const MongoCustomerLedgerLayer = Layer.effect(
       filter: Record<string, unknown>,
       commandId: string | undefined,
       refused: () => Effect.Effect<never, E | Unavailable>,
+      duplicate: () => Effect.Effect<MovementOutcome, Unavailable> = () =>
+        Effect.fail(storeUnavailable()),
     ) =>
       Effect.gen(function* () {
         const outcome = yield* units
@@ -227,10 +230,57 @@ export const MongoCustomerLedgerLayer = Layer.effect(
         if (outcome._tag === 'aborted')
           return outcome.reason._tag === 'Refused'
             ? yield* refused()
-            : yield* Effect.fail(storeUnavailable());
+            : yield* duplicate();
         return {
           _tag: 'replayed',
           movement: yield* remembered(db, commandId as string),
+        } as MovementOutcome;
+      });
+
+    /**
+     * Open an account in `currency` with no limit, if the customer has none:
+     * a deposit or a return's credit may come before any limit was set. An
+     * account that exists keeps everything it has.
+     */
+    const ensureAccount = (db: Db, customerId: string, currency: string) =>
+      Effect.tryPromise({
+        try: () =>
+          db.collection(CUSTOMER_ACCOUNT_COLLECTION).updateOne(
+            { id: customerId },
+            {
+              $setOnInsert: {
+                ...(serializeEntity(
+                  CustomerAccount,
+                  new CustomerAccount(customerId, currency),
+                ) as Record<string, unknown>),
+                id: customerId,
+              },
+            },
+            { upsert: true },
+          ),
+        catch: error => error,
+      }).pipe(
+        // Two first writes racing: the loser's upsert hits the unique index,
+        // and the account it wanted is there. Anything else is the store's.
+        Effect.catch(error =>
+          isDuplicateKey(error) ? Effect.void : Effect.fail(storeUnavailable()),
+        ),
+      );
+
+    /** A movement read back by its id, as a replay. */
+    const replayedMovement = (db: Db, id: string) =>
+      Effect.gen(function* () {
+        const record = yield* Effect.tryPromise({
+          try: () =>
+            db
+              .collection(ACCOUNT_MOVEMENT_COLLECTION)
+              .findOne({ id }, { projection: { _id: 0 } }),
+          catch: storeUnavailable,
+        });
+        if (record === null) return yield* Effect.fail(storeUnavailable());
+        return {
+          _tag: 'replayed',
+          movement: yield* revive<AccountMovement>(AccountMovement, record),
         } as MovementOutcome;
       });
 
@@ -249,6 +299,19 @@ export const MongoCustomerLedgerLayer = Layer.effect(
             }),
           )
         : Option.none();
+
+    /** A write that matched no account in its currency: the mismatch. */
+    const mismatchRefusal = (db: Db, customerId: string, currency: string) =>
+      Effect.gen(function* () {
+        // The account was opened in this currency before the write, so the
+        // only account it can miss is one kept in another.
+        const account = (yield* accountOf(db, customerId)) as CustomerAccount;
+        return yield* new AccountCurrencyMismatch({
+          customerId,
+          currency,
+          account: account.currency,
+        });
+      });
 
     return {
       account: (organizationId, customerId) =>
@@ -382,10 +445,61 @@ export const MongoCustomerLedgerLayer = Layer.effect(
             request.currency,
             { reference: request.reference },
           );
+          yield* ensureAccount(db, request.customerId, request.currency);
           return yield* claimedPost(
             db,
             movement,
-            { currency: request.currency, balance: { $gte: request.amount } },
+            { currency: request.currency },
+            commandId,
+            () => mismatchRefusal(db, request.customerId, request.currency),
+          );
+        }),
+
+      credit: (organizationId, request, commandId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const id = `${request.returnId}:credit`;
+          const movement = movementOf(
+            request.customerId,
+            'return-credit',
+            -request.amount,
+            request.currency,
+            {
+              id,
+              orderId: request.orderId,
+              orderNumber: request.orderNumber,
+              reference: request.returnId,
+            },
+          );
+          yield* ensureAccount(db, request.customerId, request.currency);
+          return yield* claimedPost(
+            db,
+            movement,
+            { currency: request.currency },
+            commandId,
+            () => mismatchRefusal(db, request.customerId, request.currency),
+            // Another command already credited this return.
+            () => replayedMovement(db, id),
+          );
+        }),
+
+      refundCredit: (organizationId, request, commandId) =>
+        Effect.gen(function* () {
+          const db = yield* databaseOf(organizationId);
+          const movement = movementOf(
+            request.customerId,
+            'credit-refund',
+            request.amount,
+            request.currency,
+            { reference: request.reference },
+          );
+          return yield* claimedPost(
+            db,
+            movement,
+            {
+              currency: request.currency,
+              $expr: { $lte: [{ $add: ['$balance', request.amount] }, 0] },
+            },
             commandId,
             () =>
               Effect.gen(function* () {
@@ -396,9 +510,9 @@ export const MongoCustomerLedgerLayer = Layer.effect(
                   request.currency,
                 );
                 if (Option.isSome(mismatch)) return yield* mismatch.value;
-                return yield* new PaymentExceedsBalance({
+                return yield* new CreditRefundExceedsCredit({
                   customerId: request.customerId,
-                  balance: account?.balance ?? 0,
+                  credit: Math.max(0, -(account?.balance ?? 0)),
                 });
               }),
           );

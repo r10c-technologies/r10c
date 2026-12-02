@@ -43,6 +43,7 @@ import {
   CheckoutGroup,
   checkoutGroupNarrowing,
   CheckoutGroupStoreTag,
+  claimReturn,
   confirmPayment,
   ConfirmPaymentUC,
   type EvidenceFile,
@@ -57,6 +58,7 @@ import {
   orderNarrowing,
   OrderNotAwaitingPayment,
   OrderNotCancellable,
+  OrderNotReturnable,
   OrderNotTransitionable,
   orderScopeFor,
   type PaymentConfirmationPayload,
@@ -68,13 +70,24 @@ import {
   placeOrder,
   ProductOrder,
   ProductOrderStoreTag,
+  ProductReturn,
   ReceiptDays,
+  RecordReturnUC,
   redeemAccess,
+  releaseReturn,
+  ReturnClaimPayload,
+  ReturnInvalid,
+  returnNarrowing,
+  returnOrderAsStaff,
+  type ReturnPayload,
+  ReturnStale,
+  ReturnWindowClosed,
   sendAccessLink,
   SendAccessLinkUC,
   sendReceiptMail,
   setPaymentLink,
   SetPaymentLinkUC,
+  settleReturn,
 } from '@r10c/business-ts-order-management';
 import { Effect, Option, Schema } from 'effect';
 
@@ -201,6 +214,23 @@ export const productOrderApi = defineEntityApi(ProductOrder, KEY, {
         cancelOrderAsStaff({
           orderId: idOf(request),
           scope: orderScopeFor(context.principal ?? {}),
+        }).pipe(Effect.map(acceptedEnvelope)),
+    }),
+    // Goods back on a fulfilled order (ADR 0089): priced here, against the
+    // order as read, and answered `202` with the return flow to follow.
+    // Remembered at the edge, so a double submit starts one flow.
+    verbEndpoint(RecordReturnUC, {
+      guard: { kind: 'permission' },
+      accepted: true,
+      idempotent: 'edge',
+      errors: [OrderNotReturnable, ReturnWindowClosed, ReturnInvalid],
+      handler: (request: EntityApiRequest, context: EntityApiContext) =>
+        returnOrderAsStaff({
+          orderId: idOf(request),
+          scope: orderScopeFor(principalOf(context)),
+          payload: request.payload as ReturnPayload,
+          recordedBy: actorOf(context),
+          now: new Date(),
         }).pipe(Effect.map(acceptedEnvelope)),
     }),
     // A payment-link order's two staff verbs (ADR 0081 §4, §10). Each is one
@@ -713,6 +743,72 @@ const answerMove = (
  * order. `NotClaimable` never leaves the claim: a coordinator reads it as the
  * order having moved past cancelling, which is what it answers.
  */
+const RETURN_KEY = entityKey(ProductReturn, 'product-return');
+const RETURN_BASE = `/api/${RETURN_KEY}` as const;
+
+const returnEnvelopeOf = (productReturn: ProductReturn) =>
+  makeEntityEnvelope(ProductReturn, productReturn, [
+    {
+      rel: 'self',
+      href: `${RETURN_BASE}/${String(productReturn.id)}`,
+      method: 'GET',
+    },
+  ]);
+
+/**
+ * A vendor's returns, read-only (ADR 0089): narrowed as orders are — a
+ * vendor their own, an operator every one, anybody else none. Only the
+ * return flow writes one, through the three crossings below.
+ */
+export const productReturnApi = defineEntityApi(ProductReturn, RETURN_KEY, {
+  verbs: ['list', 'get'],
+  guard: { kind: 'permission' },
+  narrowing: returnNarrowing,
+});
+
+/**
+ * `POST /api/product-return` — the return flow's claim: holds the lines and
+ * writes the return `pending`, or refuses `orderNotReturnable` or
+ * `returnStale`. A crossing, like every move the order's flows make.
+ */
+const returnClaim = defineEndpoint({
+  name: 'return-claim',
+  method: 'POST',
+  path: RETURN_BASE,
+  payload: ReturnClaimPayload,
+  success: JsonBody,
+  errors: [NotFound, OrderNotReturnable, ReturnStale],
+  guard: crossing,
+  idempotent: 'unit',
+});
+
+/** `DELETE /api/product-return/:id` — the claim's compensation, `200` either way. */
+const returnRelease = defineEndpoint({
+  name: 'return-release',
+  method: 'DELETE',
+  path: `${RETURN_BASE}/:id`,
+  params,
+  success: Schema.Struct({
+    id: Schema.String,
+    outcome: Schema.Literals(['released', 'not-claimed']),
+  }),
+  errors: [],
+  guard: crossing,
+  idempotent: 'edge',
+});
+
+/** `POST /api/product-return/:id/settlement` — after the refund, announcing `order.returned`. */
+const returnSettlement = defineEndpoint({
+  name: 'return-settlement',
+  method: 'POST',
+  path: `${RETURN_BASE}/:id/settlement`,
+  params,
+  success: JsonBody,
+  errors: [NotFound],
+  guard: crossing,
+  idempotent: 'unit',
+});
+
 export const productOrderEndpoints = [
   implement(buyerCancellation, ({ params: { id }, payload }) =>
     cancelOrderAsBuyer({
@@ -836,6 +932,27 @@ export const productOrderEndpoints = [
         scope: orderScopeFor(principal),
       });
       return servedEvidence(file);
+    }),
+  ),
+  implement(returnClaim, ({ payload }) =>
+    Effect.gen(function* () {
+      const claimed = yield* claimReturn(
+        payload as ReturnClaimPayload,
+        yield* commandId,
+      );
+      return returnEnvelopeOf(claimed);
+    }),
+  ),
+  implement(returnRelease, ({ params: { id } }) =>
+    Effect.map(releaseReturn(id), released => ({
+      id,
+      outcome: released ? ('released' as const) : ('not-claimed' as const),
+    })),
+  ),
+  implement(returnSettlement, ({ params: { id } }) =>
+    Effect.gen(function* () {
+      const settled = yield* settleReturn(id, yield* commandId);
+      return returnEnvelopeOf(settled);
     }),
   ),
 ] as const;

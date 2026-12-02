@@ -25,6 +25,7 @@ import {
   ProductOrder,
   ProductOrderStoreTag,
   ReceiptDays,
+  ReturnWindow,
   StorefrontUrl,
 } from '@r10c/business-ts-order-management';
 import {
@@ -39,6 +40,7 @@ import {
   checkoutGroupApi,
   productOrderApi,
   productOrderEndpoints,
+  productReturnApi,
 } from './product-order-api.js';
 
 const GROUP = '2c3d9a10-1f5e-4a9b-8e0f-5b2f7c1e6d40';
@@ -75,7 +77,9 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
   const started: { recipe: string; input: unknown }[] = [];
   const flows = makeScriptedFlowStarter((recipe, input) => {
     started.push({ recipe, input });
-    return recipe === 'cancellation' ? acceptedAnswer('flow-1') : undefined;
+    return recipe === 'cancellation' || recipe === 'return'
+      ? acceptedAnswer('flow-1')
+      : undefined;
   });
   const layer = Layer.mergeAll(
     Layer.succeed(ProductOrderStoreTag, stores.orders),
@@ -88,6 +92,7 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     ]),
     Layer.succeed(ObjectStoreTag, makeInMemoryObjectStore()),
     Layer.succeed(EvidenceLimits, { maxBytes: 1024, maxCount: 3 }),
+    Layer.succeed(ReturnWindow, { days: 30 }),
   );
   type R =
     | ProductOrderStoreTag
@@ -97,7 +102,8 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     | ReceiptDays
     | PaymentLinkProvidersTag
     | ObjectStoreTag
-    | EvidenceLimits;
+    | EvidenceLimits
+    | ReturnWindow;
   return {
     stores,
     started,
@@ -113,7 +119,7 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
 const keyed = <A, E, R>(effect: Effect.Effect<A, E, R>, key: string) =>
   Effect.provideService(effect, IdempotencyKeyTag, key);
 
-const [cancel, confirmPaymentVerb, setLinkVerb, attachVerb] =
+const [cancel, returnVerb, confirmPaymentVerb, setLinkVerb, attachVerb] =
   productOrderApi.options.useCases;
 const [
   buyerCancellation,
@@ -130,6 +136,9 @@ const [
   buyerEvidenceAttach,
   buyerEvidenceRead,
   staffEvidenceRead,
+  returnClaim,
+  returnRelease,
+  returnSettlement,
 ] = productOrderEndpoints;
 
 /** A flow step's body: the record's members, flat — an envelope's `data`. */
@@ -838,5 +847,113 @@ describe('a payment-link order (ADR 0081)', () => {
     expect(answer.meta.type).toBe('entity');
     expect(answer.data.status).toBe('cancelled');
     expect(w.started).toEqual([]);
+  });
+});
+
+describe('a return (ADR 0089)', () => {
+  /** The seeded order, handed over: confirmed, dispatched and fulfilled. */
+  const handedOver = async (w: ReturnType<typeof world>) => {
+    const orderId = await seeded(w);
+    for (const move of [
+      'confirm',
+      'mark-dispatched',
+      'close-fulfilled',
+    ] as const)
+      await w.run(w.stores.orders.move(orderId, move, undefined));
+    return orderId;
+  };
+
+  it('starts the return flow on the caller’s own order, and hides another vendor’s', async () => {
+    const w = world();
+    const orderId = await handedOver(w);
+    const own = context({
+      partyRole: 'vendor',
+      organizationId: 'v-1',
+      partyId: 'staff-1',
+    });
+    const payload = { lines: [{ itemIndex: 0, quantity: 1 }], reason: 'Roto' };
+
+    const answer = await w.run(
+      returnVerb.handler({ params: { id: orderId }, payload }, own) as never,
+    );
+    const hidden = await w.refusal(
+      returnVerb.handler(
+        { params: { id: orderId }, payload },
+        context({ partyRole: 'vendor', organizationId: 'v-2', partyId: 'x' }),
+      ) as never,
+    );
+
+    expect(answer).toMatchObject({ meta: { type: 'flowAccepted' } });
+    expect(returnVerb.accepted).toBe(true);
+    expect(w.started.at(-1)).toMatchObject({
+      recipe: 'return',
+      input: { orderId, recordedBy: 'staff-1', reason: 'Roto' },
+    });
+    expect(hidden.code).toBe('notFound');
+  });
+
+  it('claims, settles and releases a return as the flow dispatches it', async () => {
+    const w = world();
+    const orderId = await handedOver(w);
+    await w.run(
+      returnVerb.handler(
+        {
+          params: { id: orderId },
+          payload: { lines: [{ itemIndex: 0, quantity: 1 }], reason: '' },
+        },
+        context({ partyRole: 'operator', partyId: 'op' }),
+      ) as never,
+    );
+    const claimPayload = w.started.at(-1)?.input as { returnId: string };
+
+    const claimed = await w.run(
+      keyed(at(returnClaim, { payload: claimPayload }), 'c-1'),
+    );
+    const settled = await w.run(
+      at(returnSettlement, { params: { id: claimPayload.returnId } }),
+    );
+    const notClaimed = await w.run(
+      at(returnRelease, { params: { id: claimPayload.returnId } }) as never,
+    );
+    const missing = await w.refusal(
+      at(returnSettlement, { params: { id: 'nope' } }) as never,
+    );
+
+    expect(claimed.data).toMatchObject({ status: 'pending' });
+    expect(settled.data).toMatchObject({ status: 'settled' });
+    expect(notClaimed).toEqual({
+      id: claimPayload.returnId,
+      outcome: 'not-claimed',
+    });
+    expect(missing.code).toBe('notFound');
+    expect(await w.run(w.stores.orders.get(orderId))).toMatchObject({
+      status: 'returned',
+    });
+  });
+
+  it('releases a claim its refund refused', async () => {
+    const w = world();
+    const orderId = await handedOver(w);
+    await w.run(
+      returnVerb.handler(
+        {
+          params: { id: orderId },
+          payload: { lines: [{ itemIndex: 0, quantity: 1 }], reason: '' },
+        },
+        context({ partyRole: 'operator', partyId: 'op' }),
+      ) as never,
+    );
+    const claimPayload = w.started.at(-1)?.input as { returnId: string };
+    await w.run(at(returnClaim, { payload: claimPayload }));
+
+    expect(
+      await w.run(
+        at(returnRelease, { params: { id: claimPayload.returnId } }) as never,
+      ),
+    ).toEqual({ id: claimPayload.returnId, outcome: 'released' });
+  });
+
+  it('reads returns narrowed as orders are, and writes none by a save', () => {
+    expect(productReturnApi.options.verbs).toEqual(['list', 'get']);
   });
 });

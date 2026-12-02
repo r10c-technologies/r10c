@@ -17,6 +17,7 @@ import {
   type CommissionEntryKind,
   type FoldOutcome,
   payoutFor,
+  returnReversalOf,
   reversalOf,
   type RunOutcome,
   SaleJoinTag,
@@ -49,6 +50,15 @@ interface PendingSale {
   readonly refunded?: number;
   readonly reversed?: boolean;
   readonly voided?: boolean;
+  /** Each return of the sale, reversed once (ADR 0089 §4). */
+  readonly returns?: readonly PendingReturn[];
+}
+
+interface PendingReturn {
+  readonly returnId: string;
+  readonly returnedAt: string;
+  readonly returned: number;
+  readonly reversed: boolean;
 }
 
 interface LedgerLine {
@@ -62,8 +72,9 @@ interface LedgerLine {
 
 /**
  * The indexes the ledger's invariants rest on. Three are load-bearing rather
- * than performance work: one sale entry per order and vendor and kind, one
- * payout per vendor per run, and one join record per order.
+ * than performance work: one sale entry per order and vendor and kind — and
+ * one reversal per return, which a return's id tells apart — one payout per
+ * vendor per run, and one join record per order.
  */
 export const ensureSettlementIndexes = (db: Db) =>
   Effect.tryPromise({
@@ -74,8 +85,8 @@ export const ensureSettlementIndexes = (db: Db) =>
       await db
         .collection(COMMISSION_ENTRY_COLLECTION)
         .createIndex(
-          { orderId: 1, vendorId: 1, kind: 1 },
-          { unique: true, name: 'order_vendor_kind_1' },
+          { orderId: 1, vendorId: 1, kind: 1, returnId: 1 },
+          { unique: true, name: 'order_vendor_kind_return_1' },
         );
       await db
         .collection(COMMISSION_ENTRY_COLLECTION)
@@ -107,6 +118,7 @@ const entryDocuments = (
   occurredAt: string,
   kind: CommissionEntryKind,
   collectedBy: CollectedBy,
+  returnId?: string,
 ) =>
   commissions.map(commission => {
     const entry = new CommissionEntry(
@@ -120,6 +132,7 @@ const entryDocuments = (
     );
     entry.id = globalThis.crypto.randomUUID();
     entry.collectedBy = collectedBy;
+    if (returnId !== undefined) entry.returnId = returnId;
     return { ...serializeEntity(CommissionEntry, entry), id: entry.id };
   });
 
@@ -182,26 +195,59 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
         const sales = db.collection<PendingSale>(PENDING_SALE_COLLECTION);
         const ledger = db.collection(COMMISSION_ENTRY_COLLECTION);
 
-        const merged = (yield* inUnitPromise(() =>
-          sales.findOneAndUpdate(
-            { orderId },
-            {
-              $set: half,
-              $setOnInsert: {
-                orderId,
-                folded: false,
-                reversed: false,
-                voided: false,
-              },
-            },
-            {
-              upsert: true,
-              returnDocument: 'after',
-              projection: { _id: 0 },
-              session,
-            },
-          ),
-        )) as PendingSale;
+        const onInsert = {
+          orderId,
+          folded: false,
+          reversed: false,
+          voided: false,
+        };
+        const returnId = half['returnId'];
+        // A return joins the list once, whatever the redelivery; every other
+        // half is a field set on the join.
+        const merged = (
+          typeof returnId === 'string'
+            ? yield* Effect.gen(function* () {
+                yield* inUnitPromise(() =>
+                  sales.updateOne(
+                    { orderId },
+                    { $setOnInsert: { ...onInsert, returns: [] } },
+                    { upsert: true, session },
+                  ),
+                );
+                return yield* inUnitPromise(() =>
+                  sales.findOneAndUpdate(
+                    { orderId, 'returns.returnId': { $ne: returnId } },
+                    {
+                      $push: {
+                        returns: {
+                          ...(half as Omit<PendingReturn, 'reversed'>),
+                          reversed: false,
+                        },
+                      },
+                    },
+                    {
+                      returnDocument: 'after',
+                      projection: { _id: 0 },
+                      session,
+                    },
+                  ),
+                );
+              })
+            : yield* inUnitPromise(() =>
+                sales.findOneAndUpdate(
+                  { orderId },
+                  { $set: half, $setOnInsert: onInsert },
+                  {
+                    upsert: true,
+                    returnDocument: 'after',
+                    projection: { _id: 0 },
+                    session,
+                  },
+                ),
+              )
+        ) as PendingSale | null;
+        // A return already on the join: its redelivery folds nothing.
+        if (merged === null) return { kind: 'waiting' } as FoldOutcome;
 
         // Who holds the money, from the placement's tender and channel: the
         // vendor's own channel, cash on delivery or a payment link (ADR 0024,
@@ -299,6 +345,55 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
             );
           }
           reversed = documents.length;
+        }
+
+        // Each return not yet reversed, once the sale it mirrors is folded:
+        // its share telescoped onto the returns before it (ADR 0089 §4).
+        const returns = merged.returns ?? [];
+        if (
+          saleFolded &&
+          merged.captured !== undefined &&
+          returns.some(each => !each.reversed)
+        ) {
+          const captured = merged.captured;
+          const lines = (yield* inUnitPromise(() =>
+            ledger.find({ orderId, kind: 'sale' }, { session }).toArray(),
+          )) as unknown as LedgerLine[];
+          let before = returns
+            .filter(each => each.reversed)
+            .reduce((sum, each) => sum + each.returned, 0);
+          const settled: PendingReturn[] = [];
+          for (const each of returns) {
+            if (each.reversed) {
+              settled.push(each);
+              continue;
+            }
+            const documents = entryDocuments(
+              orderId,
+              lines.map(line =>
+                returnReversalOf(line, before, each.returned, captured),
+              ),
+              each.returnedAt,
+              'reversal',
+              collectedBy,
+              each.returnId,
+            );
+            if (documents.length > 0) {
+              yield* inUnitPromise(() =>
+                ledger.insertMany(documents, { session }),
+              );
+            }
+            reversed += documents.length;
+            before += each.returned;
+            settled.push({ ...each, reversed: true });
+          }
+          yield* inUnitPromise(() =>
+            sales.updateOne(
+              { orderId },
+              { $set: { returns: settled } },
+              { session },
+            ),
+          );
         }
 
         return (

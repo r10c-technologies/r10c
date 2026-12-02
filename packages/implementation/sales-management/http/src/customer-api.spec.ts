@@ -81,9 +81,9 @@ const world = () => {
     );
 };
 
-const [setPrices, setCreditLimit, recordPayment, sendStatement] =
+const [setPrices, setCreditLimit, recordPayment, refundCredit, sendStatement] =
   customerApi.options.useCases;
-const [statement, charge, reverse] = customerAccountEndpoints;
+const [statement, charge, credit, reverse] = customerAccountEndpoints;
 
 describe('the customer declarations', () => {
   it('scope every read to the caller’s organization and never delete a customer', () => {
@@ -96,6 +96,57 @@ describe('the customer declarations', () => {
     expect(customerAccountApi.options.verbs).toEqual(['list', 'get']);
     expect(accountMovementApi.options.verbs).toEqual(['list', 'get']);
     expect(recordPayment.idempotent).toBe('unit');
+    expect(refundCredit.idempotent).toBe('unit');
+  });
+
+  it('credits a return as the flow does, and pays the credit back at the till', async () => {
+    const run = world();
+    const credited = await run(
+      credit.handler({
+        payload: {
+          customerId: 'k-1',
+          orderId: 'o-1',
+          orderNumber: 'R-1',
+          returnId: 'ret-1',
+          amount: 300,
+          currency: 'GTQ',
+        },
+      } as never),
+    );
+    await run(
+      credit.handler({
+        payload: {
+          customerId: 'k-1',
+          orderId: 'o-2',
+          returnId: 'ret-2',
+          amount: 50,
+          currency: 'GTQ',
+        },
+      } as never),
+    );
+    const refunded = await run(
+      refundCredit.handler(
+        {
+          params: { id: 'k-1' },
+          payload: { amount: 100, currency: 'GTQ' },
+        },
+        context,
+      ),
+    );
+
+    expect(credited).toEqual({ id: expect.any(String) });
+    expect(refunded).toMatchObject({
+      data: { kind: 'credit-refund', amount: 100 },
+    });
+    const read = await run(
+      statement.handler({ params: { id: 'k-1' } } as never),
+    );
+    expect(read).toMatchObject({ balance: -250 });
+    expect(read.movements[0]).toMatchObject({
+      kind: 'return-credit',
+      orderNumber: 'R-1',
+      reference: 'ret-1',
+    });
   });
 
   it('opens an account, charges it as the flow does, takes a payment, and states the result', async () => {
