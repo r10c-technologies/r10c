@@ -12,6 +12,7 @@
 - Read when: an order ships, is delivered, refused or returned, a buyer pays the courier, or the till sells — fulfilment is its own slice, and every slip has one commit point
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — a shipment line keeps the name it was sold under, so a packing list reads as what was sold; `fulfilment.open@4` requires it (#582)
 - Revised: 2026-11-20 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — the courier is a dictionary and a recorded guide, `dispatch` is refused `guideMissing` without one, and a simulated courier feed answers the delivery wait in the lab (#669)
+- Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a return after delivery is built: a `return` flow of its own on a fulfilled order, its refund for the returned share, its goods back with `cause: 'return'`; `payment.refund-after-delivery@2` names its cause (#808)
 
 ## Context
 
@@ -89,7 +90,7 @@ any flow starts, as every bulk verb's cap now is
 A return that the return window never sees **strands** the flow for a person:
 nothing in it can decide whether goods that are nowhere go back on the shelf.
 A parcel is returned only after it was refused — one delivered is the flow's
-end, and a return after delivery is a flow of its own, not built. Card orders
+end, and a return after delivery is a flow of its own (ADR 0089). Card orders
 ship too, so the old `fulfil` verb is deleted.
 
 ### Catalog extensions

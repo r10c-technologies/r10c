@@ -13,6 +13,7 @@
 - Revised: 2026-11-04 by [ADR 0066](0066-flows-run-on-a-durable-workflow-engine.md) — cancellation is a composed slip started through `FlowStarterTag` and answered `202`; its instance read `GET /api/saga/:id` is deleted, and a flow's progress is read from flow-status (#487, #490)
 - Revised: 2026-11-16 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — §2: an `awaiting-payment` order is withdrawn by one conditional write with no refund; §5: the buyer's capability also authorizes attaching payment evidence, for the receipt's read lifetime
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — §5: the capability reads the receipt until the group's own `receiptEndsAt` (`order.receiptDays`) and cancels only until `cancelWindowEndsAt`; the receipt cookie lives until `receiptEndsAt`, so `RECEIPT_TTL_SECONDS` and its two-numbers warning are gone (#579)
+- Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — §9: a return is not a cancellation: it reverses its own share from `order.returned`, and `payment.refunded` says its `refundCause` (#808)
 
 ## Context
 

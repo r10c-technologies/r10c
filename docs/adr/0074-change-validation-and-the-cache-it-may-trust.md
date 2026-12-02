@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-05
 - Area: platform
-- Read when: a CI job rebuilds what another built, adding a job to `change_validation.yml`, a check passed without running, or about to restore `.nx/cache` — Nx 24 ignores a restored cache, and a repository-wide check never reads it
+- Read when: a CI job rebuilds what another built, adding a job to `change_validation.yml`, or about to restore `.nx/cache` — Nx 24 ignores a restored cache, and a repository-wide check never reads it
 
 ## Context
 

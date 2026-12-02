@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-02
 - Area: messaging
-- Read when: pushing anything to a browser — SSE and not a socket, because Next cannot upgrade a route handler and every consumer reads one way; where the stream lives is ADR 0072's
+- Read when: pushing anything to a browser — SSE and not a socket, because Next cannot upgrade a route handler and every consumer reads one way
 - Amended by: [ADR 0043](0043-the-optimistic-mutation-contract.md) — "on reconnect
   the client re-queries its pending transaction ids and reconciles" is built, and
   `ReactiveChannel` gains an `onConnect` signal (which replays for a listener
