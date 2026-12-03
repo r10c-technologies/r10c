@@ -51,6 +51,7 @@ export const describeOidcProviderContract = (
       const url = new URL(
         await run(
           provider.authorizationUrl({
+            audience: 'office',
             state: 'the-state',
             nonce: 'the-nonce',
             codeChallenge: 'the-challenge',
@@ -61,6 +62,7 @@ export const describeOidcProviderContract = (
       const bare = new URL(
         await run(
           provider.authorizationUrl({
+            audience: 'office',
             state: 's',
             nonce: 'n',
             codeChallenge: 'c',
@@ -84,6 +86,7 @@ export const describeOidcProviderContract = (
       expect(
         await refused(
           provider.exchangeCode({
+            audience: 'office',
             code: 'never-issued',
             codeVerifier: 'v',
             nonce: 'n',
@@ -98,11 +101,35 @@ export const describeOidcProviderContract = (
     it('ends the provider session, naming the id token when there is one', async () => {
       const provider = await make();
 
-      const hinted = new URL(await run(provider.endSessionUrl('the-id-token')));
-      const bare = new URL(await run(provider.endSessionUrl(undefined)));
+      const hinted = new URL(
+        await run(provider.endSessionUrl('the-id-token', 'office')),
+      );
+      const bare = new URL(
+        await run(provider.endSessionUrl(undefined, 'office')),
+      );
 
       expect(hinted.searchParams.get('id_token_hint')).toBe('the-id-token');
       expect(bare.searchParams.has('id_token_hint')).toBe(false);
+    });
+
+    it('sends each audience back to its own origin, in and out (ADR 0093)', async () => {
+      const provider = await make();
+      const start = (audience: 'office' | 'shop') =>
+        run(
+          provider.authorizationUrl({
+            audience,
+            state: 's',
+            nonce: 'n',
+            codeChallenge: 'c',
+          }),
+        ).then(url => new URL(url).searchParams.get('redirect_uri'));
+      const end = (audience: 'office' | 'shop') =>
+        run(provider.endSessionUrl(undefined, audience)).then(url =>
+          new URL(url).searchParams.get('post_logout_redirect_uri'),
+        );
+
+      expect(await start('office')).not.toBe(await start('shop'));
+      expect(await end('office')).not.toBe(await end('shop'));
     });
   });
 };

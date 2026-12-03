@@ -104,6 +104,39 @@ export const describeSessionScopeResolverContract = (
       });
     });
 
+    it('opens a buyer as their own party, created on first sight, with no organization', async () => {
+      const resolver = await make({ ...EMPTY });
+      const first = await Effect.runPromise(resolver.forBuyer('u-9', 'Grace'));
+      const again = await Effect.runPromise(resolver.forBuyer('u-9', 'Grace'));
+      expect(first).toEqual({
+        partyId: 'party-u-9',
+        partyRole: 'customer',
+        entitlements: [],
+      });
+      expect(again).toEqual(first);
+    });
+
+    it('opens a member as a buyer of their existing party, never in an organization', async () => {
+      const resolver = await make({
+        ...EMPTY,
+        ...party,
+        memberships: [
+          { partyId: 'p-1', organizationId: 'org-a', isDefault: true },
+        ],
+        roles: [{ partyId: 'p-1', role: 'vendor', organizationId: 'org-a' }],
+        entitlements: [{ organizationId: 'org-a', domains: ['catalog'] }],
+      });
+      expect(await Effect.runPromise(resolver.forBuyer('u-1', 'Ada'))).toEqual({
+        partyId: 'p-1',
+        partyRole: 'customer',
+        entitlements: [],
+      });
+      // The office scope is untouched by having opened as a buyer.
+      expect(
+        (await Effect.runPromise(resolver.forUser('u-1'))).organizationId,
+      ).toBe('org-a');
+    });
+
     it('prefers operator over vendor over customer', async () => {
       const held = (roles: string[]) =>
         scopeOf({

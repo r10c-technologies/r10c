@@ -51,6 +51,7 @@
     "@entifix/sql": "catalog:",
     "@entifix/transactions": "catalog:",
     "@entifix/workflow": "catalog:",
+    "@r10c/business-ts-authz-grants": "workspace:*",
     "@r10c/business-ts-flow-contracts": "workspace:*",
     "@r10c/business-ts-sales-vocabulary": "workspace:*",
     "@r10c/business-ts-tax-policy": "workspace:*",

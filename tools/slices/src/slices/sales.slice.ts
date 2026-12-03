@@ -50,6 +50,18 @@ export const salesSlice: SliceDeclaration = {
       partitioning: 'single',
       truth: 'system-of-record',
     },
+    // Which vendors a storefront buyer is linked to (ADR 0093 §3): an index
+    // of `(partyId, organizationId)` and nothing else — the link and its
+    // terms stay on the vendor's own record in `sales_<id>`, and a row the
+    // record does not confirm is dropped by every reader. Control plane: it
+    // is the platform's record of who buys from whom, read by nobody else.
+    {
+      name: 'sales-buyer-link',
+      plane: 'control',
+      hosts: [],
+      partitioning: 'single',
+      truth: 'system-of-record',
+    },
   ],
   deployments: ['sales-service'],
   coDeployedWith: [],
@@ -96,11 +108,23 @@ export const salesSlice: SliceDeclaration = {
     'DELETE /api/customer-account/charge/:id',
     // A return's credit to the account of a sale on account (ADR 0089 §5).
     'POST /api/customer-account/credit',
+    // A storefront buyer's link to a vendor's customer (ADR 0093 §3): the
+    // vendor invites and ends it, the buyer redeems and ends it, reads
+    // their own accounts, and the coordinator reads their terms.
+    'POST /api/customer/:id/invite-buyer',
+    'POST /api/customer/:id/unlink-buyer',
+    'GET /api/buyer-link',
+    'GET /api/buyer-link/:id/statement',
+    'POST /api/buyer-link/redeem',
+    'POST /api/buyer-link/:id/unlink',
+    'POST /api/customer-account/terms',
   ],
   dependantAPIs: [
     'GET /api/config/:service',
     'POST /api/flow/checkout',
     'GET /api/published-offering',
+    // The name a vendor's statement and invitation are signed with.
+    'GET /api/published-vendor',
   ],
   publishedEvents: [],
   subscriptions: [],

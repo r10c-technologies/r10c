@@ -172,8 +172,10 @@ probed_labels() {
 # deactivated at the provider; rev 4 → 5 moved the OIDC redirect URI onto
 # back-office-app when auth-app merged into it; rev 5 → 6 gave the instance a
 # label policy, which is what the hosted login renders in; rev 6 → 7 re-states
-# an existing SMTP provider's account and password on every run (#692).
-ZITADEL_SEED_REVISION=7
+# an existing SMTP provider's account and password on every run (#692); rev 7 →
+# 8 registers the storefront's redirect and post-logout URIs beside the back
+# office's, for buyer sign-in (ADR 0093).
+ZITADEL_SEED_REVISION=8
 
 # Half of L7's probe: has the Zitadel instance been given its project, app,
 # policies, branding and SMTP — by the version of the seed that is checked in

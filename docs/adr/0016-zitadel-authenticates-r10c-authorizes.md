@@ -1,5 +1,7 @@
 # 16. Zitadel authenticates; r10c authorizes and mints its own tokens
 
+- Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — a sign-in has an audience, `office` or `shop`: two OIDC clients over one issuer and application, one redirect URI pair each, and the audience stored with the state.
+
 - Status: Accepted
 - Date: 2026-08-05
 - Area: auth

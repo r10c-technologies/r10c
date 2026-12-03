@@ -1289,6 +1289,9 @@ importers:
       '@r10c/i18n-catalog':
         specifier: workspace:*
         version: link:../../packages/shells/next/i18n-catalog
+      '@r10c/shells-next-auth':
+        specifier: workspace:*
+        version: link:../../packages/shells/next/auth
       '@r10c/shells-next-marketplace':
         specifier: workspace:*
         version: link:../../packages/shells/next/marketplace
@@ -3596,6 +3599,37 @@ importers:
         specifier: 8.0.2
         version: 8.0.2
 
+  packages/implementation/order-signals/mongo:
+    dependencies:
+      '@entifix/core':
+        specifier: 'catalog:'
+        version: 0.23.26(effect@4.0.7)
+      '@entifix/mongo':
+        specifier: 'catalog:'
+        version: 0.23.26(@entifix/transactions@0.23.26(effect@4.0.7))(effect@4.0.7)
+      '@r10c/business-ts-marketplace-catalog':
+        specifier: workspace:*
+        version: link:../../../business/ts/marketplace-catalog
+      '@r10c/business-ts-order-contracts':
+        specifier: workspace:*
+        version: link:../../../business/ts/order-contracts
+      '@swc/helpers':
+        specifier: 0.5.23
+        version: 0.5.23
+      effect:
+        specifier: 4.0.7
+        version: 4.0.7
+      mongodb:
+        specifier: 7.9.0
+        version: 7.9.0
+    devDependencies:
+      '@entifix/testing-unit':
+        specifier: 'catalog:'
+        version: 0.23.26(@entifix/react-controls@0.23.26(@entifix/i18n@0.23.26(effect@4.0.7)(i18next@27.2.2(typescript@6.0.3)))(effect@4.0.7)(i18next@27.2.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react-i18next@18.0.3(@types/react@19.3.0)(i18next@27.2.2(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@testing-library/user-event@14.6.13(@testing-library/dom@10.4.2))(effect@4.0.7)(msw@3.0.7(@types/node@26.6.6)(graphql@16.14.2)(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(less@4.5.1)(sass-embedded@1.100.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.1)))(react@19.3.1)(vitest@5.0.5)
+      '@r10c/testing-cells':
+        specifier: workspace:*
+        version: link:../../../testing/cells
+
   packages/implementation/order/mongo:
     dependencies:
       '@entifix/core':
@@ -3821,37 +3855,6 @@ importers:
         specifier: 'catalog:'
         version: 0.23.26(@entifix/react-controls@0.23.26(@entifix/i18n@0.23.26(effect@4.0.7)(i18next@27.2.2(typescript@6.0.3)))(effect@4.0.7)(i18next@27.2.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react-i18next@18.0.3(@types/react@19.3.0)(i18next@27.2.2(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@testing-library/user-event@14.6.13(@testing-library/dom@10.4.2))(effect@4.0.7)(msw@3.0.7(@types/node@26.6.6)(graphql@16.14.2)(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(less@4.5.1)(sass-embedded@1.100.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.1)))(react@19.3.1)(vitest@5.0.5)
 
-  packages/implementation/purchase-affinity/mongo:
-    dependencies:
-      '@entifix/core':
-        specifier: 'catalog:'
-        version: 0.23.26(effect@4.0.7)
-      '@entifix/mongo':
-        specifier: 'catalog:'
-        version: 0.23.26(@entifix/transactions@0.23.26(effect@4.0.7))(effect@4.0.7)
-      '@r10c/business-ts-marketplace-catalog':
-        specifier: workspace:*
-        version: link:../../../business/ts/marketplace-catalog
-      '@r10c/business-ts-order-contracts':
-        specifier: workspace:*
-        version: link:../../../business/ts/order-contracts
-      '@swc/helpers':
-        specifier: 0.5.23
-        version: 0.5.23
-      effect:
-        specifier: 4.0.7
-        version: 4.0.7
-      mongodb:
-        specifier: 7.9.0
-        version: 7.9.0
-    devDependencies:
-      '@entifix/testing-unit':
-        specifier: 'catalog:'
-        version: 0.23.26(@entifix/react-controls@0.23.26(@entifix/i18n@0.23.26(effect@4.0.7)(i18next@27.2.2(typescript@6.0.3)))(effect@4.0.7)(i18next@27.2.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react-i18next@18.0.3(@types/react@19.3.0)(i18next@27.2.2(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@testing-library/user-event@14.6.13(@testing-library/dom@10.4.2))(effect@4.0.7)(msw@3.0.7(@types/node@26.6.6)(graphql@16.14.2)(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(less@4.5.1)(sass-embedded@1.100.0)(sass@1.101.0)(terser@5.51.2)(yaml@2.9.1)))(react@19.3.1)(vitest@5.0.5)
-      '@r10c/testing-cells':
-        specifier: workspace:*
-        version: link:../../../testing/cells
-
   packages/implementation/sales-management/http:
     dependencies:
       '@entifix/authz':
@@ -3863,6 +3866,9 @@ importers:
       '@entifix/core':
         specifier: 'catalog:'
         version: 0.23.26(effect@4.0.7)
+      '@r10c/business-ts-authz-grants':
+        specifier: workspace:*
+        version: link:../../../business/ts/authz-grants
       '@r10c/business-ts-common':
         specifier: workspace:*
         version: link:../../../business/ts/common
@@ -4358,15 +4364,15 @@ importers:
       '@r10c/implementation-marketplace-vendor-http':
         specifier: workspace:*
         version: link:../../../implementation/marketplace-vendor/http
+      '@r10c/implementation-order-signals-mongo':
+        specifier: workspace:*
+        version: link:../../../implementation/order-signals/mongo
       '@r10c/implementation-published-catalog-mongo':
         specifier: workspace:*
         version: link:../../../implementation/published-catalog/mongo
       '@r10c/implementation-published-vendor-mongo':
         specifier: workspace:*
         version: link:../../../implementation/published-vendor/mongo
-      '@r10c/implementation-purchase-affinity-mongo':
-        specifier: workspace:*
-        version: link:../../../implementation/purchase-affinity/mongo
       '@r10c/shells-effect-service':
         specifier: workspace:*
         version: link:../service
@@ -4797,6 +4803,9 @@ importers:
       '@entifix/workflow':
         specifier: 'catalog:'
         version: 0.23.26(@effect/platform-node@4.0.7(effect@4.0.7)(redis@6.3.0(@node-rs/xxhash@1.7.8)(@opentelemetry/api@1.9.1)))(effect@4.0.7)
+      '@r10c/business-ts-authz-grants':
+        specifier: workspace:*
+        version: link:../../../business/ts/authz-grants
       '@r10c/business-ts-flow-contracts':
         specifier: workspace:*
         version: link:../../../business/ts/flow-contracts

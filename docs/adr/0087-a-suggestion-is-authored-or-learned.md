@@ -1,5 +1,7 @@
 # 87. A suggestion is authored or learned from orders
 
+- Revised: 2026-12-03 by [ADR 0094](0094-a-rating-is-a-verified-buyers-and-the-storefront-shows-a-projection.md) — the `purchase-affinity` store is widened into `order-signals`, which holds the ratings beside the pairs: one projection of one source per slice.
+
 - Status: Proposed
 - Date: 2026-11-29
 - Area: business
@@ -60,7 +62,7 @@ reads companions from the projection, so an absent one is simply not shown.
 
 ### 3. A learned pair is a projection of the order store
 
-A new store, `purchase-affinity`: platform plane, single, owned by the
+A new store, `purchase-affinity` (since widened into `order-signals` by ADR 0094): platform plane, single, owned by the
 marketplace slice, `truth: projection-of:order`, hosting no domain. Its
 records are counts, not entities, as `flow-status` holds no entity either
 ([ADR 0072](0072-the-realtime-slice-flow-status-and-the-edge.md)).

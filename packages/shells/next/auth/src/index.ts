@@ -19,6 +19,7 @@ export {
   useOrganizationDialogs,
 } from './client/organization-dialogs';
 export { refreshSession } from './client/refresh-session';
+export { SignOutButton } from './client/sign-out-button';
 export { useAsyncResource } from './client/use-async-resource';
 export { useUsers } from './client/use-users';
 export { UsersPage } from './client/user-list-page';

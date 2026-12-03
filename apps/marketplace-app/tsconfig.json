@@ -55,6 +55,9 @@
       "path": "../../packages/shells/next/marketplace"
     },
     {
+      "path": "../../packages/shells/next/auth"
+    },
+    {
       "path": "../../packages/shells/next/i18n-catalog"
     },
     {

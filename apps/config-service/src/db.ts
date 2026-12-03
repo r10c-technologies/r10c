@@ -522,26 +522,45 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     value: '900',
   },
   // The browser comes back to the APP, never to the service: the app is what
-  // owns cookies. It must match a redirect URI registered on the OIDC app or
-  // Zitadel refuses the authorization outright. That app is back-office-app
-  // now, on :3001 — changing this value needs a `dev:reset`, because the seed
-  // is ON CONFLICT DO NOTHING and will not rewrite a row that already exists.
+  // owns cookies. Each must match a redirect URI registered on the OIDC app or
+  // Zitadel refuses the authorization outright. One pair per sign-in audience
+  // (ADR 0093): the back office on :3001 and the storefront on :3000 — changing
+  // a value needs a `dev:reset`, because the seed is ON CONFLICT DO NOTHING and
+  // will not rewrite a row that already exists.
   {
     service: 'auth-service',
     group_name: 'zitadel',
-    key: 'redirectUri',
+    key: 'officeRedirectUri',
     value: zitadelValue(
-      'ZITADEL_REDIRECT_URI',
+      'ZITADEL_OFFICE_REDIRECT_URI',
       'http://localhost:3001/api/auth/callback',
     ),
   },
   {
     service: 'auth-service',
     group_name: 'zitadel',
-    key: 'postLogoutRedirectUri',
+    key: 'officePostLogoutRedirectUri',
     value: zitadelValue(
-      'ZITADEL_POST_LOGOUT_REDIRECT_URI',
+      'ZITADEL_OFFICE_POST_LOGOUT_REDIRECT_URI',
       'http://localhost:3001/',
+    ),
+  },
+  {
+    service: 'auth-service',
+    group_name: 'zitadel',
+    key: 'shopRedirectUri',
+    value: zitadelValue(
+      'ZITADEL_SHOP_REDIRECT_URI',
+      'http://localhost:3000/api/auth/callback',
+    ),
+  },
+  {
+    service: 'auth-service',
+    group_name: 'zitadel',
+    key: 'shopPostLogoutRedirectUri',
+    value: zitadelValue(
+      'ZITADEL_SHOP_POST_LOGOUT_REDIRECT_URI',
+      'http://localhost:3000/',
     ),
   },
   // Observability, same four rows every service gets. auth-service had none
@@ -1794,6 +1813,15 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'affinityMinOrders',
     value: '2',
   },
+  // The fewest ratings an offering must hold before the storefront shows
+  // its average: one rating shown alone is one buyer's opinion presented as
+  // everyone's (ADR 0094).
+  {
+    service: 'marketplace-service',
+    group_name: 'marketplace',
+    key: 'ratingsMinCount',
+    value: '3',
+  },
   // The bus this service **consumes** from: it subscribes `catalog.*` and
   // writes the `published-catalog` projection. Same broker as the admin
   // service's, which is what makes them one exchange rather than two fleets.
@@ -2117,6 +2145,21 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     group_name: 'customer',
     key: 'dunningIntervalDays',
     value: '7',
+  },
+  // A storefront invitation (ADR 0093 §3): how long its link can be redeemed,
+  // and the origin it points at — the storefront's, as order-service's
+  // receipt link does.
+  {
+    service: 'sales-service',
+    group_name: 'customer',
+    key: 'inviteValidHours',
+    value: '72',
+  },
+  {
+    service: 'sales-service',
+    group_name: 'customer',
+    key: 'storefrontUrl',
+    value: 'http://localhost:3000',
   },
   {
     service: 'sales-service',

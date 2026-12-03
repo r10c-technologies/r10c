@@ -24,6 +24,8 @@ export interface ChargeRequest {
   readonly orderNumber?: string;
   readonly amount: number;
   readonly currency: string;
+  /** The storefront buyer the coordinator verified, re-checked at the charge. */
+  readonly partyId?: string;
 }
 
 export interface PaymentRequest {

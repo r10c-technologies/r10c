@@ -67,3 +67,12 @@ export const safeRedirect = (
     ? resolved.toString()
     : DEFAULT_REDIRECT;
 };
+
+/** Where a shop sign-in lands: its own origin, or its front page (ADR 0093 §2). */
+export const shopLanding = (
+  candidate: string | undefined | null,
+  origin: string,
+): string => {
+  const safe = new URL(safeRedirect(candidate, origin), origin);
+  return safe.origin === new URL(origin).origin ? safe.toString() : '/';
+};

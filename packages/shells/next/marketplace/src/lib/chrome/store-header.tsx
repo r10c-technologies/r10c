@@ -59,15 +59,31 @@ export function StoreHeader({
             {t('storefront.home.heading')}
           </StoreLink>
 
-          <CartBadge
-            href={`/${locale}${storePaths.cart()}`}
-            label={t('storefront.cart.heading')}
-            locale={locale}
-            countLabels={{
-              one: t('storefront.cart.itemsOne', { items: COUNT_MARK }),
-              other: t('storefront.cart.itemsOther', { items: COUNT_MARK }),
-            }}
-          />
+          <Cluster gap="s">
+            {/* A plain link, the same for everyone, so the masthead stays
+                prerendered: the page it opens says who is signed in
+                (ADR 0093 §5). From `sm` up only: at 320px the store's name
+                and the cart fill the row, and a third item wraps the cart
+                and pushes the first products below the fold. The footer
+                carries it at every width. */}
+            <StoreLink
+              locale={locale}
+              href={storePaths.account()}
+              data-testid="header-account"
+              className="hidden sm:inline"
+            >
+              {t('storefront.nav.account')}
+            </StoreLink>
+            <CartBadge
+              href={`/${locale}${storePaths.cart()}`}
+              label={t('storefront.cart.heading')}
+              locale={locale}
+              countLabels={{
+                one: t('storefront.cart.itemsOne', { items: COUNT_MARK }),
+                other: t('storefront.cart.itemsOther', { items: COUNT_MARK }),
+              }}
+            />
+          </Cluster>
         </Cluster>
 
         <Cluster justify="between" gap="s">

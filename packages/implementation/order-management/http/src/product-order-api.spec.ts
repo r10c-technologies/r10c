@@ -25,6 +25,7 @@ import {
   PaymentLinkProvidersTag,
   ProductOrder,
   ProductOrderStoreTag,
+  ProductRatingStoreTag,
   ReceiptDays,
   ReturnRequestStoreTag,
   ReturnWindow,
@@ -33,6 +34,7 @@ import {
 import {
   documentOrder,
   makeInMemoryOrderStores,
+  makeInMemoryProductRatingStore,
   makeInMemoryReturnRequestStore,
   makeRecordingBuyerNotifier,
 } from '@r10c/business-ts-order-management/testing';
@@ -79,6 +81,7 @@ const anOrder = (vendorId = 'v-1') =>
 const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
   const stores = makeInMemoryOrderStores();
   const requests = makeInMemoryReturnRequestStore();
+  const ratings = makeInMemoryProductRatingStore();
   const notifier = makeRecordingBuyerNotifier();
   const started: { recipe: string; input: unknown }[] = [];
   const flows = makeScriptedFlowStarter((recipe, input) => {
@@ -102,6 +105,7 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     Layer.succeed(EvidenceLimits, { maxBytes: 1024, maxCount: 3 }),
     Layer.succeed(ReturnWindow, { days: 30 }),
     Layer.succeed(ReturnRequestStoreTag, requests),
+    Layer.succeed(ProductRatingStoreTag, ratings.store),
     Layer.succeed(BuyerNotifierTag, notifier),
     Layer.succeed(AdjustMaxPercentTag, 15),
   );
@@ -116,11 +120,13 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     | EvidenceLimits
     | ReturnWindow
     | ReturnRequestStoreTag
+    | ProductRatingStoreTag
     | BuyerNotifierTag
     | AdjustMaxPercentTag;
   return {
     stores,
     requests,
+    ratings,
     notifier,
     started,
     run: <A, E>(effect: Effect.Effect<A, E, R>) =>
@@ -162,6 +168,7 @@ const [
   adjustmentClaim,
   adjustmentFailure,
   adjustmentApplication,
+  buyerRating,
 ] = productOrderEndpoints;
 const adjustVerb = productOrderApi.options.useCases.at(
   -1,
@@ -1240,5 +1247,36 @@ describe('a measured adjustment before payment (ADR 0092)', () => {
 
     expect(w.started.at(-1)?.input).not.toHaveProperty('capabilityDigest');
     expect(failed).toEqual({ id: orderId, outcome: 'failed' });
+  });
+});
+
+describe('a buyer rating a fulfilled order (ADR 0094)', () => {
+  const rate = (orderId: string, nonce = NONCE, stars = 4) =>
+    at(buyerRating, {
+      params: { id: orderId },
+      payload: {
+        cancelNonce: nonce,
+        ratings: [{ offeringId: 'offering-1', stars }],
+      },
+    });
+
+  it('rates with the receipt’s capability once the order reached its buyer', async () => {
+    const w = world();
+    const orderId = await seeded(w);
+    expect((await w.refusal(rate(orderId))).code).toBe('orderNotRatable');
+    for (const move of [
+      'confirm',
+      'mark-dispatched',
+      'close-fulfilled',
+    ] as const)
+      await w.run(w.stores.orders.move(orderId, move, undefined));
+
+    expect(await w.run(rate(orderId))).toEqual({
+      ratings: [{ offeringId: 'offering-1', stars: 4 }],
+    });
+    expect((await w.refusal(rate(orderId, 'wrong'))).code).toBe(
+      'cancelNotAuthorized',
+    );
+    expect(w.ratings.announced).toHaveLength(1);
   });
 });

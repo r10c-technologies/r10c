@@ -28,6 +28,7 @@ import {
 } from '@r10c/business-ts-authz-grants';
 import { flowCatalog } from '@r10c/shells-effect-flow-catalog';
 import {
+  BuyerTermsTag,
   DeliveryDialsTag,
   endpoints,
   PaymentDialsTag,
@@ -81,7 +82,11 @@ export const currentOrder = { id: '' };
  * The windows a delivery waits in: the report's long enough that no case
  * outruns it, the return's short enough to watch a flow strand.
  */
-export const DELIVERY_DIALS = { awaitDeliveryMs: 600_000, awaitReturnMs: 300 };
+export const DELIVERY_DIALS = {
+  awaitDeliveryMs: 600_000,
+  awaitReturnMs: 300,
+  awaitPickupMs: 1_209_600_000,
+};
 
 /**
  * The `mock` composition root: the real routes, guards and grant table over
@@ -129,6 +134,11 @@ const MockAppLayer = Layer.mergeAll(
       audience: AUTH_TOKEN_AUDIENCE,
     }),
   ),
+  // sales-service's terms crossing (ADR 0093 §4): no party is linked to any
+  // vendor here, so a storefront part on account is refused `buyerNotLinked`.
+  Layer.succeed(BuyerTermsTag, {
+    termsOf: () => Effect.succeed(undefined),
+  }),
   Layer.succeed(PolicyDecisionTag, makeStaticPolicyDecision(ROLE_PERMISSIONS)),
   Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
   fakeConfigurationLayer(CONFIGURATION),

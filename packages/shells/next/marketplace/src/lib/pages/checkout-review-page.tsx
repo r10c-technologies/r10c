@@ -16,6 +16,8 @@ import { CONTACT_ERROR_CODES } from '@r10c/business-ts-order-contracts';
 import { loadVendors } from '@r10c/implementation-marketplace-vendor-next';
 import { redirect } from 'next/navigation';
 
+import { accountWith } from '../account/buyer-accounts';
+import { readBuyerSession } from '../account/buyer-session';
 import { tendersOffered } from '../cart/checkout-start';
 import {
   BUYER_TAX_ERROR_CODES,
@@ -98,6 +100,7 @@ export async function CheckoutReviewPage({
       )
     ).map(vendor => [vendor.vendorId, vendor]),
   );
+  const buyer = await readBuyerSession();
 
   return (
     <StoreShell locale={locale}>
@@ -129,6 +132,26 @@ export async function CheckoutReviewPage({
               <Card key={part.vendorId}>
                 <Stack gap="s" data-testid={`review-seller-${part.vendorId}`}>
                   <HeadingTwo>{seller}</HeadingTwo>
+                  {/* What the buyer may still charge to their account here
+                      (ADR 0093 §4); the coordinator checks it again. */}
+                  {(() => {
+                    const account = accountWith(buyer, part.vendorId);
+                    return account === undefined ? null : (
+                      <Text
+                        tone="muted"
+                        data-testid={`review-credit-${part.vendorId}`}
+                      >
+                        {t('storefront.review.payment.accountAvailable')}
+                        {': '}
+                        <Money
+                          amount={account.available}
+                          currency={account.currency}
+                          unit="minor"
+                          locale={locale}
+                        />
+                      </Text>
+                    );
+                  })()}
                   <ul className="m-0 flex list-none flex-col gap-2xs p-0">
                     {part.lines.map(line => {
                       const offering = offerings.get(line.offeringId);
@@ -240,7 +263,10 @@ export async function CheckoutReviewPage({
                 seller:
                   vendors.get(part.vendorId)?.displayName ?? part.vendorId,
               }),
-              offered: tendersOffered(vendors.get(part.vendorId)),
+              offered: tendersOffered(
+                vendors.get(part.vendorId),
+                accountWith(buyer, part.vendorId) !== undefined,
+              ),
             }))}
             retry={retry}
             initial={refusedState(
@@ -286,16 +312,19 @@ export async function CheckoutReviewPage({
                   card: t('storefront.review.payment.card'),
                   cod: t('storefront.review.payment.cod'),
                   link: t('storefront.review.payment.link'),
+                  account: t('storefront.review.payment.account'),
                 },
                 only: {
                   card: t('storefront.review.payment.onlyCard'),
                   cod: t('storefront.review.payment.onlyCod'),
                   link: t('storefront.review.payment.linkHint'),
+                  account: t('storefront.review.payment.accountHint'),
                 },
                 hint: {
                   card: t('storefront.review.payment.simulated'),
                   cod: t('storefront.review.payment.codHint'),
                   link: t('storefront.review.payment.linkHint'),
+                  account: t('storefront.review.payment.accountHint'),
                 },
                 required: t('storefront.review.payment.required'),
               },

@@ -1,5 +1,7 @@
 # 88. A vendor's customer: a price list and a credit account
 
+- Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — credit for a signed-in storefront buyer is in: a vendor invites a customer to link their storefront account, and the link carries no terms; §7 no longer lists it.
+
 - Status: Accepted
 - Date: 2026-11-30
 - Revised: 2026-11-30 — customers are imported from a sheet, with what each
@@ -163,7 +165,6 @@ beside a cleared new one.
 
 These are features of their own, each recorded on Discussion #613:
 
-- credit for a signed-in storefront buyer;
 - a customer's own prices loaded from a sheet. A price row names an offering
   by SKU, which is the catalog's store, so it is the catalog sheet's job or a
   lookup this slice does not have.

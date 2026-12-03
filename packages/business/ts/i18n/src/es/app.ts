@@ -26,6 +26,13 @@ export const app = {
       dashboard: 'Panel',
       account: 'Cuenta',
     },
+    // Una sesión de la tienda (ADR 0093) que llegó a la administración.
+    buyerSession: {
+      heading: 'Esta es una cuenta de la tienda',
+      body: 'Inició sesión como comprador. La administración es para vendedores y personal de la plataforma; su cuenta de comprador está en la tienda.',
+      toStore: 'Ir a la tienda',
+      signOut: 'Cerrar sesión',
+    },
     menu: {
       trigger: 'Admin',
       preferences: 'Preferencias',
@@ -480,6 +487,8 @@ export const app = {
       'storefront:orderStatus': 'Página del pedido',
       'storefront:orderFind': 'Encontrar mi pedido',
       'storefront:orderAccess': 'Abrir mi pedido',
+      'storefront:accountLink': 'Vincular mi cuenta',
+      'storefront:accountCredit': 'Mi crédito con un vendedor',
     },
     verticals: {
       hardware: 'Ferretería',

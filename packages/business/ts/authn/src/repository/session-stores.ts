@@ -62,6 +62,20 @@ export interface SessionScope {
   readonly entitlements: readonly string[];
 }
 
+/**
+ * The id a party created for a buyer on first sight is given: derived from
+ * the user, so two sign-ins racing to create it name the same record and the
+ * store's unique index decides, rather than leaving two parties for one person.
+ */
+export const buyerPartyIdOf = (userId: string): string => `party-${userId}`;
+
+/** A buyer's scope: always a party, never an organization. */
+export interface BuyerScope {
+  readonly partyId: string;
+  readonly partyRole: 'customer';
+  readonly entitlements: readonly [];
+}
+
 /** One organization a party is a member of, as the switcher lists it. */
 export interface MembershipChoice {
   readonly organizationId: string;
@@ -82,6 +96,16 @@ export interface SessionScopeResolver {
     userId: string,
     organizationId: string,
   ) => Effect.Effect<SessionScope | undefined>;
+  /**
+   * What a storefront session opens as (ADR 0093): the user's own party and a
+   * platform-wide `customer` role, both written on first sight, and **no
+   * organization** — a buyer session never carries a tenant scope, whatever
+   * memberships the same person holds. `fullName` names a party created here.
+   */
+  readonly forBuyer: (
+    userId: string,
+    fullName: string,
+  ) => Effect.Effect<BuyerScope>;
   /** Every organization the user is a member of, default first. */
   readonly membershipsOf: (
     userId: string,

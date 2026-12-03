@@ -91,6 +91,8 @@ const [
   recordPayment,
   refundCredit,
   waiveInterest,
+  _inviteBuyer,
+  _unlinkBuyer,
   sendStatement,
 ] = customerApi.options.useCases;
 const [statement, charge, credit, reverse] = customerAccountEndpoints;

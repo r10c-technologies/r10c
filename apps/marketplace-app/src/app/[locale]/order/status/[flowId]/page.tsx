@@ -2,6 +2,7 @@ import {
   isAdjustmentOutcome,
   isCancelOutcome,
   isEvidenceOutcome,
+  isRatingOutcome,
   isReturnRequestOutcome,
   orderStatusMetadata,
   OrderStatusPage,
@@ -28,7 +29,7 @@ export async function generateMetadata({
 
 /**
  * Where a buyer waits on their checkout and reads its receipt. `searchParams`
- * carries what a cancel attempt, a receipt upload or a return request did,
+ * carries what a cancel attempt, a receipt upload, a return request or a rating did,
  * for exactly one navigation; the receipt
  * and the flow ticket are the page's only state, both `httpOnly` cookies.
  */
@@ -51,6 +52,7 @@ export default async function OrderStatusRoute({
   const rawEvidence = query?.['receipt'];
   const rawRequest = query?.['returnRequest'];
   const rawAdjustment = query?.['adjustment'];
+  const rawRating = query?.['rating'];
 
   return (
     <OrderStatusPage
@@ -65,6 +67,7 @@ export default async function OrderStatusRoute({
       adjustmentOutcome={
         isAdjustmentOutcome(rawAdjustment) ? rawAdjustment : undefined
       }
+      ratingOutcome={isRatingOutcome(rawRating) ? rawRating : undefined}
     />
   );
 }

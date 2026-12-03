@@ -54,6 +54,8 @@ import {
 } from '../catalog/price-basis';
 import { type PriceTierRowView, PriceTiers } from '../catalog/price-tiers';
 import { readProduct } from '../catalog/product-read';
+import { RatingLine } from '../catalog/rating-line';
+import { formatAverage, readOfferingRatings } from '../catalog/ratings-read';
 import { SampleStoreNote } from '../catalog/sample-store-note';
 import { variantChoices } from '../catalog/variant-choices';
 import { VariantPicker } from '../catalog/variant-picker';
@@ -202,6 +204,9 @@ async function ProductContent({
   // What goes with it (ADR 0087), read inside this page's cache as the
   // related strip is: a failed read is a strip one card shorter, not a page.
   const together = await readTogether(offering);
+  // How buyers rated it (ADR 0094), a hint read inside this page's cache: a
+  // failed read, or an offering rated too few times, shows no line at all.
+  const rating = (await readOfferingRatings([offeringId])).get(offeringId);
   const togetherNames = await loadCardNames(together);
 
   // The trail ends at the offering's own category, so it is also the
@@ -243,10 +248,15 @@ async function ProductContent({
         )
       ).items
     : [];
-  const characteristicRows = characteristicLines(characteristics, terms, locale, {
-    yes: t('storefront.characteristics.yes'),
-    no: t('storefront.characteristics.no'),
-  });
+  const characteristicRows = characteristicLines(
+    characteristics,
+    terms,
+    locale,
+    {
+      yes: t('storefront.characteristics.yes'),
+      no: t('storefront.characteristics.no'),
+    },
+  );
   const media = offering.media ?? [];
   // i18next 27's `TFunction` is not assignable to a plain translate
   // signature, so the labels get the call they declare.
@@ -312,6 +322,19 @@ async function ProductContent({
             <Stack gap="2xs">
               {brandName ? <Overline>{brandName}</Overline> : null}
               <HeadingOne>{offering.name}</HeadingOne>
+              {rating === undefined ? null : (
+                <RatingLine
+                  testId="product-rating"
+                  short={t('storefront.product.rating.short', {
+                    average: formatAverage(rating.average, locale),
+                    count: rating.count,
+                  })}
+                  spoken={t('storefront.product.rating.spoken', {
+                    average: formatAverage(rating.average, locale),
+                    count: rating.count,
+                  })}
+                />
+              )}
               {/* The seller is a projection of their organization (ADR 0061).
                   A miss leaves the line off: an absent line is honest, a raw
                   organization id is not. */}

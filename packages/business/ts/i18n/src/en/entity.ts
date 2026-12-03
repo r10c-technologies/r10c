@@ -113,6 +113,8 @@ export const entity: EsEntity = {
     useCases: {
       setPrices: 'Set prices',
       sendStatement: 'Mail statement',
+      inviteBuyer: 'Invite to the store',
+      unlinkBuyer: 'Unlink from the store',
       setCreditLimit: 'Set credit limit',
       recordPayment: 'Record payment',
       refundCredit: 'Refund credit',
@@ -123,6 +125,21 @@ export const entity: EsEntity = {
     fields: {
       offeringId: 'Product',
       amount: 'Price',
+    },
+  },
+  'buyer-link': {
+    label: 'Account with a seller',
+    plural: 'Accounts with sellers',
+    fields: {
+      id: 'Seller',
+      vendorName: 'Seller',
+      balance: 'Balance',
+      available: 'Available credit',
+      currency: 'Currency',
+    },
+    useCases: {
+      redeem: 'Link my account',
+      unlink: 'Unlink',
     },
   },
   'customer-account': {
@@ -294,6 +311,7 @@ export const entity: EsEntity = {
     },
     values: {
       role: {
+        buyer: 'Buyer',
         user: 'User',
         admin: 'Admin',
         'super-admin': 'Super admin',

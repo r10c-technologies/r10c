@@ -245,6 +245,9 @@ export const errors: EsErrors = {
     'This account already has movements, so an opening balance cannot be loaded onto it. Record what they owe as a sale on account, or settle it with a payment.',
   creditLimitExceeded:
     'This sale passes the customer’s credit limit. Take part of it another way, or record a payment first.',
+  orderNotRatable:
+    'This order has not reached you yet: you can rate it once you receive it.',
+  ratingLineUnknown: 'The order does not include that product.',
   orderNotReturnable:
     'This order takes no returns: it was not handed over yet, or it was already returned in full.',
   returnWindowClosed:
@@ -281,6 +284,13 @@ export const errors: EsErrors = {
     'The customer’s account is kept in another currency.',
   customerEmailMissing:
     'This customer has no email. Add one to their record to mail them their statement.',
+  buyerInviteInvalid:
+    'The invitation is no longer valid. Ask the seller to send you a new one.',
+  buyerAlreadyLinked:
+    'Your account is already linked to a customer of this seller.',
+  buyerNotLinked:
+    'You have no credit account with this seller. Ask them for an invitation.',
+  buyerPartyMissing: 'Sign in at the store to link your account.',
   customerPricesInvalid:
     'The price list cannot be saved: a product repeats, is not published or is not yours, or the list is too long.',
 };

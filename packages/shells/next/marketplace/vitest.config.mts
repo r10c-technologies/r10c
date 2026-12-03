@@ -78,6 +78,12 @@ export default defineEntifixTest({
     // here. What they decide is `access-redemption.ts` and `receipt-state.ts`,
     // covered here; `marketplace-app-e2e` redeems a link end to end.
     '**/lib/cart/access-action.ts',
+    // Mi cuenta's session read and its two actions (ADR 0093): `cookies()`,
+    // `fetch` and `redirect`, like the actions above. What they decide is
+    // `buyer-accounts.ts` and `account-reads.ts`, covered here; the storefront
+    // e2e signs a buyer in and drives them.
+    '**/lib/account/buyer-session.ts',
+    '**/lib/account/account-actions.ts',
     // The lookup's action: one `fetch` and a `redirect`, deciding nothing —
     // its answer is the same whatever happened. `marketplace-app-e2e` posts it.
     '**/lib/cart/find-action.ts',
@@ -94,6 +100,9 @@ export default defineEntifixTest({
     // A buyer's answer to a seller's adjustment (ADR 0092 §3), the same shape:
     // what it decides is `adjustment-outcome.ts`, covered here.
     '**/lib/cart/adjustment-action.ts',
+    // A buyer's rating (ADR 0094), the same shape: what it decides is
+    // `rating-outcome.ts`, covered here.
+    '**/lib/cart/rating-action.ts',
     // The receipt upload and its read-back (ADR 0081 §6): a `'use server'`
     // action over `cookies()` and `redirect`, and the route's proxy over the
     // same cookie, like the cancel above. What they decide is

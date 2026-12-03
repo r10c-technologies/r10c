@@ -134,6 +134,20 @@ const scopeConstraints = [
       'scope:shared',
     ],
   },
+  // The storefront's **host** scope (ADR 0093). `marketplace-app` mounts the
+  // marketplace shell and, since buyers sign in, the auth shell's sign-in
+  // routes. Same rule as the back office: widening the **host** scope is how a
+  // domain reaches the storefront, and `scope:auth` and `scope:marketplace`
+  // still cannot reach each other.
+  {
+    sourceTag: 'scope:storefront',
+    onlyDependOnLibsWithTags: [
+      'scope:storefront',
+      'scope:marketplace',
+      'scope:auth',
+      'scope:shared',
+    ],
+  },
   // The second **host** scope: `tools/docs-reference`, which reads every
   // slice's shell to write what the documentation site renders — each
   // service's OpenAPI document and the composed flows (#654, #687). The site

@@ -35,6 +35,26 @@ export const AUTHN_DOMAIN = 'authn';
  * deploy instead of waiting out every issued token's lifetime.
  */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  // ⚠️ **A storefront session, and nothing a vendor's staff may do** (ADR
+  // 0093). Every grant here is over the buyer's own records: the services
+  // narrow each read and write to the verified `partyId`, so the grant opens
+  // the route and the scope decides what is behind it. No `*:read`, no
+  // `sell`, no `record-payment` — those are `user`'s, the cashier's.
+  buyer: [
+    // The published catalog the storefront already shows anonymously.
+    `${CATALOG_REFERENCE_DOMAIN}:*:read`,
+    // Their own orders and receipts, narrowed to the orders they placed.
+    `${ORDER_DOMAIN}:product-order:read`,
+    `${ORDER_DOMAIN}:checkout-group:read`,
+    // Linking to a vendor's customer record with the vendor's invitation, and
+    // ending it; reading their own accounts (ADR 0093 §3, §5).
+    `${SALES_DOMAIN}:buyer-link:read`,
+    `${SALES_DOMAIN}:buyer-link:redeem`,
+    `${SALES_DOMAIN}:buyer-link:unlink`,
+    // Self-service over their own sign-in, as every role holds.
+    `${AUTHN_DOMAIN}:user-identity:sign-out-others`,
+    `${AUTHN_DOMAIN}:user-device:sign-out-session`,
+  ],
   // Reads the catalog in the admin app; no back-office of its own.
   user: [
     `${CATALOG_DOMAIN}:*:read`,
@@ -202,6 +222,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // Forgiving interest gives the vendor's money away: the owner's, as the
     // limit is (ADR 0091 §4).
     `${SALES_DOMAIN}:customer:waive-interest`,
+    // Inviting a customer to link their storefront account, and ending the
+    // link: who may buy on the vendor's credit online is the vendor's call,
+    // as the limit is (ADR 0093 §3).
+    `${SALES_DOMAIN}:customer:invite-buyer`,
+    `${SALES_DOMAIN}:customer:unlink-buyer`,
     // Loading the vendor's customers, their limits and what they already owed
     // from a sheet (ADR 0088 §8): each row through the rules a save and
     // `set-credit-limit` meet, so the owner's decision as both are.

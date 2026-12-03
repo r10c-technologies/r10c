@@ -5,6 +5,7 @@ import {
   type EntityApiRequest,
   IdempotencyKeyTag,
   OrganizationIdTag,
+  RequestPrincipalTag,
   verbEndpoint,
 } from '@entifix/business';
 import {
@@ -18,11 +19,20 @@ import {
   NotFound,
   StaleRevision,
 } from '@entifix/core';
+import { isBuyerSession } from '@r10c/business-ts-authz-grants';
 import { InvalidBody } from '@r10c/business-ts-common';
 import {
   AccountCurrencyMismatch,
   AccountMovement,
   type AccountPaymentPayload,
+  buyerAccounts,
+  BuyerAlreadyLinked,
+  BuyerInviteInvalid,
+  BuyerLink,
+  BuyerNotLinked,
+  BuyerPartyMissing,
+  buyerStatement,
+  buyerTerms,
   chargeAccount,
   type CounterSalePayload,
   creditAccountForReturn,
@@ -39,8 +49,12 @@ import {
   type ImportCustomersPayload,
   ImportCustomersUC,
   type InterestWaiverPayload,
+  type InviteBuyerPayload,
+  InviteBuyerUC,
   prepareCustomer,
   RecordAccountPaymentUC,
+  REDEEM_BUYER_LINK,
+  RedeemBuyerLinkUC,
   RefundCreditUC,
   reverseAccountCharge,
   SalesChannel,
@@ -51,6 +65,10 @@ import {
   SetCreditLimitUC,
   SetCustomerPricesUC,
   statementOf,
+  type StatementRead,
+  UNLINK_BUYER_LINK,
+  UnlinkBuyerLinkUC,
+  UnlinkBuyerUC,
   validateSalesChannel,
   WaiveInterestUC,
 } from '@r10c/business-ts-sales-management';
@@ -198,6 +216,41 @@ export const customerApi = defineEntityApi(
             return makeEntityEnvelope(AccountMovement, movement, []);
           }),
       }),
+      // An invitation to link the storefront account, mailed to the address
+      // on file (ADR 0093 §3); idempotent at the edge as the statement is.
+      verbEndpoint(InviteBuyerUC, {
+        idempotent: 'edge',
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.map(
+            InviteBuyerUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+              payload: (request.payload ?? {}) as InviteBuyerPayload,
+              at: new Date(),
+            }),
+            customer =>
+              makeEntityEnvelope(
+                Customer,
+                customer,
+                context.links.record(customer.id),
+              ),
+          ),
+      }),
+      verbEndpoint(UnlinkBuyerUC, {
+        handler: (request: EntityApiRequest, context: EntityApiContext) =>
+          Effect.map(
+            UnlinkBuyerUC.run({
+              organizationId: organizationOf(context),
+              id: request.params?.id as string,
+            }),
+            customer =>
+              makeEntityEnvelope(
+                Customer,
+                customer,
+                context.links.record(customer.id),
+              ),
+          ),
+      }),
       // A statement mailed to the address on file (ADR 0088 §9). Idempotent
       // at the edge: a double click under one key answers the first send's
       // answer rather than mailing twice.
@@ -306,6 +359,49 @@ const Aging = Schema.Struct({
   over90: Schema.Number,
 });
 
+/** The statement read as its wire body. */
+const statementBodyOf = (read: StatementRead) => ({
+  customerId: read.customerId,
+  balance: read.account?.balance ?? 0,
+  creditLimit: read.account?.creditLimit ?? 0,
+  available: read.account?.available ?? 0,
+  currency: read.account?.currency ?? '',
+  aging: read.aging,
+  overdue: read.overdue,
+  termDays: read.termDays,
+  interestOpen: read.account?.interestOpen ?? 0,
+  movements: read.movements.map(movement => ({
+    id: String(movement.id),
+    kind: movement.kind,
+    amount: movement.amount,
+    currency: movement.currency,
+    ...(movement.orderNumber === undefined
+      ? {}
+      : { orderNumber: movement.orderNumber }),
+    ...(movement.reference === undefined
+      ? {}
+      : { reference: movement.reference }),
+    recordedAt: movement.recordedAt.toISOString(),
+  })),
+  asOf: read.asOf.toISOString(),
+});
+
+/** A statement as the screens read it: the vendor's and the buyer's alike. */
+const StatementBody = Schema.Struct({
+  customerId: Schema.String,
+  balance: Schema.Number,
+  creditLimit: Schema.Number,
+  available: Schema.Number,
+  currency: Schema.String,
+  aging: Aging,
+  // Past its due date by the customer's terms (ADR 0091 §2).
+  overdue: Schema.Number,
+  termDays: Schema.Number,
+  interestOpen: Schema.Number,
+  movements: Schema.Array(StatementLine),
+  asOf: Schema.String,
+});
+
 /**
  * `GET /api/customer/:id/statement` — the account, every movement and how
  * old the debt is, as of now: one read for the statement screen, behind the
@@ -316,20 +412,7 @@ const statement = defineEndpoint({
   method: 'GET',
   path: '/api/customer/:id/statement',
   params: { id: Schema.String },
-  success: Schema.Struct({
-    customerId: Schema.String,
-    balance: Schema.Number,
-    creditLimit: Schema.Number,
-    available: Schema.Number,
-    currency: Schema.String,
-    aging: Aging,
-    // Past its due date by the customer's terms (ADR 0091 §2).
-    overdue: Schema.Number,
-    termDays: Schema.Number,
-    interestOpen: Schema.Number,
-    movements: Schema.Array(StatementLine),
-    asOf: Schema.String,
-  }),
+  success: StatementBody,
   errors: [NotFound, Invalid, DuplicateKey, StaleRevision],
   guard: {
     kind: 'organization',
@@ -353,6 +436,9 @@ const charge = defineEndpoint({
     orderNumber: Schema.optionalKey(Schema.String),
     amount: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
     currency: Schema.NonEmptyString,
+    // A storefront sale's verified buyer, whose link is checked again here
+    // (ADR 0093 §4); absent at the till, where the cashier names the customer.
+    partyId: Schema.optionalKey(Schema.NonEmptyString),
   }),
   // The charge's movement id, which the flow binds as the payment's reference
   // and names again to reverse it.
@@ -362,6 +448,7 @@ const charge = defineEndpoint({
     NotFound,
     CreditLimitExceeded,
     CustomerRetired,
+    BuyerNotLinked,
     AccountCurrencyMismatch,
     Invalid,
     DuplicateKey,
@@ -440,31 +527,7 @@ export const customerAccountEndpoints = [
     Effect.gen(function* () {
       const organizationId = yield* OrganizationIdTag;
       const read = yield* statementOf(organizationId, params.id, new Date());
-      return {
-        customerId: read.customerId,
-        balance: read.account?.balance ?? 0,
-        creditLimit: read.account?.creditLimit ?? 0,
-        available: read.account?.available ?? 0,
-        currency: read.account?.currency ?? '',
-        aging: read.aging,
-        overdue: read.overdue,
-        termDays: read.termDays,
-        interestOpen: read.account?.interestOpen ?? 0,
-        movements: read.movements.map(movement => ({
-          id: String(movement.id),
-          kind: movement.kind,
-          amount: movement.amount,
-          currency: movement.currency,
-          ...(movement.orderNumber === undefined
-            ? {}
-            : { orderNumber: movement.orderNumber }),
-          ...(movement.reference === undefined
-            ? {}
-            : { reference: movement.reference }),
-          recordedAt: movement.recordedAt.toISOString(),
-        })),
-        asOf: read.asOf.toISOString(),
-      };
+      return statementBodyOf(read);
     }),
   ),
   implement(charge, ({ payload }) =>
@@ -479,6 +542,9 @@ export const customerAccountEndpoints = [
           ...(payload.orderNumber === undefined
             ? {}
             : { orderNumber: payload.orderNumber }),
+          ...(payload.partyId === undefined
+            ? {}
+            : { partyId: payload.partyId }),
         },
         yield* commandId,
       );
@@ -511,5 +577,191 @@ export const customerAccountEndpoints = [
       ),
       outcome => ({ id: params.id, outcome }),
     ),
+  ),
+] as const;
+
+/** The verified buyer behind a storefront session, or the refusal. */
+/**
+ * The buyer behind a buyer-link route: a storefront session's party, and only
+ * a storefront session's (ADR 0093) — an office session's wildcards cover
+ * these grants, but its party is a member of staff, never a customer.
+ */
+const buyerParty = Effect.flatMap(RequestPrincipalTag, principal =>
+  principal.partyId === undefined || !isBuyerSession(principal)
+    ? Effect.fail(new BuyerPartyMissing({}))
+    : Effect.succeed(principal.partyId),
+);
+
+const BuyerLinkRow = Schema.Struct({
+  vendorId: Schema.String,
+  vendorName: Schema.optionalKey(Schema.String),
+  balance: Schema.Number,
+  available: Schema.Number,
+  currency: Schema.String,
+});
+
+/**
+ * `GET /api/buyer-link` — every vendor the signed-in buyer buys on account
+ * from, with their balance and credit there (ADR 0093 §5). The buyer's own
+ * session and nothing else: the party is the verified token's.
+ */
+const buyerLinks = defineEndpoint({
+  name: 'buyer-link-list',
+  method: 'GET',
+  path: '/api/buyer-link',
+  success: Schema.Struct({ links: Schema.Array(BuyerLinkRow) }),
+  errors: [BuyerPartyMissing, Invalid, DuplicateKey, StaleRevision],
+  guard: {
+    kind: 'permission',
+    permission: permissionForEntity(BuyerLink, 'read'),
+  },
+});
+
+/** `GET /api/buyer-link/:id/statement` — the buyer's statement at one vendor. */
+const buyerLinkStatement = defineEndpoint({
+  name: 'buyer-link-statement',
+  method: 'GET',
+  path: '/api/buyer-link/:id/statement',
+  params: { id: Schema.String },
+  success: StatementBody,
+  errors: [
+    BuyerPartyMissing,
+    BuyerNotLinked,
+    NotFound,
+    Invalid,
+    DuplicateKey,
+    StaleRevision,
+  ],
+  guard: {
+    kind: 'permission',
+    permission: permissionForEntity(BuyerLink, 'read'),
+  },
+});
+
+/**
+ * `POST /api/buyer-link/redeem` — a buyer spends a vendor's invitation
+ * (ADR 0093 §3). Idempotent on the request's key; a redelivered redemption by
+ * the same buyer answers as the first.
+ */
+const redeemLink = defineEndpoint({
+  name: 'buyer-link-redeem',
+  method: 'POST',
+  path: '/api/buyer-link/redeem',
+  payload: Schema.Struct({
+    vendorId: Schema.NonEmptyString,
+    token: Schema.NonEmptyString,
+  }),
+  success: Schema.Struct({ vendorId: Schema.String }),
+  errors: [
+    InvalidBody,
+    BuyerPartyMissing,
+    BuyerInviteInvalid,
+    BuyerAlreadyLinked,
+    Invalid,
+    DuplicateKey,
+    StaleRevision,
+  ],
+  guard: { kind: 'permission', permission: REDEEM_BUYER_LINK },
+  idempotent: 'edge',
+});
+
+/** `POST /api/buyer-link/:id/unlink` — a buyer ends their link with one vendor. */
+const unlinkLink = defineEndpoint({
+  name: 'buyer-link-unlink',
+  method: 'POST',
+  path: '/api/buyer-link/:id/unlink',
+  params: { id: Schema.String },
+  success: Schema.Struct({ vendorId: Schema.String, unlinked: Schema.Boolean }),
+  errors: [BuyerPartyMissing, Invalid, DuplicateKey, StaleRevision],
+  guard: { kind: 'permission', permission: UNLINK_BUYER_LINK },
+});
+
+/**
+ * `POST /api/customer-account/terms` — what a buyer the coordinator verified
+ * may buy on account from one vendor, and at what price (ADR 0093 §4). A
+ * crossing token, the vendor in `x-organization-id`, and the party in the
+ * body: the coordinator read it from the buyer's verified token, and this
+ * route answers only for the customer that party is linked to.
+ */
+const terms = defineEndpoint({
+  name: 'customer-account-terms',
+  method: 'POST',
+  path: '/api/customer-account/terms',
+  payload: Schema.Struct({ partyId: Schema.NonEmptyString }),
+  success: Schema.Struct({
+    customerId: Schema.String,
+    name: Schema.String,
+    prices: Schema.Array(
+      Schema.Struct({ offeringId: Schema.String, amount: Schema.Number }),
+    ),
+    available: Schema.Number,
+    currency: Schema.optionalKey(Schema.String),
+  }),
+  errors: [InvalidBody, BuyerNotLinked, Invalid, DuplicateKey, StaleRevision],
+  guard: {
+    kind: 'crossing',
+    permission: 'sales-management:customer-account:terms',
+    organization: true,
+  },
+});
+
+/** The routes a signed-in buyer reaches, and the coordinator's read of their terms. */
+export const buyerLinkEndpoints = [
+  implement(buyerLinks, () =>
+    Effect.gen(function* () {
+      const partyId = yield* buyerParty;
+      const links = yield* buyerAccounts(partyId);
+      return {
+        links: links.map(link => ({
+          vendorId: String(link.id),
+          ...(link.vendorName === undefined
+            ? {}
+            : { vendorName: link.vendorName }),
+          balance: link.balance,
+          available: link.available,
+          currency: link.currency,
+        })),
+      };
+    }),
+  ),
+  implement(buyerLinkStatement, ({ params }) =>
+    Effect.gen(function* () {
+      const partyId = yield* buyerParty;
+      return statementBodyOf(
+        yield* buyerStatement(params.id, partyId, new Date()),
+      );
+    }),
+  ),
+  implement(redeemLink, ({ payload }) =>
+    Effect.gen(function* () {
+      const partyId = yield* buyerParty;
+      yield* RedeemBuyerLinkUC.run({ partyId, payload, at: new Date() });
+      return { vendorId: payload.vendorId };
+    }),
+  ),
+  implement(unlinkLink, ({ params }) =>
+    Effect.gen(function* () {
+      const partyId = yield* buyerParty;
+      const unlinked = yield* UnlinkBuyerLinkUC.run({ partyId, id: params.id });
+      return { vendorId: params.id, unlinked };
+    }),
+  ),
+  implement(terms, ({ payload }) =>
+    Effect.gen(function* () {
+      const found = yield* buyerTerms(
+        yield* OrganizationIdTag,
+        payload.partyId,
+      );
+      return {
+        customerId: found.customerId,
+        name: found.name,
+        prices: found.prices.map(row => ({
+          offeringId: row.offeringId,
+          amount: row.amount,
+        })),
+        available: found.available,
+        ...(found.currency === undefined ? {} : { currency: found.currency }),
+      };
+    }),
   ),
 ] as const;

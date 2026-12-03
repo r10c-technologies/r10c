@@ -55,6 +55,7 @@ import {
 import { Effect, Layer, Option, Predicate } from 'effect';
 import type { ClientSession, Db } from 'mongodb';
 
+import { MongoProductRatingStoreLayer } from './product-rating-store.js';
 import { MongoReturnRequestStoreLayer } from './return-request-store.js';
 
 export const ORDER_COLLECTION = envelopeEntityName(ProductOrder);
@@ -1792,4 +1793,5 @@ export const MongoOrderStoresLayer = Layer.mergeAll(
   MongoProductOrderStoreLayer,
   MongoCheckoutGroupStoreLayer,
   MongoReturnRequestStoreLayer,
+  MongoProductRatingStoreLayer,
 );

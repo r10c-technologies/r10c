@@ -2048,6 +2048,55 @@
       }
     },
     {
+      "name": "order.rated",
+      "versioned": true,
+      "audience": "required",
+      "fingerprint": "57cc6a7ee3805ce0",
+      "schema": {
+        "dialect": "draft-2020-12",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "orderId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "offeringId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "vendorId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "stars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          "required": [
+            "id",
+            "orderId",
+            "offeringId",
+            "vendorId",
+            "stars"
+          ],
+          "allOf": [
+            {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "definitions": {}
+      }
+    },
+    {
       "name": "order.return-request-decided",
       "versioned": true,
       "audience": "required",

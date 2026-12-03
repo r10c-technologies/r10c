@@ -108,7 +108,7 @@ const checkout = (
   ...(channel === 'storefront' ? { contact: CONTACT, locale: 'es' } : {}),
 });
 
-/** The nine checkouts the marketplace sells through (#486, ADR 0081, ADR 0088). */
+/** The ten checkouts the marketplace sells through (#486, ADR 0081, ADR 0088, ADR 0093). */
 const CHECKOUTS = [
   {
     label: 'storefront, card only',
@@ -143,11 +143,23 @@ const CHECKOUTS = [
     value: checkout('counter', [part('v-1', 'link')]),
   },
   {
-    label: 'counter, on account',
+    label: 'storefront, on account for a signed-in buyer',
     value: {
-      ...checkout('counter', [part('v-1', 'account')]),
-      customer: { id: 'k-1', name: 'Ferretería Sol' },
+      ...checkout('storefront', [
+        { ...part('v-1', 'account'), customer: { id: 'k-2', name: 'Ana' } },
+        part('v-2', 'card'),
+      ]),
+      buyerId: 'party-ana',
     },
+  },
+  {
+    label: 'counter, on account',
+    value: checkout('counter', [
+      {
+        ...part('v-1', 'account'),
+        customer: { id: 'k-1', name: 'Ferretería Sol' },
+      },
+    ]),
   },
 ];
 
@@ -173,29 +185,50 @@ describe('the checkout recipe', () => {
       expect(at('payment.record-account')).toBeLessThan(at('order.confirm'));
     });
 
-    it('refuses a sale on account with nobody named, or at the storefront', () => {
-      const { customer: _none, ...nobody } = onAccount;
+    it('refuses a sale on account with nobody named', () => {
       const decode = Schema.decodeUnknownExit(CheckoutStart);
 
-      expect(decode(nobody)._tag).toBe('Failure');
-      expect(
-        decode({
-          ...checkout('storefront', [part('v-1', 'account')]),
-          customer: { id: 'k-1', name: 'Sol' },
-        })._tag,
-      ).toBe('Failure');
+      expect(decode(checkout('counter', [part('v-1', 'account')]))._tag).toBe(
+        'Failure',
+      );
       expect(decode(onAccount)._tag).toBe('Success');
-      // Nor does a storefront buyer name a vendor's customer at all.
+    });
+
+    it('names a customer on the storefront only for a signed-in buyer on account (ADR 0093 §4)', () => {
+      const decode = Schema.decodeUnknownExit(CheckoutStart);
+      const linked = CHECKOUTS.at(-2)?.value as CheckoutStart;
+      const { buyerId: _anonymous, ...anonymous } = linked;
+
+      expect(decode(linked)._tag).toBe('Success');
+      expect(decode(anonymous)._tag).toBe('Failure');
+      // A card part never carries a vendor's customer on the storefront.
       expect(
         decode({
-          ...checkout('storefront', [part('v-1', 'card')]),
-          customer: { id: 'k-1', name: 'Sol' },
+          ...checkout('storefront', [
+            { ...part('v-1', 'card'), customer: { id: 'k-1', name: 'Sol' } },
+          ]),
+          buyerId: 'party-ana',
         })._tag,
       ).toBe('Failure');
     });
+
+    it('charges a storefront sale on account with the verified buyer, and the till with none', () => {
+      const linked = CHECKOUTS.at(-2)?.value as CheckoutStart;
+      const chargeOf = (start: CheckoutStart) =>
+        slipSteps(composed(start)).find(step =>
+          step.step.endsWith('sales.charge-account'),
+        )?.parameters;
+
+      expect(chargeOf(linked)).toMatchObject({
+        customerId: 'k-2',
+        partyId: 'party-ana',
+      });
+      expect(chargeOf(onAccount)).toMatchObject({ customerId: 'k-1' });
+      expect(chargeOf(onAccount)).not.toHaveProperty('partyId');
+    });
   });
 
-  it('composes all nine checkouts for the coordinator, from the vendors’ entitlements', () => {
+  it('composes all ten checkouts for the coordinator, from the vendors’ entitlements', () => {
     const outcomes = enumerateCompositions(checkoutRecipe, flowCatalog, {
       contexts: [{ label: 'the coordinator', value: coordinator }],
       inputs: CHECKOUTS,

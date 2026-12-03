@@ -4,7 +4,7 @@
 - Date: 2026-10-28
 - Revised: 2026-11-03 by [ADR 0069](0069-a-checkout-group-of-per-vendor-orders.md) — the recipes moved to allocated payments and the recipe-equals-saga check went with them
 - Area: messaging
-- Read when: adding a step to a flow, a variant to a use case, or a narrowing to a read — a domain declares its own fragments, and CI enumerates every combination a recipe can produce
+- Read when: adding a step to a flow, a variant to a use case, or a narrowing to a read — a domain declares its own fragments
 
 ## Context
 

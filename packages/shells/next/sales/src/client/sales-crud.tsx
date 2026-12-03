@@ -22,6 +22,8 @@ import {
 import {
   ACCOUNT_PAYMENT_FORM,
   AccountPaymentForm,
+  BUYER_INVITE_FORM,
+  BuyerInviteForm,
   CREDIT_LIMIT_FORM,
   CREDIT_REFUND_FORM,
   CreditLimitForm,
@@ -129,6 +131,7 @@ export const customerCrud: EntityCrud<Customer> = makeEntityCrud(Customer, {
     [CREDIT_LIMIT_FORM]: CreditLimitForm,
     [ACCOUNT_PAYMENT_FORM]: AccountPaymentForm,
     [STATEMENT_MAIL_FORM]: StatementMailForm,
+    [BUYER_INVITE_FORM]: BuyerInviteForm,
     [CREDIT_REFUND_FORM]: CreditRefundForm,
     [INTEREST_WAIVER_FORM]: InterestWaiverForm,
   },

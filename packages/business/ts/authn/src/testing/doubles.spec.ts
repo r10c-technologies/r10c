@@ -87,6 +87,7 @@ describe('the scripted provider beyond the contract', () => {
     expect(
       await Effect.runPromise(
         provider.exchangeCode({
+          audience: 'shop',
           code: 'code-1',
           codeVerifier: 'v',
           nonce: 'n',

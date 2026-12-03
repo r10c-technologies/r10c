@@ -9,7 +9,7 @@
 - Revised: 2026-11-30 by [ADR 0088](0088-a-vendors-customer-a-price-list-and-a-credit-account.md) — a counter sale on account commits at `flow.commit` after a compensatable charge to the customer's account, and records an `account` payment after it
 - Revised: 2026-11-17 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — `fulfilment.open@3` copies the recipient, the destination and the order's number onto the shipment, which is named by that number, and a `shipping-order.*` event carries an explicit pick of non-personal members rather than the shipment (#580)
 - Area: business
-- Read when: an order ships, is delivered, refused or returned, a buyer pays the courier, or the till sells — fulfilment is its own slice, and every slip has one commit point
+- Read when: an order ships or comes back, a buyer pays the courier, or the till sells — every slip has one commit point
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — a shipment line keeps the name it was sold under, so a packing list reads as what was sold; `fulfilment.open@4` requires it (#582)
 - Revised: 2026-11-20 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — the courier is a dictionary and a recorded guide, `dispatch` is refused `guideMissing` without one, and a simulated courier feed answers the delivery wait in the lab (#669)
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a return after delivery is built: a `return` flow of its own on a fulfilled order, its refund for the returned share, its goods back with `cause: 'return'`; `payment.refund-after-delivery@2` names its cause (#808)

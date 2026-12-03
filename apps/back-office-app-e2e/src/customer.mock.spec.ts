@@ -80,7 +80,7 @@ test('takes a payment on account, beside what the customer owes', async ({
   page,
 }) => {
   await page.goto('/es/sales/customer/customer-constructora-sol');
-  await page.getByRole('button', { name: 'Registrar abono' }).click();
+  await openVerb(page, 'Registrar abono');
   const form = page.getByRole('dialog', { name: 'Registrar abono' });
 
   await expect(form.getByTestId('account-payment-owed')).toHaveText(

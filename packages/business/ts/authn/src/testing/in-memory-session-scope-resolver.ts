@@ -1,8 +1,9 @@
 import { Effect } from 'effect';
 
-import type {
-  SessionScope,
-  SessionScopeResolver,
+import {
+  buyerPartyIdOf,
+  type SessionScope,
+  type SessionScopeResolver,
 } from '../repository/session-stores';
 import type { PartyWorld } from './session-scope-resolver.contract';
 
@@ -19,19 +20,22 @@ export const makeInMemorySessionScopeResolver = (
 ): SessionScopeResolver => {
   const roleOf = (partyId: string, organizationId: string | undefined) => {
     const held = (inOrganization: string | undefined) =>
-      world.roles
+      roles
         .filter(
           one =>
             one.partyId === partyId && one.organizationId === inOrganization,
         )
         .map(one => one.role);
     const inContext = organizationId === undefined ? [] : held(organizationId);
-    const roles = inContext.length > 0 ? inContext : held(undefined);
-    return PRECEDENCE.find(role => roles.includes(role)) ?? 'customer';
+    const playing = inContext.length > 0 ? inContext : held(undefined);
+    return PRECEDENCE.find(role => playing.includes(role)) ?? 'customer';
   };
 
+  // Copies, because `forBuyer` writes: a world handed in stays as it was.
+  const individuals = [...world.individuals];
+  const roles = [...world.roles];
   const partyOf = (userId: string) =>
-    world.individuals.find(one => one.userId === userId);
+    individuals.find(one => one.userId === userId);
   const membershipsOf = (partyId: string) =>
     [...world.memberships.filter(one => one.partyId === partyId)].sort(
       (left, right) =>
@@ -76,6 +80,23 @@ export const makeInMemorySessionScopeResolver = (
         )
           ? scopeIn(party.id, organizationId)
           : undefined;
+      }),
+    forBuyer: userId =>
+      Effect.sync(() => {
+        const existing = partyOf(userId);
+        const partyId = existing?.id ?? buyerPartyIdOf(userId);
+        if (existing === undefined) individuals.push({ id: partyId, userId });
+        if (
+          !roles.some(
+            one =>
+              one.partyId === partyId &&
+              one.role === 'customer' &&
+              one.organizationId === undefined,
+          )
+        ) {
+          roles.push({ partyId, role: 'customer' });
+        }
+        return { partyId, partyRole: 'customer' as const, entitlements: [] };
       }),
     membershipsOf: userId =>
       Effect.sync(() => {

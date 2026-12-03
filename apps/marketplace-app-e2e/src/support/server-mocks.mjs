@@ -283,6 +283,93 @@ const affinityHandler = http.get(
     HttpResponse.json({ items: AFFINITY[String(params.offeringId)] ?? [] }),
 );
 
+/**
+ * How buyers rated two offerings, past the minimum, as marketplace-service
+ * answers `GET /api/offering-rating` (ADR 0094); every other offering is
+ * rated too few times to show.
+ */
+const RATINGS = {
+  'offering-aurora-desk-lamp': { average: 4.5, count: 12 },
+  'offering-terra-ceramic-mug': { average: 4, count: 3 },
+};
+
+const ratingsHandler = http.get(
+  `${SERVICE_URL}/offering-rating`,
+  ({ request }) =>
+    HttpResponse.json({
+      items: (new URL(request.url).searchParams.get('ids') ?? '')
+        .split(',')
+        .flatMap(offeringId =>
+          RATINGS[offeringId] === undefined
+            ? []
+            : [{ offeringId, ...RATINGS[offeringId] }],
+        ),
+    }),
+);
+
+/**
+ * The signed-in buyer the account journeys seed as the access cookie
+ * (ADR 0093): sales-service answers their links to this token alone, and a
+ * `403 buyerPartyMissing` to any other — as it answers a back-office session.
+ */
+const BUYER_TOKEN = 'e2e-buyer-token';
+const SALES_URL = 'http://localhost:3109/api';
+const BUYER_ACCOUNTS = [
+  {
+    vendorId: 'demo-organization',
+    vendorName: 'Demo Vendor',
+    customerId: 'customer-e2e',
+    balance: 12_000,
+    available: 88_000,
+    currency: 'GTQ',
+  },
+];
+const isBuyer = request =>
+  request.headers.get('authorization') === `Bearer ${BUYER_TOKEN}`;
+const notABuyer = () =>
+  problem('BuyerPartyMissing', 'buyerPartyMissing', 'forbidden', 403);
+
+const buyerLinksHandler = http.get(`${SALES_URL}/buyer-link`, ({ request }) =>
+  isBuyer(request) ? HttpResponse.json({ links: BUYER_ACCOUNTS }) : notABuyer(),
+);
+
+const buyerStatementHandler = http.get(
+  `${SALES_URL}/buyer-link/:vendorId/statement`,
+  ({ request, params }) =>
+    !isBuyer(request)
+      ? notABuyer()
+      : params.vendorId !== 'demo-organization'
+        ? problem('BuyerNotLinked', 'buyerNotLinked', 'forbidden', 403)
+        : HttpResponse.json({
+            currency: 'GTQ',
+            balance: 12_000,
+            creditLimit: 100_000,
+            available: 88_000,
+            movements: [],
+          }),
+);
+
+/** A buyer's own orders: none placed while signed in, in this profile. */
+const buyerOrdersHandler = http.get(
+  'http://localhost:3105/api/checkout-group',
+  ({ request }) =>
+    isBuyer(request) ? HttpResponse.json({ data: { items: [] } }) : notABuyer(),
+);
+
+/** Ratings a buyer sent, by order id, as the receipt posted them (ADR 0094). */
+const ratings = new Map();
+
+const buyerRatingHandler = http.post(
+  'http://localhost:3105/api/product-order/:id/buyer-rating',
+  async ({ request, params }) => {
+    const body = await request.json().catch(() => undefined);
+    const refused = withoutNonce(body);
+    if (refused !== undefined) return refused;
+    ratings.set(params.id, body.ratings);
+    return HttpResponse.json({ ratings: body.ratings });
+  },
+);
+
 const collections = [
   entityBackendHandlers(PublishedOffering, {
     baseUrl: `${SERVICE_URL}/published-offering`,
@@ -523,6 +610,16 @@ const checkoutHandler = http.post(CHECKOUT_URL, async ({ request }) => {
   if (stranded !== undefined) {
     return problem('VendorDoesNotShip', 'vendorDoesNotShip', 'declined', 422, {
       vendorId: stranded.vendorId,
+    });
+  }
+  // A part on account names a buyer the coordinator verifies (ADR 0093 §4):
+  // without the signed-in buyer's token, it refuses the start.
+  if (
+    vendors.some(part => part?.paymentMethod === 'account') &&
+    body?.buyerToken !== BUYER_TOKEN
+  ) {
+    return problem('BuyerNotLinked', 'buyerNotLinked', 'forbidden', 403, {
+      vendorId: 'demo-organization',
     });
   }
   started += 1;
@@ -922,6 +1019,11 @@ setupServer(
   checkoutHandler,
   flowStatusHandler,
   affinityHandler,
+  ratingsHandler,
+  buyerLinksHandler,
+  buyerStatementHandler,
+  buyerOrdersHandler,
+  buyerRatingHandler,
   ...collections.flatMap(({ handlers }) => handlers),
 ).listen({
   // Next serves its own documents, RSC payloads and static assets over this

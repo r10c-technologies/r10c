@@ -15,6 +15,7 @@ import type { CustomerStatement, SalesAdapters } from './client-types.js';
 import {
   ACCOUNT_PAYMENT_FORM,
   AccountPaymentForm,
+  BuyerInviteForm,
   CREDIT_LIMIT_FORM,
   CREDIT_REFUND_FORM,
   CreditLimitForm,
@@ -380,6 +381,16 @@ describe('mailing a statement', () => {
     renderForm(StatementMailForm, customer());
 
     expect(screen.getByTestId('statement-mail-no-email')).toBeInTheDocument();
+  });
+
+  it('confirms where a storefront invitation goes (ADR 0093 §3)', () => {
+    renderForm(
+      BuyerInviteForm,
+      Object.assign(customer(), { email: 'sol@example.com' }),
+    );
+    expect(screen.getByTestId('buyer-invite-to')).toHaveTextContent(
+      'sol@example.com',
+    );
   });
 
   it('writes in English for a vendor reading in English, Spanish otherwise', () => {

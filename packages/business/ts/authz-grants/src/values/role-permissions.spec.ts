@@ -1,11 +1,18 @@
 import { permissionMatches } from '@entifix/authz';
 import { describe, expect, it } from 'vitest';
 
-import { Roles } from './role-ladder.js';
+import {
+  BUYER_ROLE,
+  canAssignRole,
+  DEFAULT_ROLE,
+  isBuyerSession,
+  Roles,
+} from './role-ladder.js';
 import {
   AUTHN_DOMAIN,
   CATALOG_DOMAIN,
   CATALOG_REFERENCE_DOMAIN,
+  ORDER_DOMAIN,
   ROLE_PERMISSIONS,
   SALES_DOMAIN,
 } from './role-permissions.js';
@@ -176,5 +183,51 @@ describe('ROLE_PERMISSIONS', () => {
         expect(grant.split(':')[2], `${role} grants ${grant}`).not.toBe('*');
       }
     }
+  });
+});
+
+// ADR 0093: a storefront session is a buyer's, and every grant it holds is
+// over the buyer's own records. A wildcard read, a staff verb or a write here
+// would hand a stranger who signed up at the shop the cashier's powers.
+describe('the buyer role', () => {
+  const granted = ROLE_PERMISSIONS.buyer;
+
+  it('holds no wildcard read, no write and no staff verb', () => {
+    for (const permission of granted) {
+      const [, entityKey, action] = permission.split(':');
+      if (entityKey === '*')
+        expect(permission.startsWith(`${CATALOG_REFERENCE_DOMAIN}:`)).toBe(
+          true,
+        );
+      expect(['write', 'delete', '*']).not.toContain(action);
+    }
+    for (const staff of [
+      `${SALES_DOMAIN}:sales-channel:sell`,
+      `${SALES_DOMAIN}:customer:record-payment`,
+      `${SALES_DOMAIN}:customer:read`,
+      `${ORDER_DOMAIN}:product-order:confirm-payment`,
+      'stock-management:stock-item:read',
+      'authn:user-identity:switch-organization',
+    ] as const)
+      expect(
+        granted.some(permission => permissionMatches(permission, staff)),
+      ).toBe(false);
+  });
+
+  it('is the lowest rung and never what a registration starts as', () => {
+    expect(Roles[0]).toBe(BUYER_ROLE);
+    expect(DEFAULT_ROLE).toBe('user');
+    expect(canAssignRole(['admin'], BUYER_ROLE)).toBe(true);
+  });
+
+  it('is a buyer’s session only alone and for no organization', () => {
+    expect(isBuyerSession({ roles: ['buyer'] })).toBe(true);
+    // An office account with no membership yet is not a buyer.
+    expect(isBuyerSession({ roles: ['user'] })).toBe(false);
+    expect(isBuyerSession({ roles: ['buyer', 'admin'] })).toBe(false);
+    expect(isBuyerSession({ roles: ['buyer'], organizationId: 'org-a' })).toBe(
+      false,
+    );
+    expect(isBuyerSession({ roles: [] })).toBe(false);
   });
 });

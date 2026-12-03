@@ -271,7 +271,7 @@ const decoded = (io: Io, secret: string, key: string): string =>
  * the next up hands the fleet the same values.
  */
 const seedIdentity = (io: Io, env: Environment, run: Run) => {
-  const { backOffice, identity } = hosts(env.domain);
+  const { storefront, backOffice, identity } = hosts(env.domain);
   const dir = `${run.repoRoot}/infra/.overlay/${env.target}`;
   const patFile = `${dir}/seed.pat`;
   const generated = `${dir}/zitadel.env`;
@@ -315,8 +315,13 @@ const seedIdentity = (io: Io, env: Environment, run: Run) => {
         ZITADEL_HOST_HEADER: identity,
         ZITADEL_PAT_FILE: patFile,
         ZITADEL_GENERATED_ENV: generated,
-        ZITADEL_REDIRECT_URIS: `https://${backOffice}/api/auth/callback`,
-        ZITADEL_POST_LOGOUT_URIS: `https://${backOffice}/`,
+        // Both sign-in audiences (ADR 0093): the office and the shop.
+        ZITADEL_REDIRECT_URIS: [backOffice, storefront]
+          .map(host => `https://${host}/api/auth/callback`)
+          .join(','),
+        ZITADEL_POST_LOGOUT_URIS: [backOffice, storefront]
+          .map(host => `https://${host}/`)
+          .join(','),
         ZITADEL_LOGIN_BASE_URI: `https://${identity}/ui/v2/login/`,
         ZITADEL_BACKCHANNEL_LOGOUT_URI: callback('backchannel-logout'),
         ZITADEL_PROVIDER_EVENTS_URI: callback('provider-events'),

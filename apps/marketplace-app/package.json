@@ -11,6 +11,7 @@
     "@entifix/style": "catalog:",
     "@r10c/business-ts-i18n": "workspace:*",
     "@r10c/i18n-catalog": "workspace:*",
+    "@r10c/shells-next-auth": "workspace:*",
     "@r10c/shells-next-marketplace": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*",
     "i18next": "27.2.2",
@@ -23,7 +24,7 @@
   "nx": {
     "tags": [
       "layer:app",
-      "scope:marketplace",
+      "scope:storefront",
       "host:next"
     ],
     "targets": {
@@ -47,7 +48,8 @@
               "@r10c/stock-service",
               "@r10c/order-service",
               "@r10c/payment-service",
-              "@r10c/fulfilment-service"
+              "@r10c/fulfilment-service",
+              "@r10c/sales-service"
             ],
             "target": "dev"
           },

@@ -22,7 +22,9 @@ export const signIn = async (
   email: string,
   device?: Record<string, unknown>,
 ): Promise<AxiosResponse> => {
-  const start = await service.client.post('/api/auth/oidc/start', {});
+  const start = await service.client.post('/api/auth/oidc/start', {
+    audience: 'office',
+  });
   const state = new URL(start.data.authorizationUrl as string).searchParams.get(
     'state',
   );

@@ -119,6 +119,34 @@ describe('POST /api/flow/checkout', () => {
     expect(res.data.code).toBe('vendorDoesNotShip');
   });
 
+  it('refuses a storefront part on account with no linked buyer, and a buyer token that does not verify (ADR 0093 §4)', async () => {
+    const onAccount = (extra: Record<string, unknown>) => {
+      const start = basket();
+      return {
+        ...start,
+        ...extra,
+        vendors: start.vendors.map(part => ({
+          ...part,
+          paymentMethod: 'account',
+        })),
+      };
+    };
+    const unsigned = await service.client.post(
+      '/api/flow/checkout',
+      onAccount({}),
+      { headers: crossing() },
+    );
+    const forged = await service.client.post(
+      '/api/flow/checkout',
+      onAccount({ buyerToken: 'not-a-token' }),
+      { headers: crossing() },
+    );
+
+    expect(unsigned.status).toBe(403);
+    expect(unsigned.data.code).toBe('buyerNotLinked');
+    expect(forged.status).toBe(401);
+  });
+
   it('refuses a storefront basket that names no buyer contact', async () => {
     const { contact: _none, ...anonymous } = basket();
     const res = await service.client.post('/api/flow/checkout', anonymous, {

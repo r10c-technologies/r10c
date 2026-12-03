@@ -19,6 +19,12 @@ describe('storePaths', () => {
     );
     expect(storePaths.orderFind()).toBe('/order/find');
     expect(storePaths.orderFindSent()).toBe('/order/find/sent');
+    expect(storePaths.account()).toBe('/account');
+    expect(storePaths.account({ linked: 'v-1' })).toBe('/account?linked=v-1');
+    expect(storePaths.accountCredit('v 1')).toBe('/account/credit/v%201');
+    expect(storePaths.accountLink({ v: 'v-1', t: 'a&b' })).toBe(
+      '/account/link?v=v-1&t=a%26b',
+    );
   });
 
   it('omits the query when there is no search term', () => {

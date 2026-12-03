@@ -18,6 +18,13 @@ export const app: EsApp = {
       dashboard: 'Dashboard',
       account: 'Account',
     },
+    // Una sesión de la tienda (ADR 0093) que llegó a la administración.
+    buyerSession: {
+      heading: 'This is a store account',
+      body: 'You signed in as a buyer. The back office is for sellers and platform staff; your buyer account lives in the store.',
+      toStore: 'Go to the store',
+      signOut: 'Sign out',
+    },
     menu: {
       trigger: 'Admin',
       preferences: 'Preferences',
@@ -463,6 +470,8 @@ export const app: EsApp = {
       'storefront:orderStatus': 'Order page',
       'storefront:orderFind': 'Find my order',
       'storefront:orderAccess': 'Open my order',
+      'storefront:accountLink': 'Link my account',
+      'storefront:accountCredit': 'My credit with a seller',
     },
     verticals: {
       hardware: 'Hardware store',

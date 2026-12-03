@@ -239,6 +239,8 @@ const APP_ENV: Readonly<Record<string, readonly Yaml[]>> = {
   'back-office-app': [
     ...POSTHOG_ENV,
     fromEndpoints('AUTH_DEFAULT_REDIRECT', 'BACK_OFFICE_ORIGIN'),
+    // Where a buyer who signed in here is sent back to (ADR 0093).
+    fromEndpoints('STOREFRONT_URL', 'STOREFRONT_ORIGIN'),
   ],
 };
 

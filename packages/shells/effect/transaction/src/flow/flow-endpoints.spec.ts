@@ -1,9 +1,11 @@
-import { IdempotencyKeyTag } from '@entifix/business';
+import { IdempotencyKeyTag, TokenServiceTag } from '@entifix/business';
 import type { Slip } from '@entifix/business/flow';
+import { Unauthenticated } from '@entifix/core';
 import { FlowEngineTag } from '@entifix/transactions';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { BuyerTermsTag } from './buyer-terms.js';
 import { TaxRulesTag } from './checkout-tax.js';
 import { DeliveryDialsTag, PaymentDialsTag } from './delivery-dials.js';
 import { FLOW_STARTS, flowStartEndpoints } from './flow-endpoints.js';
@@ -84,6 +86,35 @@ const world = (facts: Record<string, readonly string[]> = {}) => {
               ),
           }),
           Effect.provideService(TaxRulesTag, TAX_RULES),
+          // A buyer's token verifies to its party; Ana is linked at v-1.
+          Effect.provideService(TokenServiceTag, {
+            sign: () => Effect.die('unused'),
+            verify: (token: string) =>
+              token === 'token-ana'
+                ? Effect.succeed({ partyId: 'party-ana', roles: ['buyer'] })
+                : token === 'token-partyless'
+                  ? Effect.succeed({ roles: ['buyer'] })
+                  : token === 'token-office'
+                    ? // A cashier's session, with a party and an organization.
+                      Effect.succeed({
+                        partyId: 'party-ana',
+                        roles: ['admin'],
+                        activeOrganizationId: 'v-1',
+                      })
+                    : Effect.fail(new Unauthenticated()),
+          } as never),
+          Effect.provideService(BuyerTermsTag, {
+            termsOf: (vendorId: string, partyId: string) =>
+              Effect.succeed(
+                vendorId === 'v-1' && partyId === 'party-ana'
+                  ? {
+                      customerId: 'k-ana',
+                      name: 'Ana López',
+                      prices: [{ offeringId: 'o-1', amount: 400 }],
+                    }
+                  : undefined,
+              ),
+          }),
           Effect.provideService(FlowEngineTag, flows.service as never),
           Effect.provideService(DeliveryDialsTag, DIALS),
           Effect.provideService(PaymentDialsTag, DIALS),
@@ -548,5 +579,135 @@ describe('an adjustment’s start (ADR 0092 §4)', () => {
         _tag: 'Failure',
         failure: { _tag: 'Invalid' },
       });
+  });
+});
+
+describe('a storefront sale on account (ADR 0093 §4)', () => {
+  const onAccount = (buyerToken?: string, extra: object = {}) => ({
+    ...basket,
+    vendors: [{ ...basket.vendors[0], paymentMethod: 'account' }],
+    ...(buyerToken === undefined ? {} : { buyerToken }),
+    ...extra,
+  });
+  const startOf = (slip: Slip | undefined) =>
+    slip?.stages
+      .flatMap(stage => stage.steps)
+      .find(step => step.step.endsWith('order.write'))?.parameters;
+
+  it('names the verified buyer and their customer, at the customer’s price, and journals no token', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+
+    const answer = await run(
+      checkout,
+      onAccount('token-ana', { buyerId: 'party-someone-else' }),
+    );
+
+    expect(answer._tag).toBe('Success');
+    const [slip] = flows.started;
+    expect(startOf(slip)).toMatchObject({
+      buyerId: 'party-ana',
+      customerId: 'k-ana',
+      customerName: 'Ana López',
+      items: [
+        expect.objectContaining({
+          amount: 400,
+          priceSource: 'customer',
+          lineTotal: 400,
+        }),
+      ],
+    });
+    expect(JSON.stringify(slip)).not.toContain('token-ana');
+    const charge = slip?.stages
+      .flatMap(stage => stage.steps)
+      .find(step => step.step.endsWith('sales.charge-account'));
+    expect(charge?.parameters).toMatchObject({
+      customerId: 'k-ana',
+      partyId: 'party-ana',
+    });
+  });
+
+  it('drops the volume tier a line no longer sells at', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+    const tiered = onAccount('token-ana');
+
+    await run(checkout, {
+      ...tiered,
+      vendors: [
+        {
+          ...tiered.vendors[0],
+          lines: [{ ...basket.vendors[0]!.lines[0]!, tierFrom: 1 }],
+        },
+      ],
+    });
+
+    const [item] = (startOf(flows.started[0]) as { items: object[] }).items;
+    expect(item).toMatchObject({ priceSource: 'customer' });
+    expect(item).not.toHaveProperty('tierFrom');
+  });
+
+  it('keeps the storefront’s price where the customer’s is not lower', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+    const dearer = onAccount('token-ana');
+    const line = { ...basket.vendors[0]!.lines[0]!, amount: 300 };
+
+    await run(checkout, {
+      ...dearer,
+      vendors: [{ ...dearer.vendors[0], lines: [line] }],
+      totals: [{ currency: 'GTQ', amount: 300 }],
+    });
+
+    expect(startOf(flows.started[0])).toMatchObject({
+      items: [expect.objectContaining({ amount: 300, lineTotal: 300 })],
+    });
+  });
+
+  it('refuses credit to an anonymous or unlinked buyer, and a token that does not verify', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED, 'v-2': PROVISIONED });
+    const failureOf = async (payload: unknown) => {
+      const answer = await run(checkout, payload);
+      return answer._tag === 'Failure'
+        ? (answer.failure as { _tag: string })._tag
+        : 'Success';
+    };
+
+    expect(await failureOf(onAccount())).toBe('BuyerNotLinked');
+    expect(
+      await failureOf({
+        ...onAccount('token-ana'),
+        vendors: [{ ...onAccount().vendors[0], vendorId: 'v-2' }],
+      }),
+    ).toBe('BuyerNotLinked');
+    expect(await failureOf(onAccount('forged'))).toBe('Unauthenticated');
+    expect(await failureOf(onAccount('token-partyless'))).toBe(
+      'Unauthenticated',
+    );
+    // An office session forwarded as a buyer's is no buyer at all.
+    expect(await failureOf(onAccount('token-office'))).toBe('Unauthenticated');
+    expect(flows.started).toHaveLength(0);
+  });
+
+  it('leaves a malformed part on account for the start’s decoding to refuse', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+    for (const lines of ['none', ['not a line']]) {
+      const answer = await run(checkout, {
+        ...onAccount('token-ana'),
+        vendors: [{ ...onAccount().vendors[0], lines }],
+      });
+      expect(answer._tag).toBe('Failure');
+    }
+    expect(flows.started).toHaveLength(0);
+  });
+
+  it('drops a customer the caller named on a part that does not buy on account', async () => {
+    const { flows, run } = world({ 'v-1': PROVISIONED });
+
+    await run(checkout, {
+      ...basket,
+      buyerToken: 'token-ana',
+      vendors: [{ ...basket.vendors[0], customer: { id: 'k-x', name: 'X' } }],
+    });
+
+    expect(startOf(flows.started[0])).not.toHaveProperty('customerId');
+    expect(startOf(flows.started[0])).toMatchObject({ buyerId: 'party-ana' });
   });
 });

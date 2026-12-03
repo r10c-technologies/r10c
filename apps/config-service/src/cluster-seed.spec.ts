@@ -126,10 +126,19 @@ describe('the cluster seed', () => {
     expect(find(rows, 'auth-service', 'zitadel', 'issuer')).toBe(
       'https://id.example.test',
     );
-    expect(find(rows, 'auth-service', 'zitadel', 'redirectUri')).toBe(
+    expect(find(rows, 'auth-service', 'zitadel', 'officeRedirectUri')).toBe(
       'https://office.example.test/api/auth/callback',
     );
+    expect(find(rows, 'auth-service', 'zitadel', 'shopRedirectUri')).toBe(
+      'https://shop.example.test/api/auth/callback',
+    );
+    expect(
+      find(rows, 'auth-service', 'zitadel', 'shopPostLogoutRedirectUri'),
+    ).toBe('https://shop.example.test/');
     expect(find(rows, 'order-service', 'order', 'storefrontUrl')).toBe(
+      'https://shop.example.test',
+    );
+    expect(find(rows, 'sales-service', 'customer', 'storefrontUrl')).toBe(
       'https://shop.example.test',
     );
   });

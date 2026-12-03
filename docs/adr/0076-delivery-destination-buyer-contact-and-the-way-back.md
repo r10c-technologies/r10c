@@ -1,5 +1,7 @@
 # 76. Delivery destination, buyer contact, order numbers, and the buyer's way back to an order
 
+- Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — a storefront buyer may sign in and read "Mi cuenta"; the receipt capability is unchanged, and stays the only way to an order placed signed out.
+
 - Status: Accepted
 - Date: 2026-11-14
 - Area: business
@@ -374,7 +376,7 @@ register.
 
 SMS or WhatsApp notification · status emails after placement (dispatched,
 delivered) · a recipient other than the buyer · international delivery · a
-buyer account or "my orders" · rate limiting beyond the per-group interval ·
+buyer account or "my orders" (since built, by ADR 0093) · rate limiting beyond the per-group interval ·
 delivery fees · courier integration.
 
 ## Trigger

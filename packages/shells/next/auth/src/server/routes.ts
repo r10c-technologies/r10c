@@ -3,10 +3,11 @@ import {
   applyDeviceCookie,
   readDeviceContext,
 } from '@entifix/next-shell/server';
+import type { SignInAudience } from '@r10c/business-ts-authn';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { authorizationHeader } from './principal';
-import { safeRedirect } from './redirect';
+import { safeRedirect, shopLanding } from './redirect';
 import {
   AUTH_SERVICE_URL,
   type AuthResult,
@@ -66,30 +67,31 @@ const forward = async (res: Response) =>
  * here — and it is forwarded raw, since auth-service is what checks it against
  * the fleet's list before it can reach a redirect URL.
  */
-export async function oidcStartRoute(request: NextRequest) {
-  const redirect = request.nextUrl.searchParams.get('redirect') ?? undefined;
-  const uiLocale = request.cookies.get(LOCALE_COOKIE)?.value;
+const oidcStartFor = (audience: SignInAudience) =>
+  async function oidcStartRoute(request: NextRequest) {
+    const redirect = request.nextUrl.searchParams.get('redirect') ?? undefined;
+    const uiLocale = request.cookies.get(LOCALE_COOKIE)?.value;
 
-  // `.catch`, not just an `!ok` check: a service that is down makes `fetch`
-  // *throw*, and an uncaught throw here is a 500 on the one page a signed-out
-  // visitor sees. An unreachable auth-service has to look like "we could not
-  // reach the provider", not like a broken button.
-  const res = await fetch(`${AUTH_SERVICE_URL}/api/auth/oidc/start`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ redirect, uiLocale }),
-    cache: 'no-store',
-  }).catch(() => undefined);
+    // `.catch`, not just an `!ok` check: a service that is down makes `fetch`
+    // *throw*, and an uncaught throw here is a 500 on the one page a signed-out
+    // visitor sees. An unreachable auth-service has to look like "we could not
+    // reach the provider", not like a broken button.
+    const res = await fetch(`${AUTH_SERVICE_URL}/api/auth/oidc/start`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ audience, redirect, uiLocale }),
+      cache: 'no-store',
+    }).catch(() => undefined);
 
-  if (res?.ok !== true) {
-    const failed = new URL('/', request.nextUrl.origin);
-    failed.searchParams.set('error', 'providerUnavailable');
-    return NextResponse.redirect(failed);
-  }
+    if (res?.ok !== true) {
+      const failed = new URL('/', request.nextUrl.origin);
+      failed.searchParams.set('error', 'providerUnavailable');
+      return NextResponse.redirect(failed);
+    }
 
-  const { authorizationUrl } = await res.json();
-  return NextResponse.redirect(authorizationUrl);
-}
+    const { authorizationUrl } = await res.json();
+    return NextResponse.redirect(authorizationUrl);
+  };
 
 /**
  * `GET /api/auth/callback` — where Zitadel sends the browser back.
@@ -103,59 +105,66 @@ export async function oidcStartRoute(request: NextRequest) {
  * browser-facing edge, so `next/server`'s `userAgent()` lives on this side and
  * auth-service receives a plain struct.
  */
-export async function oidcCallbackRoute(request: NextRequest) {
-  const params = request.nextUrl.searchParams;
-  const origin = request.nextUrl.origin;
-  const code = params.get('code');
-  const state = params.get('state');
+const oidcCallbackFor = (audience: SignInAudience) =>
+  async function oidcCallbackRoute(request: NextRequest) {
+    const params = request.nextUrl.searchParams;
+    const origin = request.nextUrl.origin;
+    const code = params.get('code');
+    const state = params.get('state');
 
-  // The provider refused, or the visitor cancelled. Both come back here as an
-  // `error` parameter, and neither is an exception — it is a person choosing not
-  // to sign in.
-  const providerError = params.get('error');
-  if (providerError !== null || code === null || state === null) {
-    const failed = new URL('/', origin);
-    failed.searchParams.set('error', providerError ?? 'invalidRequest');
-    return NextResponse.redirect(failed);
-  }
+    // The provider refused, or the visitor cancelled. Both come back here as an
+    // `error` parameter, and neither is an exception — it is a person choosing not
+    // to sign in.
+    const providerError = params.get('error');
+    if (providerError !== null || code === null || state === null) {
+      const failed = new URL('/', origin);
+      failed.searchParams.set('error', providerError ?? 'invalidRequest');
+      return NextResponse.redirect(failed);
+    }
 
-  const { device, issued } = readDeviceContext(request);
+    const { device, issued } = readDeviceContext(request);
 
-  // `.catch` for the same reason as in the start route: a service that is down
-  // makes `fetch` throw, and a 500 here would strand a visitor mid-sign-in with
-  // no way back to the page that could explain it.
-  const res = await fetch(`${AUTH_SERVICE_URL}/api/auth/oidc/callback`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ code, state, device }),
-    cache: 'no-store',
-  }).catch(() => undefined);
+    // `.catch` for the same reason as in the start route: a service that is down
+    // makes `fetch` throw, and a 500 here would strand a visitor mid-sign-in with
+    // no way back to the page that could explain it.
+    const res = await fetch(`${AUTH_SERVICE_URL}/api/auth/oidc/callback`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, state, device }),
+      cache: 'no-store',
+    }).catch(() => undefined);
 
-  if (res === undefined) {
-    const failed = new URL('/', origin);
-    failed.searchParams.set('error', 'providerUnavailable');
-    return NextResponse.redirect(failed);
-  }
+    if (res === undefined) {
+      const failed = new URL('/', origin);
+      failed.searchParams.set('error', 'providerUnavailable');
+      return NextResponse.redirect(failed);
+    }
 
-  const data = await res.json();
+    const data = await res.json();
 
-  if (!res.ok) {
-    const failed = new URL('/', origin);
-    failed.searchParams.set('error', data.code ?? 'unexpected');
-    return NextResponse.redirect(failed);
-  }
+    if (!res.ok) {
+      const failed = new URL('/', origin);
+      failed.searchParams.set('error', data.code ?? 'unexpected');
+      return NextResponse.redirect(failed);
+    }
 
-  await setSessionCookies(data);
+    await setSessionCookies(data);
 
-  // Re-validated even though this app is what stored it: it crossed a third
-  // party's redirect in between, and a sign-in that forwards anywhere it is
-  // told is an open redirect wearing our domain's credibility. An absent or
-  // rejected value falls back to `DEFAULT_REDIRECT` inside the helper.
-  const response = NextResponse.redirect(
-    new URL(safeRedirect(data.redirect, origin), origin),
-  );
-  return issued ? applyDeviceCookie(response, device.deviceId) : response;
-}
+    // Re-validated even though this app is what stored it: it crossed a third
+    // party's redirect in between, and a sign-in that forwards anywhere it is
+    // told is an open redirect wearing our domain's credibility. An absent or
+    // rejected value falls back to `DEFAULT_REDIRECT` inside the helper.
+    // A shop sign-in lands on the shop alone: anything that does not resolve to
+    // its own origin — absent, rejected, or another fleet origin such as the
+    // back office's default — is its own front page, since the back office is
+    // no place to drop a buyer.
+    const landing =
+      audience === 'shop'
+        ? shopLanding(data.redirect, origin)
+        : safeRedirect(data.redirect, origin);
+    const response = NextResponse.redirect(new URL(landing, origin));
+    return issued ? applyDeviceCookie(response, device.deviceId) : response;
+  };
 
 /**
  * `POST /api/auth/logout` — revoke the session at auth-service (so every service
@@ -172,26 +181,51 @@ export async function oidcCallbackRoute(request: NextRequest) {
  * Best-effort on the revoke: the cookies are cleared regardless, so a provider
  * or service outage never leaves a browser holding a session it cannot end.
  */
-export async function logoutRoute() {
-  const sessionId = await readSessionId();
-  let endSessionUrl: string | undefined;
+const logoutFor = (audience: SignInAudience) =>
+  async function logoutRoute() {
+    const sessionId = await readSessionId();
+    let endSessionUrl: string | undefined;
 
-  if (sessionId !== undefined) {
-    const res = await fetch(`${AUTH_SERVICE_URL}/api/auth/logout`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId }),
-      cache: 'no-store',
-    }).catch(() => undefined);
+    if (sessionId !== undefined) {
+      const res = await fetch(`${AUTH_SERVICE_URL}/api/auth/logout`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId, audience }),
+        cache: 'no-store',
+      }).catch(() => undefined);
 
-    if (res?.ok === true) {
-      endSessionUrl = (await res.json()).endSessionUrl;
+      if (res?.ok === true) {
+        endSessionUrl = (await res.json()).endSessionUrl;
+      }
     }
-  }
 
-  await clearSessionCookies();
-  return NextResponse.json({ ok: true, endSessionUrl });
-}
+    await clearSessionCookies();
+    return NextResponse.json({ ok: true, endSessionUrl });
+  };
+
+/**
+ * The three routes a sign-in passes through, for one audience (ADR 0093).
+ *
+ * The audience is the host's, fixed where it mounts them — never read from the
+ * request — and auth-service stores it with the state, so a callback cannot
+ * turn an office sign-in into a buyer session or the other way round.
+ */
+export const signInRoutesFor = (audience: SignInAudience) => ({
+  oidcStartRoute: oidcStartFor(audience),
+  oidcCallbackRoute: oidcCallbackFor(audience),
+  logoutRoute: logoutFor(audience),
+});
+
+/** The back office's: it signs staff in. */
+export const { oidcStartRoute, oidcCallbackRoute, logoutRoute } =
+  signInRoutesFor('office');
+
+/** The storefront's: it signs buyers in. */
+export const {
+  oidcStartRoute: shopOidcStartRoute,
+  oidcCallbackRoute: shopOidcCallbackRoute,
+  logoutRoute: shopLogoutRoute,
+} = signInRoutesFor('shop');
 
 /**
  * `GET /api/auth/sessions` — proxy the caller's session list.

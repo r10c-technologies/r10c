@@ -10,6 +10,11 @@ export {
   type MarketplaceShellOptions,
 } from './app-layer.js';
 export { endpoints, policy } from './endpoints.js';
+export {
+  logRatingReport,
+  ratingSubscription,
+  startFoldingRatings,
+} from './offering-rating-subscriptions.js';
 export { catalogSubscription, startProjecting } from './publish-catalog.js';
 export {
   startProjectingVendors,

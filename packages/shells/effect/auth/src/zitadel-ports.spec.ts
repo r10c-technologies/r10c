@@ -8,7 +8,6 @@ import {
   ZitadelActionsTag,
   type ZitadelManagement,
   ZitadelManagementTag,
-  ZitadelOidcTag,
 } from '@entifix/zitadel';
 import {
   OidcProviderTag,
@@ -29,6 +28,7 @@ import {
   PublicKeySetLayer,
   zitadelDirectory,
   zitadelEventVerifier,
+  ZitadelOidcClientsLayer,
   zitadelOidcProvider,
   ZitadelProviderPortsLayer,
 } from './zitadel-ports.js';
@@ -67,15 +67,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const clientFor = (origin: string) =>
+  makeZitadelOidc({
+    issuer: ISSUER,
+    clientId: 'client',
+    redirectUri: `${origin}/api/auth/callback`,
+    postLogoutRedirectUri: `${origin}/`,
+  });
+
 describeOidcProviderContract('the Zitadel OIDC binding', () =>
-  zitadelOidcProvider(
-    makeZitadelOidc({
-      issuer: ISSUER,
-      clientId: 'client',
-      redirectUri: 'https://r10c.test/callback',
-      postLogoutRedirectUri: 'https://r10c.test/',
-    }),
-  ),
+  zitadelOidcProvider({
+    office: clientFor('https://office.r10c.test'),
+    shop: clientFor('https://shop.r10c.test'),
+  }),
 );
 
 const SIGNING_KEY = 'action-signing-key';
@@ -168,15 +172,14 @@ describe('the Zitadel bindings beyond the contracts', () => {
           ZitadelProviderPortsLayer.pipe(
             Layer.provide(
               Layer.mergeAll(
-                Layer.succeed(
-                  ZitadelOidcTag,
-                  makeZitadelOidc({
-                    issuer: ISSUER,
-                    clientId: 'c',
-                    redirectUri: 'r',
-                    postLogoutRedirectUri: 'p',
-                  }),
-                ),
+                ZitadelOidcClientsLayer({
+                  issuer: ISSUER,
+                  clientId: 'c',
+                  audiences: {
+                    office: { redirectUri: 'r', postLogoutRedirectUri: 'p' },
+                    shop: { redirectUri: 'r2', postLogoutRedirectUri: 'p2' },
+                  },
+                }),
                 Layer.succeed(
                   ZitadelActionsTag,
                   makeZitadelActions({ signingKey: SIGNING_KEY }),

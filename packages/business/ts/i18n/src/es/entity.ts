@@ -124,6 +124,8 @@ export const entity = {
     useCases: {
       setPrices: 'Definir precios',
       sendStatement: 'Enviar estado de cuenta',
+      inviteBuyer: 'Invitar a la tienda',
+      unlinkBuyer: 'Desvincular de la tienda',
       setCreditLimit: 'Definir límite de crédito',
       recordPayment: 'Registrar abono',
       refundCredit: 'Devolver saldo a favor',
@@ -134,6 +136,21 @@ export const entity = {
     fields: {
       offeringId: 'Producto',
       amount: 'Precio',
+    },
+  },
+  'buyer-link': {
+    label: 'Cuenta con un vendedor',
+    plural: 'Cuentas con vendedores',
+    fields: {
+      id: 'Vendedor',
+      vendorName: 'Vendedor',
+      balance: 'Saldo',
+      available: 'Crédito disponible',
+      currency: 'Moneda',
+    },
+    useCases: {
+      redeem: 'Vincular mi cuenta',
+      unlink: 'Desvincular',
     },
   },
   'customer-account': {
@@ -328,6 +345,7 @@ export const entity = {
     },
     values: {
       role: {
+        buyer: 'Comprador',
         user: 'Usuario',
         admin: 'Administrador',
         'super-admin': 'Superadministrador',

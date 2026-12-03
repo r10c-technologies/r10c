@@ -74,6 +74,7 @@ import {
   orderNarrowing,
   OrderNotAwaitingPayment,
   OrderNotCancellable,
+  OrderNotRatable,
   OrderNotReturnable,
   OrderNotTransitionable,
   orderScopeFor,
@@ -87,6 +88,9 @@ import {
   ProductOrder,
   ProductOrderStoreTag,
   ProductReturn,
+  rateOrderAsBuyer,
+  RateOrderPayload,
+  RatingLineUnknown,
   ReceiptDays,
   RecordReturnUC,
   redeemAccess,
@@ -933,6 +937,32 @@ const buyerReturnRequest = defineEndpoint({
   guard: { kind: 'public' },
 });
 
+/** What a buyer's rating carries: the receipt's nonce, and the stars. */
+const BuyerRatingBody = Schema.Struct({
+  ...RateOrderPayload.fields,
+  cancelNonce: Schema.optional(Schema.String),
+});
+
+/**
+ * `POST /api/product-order/:id/buyer-rating` — a buyer rating the products
+ * of a fulfilled order with the receipt's capability and **no session**, as
+ * a return request is asked (ADR 0094). Rating a line again replaces it.
+ */
+const buyerRating = defineEndpoint({
+  name: 'buyer-rating',
+  method: 'POST',
+  path: `${BASE}/:id/buyer-rating`,
+  params,
+  payload: BuyerRatingBody,
+  success: Schema.Struct({
+    ratings: Schema.Array(
+      Schema.Struct({ offeringId: Schema.String, stars: Schema.Number }),
+    ),
+  }),
+  errors: [CancelNotAuthorized, OrderNotRatable, RatingLineUnknown],
+  guard: { kind: 'public' },
+});
+
 /** `POST /api/return-request/:id/buyer-withdrawal` — the same capability, taking it back. */
 const buyerReturnWithdrawal = defineEndpoint({
   name: 'buyer-return-withdrawal',
@@ -1243,4 +1273,21 @@ export const productOrderEndpoints = [
         application: { adjustmentId, ...payload },
       }).pipe(Effect.map(order => envelopeOf(order, recordLinks(id)))),
   ),
+  // A buyer's rating of a fulfilled order (ADR 0094).
+  implement(buyerRating, ({ params: { id }, payload }) => {
+    const { cancelNonce, ...rated } = payload;
+    return rateOrderAsBuyer({
+      orderId: id,
+      nonce: cancelNonce,
+      payload: rated,
+      now: new Date(),
+    }).pipe(
+      Effect.map(ratings => ({
+        ratings: ratings.map(({ offeringId, stars }) => ({
+          offeringId,
+          stars,
+        })),
+      })),
+    );
+  }),
 ] as const;

@@ -5,12 +5,13 @@ import {
   ACTION_SIGNATURE_HEADER,
   createOpaqueValue,
   createPkcePair,
+  makeZitadelOidc,
   type ZitadelActions,
   ZitadelActionsTag,
   type ZitadelManagement,
   ZitadelManagementTag,
   type ZitadelOidc,
-  ZitadelOidcTag,
+  type ZitadelOidcConfig,
 } from '@entifix/zitadel';
 import {
   type OidcProvider,
@@ -21,23 +22,68 @@ import {
   ProviderEventVerifierTag,
   type PublicKeySetDocument,
   PublicKeySetTag,
+  type SignInAudience,
 } from '@r10c/business-ts-authn';
 import { DevMailboxLayer } from '@r10c/implementation-auth-mongo';
 import { DevSurfaceEnabledTag } from '@r10c/implementation-authn-http';
-import { Effect, Layer } from 'effect';
+import { Context, Effect, Layer } from 'effect';
 
 /** Stamped on the identifier rows Zitadel owns, so their origin is readable. */
 export const PROVIDER = 'zitadel';
 
-/** The OIDC surface, over Zitadel's client and its PKCE helpers. */
-export const zitadelOidcProvider = (oidc: ZitadelOidc): OidcProvider => ({
+/**
+ * One Zitadel OIDC client per sign-in audience (ADR 0093).
+ *
+ * A client is bound to one redirect URI and one post-logout URI, and a code is
+ * exchanged against the URI it was issued for — so the shop and the office are
+ * two clients over the same issuer and application, never one client told
+ * where to go by the request.
+ */
+export type ZitadelOidcClients = Readonly<Record<SignInAudience, ZitadelOidc>>;
+
+export class ZitadelOidcClientsTag extends Context.Service<
+  ZitadelOidcClientsTag,
+  ZitadelOidcClients
+>()('ZitadelOidcClientsTag') {}
+
+/** What both audiences share, and the two URI pairs that tell them apart. */
+export interface ZitadelAudiencesConfig extends Omit<
+  ZitadelOidcConfig,
+  'redirectUri' | 'postLogoutRedirectUri'
+> {
+  readonly audiences: Readonly<
+    Record<
+      SignInAudience,
+      { readonly redirectUri: string; readonly postLogoutRedirectUri: string }
+    >
+  >;
+}
+
+/** Binds {@link ZitadelOidcClientsTag}: a client per audience. */
+export const ZitadelOidcClientsLayer = ({
+  audiences,
+  ...shared
+}: ZitadelAudiencesConfig) =>
+  Layer.succeed(ZitadelOidcClientsTag, {
+    office: makeZitadelOidc({ ...shared, ...audiences.office }),
+    shop: makeZitadelOidc({ ...shared, ...audiences.shop }),
+  });
+
+/** The OIDC surface, over Zitadel's clients and its PKCE helpers. */
+export const zitadelOidcProvider = (
+  clients: ZitadelOidcClients,
+): OidcProvider => ({
   name: PROVIDER,
   newAuthorization: () =>
     Effect.sync(() => ({ ...createPkcePair(), nonce: createOpaqueValue() })),
-  authorizationUrl: input => oidc.authorizationUrl(input),
-  exchangeCode: input => oidc.exchangeCode(input),
-  endSessionUrl: idToken => oidc.endSessionUrl(idToken),
-  verifyLogoutToken: token => oidc.verifyLogoutToken(token),
+  authorizationUrl: ({ audience, ...input }) =>
+    clients[audience].authorizationUrl(input),
+  exchangeCode: ({ audience, ...input }) =>
+    clients[audience].exchangeCode(input),
+  endSessionUrl: (idToken, audience) =>
+    clients[audience].endSessionUrl(idToken),
+  // One issuer and one application behind both, so either verifies it.
+  verifyLogoutToken: token => clients.office.verifyLogoutToken(token),
 });
 
 /** Zitadel's Actions v2 webhook, read from the header Zitadel signs it in. */
@@ -89,7 +135,7 @@ export const PublicKeySetLayer = Layer.effect(
 export const ZitadelProviderPortsLayer = Layer.mergeAll(
   Layer.effect(
     OidcProviderTag,
-    Effect.map(ZitadelOidcTag, zitadelOidcProvider),
+    Effect.map(ZitadelOidcClientsTag, zitadelOidcProvider),
   ),
   Layer.effect(
     ProviderEventVerifierTag,

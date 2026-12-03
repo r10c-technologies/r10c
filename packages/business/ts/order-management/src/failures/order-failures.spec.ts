@@ -14,9 +14,11 @@ import {
   NoAdjustmentProposed,
   OrderNotAwaitingPayment,
   OrderNotCancellable,
+  OrderNotRatable,
   OrderNotReturnable,
   OrderNotTransitionable,
   PaymentPending,
+  RatingLineUnknown,
   ReturnInvalid,
   ReturnRequestDecided,
   ReturnRequestOpen,
@@ -133,6 +135,18 @@ describe('the order refusals', () => {
         'invalid',
         'line 0 may be adjusted between 2125 and 2875',
       ],
+    ]);
+  });
+
+  it('say why a rating is refused (ADR 0094)', () => {
+    expect(
+      [
+        new OrderNotRatable({ orderId: 'o', standing: 'dispatched' }),
+        new RatingLineUnknown({ offeringId: 'x' }),
+      ].map(refusal => [refusal.code, refusal.message]),
+    ).toEqual([
+      ['orderNotRatable', "an order in 'dispatched' takes no rating"],
+      ['ratingLineUnknown', "the order sold no 'x' to rate"],
     ]);
   });
 });

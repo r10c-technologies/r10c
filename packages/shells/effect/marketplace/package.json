@@ -57,7 +57,7 @@
     "@r10c/implementation-marketplace-vendor-http": "workspace:*",
     "@r10c/implementation-published-catalog-mongo": "workspace:*",
     "@r10c/implementation-published-vendor-mongo": "workspace:*",
-    "@r10c/implementation-purchase-affinity-mongo": "workspace:*",
+    "@r10c/implementation-order-signals-mongo": "workspace:*",
     "@r10c/shells-effect-service": "workspace:*",
     "@swc/helpers": "0.5.23",
     "effect": "4.0.7",

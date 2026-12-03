@@ -60,6 +60,10 @@ describe('tenders', () => {
       'link',
     ]);
   });
+
+  it('offers the account to a buyer who holds one with the seller (ADR 0093 §4)', () => {
+    expect(tendersOffered(undefined, true)).toEqual(['card', 'account']);
+  });
 });
 
 describe('chooseTenders', () => {
@@ -141,6 +145,19 @@ describe('checkoutStartBody', () => {
     ).toMatchObject({
       buyerTax: { idType: 'nit', taxId: '12345679', name: 'Ferre SA' },
     });
+  });
+
+  it('carries a signed-in buyer’s token for the coordinator to verify', () => {
+    expect(
+      checkoutStartBody({
+        parts: [],
+        cancelDigest: 'cd',
+        capabilityDigest: 'fd',
+        contact: {},
+        locale: 'es',
+        buyerToken: 'tok',
+      }),
+    ).toMatchObject({ buyerToken: 'tok' });
   });
 });
 

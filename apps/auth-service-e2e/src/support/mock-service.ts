@@ -34,11 +34,7 @@ import {
   EventSourceTag,
   OutboxMaxAttempts,
 } from '@entifix/transactions';
-import {
-  ZitadelActionsLayer,
-  ZitadelManagementTag,
-  ZitadelOidcTag,
-} from '@entifix/zitadel';
+import { ZitadelActionsLayer, ZitadelManagementTag } from '@entifix/zitadel';
 import {
   AuthnHostLayer,
   endpoints,
@@ -64,6 +60,7 @@ import {
   SERVICE_NAME,
   SessionScopeResolverTag,
   userIdentitySeedData,
+  ZitadelOidcClientsTag,
 } from '@r10c/auth-service';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -102,7 +99,14 @@ const CONFIGURATION = {
   zitadel: [
     { key: 'issuer', value: MOCK_ISSUER },
     { key: 'clientId', value: 'mock-client' },
-    { key: 'redirectUri', value: 'http://localhost:3001/api/auth/callback' },
+    {
+      key: 'officeRedirectUri',
+      value: 'http://localhost:3001/api/auth/callback',
+    },
+    {
+      key: 'shopRedirectUri',
+      value: 'http://localhost:3000/api/auth/callback',
+    },
     { key: 'actionSigningKey', value: MOCK_ACTION_SIGNING_KEY },
   ],
 };
@@ -207,7 +211,11 @@ const base = Layer.mergeAll(
   // The value auth-service's `session.accessTokenTtlSeconds` row is seeded with.
   Layer.succeed(AccessTokenLifetimeTag, { seconds: ACCESS_TOKEN_TTL_SECONDS }),
   // One in-memory directory behind both halves; see `makeFakeZitadel`.
-  Layer.succeed(ZitadelOidcTag, fakeZitadel.oidc),
+  // One fake behind both audiences: the directory is what the suite asserts.
+  Layer.succeed(ZitadelOidcClientsTag, {
+    office: fakeZitadel.oidc,
+    shop: fakeZitadel.oidc,
+  }),
   Layer.succeed(ZitadelManagementTag, fakeZitadel.management),
   // The shipped verifier, not a fake: an HMAC needs no key pair and no network,
   // so the one authentication the provider-events webhook has is exercised here

@@ -5,6 +5,7 @@ import type { Db } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 
 import {
+  ensurePartyIndexes,
   makeMongoSessionScopeResolver,
   SessionScopeResolverLayer,
 } from './session-scope.js';
@@ -22,6 +23,10 @@ type Doc = Record<string, unknown>;
  * own boot, which is where a driver mistake would surface.
  */
 const fakeDb = (collections: Record<string, readonly Doc[]>): Db => {
+  // Copied, because `forBuyer` upserts: a world handed in stays as it was.
+  const held: Record<string, Doc[]> = Object.fromEntries(
+    Object.entries(collections).map(([name, docs]) => [name, [...docs]]),
+  );
   const matches = (doc: Doc, filter: Doc): boolean =>
     Object.entries(filter).every(([field, expected]) => {
       const actual = doc[field];
@@ -38,7 +43,7 @@ const fakeDb = (collections: Record<string, readonly Doc[]>): Db => {
       return actual === expected;
     });
 
-  const of = (name: string) => collections[name] ?? [];
+  const of = (name: string) => (held[name] ??= []);
 
   return {
     collection: (name: string) => ({
@@ -48,9 +53,21 @@ const fakeDb = (collections: Record<string, readonly Doc[]>): Db => {
         toArray: () =>
           Promise.resolve(of(name).filter(doc => matches(doc, filter))),
       }),
+      updateOne: (filter: Doc, update: { $setOnInsert: Doc }) => {
+        if (!of(name).some(doc => matches(doc, filter))) {
+          of(name).push({ ...update.$setOnInsert });
+        }
+        return Promise.resolve({});
+      },
+      createIndex: (keys: Doc, options: Doc) => {
+        indexes.push({ collection: name, keys, options });
+        return Promise.resolve('index');
+      },
     }),
   } as unknown as Db;
 };
+
+const indexes: Doc[] = [];
 
 const ORG = 'org-demo';
 
@@ -292,5 +309,43 @@ describe('SessionScopeResolverLayer', () => {
     );
 
     expect(scope).toEqual({ partyRole: 'customer', entitlements: [] });
+  });
+});
+
+describe('ensurePartyIndexes', () => {
+  it('makes a party unique per user and a role row unique per id', async () => {
+    await Effect.runPromise(ensurePartyIndexes(fakeDb({})));
+    expect(indexes).toEqual([
+      {
+        collection: 'individual',
+        keys: { userId: 1 },
+        options: { unique: true, sparse: true },
+      },
+      { collection: 'party-role', keys: { id: 1 }, options: { unique: true } },
+    ]);
+  });
+
+  it('falls back to the derived id when a stored party carries no string id', async () => {
+    const db = fakeDb({ individual: [{ id: 7, userId: 'user-7' }] });
+    expect(
+      (
+        await Effect.runPromise(
+          makeMongoSessionScopeResolver(db).forBuyer('user-7', 'Seven'),
+        )
+      ).partyId,
+    ).toBe('party-user-7');
+  });
+
+  it('keeps a party the seed wrote, under its own id', async () => {
+    const db = fakeDb({ individual: [{ id: 'party-alan', userId: 'user-2' }] });
+    expect(
+      await Effect.runPromise(
+        makeMongoSessionScopeResolver(db).forBuyer('user-2', 'Alan'),
+      ),
+    ).toEqual({
+      partyId: 'party-alan',
+      partyRole: 'customer',
+      entitlements: [],
+    });
   });
 });

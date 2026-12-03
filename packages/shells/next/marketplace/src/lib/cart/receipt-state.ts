@@ -189,6 +189,11 @@ export interface ReceiptOrder {
   readonly returnable?: true;
   /** The newest request the buyer made on it, when there is one (ADR 0090). */
   readonly returnRequest?: ReceiptReturnRequest;
+  /**
+   * Present when the order was delivered and its lines may be rated: what a
+   * buyer received is what a buyer can judge (ADR 0094).
+   */
+  readonly rateable?: true;
   /** A seller's adjustment of measured lines, when there is one (ADR 0092). */
   readonly adjustment?: ReceiptAdjustment;
 }
@@ -411,6 +416,7 @@ const readBackOrder = (
       ? { returnable: true as const }
       : {}),
     ...(request === undefined ? {} : { returnRequest: request }),
+    ...(status === 'fulfilled' ? { rateable: true as const } : {}),
     ...(adjustment === undefined ? {} : { adjustment }),
   };
 };
