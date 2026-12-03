@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { defineEntifixTest } from '../../vitest.shared.mjs';
 
 /**
@@ -21,14 +24,25 @@ const cluster = process.env['FLEET_TARGET'] === 'cluster';
  * The files that kill and restart fleet processes by port
  * (`support/processes.ts`). Against a cluster (#704) there is no local
  * process to kill — only a port-forward — so `FLEET_TARGET=cluster` leaves them
- * out by name, as `mock` leaves out every live file: uncollected, never
- * skipped green. A pod's death is the platform's to prove, not this pass's.
+ * out, as `mock` leaves out every live file: uncollected, never skipped green.
+ * A pod's death is the platform's to prove, not this pass's.
+ *
+ * The list is read from the files themselves — every spec importing
+ * `support/processes` — because a hand-kept list had already missed two that
+ * do, which a cluster run would have failed at import.
  */
-const KILLS_PROCESSES = [
-  'src/commerce/runner-kill.live.spec.ts',
-  'src/realtime/restart.live.spec.ts',
-  'src/realtime/fanout.live.spec.ts',
-];
+const SPECS = path.join(import.meta.dirname, 'src');
+const KILLS_PROCESSES = readdirSync(SPECS, {
+  recursive: true,
+  encoding: 'utf8',
+})
+  .filter(file => file.endsWith('.live.spec.ts'))
+  .filter(file =>
+    readFileSync(path.join(SPECS, file), 'utf8').includes(
+      "from '../support/processes'",
+    ),
+  )
+  .map(file => path.join('src', file));
 
 export default defineEntifixTest({
   name: '@r10c/fleet-e2e',
