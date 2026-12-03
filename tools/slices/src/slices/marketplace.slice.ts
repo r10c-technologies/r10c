@@ -51,9 +51,14 @@ export const marketplaceSlice: SliceDeclaration = {
       truth: 'projection-of:auth',
     },
     {
-      // Pair counts and one record per order folded: no entity, so it hosts
-      // no domain, as `flow-status` hosts none (ADR 0087).
-      name: 'purchase-affinity',
+      // What buyers' orders say about offerings, folded off the `order`
+      // store's announcements: pair counts and one record per order for what
+      // sells together (ADR 0087), and each offering's sum and count of stars
+      // with each order line's last rating (ADR 0094). One projection of one
+      // source, widened as its readers grew, so the two can never disagree
+      // about what the order store said. No entity, so it hosts no domain, as
+      // `flow-status` hosts none.
+      name: 'order-signals',
       plane: 'platform',
       hosts: [],
       partitioning: 'single',
@@ -75,6 +80,8 @@ export const marketplaceSlice: SliceDeclaration = {
     'GET /api/published-vendor/$metadata',
     // What buyers bought together with an offering, as ids (ADR 0087).
     'GET /api/purchase-affinity/:offeringId',
+    // How buyers rated these offerings, past the minimum (ADR 0094).
+    'GET /api/offering-rating',
     'GET|POST /api/device-model',
     'GET|PUT|DELETE /api/device-model/:id',
     'GET /api/device-model/$metadata',
@@ -156,6 +163,14 @@ export const marketplaceSlice: SliceDeclaration = {
     },
     {
       event: 'order.cancelled',
+      mode: 'work',
+      maxAttempts: 5,
+      dedupe: 'inbox',
+    },
+    // A rating is a sum and a count, so a redelivery must be recognised; the
+    // line's record orders a replaced rating on its version (ADR 0094).
+    {
+      event: 'order.rated',
       mode: 'work',
       maxAttempts: 5,
       dedupe: 'inbox',

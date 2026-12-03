@@ -51,21 +51,22 @@ const APP_NAME = 'r10c-web';
 const SEED_REVISION = process.env['ZITADEL_SEED_REVISION'] ?? '0';
 
 /**
- * back-office-app owns the browser-facing edge, so the OIDC round trip lands
- * there and nowhere else. One redirect URI covers the whole fleet: dev cookies
- * are host-scoped and `localhost` shares them across ports, so :3000 sees the
- * session :3001 established — and :3001 now establishes it on the very origin
- * the rest of the back office is served from.
+ * Two apps own a browser-facing edge, so the OIDC round trip lands on either:
+ * the back office (`office`) and the storefront (`shop`, ADR 0093). Each is
+ * its own redirect and post-logout URI on one application, and auth-service
+ * holds one client per audience. In the lab `localhost` shares cookies across
+ * ports, so one browser holds one session for both; a deployment gives each
+ * its own host.
  */
 const listFrom = (name, fallback) =>
   (process.env[name] ?? fallback).split(',').filter(Boolean);
 const REDIRECT_URIS = listFrom(
   'ZITADEL_REDIRECT_URIS',
-  'http://localhost:3001/api/auth/callback',
+  'http://localhost:3001/api/auth/callback,http://localhost:3000/api/auth/callback',
 );
 const POST_LOGOUT_URIS = listFrom(
   'ZITADEL_POST_LOGOUT_URIS',
-  'http://localhost:3001/',
+  'http://localhost:3001/,http://localhost:3000/',
 );
 
 /**

@@ -40,6 +40,7 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   Reservation: 'a hold, moved by conditional verbs',
   // A customer's balance and its lines: `$inc` over movements (ADR 0088 §3).
   CustomerAccount: 'a balance',
+  BuyerLink: 'a read model, never saved',
   AccountMovement: 'an append-only ledger',
   // Status moves: each keeps its one conditional write on the status it leaves.
   ProductOrder: 'a status move',

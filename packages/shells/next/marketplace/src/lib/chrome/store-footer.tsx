@@ -24,6 +24,15 @@ export function StoreFooter({ locale }: { readonly locale: Locale }) {
             >
               {t('storefront.footer.findOrder')}
             </a>
+            {/* Mi cuenta at every width: below `sm` the masthead has no room
+                for it (ADR 0093 §5). */}
+            <a
+              href={localeHref(locale, storePaths.account())}
+              className="text-step--1 underline"
+              data-testid="footer-account"
+            >
+              {t('storefront.nav.account')}
+            </a>
           </Cluster>
           {/* A preference, set once: it sits here rather than in the masthead,
               which at 320px has room only for what a buyer came to do. */}

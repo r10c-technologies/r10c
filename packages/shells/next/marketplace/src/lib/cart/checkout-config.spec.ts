@@ -7,6 +7,7 @@ import {
   orderLookupToken,
   orderServiceUrl,
   realtimeServiceUrl,
+  salesServiceUrl,
 } from './checkout-config';
 
 const VARIABLES = [
@@ -16,6 +17,7 @@ const VARIABLES = [
   'REALTIME_SERVICE_URL',
   'MARKETPLACE_SERVICE_URL',
   'ORDER_LOOKUP_TOKEN',
+  'SALES_SERVICE_URL',
 ] as const;
 
 afterEach(() => {
@@ -81,6 +83,12 @@ describe('checkout-config', () => {
    */
   it('falls back to the local order-service', () => {
     expect(orderServiceUrl()).toBe('http://localhost:3105/api');
+  });
+
+  it('reads sales-service’s address from the environment, or the local one', () => {
+    expect(salesServiceUrl()).toBe('http://localhost:3109/api');
+    process.env['SALES_SERVICE_URL'] = 'http://sales:3109/';
+    expect(salesServiceUrl()).toBe('http://sales:3109/api');
   });
 
   it('reads realtime-service’s address from the environment, or the local one', () => {

@@ -379,9 +379,6 @@
       "path": "./tools/docs-reference"
     },
     {
-      "path": "./packages/implementation/purchase-affinity/mongo"
-    },
-    {
       "path": "./packages/implementation/sales/mongo"
     },
     {
@@ -389,6 +386,9 @@
     },
     {
       "path": "./packages/implementation/sales-management/smtp"
+    },
+    {
+      "path": "./packages/implementation/order-signals/mongo"
     }
   ],
   "compilerOptions": {

@@ -7,6 +7,8 @@ import type {
 } from '@entifix/core';
 import { Context, type Effect } from 'effect';
 
+import type { SignInAudience } from '../values/sign-in-audience';
+
 /** What a call to the identity provider fails with: a refusal it gave, or no answer. */
 export type ProviderCallFailure = Declined | TechnicalFailure;
 
@@ -62,18 +64,23 @@ export interface OidcProvider {
   readonly name: string;
   readonly newAuthorization: () => Effect.Effect<ProviderAuthorization>;
   readonly authorizationUrl: (input: {
+    /** Which registered redirect URI the provider sends the browser back to. */
+    readonly audience: SignInAudience;
     readonly state: string;
     readonly nonce: string;
     readonly codeChallenge: string;
     readonly uiLocales?: string;
   }) => Effect.Effect<string, ProviderCallFailure>;
   readonly exchangeCode: (input: {
+    /** The audience the sign-in started with: the code is bound to its URI. */
+    readonly audience: SignInAudience;
     readonly code: string;
     readonly codeVerifier: string;
     readonly nonce: string;
   }) => Effect.Effect<ProviderIdentity, ProviderTokenFailure>;
   readonly endSessionUrl: (
     idToken: string | undefined,
+    audience: SignInAudience,
   ) => Effect.Effect<string, ProviderCallFailure>;
   readonly verifyLogoutToken: (
     logoutToken: string,

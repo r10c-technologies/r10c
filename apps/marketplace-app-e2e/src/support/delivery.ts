@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
  */
 export const chooseTenders = async (
   page: Page,
-  tenders: Readonly<Record<string, 'card' | 'cod'>> = {},
+  tenders: Readonly<Record<string, 'card' | 'cod' | 'account'>> = {},
 ) => {
   const form = page.getByTestId('delivery-form').filter({ visible: true });
   // The review body streams in: wait for the form before reading its groups,
@@ -30,7 +30,7 @@ export const chooseTenders = async (
  */
 export const fillDelivery = async (
   page: Page,
-  tenders: Readonly<Record<string, 'card' | 'cod'>> = {},
+  tenders: Readonly<Record<string, 'card' | 'cod' | 'account'>> = {},
 ) => {
   await chooseTenders(page, tenders);
   const form = page.getByTestId('delivery-form').filter({ visible: true });

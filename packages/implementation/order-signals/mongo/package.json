@@ -1,5 +1,5 @@
 {
-  "name": "@r10c/implementation-purchase-affinity-mongo",
+  "name": "@r10c/implementation-order-signals-mongo",
   "version": "0.0.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -24,7 +24,7 @@
       "tech:mongo",
       "scope:marketplace"
     ],
-    "sourceRoot": "packages/implementation/purchase-affinity/mongo/src",
+    "sourceRoot": "packages/implementation/order-signals/mongo/src",
     "targets": {
       "build": {
         "executor": "@nx/js:swc",
@@ -32,9 +32,9 @@
           "{options.outputPath}"
         ],
         "options": {
-          "outputPath": "packages/implementation/purchase-affinity/mongo/dist",
-          "main": "packages/implementation/purchase-affinity/mongo/src/index.ts",
-          "tsConfig": "packages/implementation/purchase-affinity/mongo/tsconfig.lib.json",
+          "outputPath": "packages/implementation/order-signals/mongo/dist",
+          "main": "packages/implementation/order-signals/mongo/src/index.ts",
+          "tsConfig": "packages/implementation/order-signals/mongo/tsconfig.lib.json",
           "stripLeadingPaths": true
         }
       }

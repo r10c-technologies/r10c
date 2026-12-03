@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-09
 - Area: messaging
-- Read when: money has to be taken inside a flow, or a saga step fails after the point of no return — capture is a dispatched step and never a subscription, and a post-pivot failure rolls forward or strands, never back
+- Read when: money is taken inside a flow, or a step fails after the point of no return — capture is a dispatched step, and a post-pivot failure rolls forward or strands
 - Revised: 2026-09-11 by [ADR 0058](0058-the-order-after-payment.md) — the refund it deferred exists, and the unpaired crossing permission gains a sibling
 - Revised: 2026-10-28 by [ADR 0066](0066-flows-run-on-a-durable-workflow-engine.md) — the pivot is the slip's commit point, enforced by the validator rather than by the runner's ordering
 - Revised: 2026-10-29 by [ADR 0068](0068-one-outbox-ordered-per-aggregate.md) — `payment.failed` is no longer published, since nothing subscribes to it

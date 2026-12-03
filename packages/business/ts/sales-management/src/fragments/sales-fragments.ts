@@ -20,7 +20,9 @@ const PaymentReference = Schema.String;
  */
 export const salesChargeAccount = defineFragment({
   id: 'sales.charge-account',
-  version: 1,
+  // 2: a storefront sale names its verified buyer, whose link the charge
+  // checks again (ADR 0093 §4).
+  version: 2,
   module: 'sales-management',
   kind: 'compensatable',
   participant: PARTICIPANT,
@@ -37,6 +39,7 @@ export const salesChargeAccount = defineFragment({
       orderNumber: Schema.optional(Schema.String),
       amount: Schema.Number,
       currency: Schema.NonEmptyString,
+      partyId: Schema.optional(Schema.String),
     }),
     output: openStruct({ id: PaymentReference }),
     failure: participantRefusal([
@@ -44,6 +47,7 @@ export const salesChargeAccount = defineFragment({
       'notFound',
       'creditLimitExceeded',
       'customerRetired',
+      'buyerNotLinked',
       'accountCurrencyMismatch',
     ]),
   },
@@ -84,4 +88,7 @@ export const salesCreditAccount = defineFragment({
 });
 
 /** Every sales fragment, for the flow catalog. */
-export const SALES_FRAGMENTS = [salesChargeAccount, salesCreditAccount] as const;
+export const SALES_FRAGMENTS = [
+  salesChargeAccount,
+  salesCreditAccount,
+] as const;

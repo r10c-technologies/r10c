@@ -52,6 +52,11 @@ spec:
                 configMapKeyRef:
                   name: cloud-endpoints
                   key: BACK_OFFICE_ORIGIN
+            - name: STOREFRONT_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: cloud-endpoints
+                  key: STOREFRONT_ORIGIN
           envFrom:
             - configMapRef:
                 name: fleet-env

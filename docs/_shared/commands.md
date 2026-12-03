@@ -58,8 +58,11 @@ pnpm nx run marketplace-app:dev            # :3000 (auto-starts marketplace-serv
                                            #        transaction-service, which
                                            #        a checkout starts on, with
                                            #        its participants stock-,
-                                           #        order-, payment- and
-                                           #        fulfilment-service)
+                                           #        order-, payment-,
+                                           #        fulfilment- and
+                                           #        sales-service — a signed-
+                                           #        in buyer buys on account
+                                           #        and reads Mi cuenta there)
 pnpm nx run back-office-app:dev            # :3001 (catalog + system management +
                                            #        users + account, one origin;
                                            #        auto-starts admin-service,

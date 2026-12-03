@@ -27,7 +27,9 @@ describe('auth-service', () => {
     const email = `grace-${suffix}@example.com`;
 
     it('starts an authorization with PKCE and a single-use state', async () => {
-      const res = await service.client.post('/api/auth/oidc/start', {});
+      const res = await service.client.post('/api/auth/oidc/start', {
+        audience: 'office',
+      });
 
       expect(res.status).toBe(200);
       const url = new URL(res.data.authorizationUrl);
@@ -45,6 +47,7 @@ describe('auth-service', () => {
 
     it('asks the hosted login for a locale it recognises, and drops one it does not', async () => {
       const accepted = await service.client.post('/api/auth/oidc/start', {
+        audience: 'office',
         uiLocale: 'en',
       });
       expect(
@@ -55,6 +58,7 @@ describe('auth-service', () => {
       // allowlist is the only thing standing between it and a redirect URL the
       // provider renders. An unknown tag is dropped, not echoed.
       const rejected = await service.client.post('/api/auth/oidc/start', {
+        audience: 'office',
         uiLocale: 'klingon',
       });
       expect(
@@ -124,7 +128,9 @@ describe('auth-service', () => {
     });
 
     it('refuses to replay a state that was already spent', async () => {
-      const start = await service.client.post('/api/auth/oidc/start', {});
+      const start = await service.client.post('/api/auth/oidc/start', {
+        audience: 'office',
+      });
       const state = new URL(start.data.authorizationUrl).searchParams.get(
         'state',
       );
@@ -164,6 +170,7 @@ describe('auth-service', () => {
 
       const loggedOut = await service.client.post('/api/auth/logout', {
         sessionId,
+        audience: 'office',
       });
       // Without this the user is "signed out" locally and one click from being
       // signed straight back in, with no prompt.

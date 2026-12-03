@@ -1,6 +1,7 @@
 import { endpointGroup, entityApi } from '@entifix/service-shell';
 import {
   accountMovementApi,
+  buyerLinkEndpoints,
   customerAccountApi,
   customerAccountEndpoints,
   customerApi,
@@ -22,8 +23,9 @@ import {
  * channels, customers and their accounts are tenant storage: no reader outside
  * the owning organization has any use for them
  * ([ADR 0024](../../../../../docs/adr/0024-selling-through-a-vendors-own-channel.md)).
- * The two account routes the checkout dispatches are crossings and accept no
- * session ([ADR 0088](../../../../../docs/adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
+ * A storefront buyer's links take the buyer's own session, narrowed to their
+ * party (ADR 0093 §5). The account routes the checkout dispatches are
+ * crossings and accept no session ([ADR 0088](../../../../../docs/adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
  */
 export const endpoints = [
   serviceBaseGroup({ service: '@r10c/sales-service', store: 'mongo' }),
@@ -35,6 +37,9 @@ export const endpoints = [
   entityApi(customerImportApi),
   entityApi(accountMovementApi),
   endpointGroup('customer-accounts', ...customerAccountEndpoints),
+  // A storefront buyer's own links and accounts, behind their own session,
+  // and the coordinator's read of their terms (ADR 0093 §3–§5).
+  endpointGroup('buyer-links', ...buyerLinkEndpoints),
 ] as const;
 
 /** How this slice's endpoints answer and log a failure (ADR 0064). */

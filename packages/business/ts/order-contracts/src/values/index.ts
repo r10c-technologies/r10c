@@ -5,5 +5,6 @@ export * from './hold-reference';
 export * from './order-event';
 export * from './order-event-data';
 export * from './order-number';
+export * from './order-rating';
 export * from './return-request-reason';
 export * from './whatsapp-chat';

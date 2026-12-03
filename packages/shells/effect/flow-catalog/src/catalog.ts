@@ -188,6 +188,15 @@ const VendorPart = openStruct({
   netAmount: Schema.optionalKey(Schema.Number),
   taxAmount: Schema.optionalKey(Schema.Number),
   totalAmount: Schema.optionalKey(Schema.Number),
+  /**
+   * The vendor's own customer this part is sold to on account (ADR 0088 §2),
+   * as the vendor's store answered for it — sales-service at a counter, the
+   * coordinator's read of a linked buyer's terms on the storefront (ADR 0093
+   * §4). Never the caller's word: the charge checks it again where it writes.
+   */
+  customer: Schema.optionalKey(
+    openStruct({ id: Schema.NonEmptyString, name: Schema.String }),
+  ),
 });
 type VendorPart = typeof VendorPart.Type;
 
@@ -240,15 +249,6 @@ export const CheckoutStart = openStruct({
       name: Schema.String,
     }),
   ),
-  /**
-   * The vendor's own customer a counter sale was made to, as sales-service
-   * read it from the vendor's store (ADR 0088 §2). The coordinator cannot
-   * read that store, so the charge step checks the customer again where it
-   * writes; a start naming one the vendor does not have is refused there.
-   */
-  customer: Schema.optionalKey(
-    openStruct({ id: Schema.NonEmptyString, name: Schema.String }),
-  ),
 }).check(
   Schema.makeFilter(
     start => start.channel.type !== 'storefront' || start.contact !== undefined,
@@ -261,18 +261,29 @@ export const CheckoutStart = openStruct({
         start.paymentGraceMs !== undefined),
     { message: 'a checkout paying by link states its payment window' },
   ),
+  // A sale on account names who owes it, on the part it is charged for.
   Schema.makeFilter(
     start =>
-      !start.vendors.some(part => onAccount(part.paymentMethod)) ||
-      (start.channel.type !== 'storefront' && start.customer !== undefined),
-    { message: 'a sale on account is made at a counter, to a named customer' },
+      start.vendors.every(
+        part => !onAccount(part.paymentMethod) || part.customer !== undefined,
+      ),
+    { message: 'a sale on account names the customer who owes it' },
   ),
-  // A vendor's customer is named at the vendor's own counter, never by a
-  // storefront buyer: the order would carry a tenant id nothing checked.
+  // On the storefront a vendor's customer is the verified buyer's own, and
+  // only on the part they buy on account (ADR 0093 §4): any other part would
+  // carry a tenant id nothing checked.
   Schema.makeFilter(
     start =>
-      start.customer === undefined || start.channel.type !== 'storefront',
-    { message: 'a storefront checkout names no vendor’s customer' },
+      start.channel.type !== 'storefront' ||
+      start.vendors.every(
+        part =>
+          part.customer === undefined ||
+          (onAccount(part.paymentMethod) && start.buyerId !== undefined),
+      ),
+    {
+      message:
+        'a storefront checkout names a customer only for a signed-in buyer on account',
+    },
   ),
 );
 export type CheckoutStart = typeof CheckoutStart.Type;
@@ -623,11 +634,11 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
                 ? {}
                 : { buyerId: start.buyerId }),
               ...(atCounter(start) ? { channel: start.channel } : {}),
-              ...(start.customer === undefined
+              ...(part.customer === undefined
                 ? {}
                 : {
-                    customerId: start.customer.id,
-                    customerName: start.customer.name,
+                    customerId: part.customer.id,
+                    customerName: part.customer.name,
                   }),
             };
           },
@@ -636,13 +647,19 @@ export const checkoutRecipe: Recipe<CheckoutStart> = {
         // statement names the order — and before the commit point, so a
         // customer past their limit undoes the sale (ADR 0088 §4).
         {
-          ref: 'sales.charge-account@1',
+          ref: 'sales.charge-account@2',
           when: (_context, _start, segment) => charged(segment),
           parameters: (_context, start, segment) => {
             const part = partOf(start.vendors, segment);
             return {
               organizationId: part.vendorId,
-              customerId: start.customer?.id,
+              customerId: part.customer?.id,
+              // The storefront's verified buyer, whose link the charge
+              // checks again (ADR 0093 §4); none at a counter.
+              ...(start.channel.type === 'storefront' &&
+              start.buyerId !== undefined
+                ? { partyId: start.buyerId }
+                : {}),
               amount: totalOf(part.lines),
               currency: part.lines[0]?.currency,
             };

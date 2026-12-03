@@ -1,5 +1,7 @@
 # 23. A service reaching tenant storage for another party names the organization explicitly
 
+- Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — a storefront buyer's token is identity and never a third way to name an organization: the coordinator verifies it and still names the vendor through its own crossing (`customer-account:terms`).
+
 - Status: Accepted
 - Date: 2026-08-12
 - Area: data

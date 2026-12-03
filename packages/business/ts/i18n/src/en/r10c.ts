@@ -50,6 +50,21 @@ export const r10c: EsR10c = {
       notYou:
         'If you did not ask for this email, you can ignore it: nobody else received the link.',
     },
+    // Una invitación a vincular la cuenta de la tienda (ADR 0093 §3).
+    buyerInvite: {
+      subject: '{{vendor}} invites you to buy on your account',
+      subjectUnnamed: 'You are invited to buy on your account',
+      greeting: 'Hello, {{name}}:',
+      intro:
+        '{{vendor}} invites you to link your store account to your customer account.',
+      introUnnamed:
+        'A seller invites you to link your store account to your customer account.',
+      benefit:
+        'You will see your prices and your balance, and can buy on account online.',
+      action: 'Link your account here: {{url}}',
+      expiry:
+        'The link expires on {{date}}. If you did not expect this mail, ignore it.',
+    },
     statement: {
       subject: 'Your statement with {{vendor}}',
       subjectUnnamed: 'Your statement',
@@ -199,6 +214,7 @@ export const r10c: EsR10c = {
       search: 'Search the store',
     },
     nav: {
+      account: 'My account',
       skipToContent: 'Skip to content',
       catalog: 'Catalog',
     },
@@ -283,6 +299,12 @@ export const r10c: EsR10c = {
       },
       variantCount: 'Comes in {{count}} versions',
       soldBy: 'Sold by {{seller}}',
+      rating: {
+        short_one: '★ {{average}} ({{count}} rating)',
+        short_other: '★ {{average}} ({{count}} ratings)',
+        spoken_one: '{{average}} out of 5 stars, {{count}} rating',
+        spoken_other: '{{average}} out of 5 stars, {{count}} ratings',
+      },
       delivery: {
         ships: 'Shipped by the seller',
         cod: 'Cash on delivery available',
@@ -386,6 +408,55 @@ export const r10c: EsR10c = {
       keepShopping: 'Keep shopping',
       review: 'Review order',
     },
+    // My account (ADR 0093 §5): the signed-in buyer's orders and their
+    // accounts with sellers.
+    account: {
+      heading: 'My account',
+      signedOut:
+        'Sign in to see your orders and buy on account from the sellers who invited you.',
+      signIn: 'Sign in or create an account',
+      signOut: 'Sign out',
+      orders: {
+        heading: 'Your orders',
+        empty: 'You have not ordered anything with this account yet.',
+        failed: 'Your orders could not be read. Try again in a moment.',
+        number: 'Order {{number}}',
+      },
+      credit: {
+        heading: 'Your accounts with sellers',
+        empty:
+          'You have no account with any seller yet. When one invites you, the link arrives by email.',
+        balance: 'Balance',
+        available: 'Available',
+        statement: 'See your statement with {{seller}}',
+        linked: 'Done: you can now buy on account from this seller.',
+        unlinked:
+          'You no longer buy on account from this seller. What you owe them is still owed.',
+      },
+      statement: {
+        heading: 'Statement with {{seller}}',
+        creditLimit: 'Credit limit',
+        overdue: 'Overdue',
+        termDays: 'Payment terms: {{days}} days',
+        movements: 'Movements',
+        empty: 'No movements yet.',
+        failed: 'Your statement could not be read.',
+        unlink: 'Stop buying on account here',
+        unlinkHint:
+          'What you owe is still owed; you only stop buying on account online from this seller.',
+        back: 'Back to My account',
+      },
+      link: {
+        heading: 'Accept the invitation',
+        intro:
+          'A seller invited you to buy on account, at your own customer prices, with your account.',
+        signInFirst: 'Sign in or create your account to accept it.',
+        accept: 'Accept invitation',
+        failed:
+          'The invitation is no longer valid, or another account used it. Ask the seller for a new one.',
+        missing: 'This link is incomplete. Open it again from the email.',
+      },
+    },
     review: {
       changed:
         'Something changed since you reviewed this order: a price, or an item that is no longer on sale. Check it again before placing it.',
@@ -410,6 +481,10 @@ export const r10c: EsR10c = {
         link: 'Payment link',
         linkHint:
           'The seller sends you a payment link. Your order waits for 48 hours until they confirm your payment.',
+        account: 'On account',
+        accountHint:
+          'Charged to your account with this seller, at your own customer price where it is lower. You pay them on your terms with them.',
+        accountAvailable: 'Credit available with this seller',
         required: 'Choose how you pay this seller.',
       },
       edit: 'Edit cart',
@@ -467,6 +542,7 @@ export const r10c: EsR10c = {
         card: 'Card',
         cod: 'Cash on delivery',
         link: 'Payment link',
+        account: 'On account',
       },
     },
     order: {
@@ -569,6 +645,17 @@ export const r10c: EsR10c = {
             'You rejected the adjustment: your order stays as you placed it.',
         },
         failed: 'We could not record your answer. Try again.',
+      },
+      // How the buyer rates what they received (ADR 0094).
+      rating: {
+        open: 'Rate the products',
+        intro:
+          'Choose one to five stars for each product. If you rated it before, your new rating replaces the earlier one.',
+        stars: '{{stars}} out of 5 stars',
+        submit: 'Send rating',
+        done: 'Thank you, we recorded your rating.',
+        empty: 'Choose at least one rating before sending.',
+        failed: 'We could not record your rating. Try again.',
       },
       // What the buyer asks to return, and what the seller decided (ADR 0090).
       returnRequest: {
@@ -904,6 +991,11 @@ export const r10c: EsR10c = {
         printAction: 'Print',
         skipToStatement: 'Skip to the statement',
         asOf: 'As of {{date}}',
+      },
+      buyerInvite: {
+        to: 'The invitation to buy on account at the store will be sent to {{email}}.',
+        noEmail:
+          'This customer has no email. Add one to their record to invite them to the store.',
       },
       statementMail: {
         to: 'The statement will be mailed to {{email}}.',

@@ -36,6 +36,7 @@ import { attachPaymentReceipt } from '../cart/evidence-action';
 import type { EvidenceOutcome } from '../cart/evidence-outcome';
 import { readFlowTicket } from '../cart/flow-ticket-cookie';
 import { OrderStatusFlow } from '../cart/order-status-flow';
+import type { RatingOutcome } from '../cart/rating-outcome';
 import { readReceiptTicket } from '../cart/receipt-cookie';
 import {
   lineNameKey,
@@ -57,6 +58,7 @@ import { quantityLabel } from '../catalog/price-basis';
 import { storePaths } from '../routing/paths';
 import { AdjustmentPanel } from './adjustment-panel';
 import { OrderTracker } from './order-tracker';
+import { RatingPanel } from './rating-panel';
 import { ReturnRequestPanel } from './return-request-panel';
 import { StoreShell } from './store-shell';
 
@@ -80,6 +82,7 @@ export async function OrderStatusPage({
   evidenceOutcome,
   returnRequestOutcome,
   adjustmentOutcome,
+  ratingOutcome,
 }: {
   readonly locale: Locale;
   readonly flowId: string;
@@ -90,6 +93,8 @@ export async function OrderStatusPage({
   readonly returnRequestOutcome?: ReturnRequestOutcome;
   /** What the buyer's answer to an adjustment did (ADR 0092 §3). */
   readonly adjustmentOutcome?: AdjustmentOutcome;
+  /** What a rating did (ADR 0094). */
+  readonly ratingOutcome?: RatingOutcome;
 }) {
   const t = getServerTFor(locale, 'r10c');
   const kept = await readReceiptTicket();
@@ -104,6 +109,7 @@ export async function OrderStatusPage({
           evidenceOutcome={evidenceOutcome}
           returnRequestOutcome={returnRequestOutcome}
           adjustmentOutcome={adjustmentOutcome}
+          ratingOutcome={ratingOutcome}
         />
       </StoreShell>
     );
@@ -246,6 +252,7 @@ async function ReceiptView({
   evidenceOutcome,
   returnRequestOutcome,
   adjustmentOutcome,
+  ratingOutcome,
 }: {
   readonly locale: Locale;
   readonly ticket: ReceiptTicket;
@@ -253,6 +260,7 @@ async function ReceiptView({
   readonly evidenceOutcome?: EvidenceOutcome;
   readonly returnRequestOutcome?: ReturnRequestOutcome;
   readonly adjustmentOutcome?: AdjustmentOutcome;
+  readonly ratingOutcome?: RatingOutcome;
 }) {
   const tErrors = getServerTFor(locale, 'errors');
   const t = getServerTFor(locale, 'r10c');
@@ -373,6 +381,18 @@ async function ReceiptView({
           {returnRequestOutcome === 'failed'
             ? t('storefront.order.returnRequest.failed')
             : tErrors(returnRequestOutcome)}
+        </Alert>
+      )}
+
+      {ratingOutcome === undefined ? undefined : ratingOutcome === 'rated' ? (
+        <Alert tone="success" data-testid="rating-done">
+          {t('storefront.order.rating.done')}
+        </Alert>
+      ) : (
+        <Alert tone="danger" data-testid="rating-refused">
+          {ratingOutcome === 'failed' || ratingOutcome === 'empty'
+            ? t(`storefront.order.rating.${ratingOutcome}`)
+            : tErrors(ratingOutcome)}
         </Alert>
       )}
 
@@ -555,7 +575,7 @@ async function VendorOrderCard({
           </Stack>
           <Text muted data-testid="vendor-order-method">
             {t(
-              `storefront.checkout.method.${order.method === 'cod' || order.method === 'link' ? order.method : 'card'}`,
+              `storefront.checkout.method.${order.method === 'cod' || order.method === 'link' || order.method === 'account' ? order.method : 'card'}`,
             )}
           </Text>
         </Cluster>
@@ -601,6 +621,9 @@ async function VendorOrderCard({
         )}
         {order.returnable === true || order.returnRequest !== undefined ? (
           <ReturnRequestPanel locale={locale} order={order} names={names} />
+        ) : undefined}
+        {order.rateable === true ? (
+          <RatingPanel locale={locale} order={order} names={names} />
         ) : undefined}
         {chat === undefined ? undefined : (
           <a

@@ -22,9 +22,9 @@ import { type MoneyTotal, totalsByCurrency } from '../catalog/money';
  * How a buyer pays one seller: a card at checkout, cash on delivery, or a
  * payment link the seller sends and confirms (ADR 0081).
  */
-export type Tender = 'card' | 'cod' | 'link';
+export type Tender = 'card' | 'cod' | 'link' | 'account';
 
-const TENDERS: readonly Tender[] = ['card', 'cod', 'link'];
+const TENDERS: readonly Tender[] = ['card', 'cod', 'link', 'account'];
 
 /** The form field prefix a seller's tender travels under, `method:<id>`. */
 export const TENDER_PREFIX = 'method:';
@@ -50,17 +50,19 @@ export const tendersOffered = (
   vendor:
     | { readonly acceptsCod?: boolean; readonly acceptsLink?: boolean }
     | undefined,
+  /**
+   * Whether the signed-in buyer holds an account with this seller with credit
+   * left on it (ADR 0093 §4). The coordinator checks the link and the limit
+   * again; this only decides what the review offers.
+   */
+  onAccount = false,
 ): readonly Tender[] => [
   'card',
   ...(vendor?.acceptsCod === true ? (['cod'] as const) : []),
   ...(vendor?.acceptsLink === true ? (['link'] as const) : []),
+  ...(onAccount ? (['account'] as const) : []),
 ];
 
-/**
- * One cart line priced from the published offering. A presentation's line
- * also states the base it draws on, as published; the coordinator multiplies
- * and reserves on the base (ADR 0082 §7).
- */
 export interface PricedLine extends Partial<StockSource> {
   readonly offeringId: string;
   /** What it is sold as: the order and the shipment keep it (#582). */
@@ -177,6 +179,11 @@ export interface CheckoutStartBody {
   readonly buyerTax?: unknown;
   /** The locale the buyer checked out in, which their mail is written in. */
   readonly locale: string;
+  /**
+   * The signed-in buyer's session token, for the coordinator to verify and
+   * drop (ADR 0093 §4): it names the buyer, never this body.
+   */
+  readonly buyerToken?: string;
 }
 
 export const checkoutStartBody = (input: {
@@ -186,6 +193,7 @@ export const checkoutStartBody = (input: {
   readonly contact: unknown;
   readonly buyerTax?: unknown;
   readonly locale: string;
+  readonly buyerToken?: string;
 }): CheckoutStartBody => ({
   channel: { type: 'storefront' },
   vendors: input.parts,
@@ -195,6 +203,7 @@ export const checkoutStartBody = (input: {
   contact: input.contact,
   ...(input.buyerTax === undefined ? {} : { buyerTax: input.buyerTax }),
   locale: input.locale,
+  ...(input.buyerToken === undefined ? {} : { buyerToken: input.buyerToken }),
 });
 
 const decodeAccepted = Schema.decodeUnknownOption(FlowAccepted);

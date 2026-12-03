@@ -319,7 +319,7 @@ export const capability = (): Capability => {
 
 export interface Segment {
   readonly vendorId: string;
-  readonly paymentMethod: 'card' | 'cod' | 'link';
+  readonly paymentMethod: 'card' | 'cod' | 'link' | 'account';
   readonly lines: readonly {
     readonly offeringId: string;
     readonly quantity: number;
@@ -372,6 +372,8 @@ const pinOf = async (offeringId: string) => {
 /** `POST /api/flow/checkout`, as the storefront starts one. */
 export const startCheckout = async (
   segments: readonly Segment[],
+  /** The signed-in buyer's access token, forwarded as the storefront does (ADR 0093 §4). */
+  buyerToken?: string,
 ): Promise<Started> => {
   const cap = capability();
   const pins = new Map(
@@ -405,6 +407,7 @@ export const startCheckout = async (
     headers: await crossingHeaders('transaction-service'),
     body: JSON.stringify({
       channel: { type: 'storefront' },
+      ...(buyerToken === undefined ? {} : { buyerToken }),
       vendors: segments.map(segment => ({
         ...segment,
         lines: segment.lines.map(line => {

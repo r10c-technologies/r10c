@@ -189,7 +189,7 @@ Effect Layers.
 - **marketplace-service** (`:3100`, Mongo) — the storefront's read host and the
   operator's vocabulary host: `catalog-reference` (brands, categories and
   dictionary terms, written by the operator through the back office) and the
-  `published-catalog`, `published-vendor` and `purchase-affinity` projections,
+  `published-catalog`, `published-vendor` and `order-signals` projections,
   which it alone writes from the bus and serves read-only
   ([ADR 0022](adr/0022-v1-marketplace-module-boundaries.md),
   [ADR 0087](adr/0087-a-suggestion-is-authored-or-learned.md)).
@@ -1102,7 +1102,7 @@ vendor worklist share one origin); twelve backends, one per slice
 `realtime-service`, ports in [_shared/ports.md](_shared/ports.md)); the edge
 that owns the `300N` origins; plus `*-e2e` projects and `fleet-e2e`.
 **marketplace-service** owns the `published-catalog`, `published-vendor` and
-`purchase-affinity` projections and the `catalog-reference` vocabulary, and serves the projection
+`order-signals` projections and the `catalog-reference` vocabulary, and serves the projection
 read-only and the vocabulary to the operator who authors it —
 a public read path that never opens a tenant connection. The storefront reads
 both of them over REST from its own server components — resolving the address

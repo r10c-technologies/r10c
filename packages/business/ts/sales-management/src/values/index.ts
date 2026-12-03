@@ -10,6 +10,7 @@ export * from './sales-channel-status';
  */
 export * from './account-movement-kind';
 export * from './aging';
+export * from './buyer-invite';
 export * from './customer-import-sheet';
 export * from './customer-import-status';
 export * from './customer-price';

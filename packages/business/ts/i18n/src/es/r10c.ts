@@ -56,6 +56,21 @@ export const r10c = {
       notYou:
         'Si no pediste este correo, puedes ignorarlo: nadie más recibió el enlace.',
     },
+    // Una invitación a vincular la cuenta de la tienda (ADR 0093 §3).
+    buyerInvite: {
+      subject: '{{vendor}} te invita a comprar con tu cuenta',
+      subjectUnnamed: 'Te invitan a comprar con tu cuenta',
+      greeting: 'Hola, {{name}}:',
+      intro:
+        '{{vendor}} te invita a vincular tu cuenta de la tienda con tu cuenta de cliente.',
+      introUnnamed:
+        'Un vendedor te invita a vincular tu cuenta de la tienda con tu cuenta de cliente.',
+      benefit:
+        'Así verás tus precios y tu saldo, y podrás comprar al crédito en línea.',
+      action: 'Vincula tu cuenta aquí: {{url}}',
+      expiry:
+        'El enlace vence el {{date}}. Si no esperabas este correo, ignóralo.',
+    },
     statement: {
       subject: 'Tu estado de cuenta con {{vendor}}',
       subjectUnnamed: 'Tu estado de cuenta',
@@ -205,6 +220,7 @@ export const r10c = {
       search: 'Buscar en la tienda',
     },
     nav: {
+      account: 'Mi cuenta',
       skipToContent: 'Saltar al contenido',
       catalog: 'Catálogo',
     },
@@ -292,6 +308,12 @@ export const r10c = {
       },
       variantCount: 'Disponible en {{count}} versiones',
       soldBy: 'Vendido por {{seller}}',
+      rating: {
+        short_one: '★ {{average}} ({{count}} valoración)',
+        short_other: '★ {{average}} ({{count}} valoraciones)',
+        spoken_one: '{{average}} de 5 estrellas, {{count}} valoración',
+        spoken_other: '{{average}} de 5 estrellas, {{count}} valoraciones',
+      },
       delivery: {
         ships: 'Envío por el vendedor',
         cod: 'Pago contra entrega disponible',
@@ -407,6 +429,57 @@ export const r10c = {
       keepShopping: 'Seguir comprando',
       review: 'Revisar pedido',
     },
+    // Mi cuenta (ADR 0093 §5): los pedidos de quien inició sesión y sus
+    // cuentas con vendedores.
+    account: {
+      heading: 'Mi cuenta',
+      signedOut:
+        'Inicia sesión para ver tus pedidos y comprar al crédito con los vendedores que te invitaron.',
+      signIn: 'Iniciar sesión o crear cuenta',
+      signOut: 'Cerrar sesión',
+      orders: {
+        heading: 'Tus pedidos',
+        empty: 'Aún no has hecho pedidos con esta cuenta.',
+        failed:
+          'No se pudieron leer tus pedidos. Intenta de nuevo en un momento.',
+        number: 'Pedido {{number}}',
+      },
+      credit: {
+        heading: 'Tus cuentas con vendedores',
+        empty:
+          'Aún no tienes cuenta con ningún vendedor. Cuando uno te invite, el enlace llega a tu correo.',
+        balance: 'Saldo',
+        available: 'Disponible',
+        statement: 'Ver estado de cuenta de {{seller}}',
+        linked: 'Listo: ya puedes comprar al crédito con este vendedor.',
+        unlinked:
+          'Ya no compras al crédito con este vendedor. Lo que debes sigue pendiente con él.',
+      },
+      statement: {
+        heading: 'Estado de cuenta con {{seller}}',
+        creditLimit: 'Límite de crédito',
+        overdue: 'Vencido',
+        termDays: 'Plazo de pago: {{days}} días',
+        movements: 'Movimientos',
+        empty: 'Todavía no hay movimientos.',
+        failed: 'No se pudo leer tu estado de cuenta.',
+        unlink: 'Dejar de comprar al crédito aquí',
+        unlinkHint:
+          'Lo que debes sigue pendiente; solo dejas de poder comprar al crédito en línea con este vendedor.',
+        back: 'Volver a Mi cuenta',
+      },
+      link: {
+        heading: 'Acepta la invitación',
+        intro:
+          'Un vendedor te invitó a comprar al crédito, a tus precios de cliente, con tu cuenta.',
+        signInFirst: 'Inicia sesión o crea tu cuenta para aceptarla.',
+        accept: 'Aceptar invitación',
+        failed:
+          'La invitación ya no es válida o ya la usó otra cuenta. Pide una nueva al vendedor.',
+        missing:
+          'Este enlace está incompleto. Ábrelo de nuevo desde el correo.',
+      },
+    },
     review: {
       changed:
         'Algo cambió desde que revisaste este pedido: un precio, o un producto que ya no está a la venta. Revísalo de nuevo antes de confirmarlo.',
@@ -431,6 +504,10 @@ export const r10c = {
         link: 'Link de pago',
         linkHint:
           'El vendedor te envía un link de pago y, cuando le pagas, lo confirma. Tu pedido te espera 48 horas.',
+        account: 'Al crédito',
+        accountHint:
+          'Se carga a tu cuenta con este vendedor, a tu precio de cliente donde sea menor. Le pagas según tus condiciones con él.',
+        accountAvailable: 'Crédito disponible con este vendedor',
         required: 'Elige cómo le pagas a este vendedor.',
       },
       edit: 'Editar carrito',
@@ -490,6 +567,7 @@ export const r10c = {
         card: 'Tarjeta',
         cod: 'Contra entrega',
         link: 'Link de pago',
+        account: 'Al crédito',
       },
     },
     order: {
@@ -564,6 +642,17 @@ export const r10c = {
           rejected: 'Rechazaste el ajuste: tu pedido queda como lo hiciste.',
         },
         failed: 'No pudimos registrar tu respuesta. Inténtalo de nuevo.',
+      },
+      // Cómo valora el comprador lo que recibió (ADR 0094).
+      rating: {
+        open: 'Valorar los productos',
+        intro:
+          'Elige de una a cinco estrellas para cada producto. Si ya lo valoraste, tu nueva valoración reemplaza la anterior.',
+        stars: '{{stars}} de 5 estrellas',
+        submit: 'Enviar valoración',
+        done: 'Gracias, registramos tu valoración.',
+        empty: 'Elige al menos una valoración antes de enviar.',
+        failed: 'No pudimos registrar tu valoración. Inténtalo de nuevo.',
       },
       // Lo que el comprador pide devolver, y lo que decidió el vendedor (ADR 0090).
       returnRequest: {
@@ -946,6 +1035,11 @@ export const r10c = {
         printAction: 'Imprimir',
         skipToStatement: 'Saltar al estado de cuenta',
         asOf: 'Al {{date}}',
+      },
+      buyerInvite: {
+        to: 'La invitación para comprar al crédito en la tienda se enviará a {{email}}.',
+        noEmail:
+          'Este cliente no tiene correo. Agrégalo a su ficha para invitarlo a la tienda.',
       },
       statementMail: {
         to: 'El estado de cuenta se enviará a {{email}}.',

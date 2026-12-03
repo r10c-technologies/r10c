@@ -33,10 +33,12 @@
  */
 export { SALES_DOMAIN } from './domain';
 export * from './entities/account-movement';
+export * from './entities/buyer-link';
 export * from './entities/customer';
 export * from './entities/customer-account';
 export * from './entities/customer-import';
 export * from './entities/sales-channel';
+export * from './failures/buyer-link-failures';
 export * from './failures/customer-import-failures';
 export * from './failures/sales-failures';
 export * from './fragments';

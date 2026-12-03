@@ -16,10 +16,12 @@ import {
   makeEnvelope,
   Overloaded,
   StaleRevision,
+  Unauthenticated,
   UpstreamUnavailable,
 } from '@entifix/core';
 import { FlowEngineTag } from '@entifix/transactions';
 import {
+  BuyerNotLinked,
   VendorDoesNotShip,
   VendorDoesNotTakeLinks,
 } from '@r10c/business-ts-flow-contracts';
@@ -41,6 +43,7 @@ import {
 } from '@r10c/shells-effect-flow-catalog';
 import { Effect } from 'effect';
 
+import { verifiedBuyerCheckout } from './buyer-terms.js';
 import {
   buyerTaxOfStart,
   type SellerRecord,
@@ -350,6 +353,10 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
         StaleRevision,
         VendorDoesNotShip,
         VendorDoesNotTakeLinks,
+        // A storefront buyer whose token does not verify, or who asks for
+        // credit at a vendor whose customer they are not (ADR 0093 §4).
+        Unauthenticated,
+        BuyerNotLinked,
       ],
       guard: {
         kind: 'crossing',
@@ -364,7 +371,11 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
     ({ payload }) =>
       Effect.gen(function* () {
         const key = yield* IdempotencyKeyTag;
-        const input = recordOf(payload) ?? {};
+        // A storefront checkout's buyer is the verified token's, and their
+        // credit and prices the vendor's answer (ADR 0093 §4).
+        const body = recordOf(payload) ?? {};
+        const input =
+          name === 'checkout' ? yield* verifiedBuyerCheckout(body) : body;
         const facts = yield* VendorFactsTag;
         const dials = {
           ...(yield* DeliveryDialsTag),

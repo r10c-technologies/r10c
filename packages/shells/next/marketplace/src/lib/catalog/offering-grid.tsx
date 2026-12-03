@@ -24,6 +24,12 @@ import { imageHosts, imageLoaderFor } from '../media/image-hosts';
 import { storePaths } from '../routing/paths';
 import { emptyPage, runReadOutcome } from './catalog-reads';
 import { priceBasisLabel } from './price-basis';
+import { RatingLine } from './rating-line';
+import {
+  formatAverage,
+  type OfferingRating,
+  readOfferingRatings,
+} from './ratings-read';
 
 /**
  * The names a grid's cards carry beside the offering itself: each brand's, and
@@ -49,6 +55,12 @@ export interface CardNames {
     },
   ) => number | undefined;
   /**
+   * How buyers rated an offering, when it was rated often enough (ADR 0094).
+   * A hint: a failed read is a card without the line, and never marks the
+   * grid failed.
+   */
+  readonly rating: (offeringId: string) => OfferingRating | undefined;
+  /**
    * Whether either read failed. A grid without seller lines is still a grid,
    * so a failure never drops a card; but the cached component that rendered it
    * keeps that render for seconds rather than the catalog's lifetime, exactly
@@ -70,7 +82,7 @@ export async function loadCardNames(
   const vendorIds = Array.from(
     new Set(offerings.map(offering => offering.vendorId)),
   );
-  const [brands, vendors, variants] = await Promise.all([
+  const [brands, vendors, variants, ratings] = await Promise.all([
     runReadOutcome(ProductBrand, loadBrands(), emptyPage<ProductBrand>()),
     runReadOutcome(PublishedVendor, loadVendors(vendorIds), []),
     runReadOutcome(
@@ -78,6 +90,7 @@ export async function loadCardNames(
       getVariantCounts(offerings),
       new Map<string, number>(),
     ),
+    readOfferingRatings(offerings.map(offering => offering.offeringId)),
   ]);
   const brandNames = new Map(
     brands.value.items.map(brand => [String(brand.id), brand.name]),
@@ -93,6 +106,7 @@ export async function loadCardNames(
     sellerName: id => sellerNames.get(id),
     ships: id => shipping.get(id),
     variantCount: offering => variants.value.get(variantCountKey(offering)),
+    rating: id => ratings.get(id),
     failed: brands.failed || vendors.failed || variants.failed,
   };
 }
@@ -207,8 +221,25 @@ export function OfferingGrid({
             unavailable: t('storefront.product.unavailable'),
           },
         });
+        const rating = names.rating(offering.offeringId);
+        const counted =
+          rating === undefined
+            ? undefined
+            : {
+                average: formatAverage(rating.average, locale),
+                count: rating.count,
+              };
         return (
           <ProductCard
+            rating={
+              counted === undefined ? undefined : (
+                <RatingLine
+                  testId="card-rating"
+                  short={t('storefront.product.rating.short', counted)}
+                  spoken={t('storefront.product.rating.spoken', counted)}
+                />
+              )
+            }
             chips={cardChips(offering, names, {
               kit: t('storefront.product.kit.chip'),
               variants: count =>

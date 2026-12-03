@@ -5,7 +5,9 @@ import { Effect, Option } from 'effect';
 import type { AccountMovement } from '../../entities/account-movement';
 import { Customer } from '../../entities/customer';
 import type { CustomerAccount } from '../../entities/customer-account';
+import { BuyerNotLinked } from '../../failures/buyer-link-failures';
 import { CustomerRetired } from '../../failures/sales-failures';
+import { BuyerLinksTag } from '../../ports/buyer-links';
 import {
   type ChargeRequest,
   CustomerLedgerTag,
@@ -48,6 +50,17 @@ export const chargeAccount = (
       return yield* new NotFound({ entity: 'customer' });
     if (customer.status !== 'active')
       return yield* new CustomerRetired({ customerId: request.customerId });
+    // A storefront sale names the buyer it verified (ADR 0093 §4). An unlink
+    // between the checkout's start and this charge refuses it, so the flow
+    // undoes the sale rather than billing a record no longer theirs.
+    if (request.partyId !== undefined) {
+      const linked = yield* (yield* BuyerLinksTag).customerOfParty(
+        organizationId,
+        request.partyId,
+      );
+      if (linked !== request.customerId)
+        return yield* new BuyerNotLinked({ vendorId: organizationId });
+    }
     const ledger = yield* CustomerLedgerTag;
     return (yield* ledger.charge(organizationId, request, commandId)).movement;
   });
@@ -119,3 +132,6 @@ export const statementOf = (
       asOf,
     } satisfies AccountStatement;
   });
+
+/** What {@link statementOf} answers: the account, its lines and its aging. */
+export type StatementRead = Effect.Success<ReturnType<typeof statementOf>>;

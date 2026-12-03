@@ -34,7 +34,26 @@ export class VendorDoesNotTakeLinks extends Failure.declined<VendorDoesNotTakeLi
   VENDOR_DOES_NOT_TAKE_LINKS,
   { vendorId: Schema.String },
   {
+    message: ({ vendorId }) => `vendor ${vendorId} does not take payment links`,
+  },
+) {}
+
+/** The code a buyer asking for credit they do not hold answers. */
+export const BUYER_NOT_LINKED = 'buyerNotLinked';
+
+/**
+ * A buyer asking for something only a vendor's linked customer has — buying
+ * on account from a vendor whose customer they are not, or no longer are
+ * (ADR 0093 §4). Refused by the coordinator before anything is composed, and
+ * again by the charge where the customer is stored, so an unlink between the
+ * two undoes the sale rather than billing a record no longer the buyer's.
+ */
+export class BuyerNotLinked extends Failure.forbidden<BuyerNotLinked>()(
+  'BuyerNotLinked',
+  BUYER_NOT_LINKED,
+  { vendorId: Schema.String },
+  {
     message: ({ vendorId }) =>
-      `vendor ${vendorId} does not take payment links`,
+      `this buyer is not a customer of "${vendorId}" with an account`,
   },
 ) {}

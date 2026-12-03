@@ -7,6 +7,7 @@ import {
 } from '@r10c/shells-effect-service';
 import { Effect, Layer } from 'effect';
 
+import { httpBuyerTermsLayer } from './flow/buyer-terms.js';
 import {
   deliveryDialsLayer,
   paymentDialsLayer,
@@ -108,6 +109,9 @@ export const transactionComposition =
         Layer.mergeAll(
           yield* workflowComposition(configuration, participants, runner),
           httpVendorFactsLayer(catalogUrl),
+          // A storefront buyer's terms at a vendor, on the sales
+          // participant's token (ADR 0093 §4).
+          httpBuyerTermsLayer(participants[SALES_PARTICIPANT]),
           yield* deliveryDialsLayer(configuration),
           yield* paymentDialsLayer(configuration),
           yield* taxRulesLayer(configuration),

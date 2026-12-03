@@ -26,6 +26,7 @@ import {
   IdTokenStoreTag,
   InvalidRequest,
   InvalidState,
+  isSignInAudience,
   OIDC_STATE_TTL_SECONDS,
   OidcProviderTag,
   type Principal,
@@ -38,6 +39,7 @@ import {
   SessionExpired,
   SessionIdTag,
   SessionUnresolved,
+  type SignInAudience,
   SignInFailed,
 } from '@r10c/business-ts-authn';
 import { Effect, Schema } from 'effect';
@@ -50,6 +52,13 @@ const OIDC_STATE_PURPOSE = 'oidc-state';
 
 /** The pending authorization a redirect is stored under, as JSON. */
 interface PendingAuthorization {
+  /**
+   * Which surface the sign-in is for (ADR 0093). Stored with the state, so the
+   * callback reads it from here and never from the request that completes it:
+   * a callback that could name its own audience could turn an office sign-in
+   * into a buyer session or the other way round.
+   */
+  readonly audience: SignInAudience;
   readonly codeVerifier: string;
   readonly nonce: string;
   /** Where the browser wanted to go before it was sent to sign in. */
@@ -89,7 +98,7 @@ const oidcStart = defineEndpoint({
   path: '/api/auth/oidc/start',
   payload: JsonBody,
   success: Schema.Struct({ authorizationUrl: Schema.String }),
-  errors: [Declined, DuplicateKey, StaleRevision, NotFound],
+  errors: [InvalidRequest, Declined, DuplicateKey, StaleRevision, NotFound],
   guard: { kind: 'public' },
 });
 
@@ -214,12 +223,19 @@ export const authFlowEndpoints = [
   implement(oidcStart, ({ payload }) =>
     Effect.gen(function* () {
       const body = bodyOf(payload);
+      const audience = body['audience'];
+      if (!isSignInAudience(audience)) {
+        return yield* new InvalidRequest({
+          reason: 'a sign-in names its audience: office or shop',
+        });
+      }
       const provider = yield* OidcProviderTag;
       const tokens = yield* OneTimeTokenStoreTag;
 
       const { codeVerifier, codeChallenge, nonce } =
         yield* provider.newAuthorization();
       const pending: PendingAuthorization = {
+        audience,
         codeVerifier,
         nonce,
         redirect: asString(body['redirect']),
@@ -231,6 +247,7 @@ export const authFlowEndpoints = [
       );
       const requestedLocale = asString(body['uiLocale']);
       const authorizationUrl = yield* provider.authorizationUrl({
+        audience,
         state,
         nonce,
         codeChallenge,
@@ -263,6 +280,7 @@ export const authFlowEndpoints = [
       // verify, is a sign-in that did not authenticate anybody.
       const identity = yield* provider
         .exchangeCode({
+          audience: pending.audience,
           code,
           codeVerifier: pending.codeVerifier,
           nonce: pending.nonce,
@@ -276,7 +294,11 @@ export const authFlowEndpoints = [
         );
 
       const subject = yield* resolveSignIn(accounts, provider.name, identity);
-      const result = yield* establishSession(subject, readDevice(body));
+      const result = yield* establishSession(
+        subject,
+        readDevice(body),
+        pending.audience,
+      );
 
       // Remembered so sign-out can end the provider's session too, and the
       // reverse index so a logout token's `sid` means something here.
@@ -294,7 +316,9 @@ export const authFlowEndpoints = [
   ),
   implement(logout, ({ payload }) =>
     Effect.gen(function* () {
-      const sessionId = asString(bodyOf(payload)['sessionId']);
+      const body = bodyOf(payload);
+      const sessionId = asString(body['sessionId']);
+      const audience = body['audience'];
       let idToken: string | undefined;
       if (sessionId !== undefined) {
         const sessions = yield* SessionStoreTag;
@@ -302,8 +326,12 @@ export const authFlowEndpoints = [
         idToken = yield* idTokens.take(sessionId);
         yield* sessions.revoke(sessionId);
       }
+      // Without an audience there is no origin to send the browser back to, so
+      // the provider's session is left alone rather than ended toward a guess.
+      // The local revocation above has already happened either way.
+      if (!isSignInAudience(audience)) return { ok: true };
       const provider = yield* OidcProviderTag;
-      const endSessionUrl = yield* provider.endSessionUrl(idToken);
+      const endSessionUrl = yield* provider.endSessionUrl(idToken, audience);
       return { ok: true, endSessionUrl };
     }).pipe(Effect.catch(() => Effect.succeed({ ok: true }))),
   ),

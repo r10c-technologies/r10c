@@ -32,5 +32,8 @@ export {
 export {
   AuthnHostLayer,
   PROVIDER,
+  type ZitadelOidcClients,
+  ZitadelOidcClientsLayer,
+  ZitadelOidcClientsTag,
   ZitadelProviderPortsLayer,
 } from './zitadel-ports.js';

@@ -17,7 +17,7 @@
       "path": "../service/tsconfig.lib.json"
     },
     {
-      "path": "../../../implementation/purchase-affinity/mongo/tsconfig.lib.json"
+      "path": "../../../implementation/order-signals/mongo/tsconfig.lib.json"
     },
     {
       "path": "../../../implementation/published-vendor/mongo/tsconfig.lib.json"

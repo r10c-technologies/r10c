@@ -18,6 +18,8 @@
    too. Without this, every class only the shell uses was never generated — the
    page's `max-w-7xl` frame and the product page's two columns among them. */
 @source '../../../../packages/shells/next/marketplace/src';
+/* The auth shell's sign-out control, which Mi cuenta mounts (ADR 0093). */
+@source '../../../../packages/shells/next/auth/src';
 
 html {
   -webkit-text-size-adjust: 100%;

@@ -1,11 +1,14 @@
 import type { MongoClientTag } from '@entifix/mongo';
 import {
   CustomerImportLimitTag,
+  InviteValidityHoursTag,
   ReceivablesDialsTag,
+  StorefrontOriginTag,
   VendorNamesTag,
 } from '@r10c/business-ts-sales-management';
 import { smtpStatementMailerLayer } from '@r10c/implementation-sales-management-smtp';
 import {
+  MongoBuyerLinksLayer,
   MongoCustomerImportCommandsLayer,
   MongoCustomerLedgerLayer,
 } from '@r10c/implementation-sales-mongo';
@@ -136,6 +139,22 @@ export const salesComposition =
         maxRows: yield* store.in('customer').getNumber('importMaxRows'),
       });
 
+      // A storefront invitation (ADR 0093 §3): how long it can be redeemed,
+      // and the origin its link points at.
+      const buyerInvites = Layer.mergeAll(
+        Layer.succeed(
+          InviteValidityHoursTag,
+          yield* store.in('customer').getNumber('inviteValidHours'),
+        ),
+        Layer.succeed(
+          StorefrontOriginTag,
+          (yield* store.in('customer').getString('storefrontUrl')).replace(
+            /\/+$/,
+            '',
+          ),
+        ),
+      );
+
       // Receivables (ADR 0091): the vendor-wide terms and reminder interval a
       // customer without their own takes, and how often one pass runs.
       const receivablesDials = Layer.succeed(ReceivablesDialsTag, {
@@ -197,6 +216,10 @@ export const salesComposition =
           Layer.mergeAll(
             MongoCustomerLedgerLayer,
             MongoCustomerImportCommandsLayer,
+            // Which customer a storefront buyer is, per vendor, and the
+            // control-plane index of their vendors (ADR 0093 §3).
+            MongoBuyerLinksLayer,
+            buyerInvites,
             importLimit,
             idempotency,
           ),

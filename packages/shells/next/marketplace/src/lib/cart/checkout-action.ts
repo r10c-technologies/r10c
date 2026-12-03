@@ -13,6 +13,8 @@ import { Effect } from 'effect';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { accountWith, type BuyerSession } from '../account/buyer-accounts';
+import { readBuyerSession } from '../account/buyer-session';
 import { runRead } from '../catalog/catalog-reads';
 import { storePaths } from '../routing/paths';
 import {
@@ -81,7 +83,11 @@ const ticketFor = async (retry: boolean) => {
  * whose choice is missing. What a seller takes is read from the published
  * vendor, as the review page offers it (ADR 0076 §7).
  */
-const tendered = async (parts: readonly SellerLines[], formData: FormData) => {
+const tendered = async (
+  parts: readonly SellerLines[],
+  formData: FormData,
+  buyer: BuyerSession,
+) => {
   const vendors = new Map(
     (
       await runRead(
@@ -93,7 +99,11 @@ const tendered = async (parts: readonly SellerLines[], formData: FormData) => {
   );
   return chooseTenders(
     parts,
-    vendorId => tendersOffered(vendors.get(vendorId)),
+    vendorId =>
+      tendersOffered(
+        vendors.get(vendorId),
+        accountWith(buyer, vendorId) !== undefined,
+      ),
     vendorId => formData.get(tenderField(vendorId)),
   );
 };
@@ -120,7 +130,7 @@ export async function placeOrder(
   const values = contactValuesOf(formData);
   const errors = contactErrors(values);
   const { parts } = await readPricedCart();
-  const choice = await tendered(parts, formData);
+  const choice = await tendered(parts, formData, await readBuyerSession());
   const tendersMissing = 'missing' in choice ? choice.missing : [];
   if (Object.keys(errors).length > 0 || tendersMissing.length > 0) {
     const refused: CheckoutFormState = {
@@ -203,7 +213,8 @@ const start = async (
   // asked for since sends them back to review it again, rather than charging a
   // figure or a tender they never saw.
   const reviewed = formData.get('reviewed');
-  const choice = await tendered(lines, formData);
+  const buyer = await readBuyerSession();
+  const choice = await tendered(lines, formData, buyer);
   if (
     (typeof reviewed === 'string' && reviewed !== reviewedTotalsOf(totals)) ||
     'missing' in choice
@@ -225,6 +236,8 @@ const start = async (
       contact,
       ...(buyerTax === undefined ? {} : { buyerTax }),
       locale,
+      // A signed-in buyer's orders are theirs, on account or not (ADR 0093 §4).
+      ...(buyer.signedIn ? { buyerToken: buyer.token } : {}),
     }),
     ticket.idempotencyKey,
     { cache: 'no-store' },

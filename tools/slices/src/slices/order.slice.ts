@@ -106,6 +106,8 @@ export const orderSlice: SliceDeclaration = {
     'POST /api/return-request/:id/accept',
     'POST /api/return-request/:id/decline',
     'POST /api/return-request/:id/buyer-withdrawal',
+    // A buyer rates a fulfilled order's products with the receipt (ADR 0094).
+    'POST /api/product-order/:id/buyer-rating',
     // A measured line adjusted before payment (ADR 0092): the seller's verb,
     // the buyer's answer by the receipt's capability, and the adjustment
     // flow's claim, its compensation and its commit point.
@@ -158,6 +160,9 @@ export const orderSlice: SliceDeclaration = {
     // An adjustment applied (ADR 0092 §4): the realtime slice moves the
     // vendor's order and the buyer's open receipt.
     'order.adjusted',
+    // A line rated (ADR 0094): marketplace-service folds the stars into the
+    // per-offering average the storefront shows.
+    'order.rated',
   ],
   subscriptions: [
     // `inbox`: advancing an order's state on a capture is not a rewrite of the

@@ -87,3 +87,9 @@ export const realtimeServiceUrl = (): string =>
  */
 export const marketplaceServiceUrl = (): string =>
   apiRoot('MARKETPLACE_SERVICE_URL', 3100);
+
+/**
+ * sales-service's API root, server-side — where a signed-in buyer's accounts
+ * with vendors are read, on the buyer's own session (ADR 0093 §5).
+ */
+export const salesServiceUrl = (): string => apiRoot('SALES_SERVICE_URL', 3109);

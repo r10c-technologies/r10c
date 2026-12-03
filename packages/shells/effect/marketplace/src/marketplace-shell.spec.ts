@@ -12,11 +12,15 @@ import {
 } from '@r10c/business-ts-catalog-contracts';
 import { DictionaryTerm } from '@r10c/business-ts-catalog-reference';
 import {
+  OfferingRatingsTag,
   type PublishedCatalog,
   PublishedCatalogTag,
   PurchaseAffinityTag,
 } from '@r10c/business-ts-marketplace-catalog';
-import { makeInMemoryPurchaseAffinity } from '@r10c/business-ts-marketplace-catalog/testing';
+import {
+  makeInMemoryOfferingRatings,
+  makeInMemoryPurchaseAffinity,
+} from '@r10c/business-ts-marketplace-catalog/testing';
 import {
   type PublishedVendors,
   PublishedVendorsTag,
@@ -33,6 +37,8 @@ import {
   affinitySubscription,
   makeAppLayer,
   marketplaceComposition,
+  ratingSubscription,
+  startFoldingRatings,
   startLearningAffinity,
   startProjecting,
   startProjectingVendors,
@@ -52,7 +58,7 @@ const CONFIGURATION = fleetConfigurationOf({
   idempotency: configurationRows({ retentionMs: 60_000 }),
   rabbitmq: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
   amqp: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
-  marketplace: configurationRows({ affinityMinOrders: 2 }),
+  marketplace: configurationRows({ affinityMinOrders: 2, ratingsMinCount: 3 }),
 });
 
 const seed = Effect.void;
@@ -300,5 +306,52 @@ describe('the purchase-affinity folds', () => {
     );
 
     expect(affinity.counts.get('org-1/case/film')).toBe(1);
+  });
+});
+
+describe('the offering-rating fold (ADR 0094)', () => {
+  const rated = (id: string, stars: number, version: number) =>
+    ({
+      id,
+      name: 'order.rated',
+      at: new Date('2026-12-03T10:00:00.000Z'),
+      source: 'order',
+      version,
+      data: {
+        id: 'o-1:x',
+        orderId: 'o-1',
+        offeringId: 'x',
+        vendorId: 'org-1',
+        stars,
+      },
+    }) as unknown as Parameters<
+      ReturnType<typeof makeRecordingEventBus>['deliver']
+    >[0];
+
+  it('binds one work queue, and folds a rating and its replacement', async () => {
+    expect(ratingSubscription).toEqual({
+      slice: 'marketplace',
+      pattern: 'order.rated',
+      mode: 'work',
+      maxAttempts: 5,
+    });
+    const bus = makeRecordingEventBus();
+    const ratings = makeInMemoryOfferingRatings();
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* startFoldingRatings;
+        yield* Effect.suspend(() => bus.deliver(rated('e1', 5, 1)));
+        yield* Effect.suspend(() => bus.deliver(rated('e2', 3, 2)));
+        yield* Effect.suspend(() => bus.deliver(rated('e1', 5, 1)));
+      }).pipe(
+        Effect.provideService(EventBusTag, bus),
+        Effect.provideService(OfferingRatingsTag, ratings),
+      ),
+    );
+
+    expect(await Effect.runPromise(ratings.summariesOf(['x'], 1))).toEqual([
+      { offeringId: 'x', average: 3, count: 1 },
+    ]);
   });
 });

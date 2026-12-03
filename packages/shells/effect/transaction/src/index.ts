@@ -12,6 +12,12 @@ export {
   transactionComposition,
 } from './app-layer.js';
 export { endpoints, policy } from './endpoints.js';
+export {
+  type BuyerTerms,
+  type BuyerTermsRead,
+  BuyerTermsTag,
+  httpBuyerTermsLayer,
+} from './flow/buyer-terms.js';
 export { TaxRulesTag } from './flow/checkout-tax.js';
 export {
   type DeliveryDials,

@@ -11,6 +11,9 @@
 // iteration — the client entry beside it holds a single component.
 
 // The pages themselves — every one a React server component.
+export * from './lib/pages/account-credit-page';
+export * from './lib/pages/account-link-page';
+export * from './lib/pages/account-page';
 export * from './lib/pages/cart-page';
 export * from './lib/pages/category-page';
 export * from './lib/pages/checkout-review-page';
@@ -51,4 +54,5 @@ export * from './lib/cart/cart-notice';
 export * from './lib/cart/cart-state';
 export * from './lib/cart/evidence-file';
 export * from './lib/cart/evidence-outcome';
+export * from './lib/cart/rating-outcome';
 export * from './lib/cart/return-request-outcome';

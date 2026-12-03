@@ -6,6 +6,7 @@ import {
   productCategoryApi,
 } from '@r10c/implementation-catalog-reference-http';
 import {
+  offeringRatingEndpoints,
   publishedOfferingApi,
   purchaseAffinityEndpoints,
 } from '@r10c/implementation-marketplace-catalog-http';
@@ -38,6 +39,7 @@ export const endpoints = [
   entityApi(publishedOfferingApi),
   // What buyers bought together, as ids, above a threshold (ADR 0087).
   endpointGroup('purchase-affinity', ...purchaseAffinityEndpoints),
+  endpointGroup('offering-rating', ...offeringRatingEndpoints),
   entityApi(publishedVendorApi),
   entityApi(dictionaryTermApi),
   entityApi(deviceModelApi),

@@ -277,6 +277,9 @@ export const errors = {
     'Esta cuenta ya tiene movimientos, así que no se le puede cargar un saldo inicial. Registra lo que debe con una venta al crédito o ajusta el saldo con un abono.',
   creditLimitExceeded:
     'Esta venta pasa el límite de crédito del cliente. Cobra una parte con otra forma de pago o registra un abono antes.',
+  orderNotRatable:
+    'Este pedido todavía no te llegó: podrás calificarlo cuando lo recibas.',
+  ratingLineUnknown: 'El pedido no incluye ese producto.',
   orderNotReturnable:
     'Este pedido no admite devoluciones: todavía no se entregó, o ya se devolvió completo.',
   returnWindowClosed:
@@ -311,6 +314,13 @@ export const errors = {
   accountCurrencyMismatch: 'La cuenta del cliente se lleva en otra moneda.',
   customerEmailMissing:
     'Este cliente no tiene correo. Agrégalo a su ficha para enviarle el estado de cuenta.',
+  buyerInviteInvalid:
+    'La invitación ya no es válida. Pide al vendedor que te envíe una nueva.',
+  buyerAlreadyLinked:
+    'Tu cuenta ya está vinculada con un cliente de este vendedor.',
+  buyerNotLinked:
+    'No tienes cuenta de crédito con este vendedor. Pídele una invitación.',
+  buyerPartyMissing: 'Inicia sesión en la tienda para vincular tu cuenta.',
   customerPricesInvalid:
     'La lista de precios no se puede guardar: un producto se repite, no está publicado o no es tuyo, o la lista es demasiado larga.',
 };

@@ -103,6 +103,46 @@ export const salesManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0093 §3 (Discussion #613): a vendor invites a customer to link their
+  // storefront account, and either side ends the link.
+  {
+    id: 'sales-management:customer:invite-buyer',
+    oda: null,
+    entities: ['sales-management:customer'],
+    permissions: ['sales-management:customer:invite-buyer'],
+    screens: ['master:customer'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: 'sales-management:customer:unlink-buyer',
+    oda: null,
+    entities: ['sales-management:customer'],
+    permissions: ['sales-management:customer:unlink-buyer'],
+    screens: ['master:customer'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  // ADR 0093 §3, §5: the signed-in buyer redeems an invitation, and ends a
+  // link from Mi cuenta.
+  {
+    id: 'sales-management:buyer-link:redeem',
+    oda: null,
+    entities: ['sales-management:buyer-link', 'sales-management:customer'],
+    permissions: ['sales-management:buyer-link:redeem'],
+    screens: ['storefront:accountLink'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: 'sales-management:buyer-link:unlink',
+    oda: null,
+    entities: ['sales-management:buyer-link', 'sales-management:customer'],
+    permissions: ['sales-management:buyer-link:unlink'],
+    screens: ['storefront:accountCredit'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   // ADR 0088 §8 (Discussion #613): a vendor's customers loaded from a sheet,
   // with their limits and what each already owed as the account's first line.
   {

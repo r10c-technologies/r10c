@@ -27,6 +27,9 @@
     },
     {
       "path": "../../../business/ts/flow-contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../business/ts/authz-grants/tsconfig.lib.json"
     }
   ],
   "exclude": [

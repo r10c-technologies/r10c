@@ -26,6 +26,7 @@ export {
   JWT_ISSUER,
   policy,
   PROVIDER,
+  ZitadelOidcClientsTag,
   ZitadelProviderPortsLayer,
 } from '@r10c/shells-effect-auth';
 

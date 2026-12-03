@@ -98,9 +98,9 @@ rebuild walk on every boot that re-states each one at its own stamp
 ([ADR 0061](../adr/0061-the-snapshot-carries-media-and-the-vendor-is-a-projection.md)).
 Without auth-service a storefront renders every product with no seller line.
 
-**And it learns what sells together**, into a fourth store,
-`purchase-affinity` (`projection-of:order`): pair counts per vendor and one
-record per order, each fold claimed in its inbox. Only a **paid** order
+**And it learns from buyers' orders**, into a fourth store,
+`order-signals` (`projection-of:order`). The first thing it learns is what
+sells together: pair counts per vendor and one record per order, each fold claimed in its inbox. Only a **paid** order
 counts, so `order.placed` is joined on the order id to `payment.captured` or
 `order.payment-confirmed`, and `order.cancelled` takes it back — a checkout
 compensated after placing its orders deletes them and announces nothing. `GET /api/purchase-affinity/:offeringId` answers the
@@ -109,6 +109,13 @@ leaves the service
 ([ADR 0087](../adr/0087-a-suggestion-is-authored-or-learned.md)). Both queues
 are durable `work` queues, so an order placed while it is down is learned when
 it comes back; one placed before its first boot declared them never is.
+
+The second is how buyers rated each offering. `order.rated` is folded on a
+third `work` queue, claimed in the inbox and ordered on the rating's version,
+into each offering's sum and count of stars. `GET /api/offering-rating?ids=`
+is public and answers an average only past `marketplace.ratingsMinCount` (3,
+seeded). One store, not two: a slice keeps one projection per source store
+([ADR 0094](../adr/0094-a-rating-is-a-verified-buyers-and-the-storefront-shows-a-projection.md)).
 
 The difference from the version that was deleted is exactly the thing ADR 0020
 made sayable: a deployment earns its existence by owning a store.
@@ -165,10 +172,12 @@ engine (#490).
 ⚠️ **Both app `dev` targets start it, and every participant with it**: the
 storefront's checkout and the till's counter sale both start here, so each app's
 `dev` also starts stock-, order-, payment- and fulfilment-service — a flow whose
-participant nothing started fails at its first step. sales-service is the one
-participant only the till reaches — a sale on account charges the customer's
-account there ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md))
-— so `back-office:dev` starts it and the storefront's does not need to.
+participant nothing started fails at its first step. That includes
+sales-service: a sale on account charges the customer's account there
+([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md)),
+and since a signed-in storefront buyer may buy on account too
+([ADR 0093](../adr/0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md)),
+both apps' `dev` start it. The storefront also reads it directly for Mi cuenta.
 
 ⚠️ **A return a courier collects waits for the goods, and an accepted
 adjustment re-taxes the order** ([ADR 0090](../adr/0090-a-buyer-asks-for-a-return-the-vendor-decides-and-a-courier-may-bring-it-back.md) §5,
@@ -574,7 +583,11 @@ statement with `send-statement` — to the address on file only, through a
 Mailpit in the lab** as order-service does
 ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §8–§9).
 
-⚠️ **Three routes take a crossing token inbound, and nothing else does.** A return's credit to a sale on account, `POST /api/customer-account/credit` on `customer-account:credit`, joins the two below, never refused for a limit and never undone; and a balance below zero is credit held, paid back by the cashier's `refund-credit` verb ([ADR 0089](../adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) §5–§6).
+⚠️ **Four routes take a crossing token inbound, and nothing else does.** The
+fourth is `POST /api/customer-account/terms` on `customer-account:terms`: the
+coordinator reads what a buyer it verified may buy on account from one vendor,
+and at what price, before a storefront sale on account
+([ADR 0093](../adr/0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) §4). A return's credit to a sale on account, `POST /api/customer-account/credit` on `customer-account:credit`, joins the two below, never refused for a limit and never undone; and a balance below zero is credit held, paid back by the cashier's `refund-credit` verb ([ADR 0089](../adr/0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) §5–§6).
 
 ⚠️ **The first two**
 ([ADR 0088](../adr/0088-a-vendors-customer-a-price-list-and-a-credit-account.md) §4).
@@ -584,6 +597,15 @@ when the flow compensates. Each takes this service's own
 `service.token` (the coordinator's `participant.salesToken`), the vendor named
 in `x-organization-id`, and no session. The charge is a conditional `$inc`
 within the credit limit, so two tills cannot both pass it.
+
+⚠️ **A storefront buyer is linked to a vendor's customer**
+([ADR 0093](../adr/0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) §3).
+The vendor's `invite-buyer` mails a one-time token, kept as a digest for
+`customer.inviteValidHours` (72, seeded); the buyer redeems it signed in. The
+link is written on the customer, in the vendor's own database, and a fifth
+store, `sales-buyer-link` (control plane), indexes which vendors each buyer is
+linked to. A buyer reaches `/api/buyer-link` with their own session, holding
+the `buyer` role, and nothing else here.
 
 ⚠️ **Interest and reminders are one sweep** ([ADR 0091](../adr/0091-interest-is-a-movement-and-a-reminder-is-a-claim.md)).
 Every `sales.receivablesSweepMs` it walks every `sales_<organizationId>`

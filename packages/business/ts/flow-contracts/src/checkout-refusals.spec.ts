@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BUYER_NOT_LINKED,
+  BuyerNotLinked,
   VENDOR_DOES_NOT_SHIP,
   VENDOR_DOES_NOT_TAKE_LINKS,
   VendorDoesNotShip,
@@ -22,5 +24,15 @@ describe('VendorDoesNotTakeLinks', () => {
     const refusal = new VendorDoesNotTakeLinks({ vendorId: 'v-1' });
     expect(refusal.code).toBe(VENDOR_DOES_NOT_TAKE_LINKS);
     expect(refusal.message).toBe('vendor v-1 does not take payment links');
+  });
+});
+
+describe('BuyerNotLinked', () => {
+  it('names the vendor under its catalog code', () => {
+    const refusal = new BuyerNotLinked({ vendorId: 'v-1' });
+    expect(refusal.code).toBe(BUYER_NOT_LINKED);
+    expect(refusal.message).toBe(
+      'this buyer is not a customer of "v-1" with an account',
+    );
   });
 });

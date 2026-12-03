@@ -5067,9 +5067,9 @@
       "fingerprint": "121ca2b2070efb"
     },
     {
-      "ref": "sales.charge-account@1",
+      "ref": "sales.charge-account@2",
       "id": "sales.charge-account",
-      "version": 1,
+      "version": 2,
       "module": "sales-management",
       "kind": "compensatable",
       "cardinality": "perVendor",
@@ -5154,6 +5154,16 @@
               "currency": {
                 "type": "string",
                 "minLength": 1
+              },
+              "partyId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -5204,6 +5214,7 @@
                   "notFound",
                   "creditLimitExceeded",
                   "customerRetired",
+                  "buyerNotLinked",
                   "accountCurrencyMismatch"
                 ]
               },
@@ -5225,7 +5236,7 @@
           "definitions": {}
         }
       },
-      "fingerprint": "19fc03fc4432d8"
+      "fingerprint": "07dcb7efb19939"
     },
     {
       "ref": "sales.credit-account@1",

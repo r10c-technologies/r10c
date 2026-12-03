@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { allowedRedirectOrigins, safeRedirect } from './redirect';
+import { allowedRedirectOrigins, safeRedirect, shopLanding } from './redirect';
 
 /** This host, which is also `DEFAULT_REDIRECT`'s default now. */
 const SELF = 'http://localhost:3001';
@@ -84,5 +84,18 @@ describe('allowedRedirectOrigins', () => {
 
     vi.unstubAllEnvs();
     vi.resetModules();
+  });
+});
+
+describe('shopLanding', () => {
+  const SHOP = 'http://localhost:3000';
+
+  it('lands a buyer on the shop, never on another fleet origin', () => {
+    expect(shopLanding(`${SHOP}/es/account`, SHOP)).toBe(`${SHOP}/es/account`);
+    expect(shopLanding('/es/account', SHOP)).toBe(`${SHOP}/es/account`);
+    // The back office is an allowed origin, and still no place for a buyer.
+    expect(shopLanding(SELF, SHOP)).toBe('/');
+    expect(shopLanding('https://evil.example/x', SHOP)).toBe('/');
+    expect(shopLanding(undefined, SHOP)).toBe('/');
   });
 });

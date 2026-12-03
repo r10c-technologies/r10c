@@ -37,6 +37,8 @@ const CONFIGURATION = fleetConfigurationOf({
     importMaxRows: 500,
     defaultTermDays: 30,
     dunningIntervalDays: 7,
+    inviteValidHours: 72,
+    storefrontUrl: 'http://localhost:3000/',
   }),
   sales: configurationRows({ receivablesSweepMs: 60_000 }),
   smtp: configurationRows({

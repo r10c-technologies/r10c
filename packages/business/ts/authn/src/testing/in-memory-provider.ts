@@ -51,9 +51,10 @@ export const makeScriptedOidcProvider = (
           nonce: randomBytes(16).toString('base64url'),
         };
       }),
-    authorizationUrl: ({ state, nonce, codeChallenge, uiLocales }) =>
+    authorizationUrl: ({ audience, state, nonce, codeChallenge, uiLocales }) =>
       Effect.succeed(
         withParams('/authorize', {
+          redirect_uri: `https://${audience}.r10c.test/api/auth/callback`,
           state,
           nonce,
           code_challenge: codeChallenge,
@@ -65,12 +66,12 @@ export const makeScriptedOidcProvider = (
       const identity = script.identities?.[code];
       return identity === undefined ? refuse() : Effect.succeed(identity);
     },
-    endSessionUrl: idToken =>
+    endSessionUrl: (idToken, audience) =>
       Effect.succeed(
-        withParams(
-          '/end_session',
-          idToken === undefined ? {} : { id_token_hint: idToken },
-        ),
+        withParams('/end_session', {
+          post_logout_redirect_uri: `https://${audience}.r10c.test/`,
+          ...(idToken === undefined ? {} : { id_token_hint: idToken }),
+        }),
       ),
     verifyLogoutToken: token => {
       const logout = script.logouts?.[token];

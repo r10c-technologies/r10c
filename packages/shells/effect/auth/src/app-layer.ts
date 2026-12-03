@@ -16,7 +16,6 @@ import {
   ZitadelActionsLayer,
   ZitadelHealthProbeLayer,
   ZitadelManagementLayer,
-  ZitadelOidcLayer,
 } from '@entifix/zitadel';
 import {
   AccessTokenLifetimeTag,
@@ -30,6 +29,7 @@ import {
   UserDeviceRepositoryTag,
 } from '@r10c/business-ts-authn';
 import {
+  ensurePartyIndexes,
   makeDevNotificationPort,
   makeMongoAccountRepository,
   makeMongoSessionScopeResolver,
@@ -61,7 +61,7 @@ import {
 } from './lifecycle-reconciler.js';
 import { startOrganizationRebuild } from './organization-rebuild.js';
 import { JWT_AUDIENCE, JWT_ISSUER } from './session-policy.js';
-import { AuthnHostLayer } from './zitadel-ports.js';
+import { AuthnHostLayer, ZitadelOidcClientsLayer } from './zitadel-ports.js';
 
 const SERVICE_NAME = 'auth-service';
 /**
@@ -196,12 +196,23 @@ export const authComposition =
       const zitadelIssuer = yield* store.in('zitadel').getString('issuer');
       const zitadelClientId = yield* store.in('zitadel').getString('clientId');
       const zitadelPat = yield* store.in('zitadel').getString('pat');
-      const zitadelRedirectUri = yield* store
-        .in('zitadel')
-        .getString('redirectUri');
-      const zitadelPostLogoutUri = yield* store
-        .in('zitadel')
-        .getString('postLogoutRedirectUri');
+      // One redirect pair per sign-in audience (ADR 0093): the back office's
+      // and the storefront's, each registered at Zitadel.
+      const zitadel = store.in('zitadel');
+      const audiences = {
+        office: {
+          redirectUri: yield* zitadel.getString('officeRedirectUri'),
+          postLogoutRedirectUri: yield* zitadel.getString(
+            'officePostLogoutRedirectUri',
+          ),
+        },
+        shop: {
+          redirectUri: yield* zitadel.getString('shopRedirectUri'),
+          postLogoutRedirectUri: yield* zitadel.getString(
+            'shopPostLogoutRedirectUri',
+          ),
+        },
+      };
       // Minted by Zitadel when `tools/zitadel-seed.mjs` creates the Actions v2
       // target and never readable again, which is why the seed carries it forward
       // across re-seeds. Blank fails the webhook closed rather than opening it.
@@ -235,11 +246,10 @@ export const authComposition =
             audience: JWT_AUDIENCE,
           }),
         ),
-        ZitadelOidcLayer({
+        ZitadelOidcClientsLayer({
           issuer: zitadelIssuer,
           clientId: zitadelClientId,
-          redirectUri: zitadelRedirectUri,
-          postLogoutRedirectUri: zitadelPostLogoutUri,
+          audiences,
         }),
         ZitadelManagementLayer({
           issuer: zitadelIssuer,
@@ -305,6 +315,7 @@ export const authComposition =
       // of racing it.
       const seed = Layer.effectDiscard(
         Effect.flatMap(MongoDatabaseTag, ensureOutboxIndexes).pipe(
+          Effect.andThen(Effect.flatMap(MongoDatabaseTag, ensurePartyIndexes)),
           Effect.andThen(options.seed(SEEDED_VENDORS)),
           Effect.flatMap(reportSeedShortfalls),
           Effect.andThen(startOrganizationRebuild),

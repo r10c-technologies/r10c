@@ -319,16 +319,18 @@ export const sellAtCounter = (input: {
           taxId: buyerTax.taxId,
           name: buyerTax.name,
         },
-        // Copied, never linked: the order is platform plane and the customer
-        // is the vendor's tenant record (ADR 0088 §2).
-        ...(customer === undefined
-          ? {}
-          : { customer: { id: String(customer.id), name: customer.name } }),
         vendors: [
           {
             vendorId: organizationId,
             paymentMethod: sale.paymentMethod,
             lines: priced,
+            // Copied, never linked: the order is platform plane and the
+            // customer is the vendor's tenant record (ADR 0088 §2).
+            ...(customer === undefined
+              ? {}
+              : {
+                  customer: { id: String(customer.id), name: customer.name },
+                }),
           },
         ],
         totals: totalsOf(priced),

@@ -71,5 +71,20 @@ export const storePaths = {
    * hidden container — so the lookup would not work for the buyer it is for.
    */
   orderFind: () => '/order/find',
+  /**
+   * Mi cuenta (ADR 0093 §5): a signed-in buyer's orders and their accounts
+   * with vendors. Signed out, it offers the sign-in.
+   */
+  account: (extra: Readonly<Record<string, string>> = {}) =>
+    `/account${queryOf(extra)}`,
+  /** The buyer's statement with one vendor. */
+  accountCredit: (vendorId: string) =>
+    `/account/credit/${encodeURIComponent(vendorId)}`,
+  /**
+   * Where a vendor's mailed invitation lands (ADR 0093 §3): `v` names the
+   * vendor and `t` the one-time token, spent only by the page's post.
+   */
+  accountLink: (extra: Readonly<Record<string, string>> = {}) =>
+    `/account/link${queryOf(extra)}`,
   orderFindSent: () => '/order/find/sent',
 } as const;

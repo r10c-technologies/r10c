@@ -151,6 +151,11 @@ export const SERVICE_CROSSING_PERMISSIONS: readonly Permission[] = [
   // from (ADR 0089 §5) — after the return's refund, so never undone; unpaired
   // for the reason a refund is: un-crediting is charging the customer again.
   `${SALES_DOMAIN}:customer-account:credit`,
+  // A storefront buyer's terms at one vendor (ADR 0093 §4): the coordinator
+  // reads the customer the verified buyer is linked to, their prices and
+  // what they may still owe, before it composes a sale on account. A read,
+  // so unpaired.
+  `${SALES_DOMAIN}:customer-account:terms`,
 ];
 
 /**

@@ -1,4 +1,5 @@
 import {
+  buyerPartyIdOf,
   type SessionScopeResolver,
   SessionScopeResolverTag,
 } from '@r10c/business-ts-authn';
@@ -143,6 +144,20 @@ const scopeIn = async (
   };
 };
 
+/**
+ * The indexes that make a buyer's first sign-in safe to race (ADR 0093): one
+ * party per user, and one record per role row. With them, two tabs signing in
+ * at once upsert the same derived ids and the server retries the loser onto
+ * the winner's document, instead of leaving two parties for one person.
+ */
+export const ensurePartyIndexes = (db: Db): Effect.Effect<void> =>
+  Effect.promise(async () => {
+    await db
+      .collection('individual')
+      .createIndex({ userId: 1 }, { unique: true, sparse: true });
+    await db.collection('party-role').createIndex({ id: 1 }, { unique: true });
+  });
+
 export const makeMongoSessionScopeResolver = (
   db: Db,
 ): SessionScopeResolver => ({
@@ -183,6 +198,46 @@ export const makeMongoSessionScopeResolver = (
       return membership === null
         ? undefined
         : scopeIn(db, party, organizationId);
+    }),
+
+  forBuyer: (userId: string, fullName: string) =>
+    Effect.promise(async () => {
+      // First sight writes the party; every later sign-in finds it. Keyed on
+      // the user rather than on the derived id, so a member whose party the
+      // seed or an invitation wrote keeps that party as a buyer too.
+      await db
+        .collection('individual')
+        .updateOne(
+          { userId },
+          { $setOnInsert: { id: buyerPartyIdOf(userId), fullName, userId } },
+          { upsert: true },
+        );
+      const party = await db.collection('individual').findOne({ userId });
+      // Narrowed rather than cast, like every id here — though the upsert
+      // above is what guarantees there is one to find.
+      const partyId =
+        typeof party?.['id'] === 'string'
+          ? party['id']
+          : buyerPartyIdOf(userId);
+      // A platform-wide row, so "who are this platform's buyers" is a query
+      // rather than an absence (ADR 0022). Its id is derived for the same
+      // reason the party's is.
+      await db.collection('party-role').updateOne(
+        { id: `${partyId}:customer` },
+        {
+          $setOnInsert: {
+            id: `${partyId}:customer`,
+            partyId,
+            role: 'customer',
+          },
+        },
+        { upsert: true },
+      );
+      return {
+        partyId,
+        partyRole: 'customer' as const,
+        entitlements: [] as const,
+      };
     }),
 
   membershipsOf: (userId: string) =>

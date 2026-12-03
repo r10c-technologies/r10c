@@ -284,3 +284,27 @@ export class AdjustmentOutOfRange extends Failure.invalid<AdjustmentOutOfRange>(
       `line ${String(itemIndex)} may be adjusted between ${String(minimum)} and ${String(maximum)}`,
   },
 ) {}
+
+/**
+ * An order that has not reached its buyer takes no rating
+ * ([ADR 0094](../../../../../../docs/adr/0094-a-rating-is-a-verified-buyers-and-the-storefront-shows-a-projection.md)):
+ * a rating is of goods received.
+ */
+export class OrderNotRatable extends Failure.conflict<OrderNotRatable>()(
+  'OrderNotRatable',
+  'orderNotRatable',
+  { orderId: Schema.String, standing: Schema.String },
+  {
+    message: ({ standing }) => `an order in '${standing}' takes no rating`,
+  },
+) {}
+
+/** A rating of a product the order did not sell. */
+export class RatingLineUnknown extends Failure.invalid<RatingLineUnknown>()(
+  'RatingLineUnknown',
+  'ratingLineUnknown',
+  { offeringId: Schema.String },
+  {
+    message: ({ offeringId }) => `the order sold no '${offeringId}' to rate`,
+  },
+) {}

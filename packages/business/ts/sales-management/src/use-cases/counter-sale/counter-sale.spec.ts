@@ -334,9 +334,10 @@ describe('sellAtCounter', () => {
 
   describe('to a named customer (ADR 0088)', () => {
     type Started = {
-      readonly customer?: unknown;
       readonly buyerTax: unknown;
       readonly vendors: readonly {
+        // On the part it is charged for (ADR 0093 §4).
+        readonly customer?: unknown;
         readonly paymentMethod: string;
         readonly lines: readonly Record<string, unknown>[];
       }[];
@@ -351,7 +352,10 @@ describe('sellAtCounter', () => {
       });
 
       const input = started[0]?.input as Started;
-      expect(input.customer).toEqual({ id: 'k-1', name: 'Cliente k-1' });
+      expect(input.vendors[0]?.customer).toEqual({
+        id: 'k-1',
+        name: 'Cliente k-1',
+      });
       expect(input.buyerTax).toEqual({
         idType: 'nit',
         taxId: '12345679',

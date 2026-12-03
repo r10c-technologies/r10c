@@ -192,6 +192,13 @@ const world = (
         email: 'plain@example.com',
         providerSessionId: undefined,
       }),
+      'code-nameless': identity({
+        subject: 'sub-nameless',
+        email: undefined,
+        emailVerified: false,
+        displayName: undefined,
+        providerSessionId: undefined,
+      }),
       'code-anon': identity({
         subject: 'sub-anon',
         email: undefined,
@@ -226,6 +233,8 @@ const world = (
     Layer.succeed(NotificationPortTag, notices.port),
     Layer.succeed(DevMailboxTag, notices.mailbox),
     Layer.succeed(SessionScopeResolverTag, {
+      forBuyer: (userId, fullName) =>
+        makeInMemorySessionScopeResolver(parties).forBuyer(userId, fullName),
       forUser: userId =>
         makeInMemorySessionScopeResolver(parties).forUser(userId),
       forMembership: (userId, organizationId) =>
@@ -262,9 +271,15 @@ const world = (
     );
 
   /** Start and finish a sign-in for `code`. */
-  const signIn = async (code: string, extra: Record<string, unknown> = {}) => {
+  const signIn = async (
+    code: string,
+    extra: Record<string, unknown> = {},
+    audience: 'office' | 'shop' = 'office',
+  ) => {
     const started = await run(
-      oidcStart.handler({ payload: { redirect: '/after', uiLocale: 'es' } }),
+      oidcStart.handler({
+        payload: { audience, redirect: '/after', uiLocale: 'es' },
+      }),
     );
     const url = (started as { success: { authorizationUrl: string } }).success
       .authorizationUrl;
@@ -333,10 +348,14 @@ describe('the sign-in flow', () => {
     const { run } = world();
 
     const spoken = success(
-      await run(oidcStart.handler({ payload: { uiLocale: 'es' } })),
+      await run(
+        oidcStart.handler({ payload: { audience: 'office', uiLocale: 'es' } }),
+      ),
     );
     const unknown = success(
-      await run(oidcStart.handler({ payload: { uiLocale: 'xx' } })),
+      await run(
+        oidcStart.handler({ payload: { audience: 'office', uiLocale: 'xx' } }),
+      ),
     );
 
     expect(String(spoken['authorizationUrl'])).toContain('ui_locales=es');
@@ -364,6 +383,71 @@ describe('the sign-in flow', () => {
     expect(
       delivered.filter(notice => notice.kind === 'new-device'),
     ).toHaveLength(1);
+  });
+
+  it('refuses a start that names no audience, or one that is not ours', async () => {
+    const { run } = world();
+
+    for (const payload of [{}, { audience: 'admin' }]) {
+      expect(
+        failure(await run(oidcStart.handler({ payload }) as never)),
+      ).toMatchObject({ code: 'invalidRequest' });
+    }
+  });
+
+  it('opens a shop sign-in as a buyer: own party, no organization, the default role (ADR 0093)', async () => {
+    const { signIn, setParties, sessions } = world();
+    const office = success(await signIn('code-ada')) as {
+      principal: { userId: string; roles: string[] };
+    };
+    const userId = office.principal.userId;
+    setParties({
+      individuals: [{ id: 'p-1', userId }],
+      memberships: [
+        { partyId: 'p-1', organizationId: 'org-a', isDefault: true },
+      ],
+      roles: [{ partyId: 'p-1', role: 'vendor', organizationId: 'org-a' }],
+      entitlements: [{ organizationId: 'org-a', domains: ['catalog'] }],
+      organizations: [],
+    });
+
+    const shop = success(await signIn('code-ada', {}, 'shop')) as {
+      sessionId: string;
+      principal: Record<string, unknown>;
+    };
+
+    expect(shop.principal).toMatchObject({
+      partyId: 'p-1',
+      partyRole: 'customer',
+      roles: ['buyer'],
+    });
+    expect(shop.principal['organizationId']).toBeUndefined();
+    // A buyer the provider names nothing for is created under their subject.
+    expect(
+      (
+        success(await signIn('code-nameless', {}, 'shop')) as {
+          principal: Record<string, unknown>;
+        }
+      ).principal['partyId'],
+    ).toMatch(/^party-/);
+    // The session refreshes into the same narrow scope.
+    expect(sessions.records.get(shop.sessionId)).toMatchObject({
+      roles: ['buyer'],
+      partyRole: 'customer',
+      entitlements: [],
+    });
+  });
+
+  it('takes the audience from the stored state, never from the callback', async () => {
+    const { signIn } = world();
+
+    const signedIn = success(
+      await signIn('code-ada', { audience: 'shop' }, 'office'),
+    ) as { principal: Record<string, unknown> };
+
+    // An office sign-in of a user with no party opens with none; a buyer
+    // session would have created one.
+    expect(signedIn.principal['partyId']).toBeUndefined();
   });
 
   it('refuses a callback without a code, a spent state, and a code nobody issued', async () => {
@@ -426,11 +510,20 @@ describe('signing out', () => {
       sessionId: string;
     };
 
-    const out = success(await run(logout.handler({ payload: { sessionId } })));
-    const anonymous = success(await run(logout.handler({ payload: {} })));
+    const out = success(
+      await run(logout.handler({ payload: { sessionId, audience: 'shop' } })),
+    );
+    const anonymous = success(
+      await run(logout.handler({ payload: { audience: 'office' } })),
+    );
+    const nowhere = success(await run(logout.handler({ payload: {} })));
 
     expect(out['endSessionUrl']).toContain('id_token_hint=id-token-ada');
+    expect(out['endSessionUrl']).toContain('shop.r10c.test');
     expect(anonymous).toMatchObject({ ok: true });
+    expect(anonymous['endSessionUrl']).toContain('office.r10c.test');
+    // No audience, no origin to return to: the provider session is left alone.
+    expect(nowhere).toEqual({ ok: true });
     expect(sessions.records.has(sessionId)).toBe(false);
   });
 
@@ -442,9 +535,9 @@ describe('signing out', () => {
       }),
     });
 
-    expect(success(await run(logout.handler({ payload: {} })))).toEqual({
-      ok: true,
-    });
+    expect(
+      success(await run(logout.handler({ payload: { audience: 'office' } }))),
+    ).toEqual({ ok: true });
   });
 });
 
