@@ -26,7 +26,7 @@ export const makeInMemoryBuyerLinks = (): BuyerLinks => {
     return rows;
   };
   const byParty = (organizationId: string, partyId: string) =>
-    [...rowsOf(organizationId).values()].find(row => row.partyId === partyId);
+    Array.from(rowsOf(organizationId).values()).find(row => row.partyId === partyId);
 
   return {
     invite: (organizationId, customerId, digest, expiresAt) =>
@@ -45,7 +45,7 @@ export const makeInMemoryBuyerLinks = (): BuyerLinks => {
           { readonly customerId: string },
           BuyerInviteInvalid | BuyerAlreadyLinked
         > => {
-          const row = [...rowsOf(organizationId).values()].find(
+          const row = Array.from(rowsOf(organizationId).values()).find(
             candidate =>
               (candidate.inviteDigest === digest &&
                 (candidate.inviteExpiresAt as Date) > at) ||
@@ -84,8 +84,8 @@ export const makeInMemoryBuyerLinks = (): BuyerLinks => {
       }),
     vendorsOf: partyId =>
       Effect.sync(() =>
-        [...tenants.entries()].flatMap(([organizationId, rows]) =>
-          [...rows.values()]
+        Array.from(tenants.entries()).flatMap(([organizationId, rows]) =>
+          Array.from(rows.values())
             .filter(row => row.partyId === partyId)
             .map(row => ({ organizationId, customerId: row.customerId })),
         ),

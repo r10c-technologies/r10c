@@ -50,7 +50,7 @@ export const starsField = (offeringId: string) => `stars:${offeringId}`;
 export const ratedLinesOf = (
   formData: FormData,
 ): ReadonlyArray<{ readonly offeringId: string; readonly stars: number }> =>
-  [...formData.entries()].flatMap(([name, value]) => {
+  Array.from(formData.entries()).flatMap(([name, value]) => {
     if (!name.startsWith('stars:') || typeof value !== 'string') return [];
     const stars = Number(value);
     const offeringId = name.slice('stars:'.length);

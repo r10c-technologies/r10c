@@ -470,6 +470,8 @@ export const app: EsApp = {
       'storefront:orderStatus': 'Order page',
       'storefront:orderFind': 'Find my order',
       'storefront:orderAccess': 'Open my order',
+      'storefront:accountLink': 'Link my account',
+      'storefront:accountCredit': 'My credit with a seller',
     },
     verticals: {
       hardware: 'Hardware store',

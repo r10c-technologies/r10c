@@ -487,6 +487,8 @@ export const app = {
       'storefront:orderStatus': 'Página del pedido',
       'storefront:orderFind': 'Encontrar mi pedido',
       'storefront:orderAccess': 'Abrir mi pedido',
+      'storefront:accountLink': 'Vincular mi cuenta',
+      'storefront:accountCredit': 'Mi crédito con un vendedor',
     },
     verticals: {
       hardware: 'Ferretería',

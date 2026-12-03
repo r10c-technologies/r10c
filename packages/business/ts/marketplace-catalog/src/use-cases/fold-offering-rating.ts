@@ -39,7 +39,7 @@ export const foldOrderRating = (consumer: string, event: DomainEvent) =>
  */
 export const offeringRatings = (offeringIds: readonly string[]) =>
   Effect.gen(function* () {
-    const ids = [...new Set(offeringIds.filter(id => id !== ''))].slice(
+    const ids = Array.from(new Set(offeringIds.filter(id => id !== ''))).slice(
       0,
       RATING_SUMMARIES_LIMIT,
     );
