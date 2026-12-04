@@ -65,6 +65,18 @@ export interface PublishedPriceReader {
     PublishedPrice | undefined,
     UpstreamUnavailable | Overloaded
   >;
+  /**
+   * The published price of a vendor's offering by its SKU — a code unique in
+   * one vendor's catalog, never across vendors, so the vendor is always named
+   * (ADR 0088 §10).
+   */
+  readonly bySku: (
+    vendorId: string,
+    sku: string,
+  ) => Effect.Effect<
+    PublishedPrice | undefined,
+    UpstreamUnavailable | Overloaded
+  >;
 }
 
 export class PublishedPriceReaderTag extends Context.Service<

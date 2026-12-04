@@ -231,6 +231,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // from a sheet (ADR 0088 §8): each row through the rules a save and
     // `set-credit-limit` meet, so the owner's decision as both are.
     `${SALES_DOMAIN}:customer-import:import`,
+    // Customers' own prices from a sheet (ADR 0088 §10): what `set-prices`
+    // decides row by row, so the owner's as that verb is.
+    `${SALES_DOMAIN}:customer-import:import-prices`,
     // A vendor's own stock. ⚠️ **Named per entity, deliberately not
     // `stock-management:*:write`.** A wildcard here would also grant
     // `stock-management:reservation:write`, which is the one permission in this

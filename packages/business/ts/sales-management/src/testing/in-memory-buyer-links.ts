@@ -26,7 +26,9 @@ export const makeInMemoryBuyerLinks = (): BuyerLinks => {
     return rows;
   };
   const byParty = (organizationId: string, partyId: string) =>
-    Array.from(rowsOf(organizationId).values()).find(row => row.partyId === partyId);
+    Array.from(rowsOf(organizationId).values()).find(
+      row => row.partyId === partyId,
+    );
 
   return {
     invite: (organizationId, customerId, digest, expiresAt) =>

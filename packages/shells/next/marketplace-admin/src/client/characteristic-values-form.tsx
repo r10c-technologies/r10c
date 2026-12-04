@@ -26,10 +26,7 @@ import {
   useDataLoading,
   useEntityForm,
 } from '@entifix/react-integration';
-import {
-  DictionaryTerm,
-  termLabel,
-} from '@r10c/business-ts-catalog-reference';
+import { DictionaryTerm, termLabel } from '@r10c/business-ts-catalog-reference';
 import {
   ProductOffering,
   ProductSpecification,
@@ -80,7 +77,12 @@ export const fieldSpecOf = (
       : measured;
   switch (row.valueType) {
     case 'enum':
-      return { name: row.code, type: 'enum', label, enumValues: choicesOf(row.choices) };
+      return {
+        name: row.code,
+        type: 'enum',
+        label,
+        enumValues: choicesOf(row.choices),
+      };
     case 'boolean':
       return {
         name: row.code,
@@ -150,7 +152,9 @@ export function CharacteristicValuesForm({
 
   const message = (key: string) => (
     <form id={formId} onSubmit={event => event.preventDefault()}>
-      <Text muted>{t(`marketplaceAdmin.offering.characteristicValues.${key}`)}</Text>
+      <Text muted>
+        {t(`marketplaceAdmin.offering.characteristicValues.${key}`)}
+      </Text>
     </form>
   );
   if (pinned === '') return message('noSpecification');
@@ -218,7 +222,9 @@ function ValuesFields({
       }}
     >
       <Stack gap="s">
-        <Text muted>{t('marketplaceAdmin.offering.characteristicValues.hint')}</Text>
+        <Text muted>
+          {t('marketplaceAdmin.offering.characteristicValues.hint')}
+        </Text>
         <EntityForm<ProductOffering>
           entityConstructor={ProductOffering}
           descriptors={descriptors}

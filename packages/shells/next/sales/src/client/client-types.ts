@@ -4,7 +4,10 @@ import type {
   EntityUseCaseRunner,
   EntityWriter,
 } from '@entifix/core';
-import type { ImportCustomersPayload } from '@r10c/business-ts-sales-management';
+import type {
+  ImportCustomerPricesPayload,
+  ImportCustomersPayload,
+} from '@r10c/business-ts-sales-management';
 import type { SheetTable } from '@r10c/utils-ts-sheet';
 import type { Context } from 'effect/Context';
 
@@ -21,6 +24,11 @@ export interface CustomerImportPort {
   submit(
     key: string,
     payload: ImportCustomersPayload,
+  ): Promise<CustomerImportOutcome>;
+  /** Run a price sheet's import under `key` (ADR 0088 §10). */
+  submitPrices(
+    key: string,
+    payload: ImportCustomerPricesPayload,
   ): Promise<CustomerImportOutcome>;
 }
 

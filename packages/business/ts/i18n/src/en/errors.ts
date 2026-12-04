@@ -291,6 +291,10 @@ export const errors: EsErrors = {
   buyerNotLinked:
     'You have no credit account with this seller. Ask them for an invitation.',
   buyerPartyMissing: 'Sign in at the store to link your account.',
+  customerPriceCustomerUnknown:
+    'You have no customer with that NIT or CUI. Add them before setting their prices.',
+  customerPriceNotListed:
+    'That customer has no price of their own for that product: there is nothing to take off.',
   customerPricesInvalid:
     'The price list cannot be saved: a product repeats, is not published or is not yours, or the list is too long.',
 };

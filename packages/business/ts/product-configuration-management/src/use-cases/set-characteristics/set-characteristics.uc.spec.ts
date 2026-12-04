@@ -83,7 +83,16 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>) => {
 const plainRows = (rows: readonly object[] | undefined) =>
   rows?.map(row =>
     Object.fromEntries(
-      ['code', 'label', 'valueType', 'termId', 'choices', 'unit', 'required', 'value']
+      [
+        'code',
+        'label',
+        'valueType',
+        'termId',
+        'choices',
+        'unit',
+        'required',
+        'value',
+      ]
         .map(key => [key, (row as Record<string, unknown>)[key]])
         .filter(([, value]) => value !== undefined),
     ),
@@ -104,7 +113,10 @@ describe('SetCharacteristicsUC', () => {
     SetCharacteristicsUC.run({
       organizationId: 'acme',
       id: 'spec-1',
-      payload: { characteristics, ...(revision === undefined ? {} : { revision }) },
+      payload: {
+        characteristics,
+        ...(revision === undefined ? {} : { revision }),
+      },
     });
 
   it('stores the rows trimmed, saying nothing it was not told', async () => {
@@ -166,7 +178,10 @@ describe('SetCharacteristicsUC', () => {
     ) as CharacteristicsInvalid;
 
     expect(failure).toBeInstanceOf(CharacteristicsInvalid);
-    expect([failure.problem, failure.characteristic]).toEqual(['code', 'Rosca']);
+    expect([failure.problem, failure.characteristic]).toEqual([
+      'code',
+      'Rosca',
+    ]);
 
     const tooMany = failureOf(
       await world().run(

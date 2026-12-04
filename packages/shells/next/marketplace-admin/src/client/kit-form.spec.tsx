@@ -102,9 +102,11 @@ describe('KitForm', () => {
       }),
     );
 
-    const [, second] = await screen.findAllByLabelText('Cantidad');
-    await userEvent.clear(second!);
-    await userEvent.type(second!, '3');
+    const second = (
+      await screen.findAllByLabelText('Cantidad')
+    )[1] as HTMLElement;
+    await userEvent.clear(second);
+    await userEvent.type(second, '3');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(submit).toHaveBeenCalledWith({

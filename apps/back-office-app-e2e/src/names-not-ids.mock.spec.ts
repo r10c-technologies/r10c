@@ -84,7 +84,9 @@ const DETAILS = [
 ];
 
 for (const path of DETAILS) {
-  test(`${path} reads as a record, never a dump of its ids`, async ({ page }) => {
+  test(`${path} reads as a record, never a dump of its ids`, async ({
+    page,
+  }) => {
     await page.goto(path);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading').first()).toBeVisible();

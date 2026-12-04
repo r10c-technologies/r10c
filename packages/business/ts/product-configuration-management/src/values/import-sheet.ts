@@ -1,4 +1,15 @@
-import { Failure, foldText, type Locale, parseScaled } from '@entifix/core';
+import {
+  currencyDigits,
+  Failure,
+  foldText,
+  type Locale,
+  parseScaled,
+  readSheet,
+  sheetCsv,
+  type SheetLayout,
+  type SheetProblem,
+  type SheetRow,
+} from '@entifix/core';
 import {
   deviceModelFitRefusal,
   mediaRefusal,
@@ -248,12 +259,7 @@ export const KIT_INVALID = 'kitInvalid';
 export const SUGGESTIONS_INVALID = 'suggestionsInvalid';
 
 /** Why one row, or the sheet as a whole (`rowNumber` 1), cannot be imported. */
-export interface ImportProblem {
-  /** As the sheet shows it: the header is row 1, the first product row 2. */
-  readonly rowNumber: number;
-  readonly code: string;
-  readonly column?: ImportColumn;
-}
+export type ImportProblem = SheetProblem<ImportColumn>;
 
 /**
  * One row as the service receives it: every reference already an id, every
@@ -332,13 +338,11 @@ export interface ImportCharacteristic extends CharacteristicValue {
   readonly choices?: string;
 }
 
-/** One row of the sheet, its cells keyed by column, before anything is read. */
-export interface ImportSheetRow {
-  readonly rowNumber: number;
-  readonly cells: Readonly<Partial<Record<ImportColumn, string>>>;
-  /** The `característica:<code>` cells it fills, by code (ADR 0084 §9). */
-  readonly characteristics?: Readonly<Record<string, string>>;
-}
+/**
+ * One row of the sheet, its cells keyed by column, before anything is read;
+ * its `open` cells are the `característica:<code>` ones, by code (ADR 0084 §9).
+ */
+export type ImportSheetRow = SheetRow<ImportColumn>;
 
 /** A name a sheet may cite, and the id it stands for. */
 export interface ImportReference {
@@ -383,94 +387,28 @@ const characteristicColumnOf = (text: string): string | undefined => {
   return /^[a-z][a-zA-Z0-9]{0,39}$/.test(code) ? code : undefined;
 };
 
-const cellText = (value: unknown): string =>
-  value === null || value === undefined ? '' : String(value).trim();
-
-/** Every spelling a column's header may take, folded. */
-const HEADER_COLUMNS: ReadonlyMap<string, ImportColumn> = new Map(
-  IMPORT_COLUMNS.flatMap(column => [
-    [foldText(column), column] as const,
-    ...Object.values(IMPORT_HEADERS).map(
-      headers => [foldText(headers[column]), column] as const,
-    ),
-  ]),
-);
+/**
+ * The catalog sheet's layout, which `readSheet` reads a table by (entifix
+ * ADR 0037): a `característica:<code>` header is an open column.
+ */
+export const IMPORT_LAYOUT: SheetLayout<ImportColumn> = {
+  columns: IMPORT_COLUMNS,
+  required: REQUIRED_IMPORT_COLUMNS,
+  headers: IMPORT_HEADERS,
+  codes: {
+    unknown: IMPORT_COLUMN_UNKNOWN,
+    missing: IMPORT_COLUMN_MISSING,
+    empty: IMPORT_EMPTY,
+  },
+  openColumn: characteristicColumnOf,
+};
 
 /**
  * The sheet's rows by column, and what keeps the sheet as a whole from being
- * read: an unknown header, or a required column missing. Empty rows are
- * dropped; a row keeps the number the sheet showed it at.
+ * read: an unknown header, or a required column missing.
  */
-export const readImportSheet = (
-  table: readonly (readonly unknown[])[],
-): {
-  readonly rows: readonly ImportSheetRow[];
-  readonly problems: readonly ImportProblem[];
-} => {
-  const [header = [], ...body] = table;
-  const problems: ImportProblem[] = [];
-  const characteristicColumns = new Map<number, string>();
-  const columns = header.map((cell, position) => {
-    const text = cellText(cell);
-    if (text === '') return undefined;
-    const column = HEADER_COLUMNS.get(foldText(text));
-    if (column !== undefined) return column;
-    const code = characteristicColumnOf(text);
-    if (code !== undefined) characteristicColumns.set(position, code);
-    else problems.push({ rowNumber: 1, code: IMPORT_COLUMN_UNKNOWN });
-    return undefined;
-  });
-  for (const required of REQUIRED_IMPORT_COLUMNS) {
-    if (!columns.includes(required))
-      problems.push({
-        rowNumber: 1,
-        code: IMPORT_COLUMN_MISSING,
-        column: required,
-      });
-  }
-  const rows: ImportSheetRow[] = [];
-  for (const [index, line] of body.entries()) {
-    const cells: Partial<Record<ImportColumn, string>> = {};
-    for (const [position, column] of columns.entries()) {
-      const text = cellText(line[position]);
-      if (column !== undefined && text !== '') cells[column] = text;
-    }
-    const characteristics: Record<string, string> = {};
-    for (const [position, code] of characteristicColumns) {
-      const text = cellText(line[position]);
-      if (text !== '') characteristics[code] = text;
-    }
-    const stated = Object.keys(characteristics).length > 0;
-    if (Object.keys(cells).length > 0 || stated)
-      rows.push({
-        rowNumber: index + 2,
-        cells,
-        ...(stated ? { characteristics } : {}),
-      });
-  }
-  if (problems.length === 0 && rows.length === 0)
-    problems.push({ rowNumber: 1, code: IMPORT_EMPTY });
-  return { rows, problems };
-};
-
-/** The ISO 4217 codes this runtime knows, read once. */
-const KNOWN_CURRENCIES: ReadonlySet<string> = new Set(
-  Intl.supportedValuesOf('currency'),
-);
-
-/**
- * How many decimals a currency's minor unit holds, as `Intl` knows it — two
- * for GTQ and USD, none for JPY — so a price is never scaled by a guess. A
- * code `Intl` does not list is no currency: `GTO` for `GTQ` is a typo a
- * vendor should be told about, not a currency to store.
- */
-export const minorUnitDigits = (currency: string): number | undefined =>
-  KNOWN_CURRENCIES.has(currency)
-    ? new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-      }).resolvedOptions().maximumFractionDigits
-    : undefined;
+export const readImportSheet = (table: readonly (readonly unknown[])[]) =>
+  readSheet(IMPORT_LAYOUT, table);
 
 /** A row that could not be read, carrying where. */
 class RowUnreadable {
@@ -611,7 +549,7 @@ const readRow = (
   const unit: SaleUnit = unitText;
 
   const currency = cells.currency?.toUpperCase() ?? defaultCurrency;
-  const digits = minorUnitDigits(currency);
+  const digits = currencyDigits(currency);
   if (digits === undefined)
     throw new RowUnreadable(IMPORT_CELL_INVALID, 'currency');
 
@@ -672,7 +610,7 @@ const readRow = (
     ...(cells.suggests === undefined
       ? {}
       : { suggests: skuList(cells.suggests) }),
-    ...characteristicsIn(row.characteristics, references.terms),
+    ...characteristicsIn(row.open, references.terms),
   };
 };
 
@@ -682,7 +620,7 @@ const readRow = (
  * labelled by its code until they rename it.
  */
 const characteristicsIn = (
-  cells: ImportSheetRow['characteristics'],
+  cells: ImportSheetRow['open'],
   terms: readonly ImportTerm[],
 ): { characteristics?: ImportCharacteristic[] } => {
   if (cells === undefined) return {};
@@ -732,7 +670,7 @@ export const importRowRefusal = (
   if (row.sku !== undefined && !isSku(row.sku)) return at(SKU_INVALID, 'sku');
   if (row.name.trim() === '') return at(IMPORT_CELL_INVALID, 'name');
   if (!isSaleUnit(row.saleUnit)) return at(IMPORT_CELL_INVALID, 'unit');
-  const digits = minorUnitDigits(row.currency);
+  const digits = currencyDigits(row.currency);
   if (digits === undefined) return at(IMPORT_CELL_INVALID, 'currency');
   if (!Number.isSafeInteger(row.amount) || row.amount < 0)
     return at(IMPORT_CELL_INVALID, 'price');
@@ -870,7 +808,6 @@ export const toImportRows = (
  * reads back.
  */
 export const importTemplateCsv = (locale: 'es' | 'en'): string => {
-  const headers = IMPORT_HEADERS[locale];
   const example: Readonly<Record<ImportColumn, string>> = {
     sku: 'TOR-14',
     name: locale === 'es' ? 'Tornillo 1/4"' : 'Screw 1/4"',
@@ -894,10 +831,5 @@ export const importTemplateCsv = (locale: 'es' | 'en'): string => {
     kit: '',
     suggests: '',
   };
-  const quote = (value: string) =>
-    /[",\n;]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-  const line = (values: readonly string[]) => values.map(quote).join(',');
-  return `${line(IMPORT_COLUMNS.map(column => headers[column]))}\n${line(
-    IMPORT_COLUMNS.map(column => example[column]),
-  )}\n`;
+  return sheetCsv(IMPORT_LAYOUT, locale, [example]);
 };

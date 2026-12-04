@@ -451,7 +451,7 @@ describe('recording an import', () => {
     expect(w.fake.read(CATALOG_IMPORT_COLLECTION)).toHaveLength(1);
   });
 
-  it('fails as the store when the stored answer will not revive', async () => {
+  it('fails as a protocol failure when the stored answer will not revive', async () => {
     const w = world({
       command_inbox: [
         {
@@ -473,6 +473,6 @@ describe('recording an import', () => {
       ),
     );
 
-    expect(failure).toMatchObject({ _tag: 'Unavailable' });
+    expect(failure).toMatchObject({ _tag: 'ProtocolFailure' });
   });
 });

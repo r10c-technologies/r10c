@@ -56,6 +56,25 @@ describe('flowStatusFromEvent', () => {
     });
   });
 
+  it('reads a failed flow that undid every earlier step as compensated', async () => {
+    const record = await Effect.runPromise(
+      flowStatusFromEvent(
+        flowEvent({
+          data: {
+            ...(flowEvent().data as Record<string, unknown>),
+            compensated: true,
+          },
+        }),
+      ),
+    );
+
+    expect(record.state).toBe('compensated');
+    expect(record.failure).toEqual({
+      code: 'paymentDeclined',
+      category: 'refused',
+    });
+  });
+
   it('maps every flow event name to a state', async () => {
     for (const [name, state] of [
       ['flow.started', 'running'],

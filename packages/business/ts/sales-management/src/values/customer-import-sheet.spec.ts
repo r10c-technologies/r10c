@@ -6,7 +6,6 @@ import {
   customerImportTemplateCsv,
   customerRowRefusal,
   customerRowTaxId,
-  dayOf,
   openingDateOf,
   readCustomerSheet,
   toCustomerRows,
@@ -71,21 +70,6 @@ describe('reading a customer sheet', () => {
     expect(readCustomerSheet([]).problems).toEqual([
       { rowNumber: 1, code: 'customerImportColumnMissing', column: 'name' },
     ]);
-  });
-});
-
-describe('a day', () => {
-  it.each([
-    ['2026-09-16', 'es', '2026-09-16'],
-    ['2026-9-6', 'en', '2026-09-06'],
-    ['16/09/2026', 'es', '2026-09-16'],
-    ['09/16/2026', 'en', '2026-09-16'],
-    ['16.9.2026', 'es', '2026-09-16'],
-    ['31/02/2026', 'es', undefined],
-    ['09/16/2026', 'es', undefined],
-    ['ayer', 'es', undefined],
-  ] as const)('%s in %s is %s', (text, locale, day) => {
-    expect(dayOf(text, locale)).toBe(day);
   });
 });
 

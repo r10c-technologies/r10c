@@ -157,6 +157,17 @@ export const CUSTOMER_IMPORT_SURFACE = {
 } as const;
 
 /**
+ * Customers' own prices from a sheet of `NIT | SKU | Precio` (ADR 0088 §10):
+ * the same import record, by its own verb and so its own permission.
+ */
+export const CUSTOMER_PRICE_IMPORT_SURFACE = {
+  key: 'customer-price-import',
+  basePath: '/wizards/import-customer-prices',
+  icon: '¤',
+  navLabelKey: 'r10c:sales.nav.customerPriceImport',
+} as const;
+
+/**
  * The till, which is not a `SalesSurface` and could not be one.
  *
  * A surface is an entity's list and record pages; the till is a guided flow over

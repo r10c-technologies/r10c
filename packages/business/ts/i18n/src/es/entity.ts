@@ -1295,6 +1295,7 @@ export const entity = {
       updatedCount: 'Actualizados',
       rejectedCount: 'Rechazados',
       rejections: 'Filas rechazadas',
+      sheet: 'Hoja',
     },
     rejection: {
       rowNumber: 'Fila',
@@ -1306,9 +1307,14 @@ export const entity = {
         completed: 'Completa',
         partial: 'Con filas rechazadas',
       },
+      sheet: {
+        customers: 'Clientes',
+        prices: 'Precios',
+      },
     },
     useCases: {
       import: 'Importar clientes',
+      importPrices: 'Importar precios de clientes',
     },
   },
   'product-offering-price': {

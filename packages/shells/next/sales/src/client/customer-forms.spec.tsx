@@ -4,7 +4,7 @@ import { EntifixQueryProvider } from '@entifix/react-integration';
 import { makeInMemoryEntityRepository } from '@entifix/testing-unit';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 import { Customer } from '@r10c/business-ts-sales-management';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Context } from 'effect';
 import type { ComponentType } from 'react';
@@ -23,6 +23,7 @@ import {
   CUSTOMER_PRICES_FORM,
   CustomerPricesForm,
   InterestWaiverForm,
+  listedFiltering,
   STATEMENT_MAIL_FORM,
   statementLanguageOf,
   StatementMailForm,
@@ -122,6 +123,10 @@ describe('the customer verb forms', () => {
       'credit-refund',
     ]);
     expect(vendorFiltering(undefined)).toBeUndefined();
+    expect(listedFiltering(undefined, ['o-1'])).toEqual({
+      operator: 'and',
+      values: [{ property: 'offeringId', operator: 'in', values: ['o-1'] }],
+    });
   });
 
   it('adds a price for one of the vendor’s products, shows its list price, and sends the revision read', async () => {
@@ -178,6 +183,97 @@ describe('the customer verb forms', () => {
         { offeringId: 'nail', amount: Number.NaN },
       ],
     });
+  });
+
+  it('downloads the list as the price sheet it loads from, leaving out what a sheet cannot name', async () => {
+    const offerings = () => [
+      Object.assign(nail(), { sku: 'CLA-1' }),
+      Object.assign(nail(), {
+        id: 'published-yen',
+        offeringId: 'yen',
+        name: 'Yen',
+        sku: 'YEN-1',
+        currency: 'JPY',
+      }),
+      Object.assign(nail(), {
+        id: 'published-odd',
+        offeringId: 'odd',
+        name: 'Raro',
+        sku: 'ODD-1',
+        currency: 'ZZZ',
+      }),
+      Object.assign(nail(), { id: 'published-bare', offeringId: 'bare' }),
+    ];
+    const record = Object.assign(
+      customer([
+        { offeringId: 'nail', amount: 1_250_050 },
+        { offeringId: 'yen', amount: 300 },
+        { offeringId: 'odd', amount: 1 },
+        { offeringId: 'bare', amount: 1 },
+        { offeringId: 'gone', amount: 1 },
+      ]),
+      { taxId: '576937K' },
+    );
+    renderForm(CustomerPricesForm, record, adapters(STATEMENT, offerings));
+
+    const link = await screen.findByTestId('customer-prices-download');
+    expect(link).toHaveTextContent('Descargar sus precios');
+    expect(link).toHaveAttribute('download', 'prices-576937K.csv');
+    const csv = decodeURIComponent(
+      (link.getAttribute('href') ?? '').replace(
+        'data:text/csv;charset=utf-8,',
+        '',
+      ),
+    );
+    // No grouping, so the amount reads back as the same number.
+    expect(csv.trimEnd().split('\n')).toEqual([
+      'NIT o CUI,SKU,Precio',
+      '576937K,CLA-1,12500.5',
+      '576937K,YEN-1,300',
+    ]);
+  });
+
+  it('downloads a price for a product past the picker’s page', async () => {
+    const catalog = () =>
+      Array.from({ length: 250 }, (_, at) =>
+        Object.assign(nail(), {
+          id: `published-${String(at)}`,
+          offeringId: `o-${String(at)}`,
+          sku: `SKU-${String(at)}`,
+        }),
+      );
+    renderForm(
+      CustomerPricesForm,
+      Object.assign(customer([{ offeringId: 'o-249', amount: 100 }]), {
+        taxId: '576937K',
+      }),
+      adapters(STATEMENT, catalog),
+    );
+
+    const link = await screen.findByTestId('customer-prices-download');
+    expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain(
+      '576937K,SKU-249,1',
+    );
+  });
+
+  it('offers no download for a customer a sheet cannot name, or with no prices', async () => {
+    const withSku = () => [Object.assign(nail(), { sku: 'CLA-1' })];
+    renderForm(
+      CustomerPricesForm,
+      customer([{ offeringId: 'nail', amount: 450 }]),
+      adapters(STATEMENT, withSku),
+    );
+    await screen.findByTestId('customer-price-list');
+    expect(screen.queryByTestId('customer-prices-download')).toBeNull();
+    cleanup();
+
+    renderForm(
+      CustomerPricesForm,
+      Object.assign(customer(), { taxId: '576937K' }),
+      adapters(STATEMENT, withSku),
+    );
+    await screen.findByTestId('customer-prices-empty');
+    expect(screen.queryByTestId('customer-prices-download')).toBeNull();
   });
 
   it('offers no further row once the list is as long as a list may be', async () => {

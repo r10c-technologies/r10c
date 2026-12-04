@@ -33,7 +33,13 @@ const length = Object.assign(new DictionaryTerm('length', 'number'), {
 });
 
 const ROWS: Characteristic[] = [
-  { code: 'length', label: 'Largo', valueType: 'number', termId: 'term-length', required: true },
+  {
+    code: 'length',
+    label: 'Largo',
+    valueType: 'number',
+    termId: 'term-length',
+    required: true,
+  },
   { code: 'tono', label: 'Tono', valueType: 'enum', choices: 'Rojo, Azul' },
   { code: 'galvanizado', label: 'Galvanizado', valueType: 'boolean' },
   { code: 'nota', label: 'Nota', valueType: 'string' },
@@ -73,7 +79,11 @@ const renderForm = (
   render(
     <EntifixQueryProvider>
       <MarketplaceAdminAdaptersProvider adapters={adapters}>
-        <CharacteristicValuesForm record={record} formId="v-form" submit={submit} />
+        <CharacteristicValuesForm
+          record={record}
+          formId="v-form"
+          submit={submit}
+        />
         <button type="submit" form="v-form">
           Send
         </button>
@@ -92,7 +102,9 @@ describe('the characteristic values helpers', () => {
   });
 
   it('names a field by its term in the reader’s language, with the term’s unit', () => {
-    expect(fieldSpecOf(ROWS[0] as Characteristic, [length], 'en', phrase)).toEqual({
+    expect(
+      fieldSpecOf(ROWS[0] as Characteristic, [length], 'en', phrase),
+    ).toEqual({
       name: 'length',
       type: 'number',
       label: 'requiredToPublish:withUnit:Length|mm',
@@ -109,7 +121,12 @@ describe('the characteristic values helpers', () => {
       ),
     ).toMatchObject({ label: 'withUnit:Peso|g' });
     expect(
-      fieldSpecOf({ code: 'n', label: 'N', valueType: 'number' }, [], 'es', phrase),
+      fieldSpecOf(
+        { code: 'n', label: 'N', valueType: 'number' },
+        [],
+        'es',
+        phrase,
+      ),
     ).toMatchObject({ label: 'N', type: 'number' });
   });
 
@@ -131,11 +148,14 @@ describe('the characteristic values helpers', () => {
 
   it('sends a value for every declared code, blank where none is stated', () => {
     expect(
-      characteristicValuesPayloadOf([{ code: 'a' }, { code: 'b' }, { code: 'c' }], {
-        a: ' 12 ',
-        b: [{ not: 'a value' }],
-        z: 'stale',
-      }),
+      characteristicValuesPayloadOf(
+        [{ code: 'a' }, { code: 'b' }, { code: 'c' }],
+        {
+          a: ' 12 ',
+          b: [{ not: 'a value' }],
+          z: 'stale',
+        },
+      ),
     ).toEqual([
       { code: 'a', value: '12' },
       { code: 'b', value: '' },
@@ -166,7 +186,9 @@ describe('CharacteristicValuesForm', () => {
   it('says so when the version declares no characteristics', async () => {
     renderForm(offering(), [spec(undefined)]);
     expect(
-      await screen.findByText(/no declara características|declares no characteristics/),
+      await screen.findByText(
+        /no declara características|declares no characteristics/,
+      ),
     ).toBeInTheDocument();
   });
 

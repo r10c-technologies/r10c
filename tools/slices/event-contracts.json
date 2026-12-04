@@ -262,7 +262,7 @@
       "name": "flow.completed",
       "versioned": true,
       "audience": "required",
-      "fingerprint": "97b2ed55e702db86",
+      "fingerprint": "bfac2ad6e6a46582",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -314,6 +314,12 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              ]
+            },
+            "compensated": {
+              "type": "boolean",
+              "enum": [
+                true
               ]
             }
           },
@@ -331,7 +337,7 @@
       "name": "flow.failed",
       "versioned": true,
       "audience": "required",
-      "fingerprint": "fcd2ec418d835cf5",
+      "fingerprint": "09cf28481015c049",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -383,6 +389,12 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              ]
+            },
+            "compensated": {
+              "type": "boolean",
+              "enum": [
+                true
               ]
             }
           },
@@ -401,7 +413,7 @@
       "name": "flow.started",
       "versioned": true,
       "audience": "required",
-      "fingerprint": "b683be255adb3de7",
+      "fingerprint": "bb4a71e0b3dc4a03",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -453,6 +465,12 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              ]
+            },
+            "compensated": {
+              "type": "boolean",
+              "enum": [
+                true
               ]
             }
           },
@@ -470,7 +488,7 @@
       "name": "flow.stranded",
       "versioned": true,
       "audience": "required",
-      "fingerprint": "55eddfb15747ebb7",
+      "fingerprint": "7aaa83471f6244e1",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -522,6 +540,12 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              ]
+            },
+            "compensated": {
+              "type": "boolean",
+              "enum": [
+                true
               ]
             }
           },
@@ -539,7 +563,7 @@
       "name": "flow.suspended",
       "versioned": true,
       "audience": "required",
-      "fingerprint": "71d97b5c231fd880",
+      "fingerprint": "e223cfca3bcc9bbc",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -591,6 +615,12 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              ]
+            },
+            "compensated": {
+              "type": "boolean",
+              "enum": [
+                true
               ]
             }
           },
@@ -608,7 +638,7 @@
       "name": "flow.waiting",
       "versioned": true,
       "audience": "required",
-      "fingerprint": "e9966851c48ae206",
+      "fingerprint": "6f297ba810888d62",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -660,6 +690,12 @@
                   "type": "object",
                   "additionalProperties": {}
                 }
+              ]
+            },
+            "compensated": {
+              "type": "boolean",
+              "enum": [
+                true
               ]
             }
           },

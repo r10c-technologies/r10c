@@ -1,4 +1,15 @@
-import { foldText, type Locale, parseScaled } from '@entifix/core';
+import {
+  currencyDigits,
+  foldText,
+  type Locale,
+  parseScaled,
+  readSheet,
+  sheetCsv,
+  sheetDay,
+  type SheetLayout,
+  type SheetProblem,
+  type SheetRow,
+} from '@entifix/core';
 import { buyerTaxOf, normalizeTaxId } from '@r10c/business-ts-tax-policy';
 import { Schema } from 'effect';
 
@@ -34,7 +45,7 @@ export const CUSTOMER_IMPORT_COLUMNS = [
 export type CustomerImportColumn = (typeof CUSTOMER_IMPORT_COLUMNS)[number];
 
 /** The column a customer cannot be imported without. */
-const REQUIRED_CUSTOMER_COLUMNS = ['name'] as const;
+const REQUIRED_CUSTOMER_COLUMNS: readonly CustomerImportColumn[] = ['name'];
 
 /**
  * The header each column takes in each locale. Data rather than catalog
@@ -68,13 +79,23 @@ export const CUSTOMER_IMPORT_HEADERS: Readonly<
   },
 };
 
+/**
+ * The customer sheet's layout, which `readSheet` reads a table by
+ * (entifix ADR 0037).
+ */
+export const CUSTOMER_IMPORT_LAYOUT: SheetLayout<CustomerImportColumn> = {
+  columns: CUSTOMER_IMPORT_COLUMNS,
+  required: REQUIRED_CUSTOMER_COLUMNS,
+  headers: CUSTOMER_IMPORT_HEADERS,
+  codes: {
+    unknown: CUSTOMER_IMPORT_COLUMN_UNKNOWN,
+    missing: CUSTOMER_IMPORT_COLUMN_MISSING,
+    empty: CUSTOMER_IMPORT_EMPTY,
+  },
+};
+
 /** Why one row, or the sheet as a whole (`rowNumber` 1), cannot be imported. */
-export interface CustomerImportProblem {
-  /** As the sheet shows it: the header is row 1, the first customer row 2. */
-  readonly rowNumber: number;
-  readonly code: string;
-  readonly column?: CustomerImportColumn;
-}
+export type CustomerImportProblem = SheetProblem<CustomerImportColumn>;
 
 /**
  * The refusals of a row that could not be read at all. The browser is the
@@ -107,94 +128,14 @@ export const CustomerImportRowSchema = Schema.Struct({
 export type CustomerImportRow = typeof CustomerImportRowSchema.Type;
 
 /** One row of the sheet, its cells keyed by column, before anything is read. */
-export interface CustomerSheetRow {
-  readonly rowNumber: number;
-  readonly cells: Readonly<Partial<Record<CustomerImportColumn, string>>>;
-}
-
-/** A spreadsheet date, as `read-excel-file` hands one, written as `YYYY-MM-DD`. */
-const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
-
-const cellText = (value: unknown): string =>
-  value instanceof Date
-    ? Number.isNaN(value.getTime())
-      ? ''
-      : isoDay(value)
-    : value === null || value === undefined
-      ? ''
-      : String(value).trim();
-
-/** Every spelling a column's header may take, folded. */
-const HEADER_COLUMNS: ReadonlyMap<string, CustomerImportColumn> = new Map(
-  CUSTOMER_IMPORT_COLUMNS.flatMap(column => [
-    [foldText(column), column] as const,
-    ...Object.values(CUSTOMER_IMPORT_HEADERS).map(
-      headers => [foldText(headers[column]), column] as const,
-    ),
-  ]),
-);
+export type CustomerSheetRow = SheetRow<CustomerImportColumn>;
 
 /**
  * The sheet's rows by column, and what keeps the sheet as a whole from being
- * read: an unknown header, or the name column missing. Empty rows are
- * dropped; a row keeps the number the sheet showed it at.
+ * read: an unknown header, or the name column missing.
  */
-export const readCustomerSheet = (
-  table: readonly (readonly unknown[])[],
-): {
-  readonly rows: readonly CustomerSheetRow[];
-  readonly problems: readonly CustomerImportProblem[];
-} => {
-  const [header = [], ...body] = table;
-  const problems: CustomerImportProblem[] = [];
-  const columns = header.map(cell => {
-    const text = cellText(cell);
-    if (text === '') return undefined;
-    const column = HEADER_COLUMNS.get(foldText(text));
-    if (column === undefined)
-      problems.push({ rowNumber: 1, code: CUSTOMER_IMPORT_COLUMN_UNKNOWN });
-    return column;
-  });
-  for (const required of REQUIRED_CUSTOMER_COLUMNS) {
-    if (!columns.includes(required))
-      problems.push({
-        rowNumber: 1,
-        code: CUSTOMER_IMPORT_COLUMN_MISSING,
-        column: required,
-      });
-  }
-  const rows: CustomerSheetRow[] = [];
-  for (const [index, line] of body.entries()) {
-    const cells: Partial<Record<CustomerImportColumn, string>> = {};
-    for (const [position, column] of columns.entries()) {
-      const text = cellText(line[position]);
-      if (column !== undefined && text !== '') cells[column] = text;
-    }
-    if (Object.keys(cells).length > 0)
-      rows.push({ rowNumber: index + 2, cells });
-  }
-  if (problems.length === 0 && rows.length === 0)
-    problems.push({ rowNumber: 1, code: CUSTOMER_IMPORT_EMPTY });
-  return { rows, problems };
-};
-
-/** The ISO 4217 codes this runtime knows, read once. */
-const KNOWN_CURRENCIES: ReadonlySet<string> = new Set(
-  Intl.supportedValuesOf('currency'),
-);
-
-/**
- * How many decimals a currency's minor unit holds, as `Intl` knows it, so an
- * amount is never scaled by a guess; `undefined` for a code that is no
- * currency.
- */
-const minorUnitDigits = (currency: string): number | undefined =>
-  KNOWN_CURRENCIES.has(currency)
-    ? new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-      }).resolvedOptions().maximumFractionDigits
-    : undefined;
+export const readCustomerSheet = (table: readonly (readonly unknown[])[]) =>
+  readSheet(CUSTOMER_IMPORT_LAYOUT, table);
 
 /** How a vendor may spell an id type, folded, and what it stands for. */
 const TAX_ID_TYPES: ReadonlyMap<string, string> = new Map([
@@ -222,35 +163,6 @@ const moneyIn = (
   return amount === undefined || amount < 0 ? Number.NaN : amount;
 };
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
-/**
- * A day as `YYYY-MM-DD`, or `undefined` when it names no day. `2026-09-30`
- * in any locale; otherwise day first in Spanish (`30/09/2026`) and month
- * first in English (`09/30/2026`), as each locale's spreadsheets write it.
- */
-export const dayOf = (text: string, locale: Locale): string | undefined => {
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
-  const local = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
-  const [year, month, day] =
-    iso !== null
-      ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
-      : local !== null
-        ? locale === 'en'
-          ? [Number(local[3]), Number(local[1]), Number(local[2])]
-          : [Number(local[3]), Number(local[2]), Number(local[1])]
-        : [Number.NaN, Number.NaN, Number.NaN];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  )
-    return undefined;
-  return `${String(year)}-${pad(month)}-${pad(day)}`;
-};
-
 const readRow = (
   row: CustomerSheetRow,
   locale: Locale,
@@ -262,7 +174,7 @@ const readRow = (
   const statesMoney =
     cells.creditLimit !== undefined || cells.openingBalance !== undefined;
   const currency = cells.currency?.toUpperCase() ?? defaultCurrency;
-  const digits = minorUnitDigits(currency);
+  const digits = currencyDigits(currency);
   if (statesMoney && digits === undefined) return { unreadable: 'currency' };
   const creditLimit = moneyIn(cells.creditLimit, digits ?? 0, locale);
   if (Number.isNaN(creditLimit)) return { unreadable: 'creditLimit' };
@@ -271,7 +183,7 @@ const readRow = (
   const openingDate =
     cells.openingDate === undefined
       ? undefined
-      : dayOf(cells.openingDate, locale);
+      : sheetDay(cells.openingDate, locale);
   if (cells.openingDate !== undefined && openingDate === undefined)
     return { unreadable: 'openingDate' };
   const typed = cells.taxIdType;
@@ -341,7 +253,7 @@ export const customerRowRefusal = (
     row.creditLimit !== undefined || row.openingBalance !== undefined;
   if (
     statesMoney &&
-    (row.currency === undefined || minorUnitDigits(row.currency) === undefined)
+    (row.currency === undefined || currencyDigits(row.currency) === undefined)
   )
     return at(CUSTOMER_IMPORT_CELL_INVALID, 'currency');
   if (
@@ -358,8 +270,8 @@ export const customerRowRefusal = (
     // A date says when a balance arose, so it is never stated alone.
     if (row.openingBalance === undefined)
       return at(CUSTOMER_IMPORT_CELL_INVALID, 'openingDate');
-    const day = dayOf(row.openingDate, 'en');
-    if (day !== row.openingDate || day > isoDay(today))
+    const day = sheetDay(row.openingDate, 'en');
+    if (day !== row.openingDate || day > today.toISOString().slice(0, 10))
       return at(CUSTOMER_IMPORT_CELL_INVALID, 'openingDate');
   }
   return undefined;
@@ -469,7 +381,6 @@ export const toCustomerRows = (
  * {@link CUSTOMER_IMPORT_HEADERS}, so it always reads back.
  */
 export const customerImportTemplateCsv = (locale: 'es' | 'en'): string => {
-  const headers = CUSTOMER_IMPORT_HEADERS[locale];
   const examples: readonly Readonly<Record<CustomerImportColumn, string>>[] = [
     {
       name: locale === 'es' ? 'Constructora Ejemplo' : 'Example Builders',
@@ -494,12 +405,5 @@ export const customerImportTemplateCsv = (locale: 'es' | 'en'): string => {
       openingDate: '',
     },
   ];
-  // No header or example holds a separator, so nothing needs quoting.
-  const line = (values: readonly string[]) => values.join(',');
-  return `${[
-    line(CUSTOMER_IMPORT_COLUMNS.map(column => headers[column])),
-    ...examples.map(example =>
-      line(CUSTOMER_IMPORT_COLUMNS.map(column => example[column])),
-    ),
-  ].join('\n')}\n`;
+  return sheetCsv(CUSTOMER_IMPORT_LAYOUT, locale, examples);
 };

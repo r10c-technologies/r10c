@@ -1118,7 +1118,12 @@ describe('characteristics', () => {
         valueType: 'number',
         unit: 'mm',
       },
-      { code: 'finish', label: 'Acabado', value: 'zincado', valueType: 'string' },
+      {
+        code: 'finish',
+        label: 'Acabado',
+        value: 'zincado',
+        valueType: 'string',
+      },
     ]);
   });
 

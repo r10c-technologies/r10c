@@ -50,6 +50,7 @@ describe('the sales-channel declaration', () => {
         for: () => Effect.succeed(makeInMemoryEntityRepository([counter])),
       }),
       Layer.succeed(PublishedPriceReaderTag, {
+        bySku: () => Effect.succeed(undefined),
         priceOf: offeringId =>
           Effect.succeed({
             offeringId,

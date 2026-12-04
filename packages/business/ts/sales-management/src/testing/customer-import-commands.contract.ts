@@ -235,6 +235,66 @@ export const describeCustomerImportCommandsContract = (
       expect((await subject.customer('org-a', 'c-6'))?.email).toBeUndefined();
     });
 
+    it('writes a price list at the revision read, once per key, and nothing when it moved', async () => {
+      const subject = await make();
+      await subject.seed('org-a', newCustomer('c-9', 'Taller Luna', '1234567'));
+      const stored = await subject.customer('org-a', 'c-9');
+      const row = {
+        customerId: 'c-9',
+        revision: stored?.revision,
+        prices: [{ offeringId: 'o-1', amount: 1_250 }],
+        change: 'create' as const,
+      };
+
+      const first = await run(subject.commands.priceRow('org-a', 'p:2', row));
+      const again = await run(subject.commands.priceRow('org-a', 'p:2', row));
+      const stale = await run(subject.commands.priceRow('org-a', 'p:3', row));
+
+      expect(first).toEqual({
+        outcome: 'created',
+        change: 'create',
+        customerId: 'c-9',
+      });
+      expect(again).toEqual({
+        outcome: 'replayed',
+        change: 'create',
+        customerId: 'c-9',
+      });
+      expect(stale).toBe('changed');
+      expect(
+        await run(subject.commands.claimed('org-a', 'p:3')),
+      ).toBeUndefined();
+      const written = await subject.customer('org-a', 'c-9');
+      expect(
+        written?.prices?.map(({ offeringId, amount }) => ({
+          offeringId,
+          amount,
+        })),
+      ).toEqual([{ offeringId: 'o-1', amount: 1_250 }]);
+      expect(written?.name).toBe('Taller Luna');
+
+      // Taken off: the list empties, at the revision the first write left.
+      await run(
+        subject.commands.priceRow('org-a', 'p:4', {
+          ...row,
+          revision: written?.revision,
+          prices: [],
+          change: 'update',
+        }),
+      );
+      expect((await subject.customer('org-a', 'c-9'))?.prices ?? []).toEqual(
+        [],
+      );
+      expect(
+        await run(
+          subject.commands.priceRow('org-a', 'p:5', {
+            ...row,
+            customerId: 'c-0',
+          }),
+        ),
+      ).toBe('changed');
+    });
+
     it('writes an import record once, under its id', async () => {
       const subject = await make();
       const first = new CustomerImport('clientes.csv');

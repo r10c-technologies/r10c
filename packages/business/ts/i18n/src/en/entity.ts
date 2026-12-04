@@ -1249,6 +1249,7 @@ export const entity: EsEntity = {
       updatedCount: 'Updated',
       rejectedCount: 'Rejected',
       rejections: 'Rejected rows',
+      sheet: 'Sheet',
     },
     rejection: {
       rowNumber: 'Row',
@@ -1260,9 +1261,14 @@ export const entity: EsEntity = {
         completed: 'Complete',
         partial: 'With rejected rows',
       },
+      sheet: {
+        customers: 'Customers',
+        prices: 'Prices',
+      },
     },
     useCases: {
       import: 'Import customers',
+      importPrices: 'Import customer prices',
     },
   },
   'product-offering-price': {

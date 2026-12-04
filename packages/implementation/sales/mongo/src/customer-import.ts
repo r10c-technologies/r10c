@@ -4,7 +4,6 @@ import {
 } from '@entifix/business';
 import {
   bumpRevision,
-  deserializeSingleEntity,
   envelopeEntityName,
   serializeEntity,
   Unavailable,
@@ -14,6 +13,7 @@ import {
   makeMongoUnitsOfWork,
   mongoUnitFault,
   readCommandReplay,
+  writeRecordOnce,
 } from '@entifix/mongo/transactions';
 import {
   AccountMovement,
@@ -270,44 +270,58 @@ export const MongoCustomerImportCommandsLayer = Layer.effect(
           );
         }),
 
-      record: (organizationId, customerImport) =>
+      priceRow: (organizationId, key, row) =>
         Effect.gen(function* () {
           const db = yield* databaseOf(organizationId);
-          // Claimed under the import's own id, so two attempts racing on one
-          // sheet write one record and both answer it.
+          const prices = row.prices.map(({ offeringId, amount }) => ({
+            offeringId,
+            amount,
+          }));
+          // The whole list, at the revision the row read it at (ADR 0088
+          // §10): a price is never merged into a list somebody else moved.
           const outcome = yield* units.forDatabase(db).run(
             unit =>
               Effect.gen(function* () {
-                const document = serializeEntity(
-                  CustomerImport,
-                  customerImport,
+                const moved = yield* store(() =>
+                  unit.handle.db.collection(CUSTOMER_COLLECTION).updateOne(
+                    { id: row.customerId, ...atRevision(row.revision) },
+                    {
+                      ...(prices.length === 0
+                        ? { $unset: { prices: '' } }
+                        : { $set: { prices } }),
+                      ...bumpRevision.mongo,
+                    },
+                    { session: unit.handle.session },
+                  ),
                 );
-                yield* store(() =>
-                  unit.handle.db
-                    .collection(CUSTOMER_IMPORT_COLLECTION)
-                    .insertOne(
-                      { ...document, id: customerImport.id },
-                      { session: unit.handle.session },
-                    ),
-                );
-                return customerImport;
+                if (moved.matchedCount === 0)
+                  return yield* Effect.fail(new RowRefused('changed'));
+                return {
+                  change: row.change,
+                  customerId: row.customerId,
+                } satisfies RowReplay;
               }),
             {
-              claim: {
-                kind: 'command',
-                commandId: `customer-import:${String(customerImport.id)}`,
-              },
-              replay: written => serializeEntity(CustomerImport, written),
+              claim: { kind: 'command', commandId: key },
+              replay: ids => ids,
             },
           );
-          if (outcome._tag === 'committed') return outcome.value;
-          const stored = Option.getOrUndefined(
-            (outcome as { readonly replay: Option.Option<unknown> }).replay,
+          if (outcome._tag === 'committed')
+            return { outcome: 'created', ...outcome.value } as const;
+          if (outcome._tag === 'aborted') return 'changed' as const;
+          return yield* replayed(
+            Option.getOrUndefined(
+              (outcome as { readonly replay: Option.Option<unknown> }).replay,
+            ),
           );
-          return (yield* deserializeSingleEntity(CustomerImport, stored).pipe(
-            Effect.mapError(unreadable),
-          )) as CustomerImport;
         }),
+
+      record: (organizationId, customerImport) =>
+        Effect.flatMap(databaseOf(organizationId), db =>
+          // Two attempts racing on one sheet write one record and both
+          // answer it (entifix ADR 0037).
+          writeRecordOnce(units, db, CustomerImport, customerImport),
+        ),
     };
   }),
 );

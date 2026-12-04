@@ -1,6 +1,7 @@
 import type { GuardedNavItem, GuardedNavSection } from '@entifix/authz';
 import { screenAddress } from '@entifix/authz';
 import {
+  IMPORT_CUSTOMER_PRICES,
   IMPORT_CUSTOMERS,
   SELL_AT_CHANNEL,
 } from '@r10c/business-ts-sales-management';
@@ -8,6 +9,7 @@ import {
 import {
   COUNTER_SALE_SURFACE,
   CUSTOMER_IMPORT_SURFACE,
+  CUSTOMER_PRICE_IMPORT_SURFACE,
   permissionForSalesSurface,
   SALES_SURFACES,
   salesListAddress,
@@ -74,6 +76,17 @@ export const SALES_NAV: GuardedNavSection[] = [
         }),
         // The verb: the owner loads their customers; a cashier does not.
         permission: IMPORT_CUSTOMERS,
+        entitled: true,
+      },
+      {
+        ...navItem(CUSTOMER_PRICE_IMPORT_SURFACE),
+        workspace: screenAddress({
+          type: 'wizard',
+          key: CUSTOMER_PRICE_IMPORT_SURFACE.key,
+        }),
+        // Its own verb: setting who pays what is the owner's, as
+        // `set-prices` is (ADR 0088 §10).
+        permission: IMPORT_CUSTOMER_PRICES,
         entitled: true,
       },
     ],

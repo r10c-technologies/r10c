@@ -1,13 +1,14 @@
 import { permissionForUseCase } from '@entifix/authz';
-import { EntityRepositoryFactoryTag } from '@entifix/business';
+import {
+  EntityRepositoryFactoryTag,
+  refuseRow,
+  runSheetImport,
+} from '@entifix/business';
 import { foldText, useCase } from '@entifix/core';
 import { Effect, Schema } from 'effect';
 
 import { Customer } from '../../entities/customer';
-import {
-  CustomerImport,
-  type CustomerImportRejection,
-} from '../../entities/customer-import';
+import { CustomerImport } from '../../entities/customer-import';
 import {
   CUSTOMER_IMPORT_DUPLICATE,
   CUSTOMER_OPENING_AFTER_MOVEMENTS,
@@ -15,14 +16,12 @@ import {
 } from '../../failures/customer-import-failures';
 import {
   CustomerImportCommandsTag,
-  type CustomerRowOutcome,
   type ImportedCustomer,
 } from '../../ports/customer-import';
 import { CustomerLedgerTag } from '../../ports/customer-ledger';
 import {
   CUSTOMER_IMPORT_COLUMNS,
   CUSTOMER_IMPORT_READ_REFUSALS,
-  type CustomerImportColumn,
   type CustomerImportRow,
   CustomerImportRowSchema,
   customerRowRefusal,
@@ -125,29 +124,11 @@ export class ImportCustomersUC {
   static run(input: ImportCustomersInput) {
     return Effect.gen(function* () {
       const { organizationId, key, at, payload } = input;
-      const unread = payload.unread ?? [];
-      const sheetRows = payload.rows.length + unread.length;
-      if (sheetRows > input.maxRows)
-        return yield* new CustomerImportTooLarge({
-          rows: sheetRows,
-          max: input.maxRows,
-        });
-
       const commands = yield* CustomerImportCommandsTag;
       const ledger = yield* CustomerLedgerTag;
       const factory = yield* EntityRepositoryFactoryTag;
       const customers = yield* factory.for(Customer, { organizationId });
 
-      const written: CustomerRowOutcome[] = [];
-      const rejections: CustomerImportRejection[] = [];
-      // Every refusal of a customer row names the column it is about.
-      const reject = (
-        rowNumber: number,
-        code: string,
-        column: CustomerImportColumn,
-      ) => {
-        rejections.push({ rowNumber, code, column });
-      };
       /** The first customer a member names, or nothing. */
       const firstBy = (property: 'taxId' | 'name', value: string) =>
         Effect.map(
@@ -158,136 +139,114 @@ export class ImportCustomersUC {
           ({ items }) => items[0],
         );
 
-      for (const row of payload.rows) {
-        const rowKey = `${key}:${String(row.rowNumber)}`;
-        // An earlier attempt at this sheet already wrote the row.
-        const earlier = yield* commands.claimed(organizationId, rowKey);
-        if (earlier !== undefined) {
-          written.push(earlier);
-          continue;
-        }
-        const refused = customerRowRefusal(row, at);
-        if (refused !== undefined) {
-          reject(row.rowNumber, refused.code, refused.column);
-          continue;
-        }
+      /** A row checked as a save would check it, and written as one unit. */
+      const importRow = (row: CustomerImportRow, rowKey: string) =>
+        Effect.gen(function* () {
+          const refused = customerRowRefusal(row, at);
+          if (refused !== undefined)
+            return refuseRow(refused.code, refused.column);
 
-        const taxId = customerRowTaxId(row);
-        const repeated = payload.rows.some(
-          other =>
-            other.rowNumber < row.rowNumber &&
-            (taxId === undefined
-              ? customerRowTaxId(other) === undefined &&
-                foldText(other.name) === foldText(row.name)
-              : customerRowTaxId(other) === taxId),
-        );
-        if (repeated) {
-          reject(
-            row.rowNumber,
-            CUSTOMER_IMPORT_DUPLICATE,
-            taxId === undefined ? 'name' : 'taxId',
+          const taxId = customerRowTaxId(row);
+          const repeated = payload.rows.some(
+            other =>
+              other.rowNumber < row.rowNumber &&
+              (taxId === undefined
+                ? customerRowTaxId(other) === undefined &&
+                  foldText(other.name) === foldText(row.name)
+                : customerRowTaxId(other) === taxId),
           );
-          continue;
-        }
-        const stored =
-          taxId === undefined ? undefined : yield* firstBy('taxId', taxId);
-        if (
-          stored === undefined &&
-          (yield* firstBy('name', row.name.trim())) !== undefined
-        ) {
+          if (repeated)
+            return refuseRow(
+              CUSTOMER_IMPORT_DUPLICATE,
+              taxId === undefined ? 'name' : 'taxId',
+            );
+          const stored =
+            taxId === undefined ? undefined : yield* firstBy('taxId', taxId);
           // ⚠️ The customer may be this very row, written by another attempt
-          // at the same sheet between the claim read above and this one: its
-          // claim commits with it, so a customer seen here has a claim to be
-          // seen too (the race ADR 0084 §6 measured).
-          const raced = yield* commands.claimed(organizationId, rowKey);
-          if (raced !== undefined) written.push(raced);
-          else reject(row.rowNumber, CUSTOMER_IMPORT_DUPLICATE, 'name');
-          continue;
-        }
+          // at the same sheet since its claim was read: the run looks for the
+          // claim again before it reports the refusal (the race ADR 0084 §6
+          // measured).
+          if (
+            stored === undefined &&
+            (yield* firstBy('name', row.name.trim())) !== undefined
+          )
+            return refuseRow(CUSTOMER_IMPORT_DUPLICATE, 'name');
 
-        const currency = row.currency as string;
-        const account =
-          stored === undefined
-            ? undefined
-            : yield* ledger.account(organizationId, String(stored.id));
-        if (
-          account !== undefined &&
-          (row.creditLimit !== undefined || row.openingBalance !== undefined) &&
-          account.currency !== currency
-        ) {
-          reject(row.rowNumber, ACCOUNT_CURRENCY_MISMATCH, 'currency');
-          continue;
-        }
-        if (
-          row.openingBalance !== undefined &&
-          account !== undefined &&
-          account.version > 0
-        ) {
-          reject(
-            row.rowNumber,
-            CUSTOMER_OPENING_AFTER_MOVEMENTS,
-            'openingBalance',
+          const currency = row.currency as string;
+          const account =
+            stored === undefined
+              ? undefined
+              : yield* ledger.account(organizationId, String(stored.id));
+          if (
+            account !== undefined &&
+            (row.creditLimit !== undefined ||
+              row.openingBalance !== undefined) &&
+            account.currency !== currency
+          )
+            return refuseRow(ACCOUNT_CURRENCY_MISMATCH, 'currency');
+          if (
+            row.openingBalance !== undefined &&
+            account !== undefined &&
+            account.version > 0
+          )
+            return refuseRow(
+              CUSTOMER_OPENING_AFTER_MOVEMENTS,
+              'openingBalance',
+            );
+
+          const imported: ImportedCustomer = {
+            customer: customerOf(row, stored),
+            change: stored === undefined ? 'create' : 'update',
+            ...(row.creditLimit === undefined
+              ? {}
+              : { limit: { creditLimit: row.creditLimit, currency } }),
+            ...(row.openingBalance === undefined
+              ? {}
+              : {
+                  opening: {
+                    amount: row.openingBalance,
+                    currency,
+                    at: openingDateOf(row, at),
+                  },
+                }),
+          };
+          const outcome = yield* commands.importRow(
+            organizationId,
+            rowKey,
+            imported,
           );
-          continue;
-        }
+          if (typeof outcome !== 'string') return outcome;
+          return outcome === 'changed'
+            ? refuseRow(STALE_REVISION, 'name')
+            : outcome === 'currencyMismatch'
+              ? refuseRow(ACCOUNT_CURRENCY_MISMATCH, 'currency')
+              : refuseRow(CUSTOMER_OPENING_AFTER_MOVEMENTS, 'openingBalance');
+        });
 
-        const imported: ImportedCustomer = {
-          customer: customerOf(row, stored),
-          change: stored === undefined ? 'create' : 'update',
-          ...(row.creditLimit === undefined
-            ? {}
-            : { limit: { creditLimit: row.creditLimit, currency } }),
-          ...(row.openingBalance === undefined
-            ? {}
-            : {
-                opening: {
-                  amount: row.openingBalance,
-                  currency,
-                  at: openingDateOf(row, at),
-                },
-              }),
-        };
-        const outcome = yield* commands.importRow(
-          organizationId,
-          rowKey,
-          imported,
-        );
-        if (typeof outcome !== 'string') {
-          written.push(outcome);
-          continue;
-        }
-        // Another attempt at this sheet may have been the one to move it.
-        const raced = yield* commands.claimed(organizationId, rowKey);
-        if (raced !== undefined) written.push(raced);
-        else if (outcome === 'changed')
-          reject(row.rowNumber, STALE_REVISION, 'name');
-        else if (outcome === 'currencyMismatch')
-          reject(row.rowNumber, ACCOUNT_CURRENCY_MISMATCH, 'currency');
-        else
-          reject(
-            row.rowNumber,
-            CUSTOMER_OPENING_AFTER_MOVEMENTS,
-            'openingBalance',
-          );
-      }
-
-      for (const problem of unread)
-        reject(problem.rowNumber, problem.code, problem.column);
-      rejections.sort((one, other) => one.rowNumber - other.rowNumber);
+      const result = yield* runSheetImport({
+        key,
+        rows: payload.rows,
+        unread: payload.unread ?? [],
+        maxRows: input.maxRows,
+        tooLarge: (rows, max) => new CustomerImportTooLarge({ rows, max }),
+        claimed: rowKey => commands.claimed(organizationId, rowKey),
+        importRow,
+      });
 
       const record = new CustomerImport(payload.fileName);
       record.id = key;
       record.importedAt = at;
-      record.rowCount = sheetRows;
-      record.createdCount = written.filter(
+      record.rowCount = result.rowCount;
+      record.createdCount = result.written.filter(
         ({ change }) => change === 'create',
       ).length;
-      record.updatedCount = written.filter(
+      record.updatedCount = result.written.filter(
         ({ change }) => change === 'update',
       ).length;
-      record.rejectedCount = rejections.length;
-      record.rejections = rejections.length === 0 ? undefined : rejections;
-      record.status = rejections.length === 0 ? 'completed' : 'partial';
+      record.rejectedCount = result.rejections.length;
+      record.rejections =
+        result.rejections.length === 0 ? undefined : result.rejections;
+      record.status = result.status;
       return yield* commands.record(organizationId, record);
     });
   }

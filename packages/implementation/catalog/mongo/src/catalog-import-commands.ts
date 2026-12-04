@@ -4,7 +4,6 @@ import {
 } from '@entifix/business';
 import {
   bumpRevision,
-  deserializeSingleEntity,
   envelopeEntityName,
   serializeEntity,
   Unavailable,
@@ -17,6 +16,7 @@ import {
   makeMongoUnitsOfWork,
   mongoUnitFault,
   readCommandReplay,
+  writeRecordOnce,
 } from '@entifix/mongo/transactions';
 import { EventBusTag, OutboxMaxAttempts } from '@entifix/transactions';
 import {
@@ -386,40 +386,11 @@ export const MongoCatalogImportCommandsLayer = Layer.effect(
         }),
 
       record: (organizationId, catalogImport) =>
-        Effect.gen(function* () {
-          const db = yield* databaseOf(organizationId);
-          // Claimed under the import's own id, so two attempts racing on one
-          // sheet write one record and both answer it.
-          const outcome = yield* units.forDatabase(db).run(
-            unit =>
-              Effect.gen(function* () {
-                const document = serializeEntity(CatalogImport, catalogImport);
-                yield* store(() =>
-                  unit.handle.db
-                    .collection(CATALOG_IMPORT_COLLECTION)
-                    .insertOne(
-                      { ...document, id: catalogImport.id },
-                      { session: unit.handle.session },
-                    ),
-                );
-                return catalogImport;
-              }),
-            {
-              claim: {
-                kind: 'command',
-                commandId: `catalog-import:${String(catalogImport.id)}`,
-              },
-              replay: written => serializeEntity(CatalogImport, written),
-            },
-          );
-          if (outcome._tag === 'committed') return outcome.value;
-          const replayed = Option.getOrUndefined(
-            (outcome as { readonly replay: Option.Option<unknown> }).replay,
-          );
-          return (yield* deserializeSingleEntity(CatalogImport, replayed).pipe(
-            Effect.mapError(unreadable),
-          )) as CatalogImport;
-        }),
+        Effect.flatMap(databaseOf(organizationId), db =>
+          // Two attempts racing on one sheet write one record and both
+          // answer it (entifix ADR 0037).
+          writeRecordOnce(units, db, CatalogImport, catalogImport),
+        ),
     };
   }),
 );

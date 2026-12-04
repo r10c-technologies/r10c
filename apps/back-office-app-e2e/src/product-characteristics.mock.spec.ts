@@ -22,7 +22,9 @@ test('declares characteristics on a version in design, one from the dictionary',
   const form = page.getByRole('dialog', { name: verb });
   await expect(form.getByTestId('characteristics-none')).toBeVisible();
 
-  await form.getByRole('button', { name: 'Agregar una característica' }).click();
+  await form
+    .getByRole('button', { name: 'Agregar una característica' })
+    .click();
   await form
     .getByRole('combobox', { name: 'Término del diccionario' })
     .selectOption({ label: 'Rosca' });
@@ -33,7 +35,9 @@ test('declares characteristics on a version in design, one from the dictionary',
     'M6, M8',
   );
 
-  await form.getByRole('button', { name: 'Agregar una característica' }).click();
+  await form
+    .getByRole('button', { name: 'Agregar una característica' })
+    .click();
   const own = form.getByRole('group', { name: 'Característica 2' });
   await own.getByRole('textbox', { name: 'Nombre' }).fill('Acabado');
   await own.getByRole('textbox', { name: 'Código' }).fill('acabado');

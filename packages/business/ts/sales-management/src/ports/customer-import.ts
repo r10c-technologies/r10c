@@ -3,6 +3,7 @@ import { Context, type Effect } from 'effect';
 
 import type { Customer } from '../entities/customer';
 import type { CustomerImport } from '../entities/customer-import';
+import type { CustomerPrice } from '../values/customer-price';
 
 /**
  * One row's writes, decided by the domain and written by the store as one
@@ -28,6 +29,19 @@ export interface ImportedCustomer {
     readonly currency: string;
     readonly at: Date;
   };
+}
+
+/**
+ * One price row's write (ADR 0088 §10): the customer's whole price list as
+ * the row leaves it, written at the revision the row read it at — a price
+ * added, changed, or taken off.
+ */
+export interface ImportedPrices {
+  readonly customerId: string;
+  readonly revision: number | undefined;
+  readonly prices: readonly CustomerPrice[];
+  /** `create` for a price the list did not have; `update` for any other. */
+  readonly change: 'create' | 'update';
 }
 
 /**
@@ -78,6 +92,15 @@ export interface CustomerImportCommands {
     CustomerRowOutcome | CustomerRowRefused,
     StoreFailure | Invalid
   >;
+  /**
+   * Write a price row's list under `key`, conditional on the revision it was
+   * read at, or answer `changed` and write and claim nothing.
+   */
+  readonly priceRow: (
+    organizationId: string,
+    key: string,
+    row: ImportedPrices,
+  ) => Effect.Effect<CustomerRowOutcome | 'changed', StoreFailure | Invalid>;
   /**
    * Write the import's record under its id, once: an id already written
    * answers the record that is stored, so two attempts report one outcome.

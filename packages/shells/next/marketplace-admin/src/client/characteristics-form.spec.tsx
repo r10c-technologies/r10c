@@ -126,15 +126,49 @@ describe('the characteristics designer helpers', () => {
   it('sends the filled rows, each saying only what applies to its type', () => {
     expect(
       characteristicsPayloadOf([
-        { ...draftOf({ code: ' rosca ', label: 'Rosca', valueType: 'enum', termId: 't', choices: ' M6 ', required: true }, 0) },
-        draftOf({ code: 'largo', label: 'Largo', valueType: 'number', unit: ' mm ' }, 1),
-        draftOf({ code: 'peso', label: 'Peso', valueType: 'number', termId: 't-p', unit: 'g' }, 2),
-        draftOf({ code: 'nota', label: 'Nota', valueType: 'string', choices: 'x' }, 3),
+        {
+          ...draftOf(
+            {
+              code: ' rosca ',
+              label: 'Rosca',
+              valueType: 'enum',
+              termId: 't',
+              choices: ' M6 ',
+              required: true,
+            },
+            0,
+          ),
+        },
+        draftOf(
+          { code: 'largo', label: 'Largo', valueType: 'number', unit: ' mm ' },
+          1,
+        ),
+        draftOf(
+          {
+            code: 'peso',
+            label: 'Peso',
+            valueType: 'number',
+            termId: 't-p',
+            unit: 'g',
+          },
+          2,
+        ),
+        draftOf(
+          { code: 'nota', label: 'Nota', valueType: 'string', choices: 'x' },
+          3,
+        ),
         draftOf({ code: 'vacia', label: 'Vacía', valueType: 'enum' }, 4),
         draftOf({ code: ' ', label: ' ', valueType: 'string' }, 5),
       ]),
     ).toEqual([
-      { code: 'rosca', label: 'Rosca', valueType: 'enum', termId: 't', choices: 'M6', required: true },
+      {
+        code: 'rosca',
+        label: 'Rosca',
+        valueType: 'enum',
+        termId: 't',
+        choices: 'M6',
+        required: true,
+      },
       { code: 'largo', label: 'Largo', valueType: 'number', unit: 'mm' },
       { code: 'peso', label: 'Peso', valueType: 'number', termId: 't-p' },
       { code: 'nota', label: 'Nota', valueType: 'string' },
@@ -168,7 +202,9 @@ describe('CharacteristicsForm', () => {
     const user = userEvent.setup();
     const submit = renderForm(screwSpec());
 
-    expect(await screen.findByTestId('characteristics-none')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('characteristics-none'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Agregar|Add/ }));
     const [term] = screen.getAllByRole('combobox');
     const options = Array.from((term as HTMLSelectElement).options).map(
@@ -230,7 +266,12 @@ describe('CharacteristicsForm', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(submit).toHaveBeenLastCalledWith({
       characteristics: [
-        { code: 'color', label: 'Tono', valueType: 'enum', choices: 'Rojo, Azul' },
+        {
+          code: 'color',
+          label: 'Tono',
+          valueType: 'enum',
+          choices: 'Rojo, Azul',
+        },
       ],
     });
 

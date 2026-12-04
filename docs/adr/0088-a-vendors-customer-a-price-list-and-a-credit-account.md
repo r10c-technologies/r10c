@@ -1,7 +1,5 @@
 # 88. A vendor's customer: a price list and a credit account
 
-- Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — credit for a signed-in storefront buyer is in: a vendor invites a customer to link their storefront account, and the link carries no terms; §7 no longer lists it.
-
 - Status: Accepted
 - Date: 2026-11-30
 - Revised: 2026-11-30 — customers are imported from a sheet, with what each
@@ -11,6 +9,11 @@
   which is then credit held (§5); a return credits a sale on account and
   credit is paid back in cash (§3); §7 loses returns and deposits (#808, #809)
 - Revised: 2026-12-02 by [ADR 0091](0091-interest-is-a-movement-and-a-reminder-is-a-claim.md) — interest and dunning are in: §7 no longer lists them.
+- Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — credit for a signed-in storefront buyer is in: a vendor invites a customer to link their storefront account, and the link carries no terms; §7 no longer lists it.
+- Revised: 2026-12-03 — customers' own prices load from a sheet of NIT, SKU
+  and price, each SKU resolved through the published projection, and a
+  customer's list downloads as that sheet (§10); both imports run on
+  entifix's sheet import (entifix ADR 0037); §7 is empty (#822)
 - Area: business
 - Read when: selling to a named customer at their own price or on credit — a balance moves by the ledger alone
 
@@ -163,11 +166,10 @@ beside a cleared new one.
 
 ### 7. Not in this decision
 
-These are features of their own, each recorded on Discussion #613:
-
-- a customer's own prices loaded from a sheet. A price row names an offering
-  by SKU, which is the catalog's store, so it is the catalog sheet's job or a
-  lookup this slice does not have.
+Nothing remains. Every feature first listed here is decided: the import and
+the statement in §8–§9, a customer's prices from a sheet in §10, returns and
+deposits in ADR 0089, interest and reminders in ADR 0091, and a storefront
+buyer's credit in ADR 0093.
 
 ### 8. Customers are imported from a sheet, with what each already owed
 
@@ -175,7 +177,9 @@ A hardware store moving off a paper notebook has dozens of credit customers
 and a balance for each. Typing them one at a time is the demo that does not
 happen, so customers load from a sheet, the way a catalog does
 ([ADR 0084](0084-a-catalog-import-is-a-record-and-a-row-is-one-unit-of-work.md)),
-and every rule of that decision carries over:
+and every rule of that decision carries over — since #822 on entifix's sheet
+import (entifix ADR 0037), the reader, the review and the row loop both
+imports share, so neither keeps a copy:
 
 - **The browser reads the sheet and sends rows.** `.csv` or `.xlsx`, through
   the one reader both imports share (`@r10c/utils-ts-sheet`). Headers are read
@@ -226,6 +230,44 @@ failure code names one failure, and the catalog's say "product".
 - **sales-service mails through a `tech:smtp` cell of its own**
   (`@r10c/implementation-sales-management-smtp`), on `smtp.*` rows of its own
   that the cluster seed points at the same provider as order-service's.
+
+### 10. A customer's own prices load from a sheet, and download as one
+
+The vendor who imported dozens of customers then has to give some of them
+their own price, product by product, and the `set-prices` form is one row at
+a time. So prices load from a sheet of three columns — `NIT o CUI`, `SKU`,
+`Precio` — on the same import, the same record and the same rules as §8:
+
+- **The product is named by its SKU, resolved through the published
+  projection.** A SKU is the vendor's own code (ADR 0084 §8), unique in one
+  vendor's catalog, so the lookup always names the vendor:
+  `PublishedPriceReader.bySku(vendorId, sku)`, the port the till and a sale on
+  account already price through. It never reads the catalog's store, which is
+  another slice's (ADR 0020). A SKU nobody publishes has no list price to beat
+  and is refused `customerPricesInvalid`, as `set-prices` refuses it.
+- **The customer is named by NIT or CUI**, normalized as §8 compares it. One
+  the vendor does not have is refused `customerPriceCustomerUnknown`; a
+  retired one `customerRetired`.
+- **The price is scaled by the product's currency**, read in the locale the
+  request names (`es` or `en`), since a sheet is typed by a person and its
+  decimal separator is theirs. An empty cell takes the product off the list;
+  an unreadable or non-positive one is refused `customerImportCellInvalid`.
+  A list past `MAX_CUSTOMER_PRICES` is refused `customerPricesInvalid`.
+- **A row is one unit**, claimed by `<Idempotency-Key>:<row>`: the customer's
+  whole list as the row leaves it, written at the revision the row read it at
+  (ADR 0079), so a list moved under it is refused `staleRevision` and never
+  merged into. A repeated NIT and SKU in one sheet is refused
+  `customerImportDuplicate` on the later row.
+- **The record is a `CustomerImport` whose `sheet` is `prices`.** A price
+  added counts as created; one changed or taken off as updated.
+  `POST /api/customer-import/import-prices` is its own unbound verb,
+  `sales-management:customer-import:import-prices`, granted to the owner as
+  `set-prices` is — the import verb's grant does not reach it.
+- **The list downloads as the sheet it loads from.** The `set-prices` form
+  offers the customer's prices as a CSV in the person's locale, amounts
+  written without grouping, so the file edits in a spreadsheet and loads back
+  unchanged. A product published without a SKU cannot be named in a sheet and
+  is left out of the file.
 
 ## Consequences
 

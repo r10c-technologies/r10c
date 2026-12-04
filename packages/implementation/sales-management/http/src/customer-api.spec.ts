@@ -51,6 +51,7 @@ const world = () => {
         ),
     }),
     Layer.succeed(PublishedPriceReaderTag, {
+      bySku: () => Effect.succeed(undefined),
       priceOf: offeringId =>
         Effect.succeed({
           offeringId,
@@ -91,8 +92,9 @@ const [
   recordPayment,
   refundCredit,
   waiveInterest,
-  _inviteBuyer,
-  _unlinkBuyer,
+  ,
+  ,
+  // The buyer-link verbs are specified in buyer-link-api.spec.ts.
   sendStatement,
 ] = customerApi.options.useCases;
 const [statement, charge, credit, reverse] = customerAccountEndpoints;

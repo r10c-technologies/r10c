@@ -482,6 +482,7 @@ export const app = {
       'wizard:counter-sale': 'Vender en mostrador',
       'wizard:catalog-import': 'Importar catálogo',
       'wizard:customer-import': 'Importar clientes',
+      'wizard:customer-price-import': 'Importar precios de clientes',
       'storefront:search': 'Búsqueda de la tienda',
       'storefront:category': 'Categoría de la tienda',
       'storefront:orderStatus': 'Página del pedido',

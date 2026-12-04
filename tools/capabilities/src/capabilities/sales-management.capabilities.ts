@@ -159,6 +159,22 @@ export const salesManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // ADR 0088 §10 (#822): customers' own prices from a sheet of NIT, SKU and
+  // price, each SKU resolved through the published projection, and a
+  // customer's list downloaded as the sheet it loads from.
+  {
+    id: 'sales-management:customer-import:import-prices',
+    oda: null,
+    entities: ['sales-management:customer-import', 'sales-management:customer'],
+    permissions: ['sales-management:customer-import:import-prices'],
+    screens: [
+      'wizard:customer-price-import',
+      'master:customer-import',
+      'master:customer',
+    ],
+    status: 'implemented',
+    verticals: 'all',
+  },
   {
     id: 'sales-management:account-movement:read',
     oda: null,

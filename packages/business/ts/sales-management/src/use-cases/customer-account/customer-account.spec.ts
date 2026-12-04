@@ -64,6 +64,7 @@ const world = () => {
       for: () => Effect.succeed(customers),
     } as never),
     Layer.succeed(PublishedPriceReaderTag, {
+      bySku: () => Effect.succeed(undefined),
       priceOf: offeringId => Effect.succeed(PRICES[offeringId]),
     }),
     Layer.succeed(CustomerLedgerTag, ledger),
