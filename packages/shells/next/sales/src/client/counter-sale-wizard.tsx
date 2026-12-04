@@ -832,14 +832,17 @@ export function CounterSaleWizard({
   }, [pendingFlow, flows, draft, readSoldOrder]);
 
   const save = draft.save;
-  const setChannel = (id: string) =>
-    save({
-      ...state,
-      steps: {
-        ...state.steps,
-        channel: { kind: 'selection', ids: id === '' ? [] : [id] },
-      },
-    });
+  const setChannel = useCallback(
+    (id: string) =>
+      save({
+        ...state,
+        steps: {
+          ...state.steps,
+          channel: { kind: 'selection', ids: id === '' ? [] : [id] },
+        },
+      }),
+    [save, state],
+  );
 
   // The question a till asks on every sale is answered for the vendor when the
   // answer cannot vary: with one active channel the step is filled and the till

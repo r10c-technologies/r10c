@@ -215,7 +215,9 @@ export class SetCharacteristicValuesUC {
         offering.revision = input.payload.revision;
       return yield* offerings
         .save(offering)
-        .pipe(conflictOf(() => new OfferingChanged({ id: String(offering.id) })));
+        .pipe(
+          conflictOf(() => new OfferingChanged({ id: String(offering.id) })),
+        );
     });
   }
 }

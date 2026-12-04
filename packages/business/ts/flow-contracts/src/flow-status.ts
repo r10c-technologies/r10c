@@ -127,7 +127,12 @@ export const flowStatusFromEvent = (
       flowId: data.flowId,
       definition: data.definition,
       slipVersion: data.slipVersion,
-      state: FLOW_EVENT_STATES[event.name],
+      // A failed flow whose every earlier step was undone left nothing
+      // behind: it reads `compensated`, as the engine's own record does.
+      state:
+        data.compensated === true
+          ? 'compensated'
+          : FLOW_EVENT_STATES[event.name],
       ...(data.step === undefined ? {} : { step: data.step }),
       // Announced only past the commit point (entifix ADR 0016).
       ...(event.name === 'flow.waiting' ? { committed: true as const } : {}),

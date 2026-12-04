@@ -100,7 +100,12 @@ export const productSeed = [
         choices: 'M6, M8',
         required: true,
       },
-      { code: 'length', label: 'Largo', valueType: 'number', termId: 'term-length' },
+      {
+        code: 'length',
+        label: 'Largo',
+        valueType: 'number',
+        termId: 'term-length',
+      },
     ],
     // What the offering list's thumbnail and the product workspace's gallery
     // show (#558, #564). Served by the mock below, so no picture is fetched

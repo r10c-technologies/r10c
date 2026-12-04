@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 
-import { assertWizardDefinition } from '@entifix/core';
 import { useDraftsState } from '@entifix/next-shell';
 import { EntifixQueryProvider } from '@entifix/react-integration';
 import type { SheetTable } from '@r10c/utils-ts-sheet';
@@ -15,13 +14,8 @@ import type {
 } from './client-types.js';
 import {
   CUSTOMER_IMPORT_ADDRESS,
-  CUSTOMER_IMPORT_WIZARD,
-  customerColumnLabel,
   customerImportPayloadOf,
   CustomerImportWizard,
-  isCustomerSheetImportable,
-  readCustomerSheetOf,
-  sheetLocaleOf,
 } from './customer-import-wizard.js';
 import { SalesProvider } from './sales-context.js';
 
@@ -59,6 +53,7 @@ const port: CustomerImportPort = {
     submitted.push({ key, payload });
     return Promise.resolve(outcome);
   },
+  submitPrices: () => Promise.reject(new Error('not this sheet')),
 };
 
 const renderWizard = (
@@ -100,47 +95,8 @@ afterEach(() => {
 });
 
 describe('the definition', () => {
-  it('is a sheet and its review, addressed as a wizard', () => {
-    expect(() => assertWizardDefinition(CUSTOMER_IMPORT_WIZARD)).not.toThrow();
-    expect(CUSTOMER_IMPORT_WIZARD.steps.map(step => step.kind)).toEqual([
-      'form',
-      'summary',
-    ]);
+  it('is addressed as a wizard', () => {
     expect(CUSTOMER_IMPORT_ADDRESS).toBe('wizard:customer-import');
-  });
-
-  it('reads a sheet only once one was kept, and imports one with a row', () => {
-    const none = readCustomerSheetOf({});
-    const kept = readCustomerSheetOf({
-      fileName: 'a.csv',
-      key: 'k',
-      rows: [{ rowNumber: 2, name: 'Sol' }],
-      problems: [],
-      readable: [{ rowNumber: 2, name: 'Sol' }],
-      unread: [],
-    });
-
-    expect(isCustomerSheetImportable(none)).toBe(false);
-    expect(isCustomerSheetImportable(kept)).toBe(true);
-    expect(
-      isCustomerSheetImportable({
-        ...kept,
-        problems: [{ rowNumber: 1, code: 'x' }],
-      }),
-    ).toBe(false);
-    // A draft kept before `readable` existed is no sheet at all.
-    expect(
-      readCustomerSheetOf({ fileName: 'a.csv', key: 'k', rows: [] }),
-    ).toEqual(none);
-    expect(customerColumnLabel({ name: 'Nombre' } as never, 'name')).toBe(
-      'Nombre',
-    );
-    expect(customerColumnLabel({} as never, undefined)).toBe('');
-    expect([
-      sheetLocaleOf('en'),
-      sheetLocaleOf('es'),
-      sheetLocaleOf('fr'),
-    ]).toEqual(['en', 'es', 'es']);
   });
 
   it('sends every row read, and only the refusals reading a cell can make', () => {

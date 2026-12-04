@@ -13,7 +13,6 @@ import {
   importRowRefusal,
   ImportSpecificationChanged,
   importTemplateCsv,
-  minorUnitDigits,
   readImportSheet,
   toImportRows,
 } from './import-sheet.js';
@@ -506,15 +505,7 @@ describe('asking a received row again', () => {
   });
 });
 
-describe('the currency and the template', () => {
-  it('reads a minor unit off Intl, and none for a code it does not know', () => {
-    expect([
-      minorUnitDigits('GTQ'),
-      minorUnitDigits('JPY'),
-      minorUnitDigits('??'),
-    ]).toEqual([2, 0, undefined]);
-  });
-
+describe('the template', () => {
   it('writes a template that reads back in every locale', () => {
     for (const locale of ['es', 'en'] as const) {
       const lines = importTemplateCsv(locale).trimEnd().split('\n');
@@ -582,7 +573,13 @@ describe('the refusals an import adds', () => {
 describe('characteristic columns (ADR 0084 §9)', () => {
   it('reads a característica: column by code, term-backed when the dictionary has it', () => {
     const { sheet, rows } = read([
-      ['nombre', 'precio', 'Característica:threadDesignation', 'characteristic: length', 'caracteristica:acabado'],
+      [
+        'nombre',
+        'precio',
+        'Característica:threadDesignation',
+        'characteristic: length',
+        'caracteristica:acabado',
+      ],
       ['Tornillo', '1.50', 'M8', '50', 'Zincado'],
       ['Clavo', '0.50', '', '', ''],
     ]);
@@ -597,8 +594,19 @@ describe('characteristic columns (ADR 0084 §9)', () => {
         termId: 'term-thread',
         choices: 'M6, M8',
       },
-      { code: 'length', value: '50', label: 'Largo', valueType: 'number', termId: 'term-length' },
-      { code: 'acabado', value: 'Zincado', label: 'acabado', valueType: 'string' },
+      {
+        code: 'length',
+        value: '50',
+        label: 'Largo',
+        valueType: 'number',
+        termId: 'term-length',
+      },
+      {
+        code: 'acabado',
+        value: 'Zincado',
+        label: 'acabado',
+        valueType: 'string',
+      },
     ]);
     expect(rows[1]).not.toHaveProperty('characteristics');
   });
@@ -608,7 +616,9 @@ describe('characteristic columns (ADR 0084 §9)', () => {
       ['nombre', 'precio', 'característica:Rosca Fina'],
       ['Tornillo', '1.50', 'M8'],
     ]);
-    expect(sheet.problems).toEqual([{ rowNumber: 1, code: 'importColumnUnknown' }]);
+    expect(sheet.problems).toEqual([
+      { rowNumber: 1, code: 'importColumnUnknown' },
+    ]);
   });
 
   it('keeps a row that states only characteristics, for the read to refuse', () => {
@@ -617,7 +627,7 @@ describe('characteristic columns (ADR 0084 §9)', () => {
       ['', '', '50'],
     ]);
     expect(sheet.rows).toEqual([
-      { rowNumber: 2, cells: {}, characteristics: { length: '50' } },
+      { rowNumber: 2, cells: {}, open: { length: '50' } },
     ]);
   });
 });

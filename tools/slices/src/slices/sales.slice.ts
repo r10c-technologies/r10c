@@ -102,6 +102,7 @@ export const salesSlice: SliceDeclaration = {
     'GET /api/customer-import/:id',
     'GET /api/customer-import/$metadata',
     'POST /api/customer-import/import',
+    'POST /api/customer-import/import-prices',
     // The checkout's two crossings into a customer's account: a sale on
     // account charged and, on compensation, reversed.
     'POST /api/customer-account/charge',

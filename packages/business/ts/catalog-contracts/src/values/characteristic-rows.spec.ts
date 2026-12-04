@@ -11,7 +11,16 @@ import {
 
 const plain = (row: object) =>
   Object.fromEntries(
-    ['code', 'label', 'valueType', 'termId', 'choices', 'unit', 'required', 'value']
+    [
+      'code',
+      'label',
+      'valueType',
+      'termId',
+      'choices',
+      'unit',
+      'required',
+      'value',
+    ]
       .map(key => [key, (row as Record<string, unknown>)[key]])
       .filter(([, value]) => value !== undefined),
   );
@@ -63,7 +72,12 @@ describe('CharacteristicRow', () => {
     ]);
     expect(
       plain(
-        characteristicRowOf({ code: 'c', label: 'C', valueType: 'enum', choices: 'x' }),
+        characteristicRowOf({
+          code: 'c',
+          label: 'C',
+          valueType: 'enum',
+          choices: 'x',
+        }),
       ),
     ).toEqual({ code: 'c', label: 'C', valueType: 'enum', choices: 'x' });
   });
@@ -76,11 +90,13 @@ describe('CharacteristicValueEntry', () => {
     entry.value = '60';
     entry.code = 'width';
     expect(plain(entry)).toEqual({ code: 'width', value: '60' });
-    expect([new CharacteristicValueEntry().code, new CharacteristicValueEntry().value]).toEqual(['', '']);
-    expect(describeChildColumns(CharacteristicValueEntry).map(c => c.name)).toEqual([
-      'code',
-      'value',
-    ]);
+    expect([
+      new CharacteristicValueEntry().code,
+      new CharacteristicValueEntry().value,
+    ]).toEqual(['', '']);
+    expect(
+      describeChildColumns(CharacteristicValueEntry).map(c => c.name),
+    ).toEqual(['code', 'value']);
   });
 });
 
@@ -90,7 +106,13 @@ describe('publishedCharacteristicsOf', () => {
       publishedCharacteristicsOf(
         [
           { code: 'a', label: ' A ', valueType: 'string', unit: '  ' },
-          { code: 'b', label: 'B', valueType: 'number', unit: 'mm', termId: 't' },
+          {
+            code: 'b',
+            label: 'B',
+            valueType: 'number',
+            unit: 'mm',
+            termId: 't',
+          },
           { code: 'c', label: 'C', valueType: 'boolean' },
         ],
         [
@@ -101,20 +123,36 @@ describe('publishedCharacteristicsOf', () => {
       ),
     ).toEqual([
       { code: 'a', label: 'A', value: 'x', valueType: 'string' },
-      { code: 'b', label: 'B', value: '2', valueType: 'number', unit: 'mm', termId: 't' },
+      {
+        code: 'b',
+        label: 'B',
+        value: '2',
+        valueType: 'number',
+        unit: 'mm',
+        termId: 't',
+      },
     ]);
   });
 
   it('is absent when nothing is stated or nothing is declared', () => {
     expect(publishedCharacteristicsOf(undefined, undefined)).toBeUndefined();
     expect(
-      publishedCharacteristicsOf([{ code: 'a', label: 'A', valueType: 'string' }], []),
+      publishedCharacteristicsOf(
+        [{ code: 'a', label: 'A', valueType: 'string' }],
+        [],
+      ),
     ).toBeUndefined();
   });
 
   it('serializes as part of an owner through its accessors', () => {
-    const row = characteristicRowOf({ code: 'a', label: 'A', valueType: 'string' });
-    expect(serializeEntity(CharacteristicRow as never, row as never)).toMatchObject({
+    const row = characteristicRowOf({
+      code: 'a',
+      label: 'A',
+      valueType: 'string',
+    });
+    expect(
+      serializeEntity(CharacteristicRow as never, row as never),
+    ).toMatchObject({
       code: 'a',
     });
   });

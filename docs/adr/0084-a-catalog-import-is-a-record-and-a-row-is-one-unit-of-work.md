@@ -12,6 +12,11 @@
   (§9, #794)
 - Revised: 2026-11-30 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) —
   a `característica:<code>` column states a characteristic (§9, #799)
+- Revised: 2026-12-03 — the reader, the row loop, the record's write and the
+  wizard are entifix's sheet import (entifix ADR 0037), which the customer
+  import (ADR 0088 §8, §10) runs on too; a row raced by another attempt at
+  its sheet is read from its claim by the loop, not by each importer (§2, §4,
+  §5, §7, #822)
 - Area: business
 - Read when: bulk-loading records — a row is one claimed unit
 
@@ -68,6 +73,12 @@ already written.
    row number, column and one of those two codes, and the record counts it
    rejected (#786). It writes nothing, so it needs no second check.
 
+   Since #822 the part of this that is not the catalog's is entifix's
+   (entifix ADR 0037): `readSheet` reads a `SheetLayout` — headers, required
+   columns, the codes a sheet is refused with, and an open column such as
+   `característica:<code>` — and `currencyDigits` scales money. What stays
+   here is what a catalog row means.
+
 3. **A name is resolved in the browser, as the form's pickers resolve it.**
    A brand, category or phone model is matched by name against the active
    records of `catalog-reference`, which the back office already reads
@@ -86,6 +97,12 @@ already written.
    behind and spends no code. A resubmitted sheet answers each row it already
    wrote and writes the rest.
 
+   The loop is entifix's `runSheetImport`: it refuses a sheet past its cap
+   before reading a row, counts the rows the browser could not read, and
+   after any refusal reads the row's claim again, so a row another attempt at
+   the same sheet wrote in the meantime is answered as written rather than
+   refused (entifix ADR 0037).
+
    The code is part of the content a release hashes and a publication copies
    (ADR 0079 §1). So the domain hands the store a `seal`: it runs inside the
    unit after the code is drawn and answers what to announce. The domain
@@ -96,8 +113,9 @@ already written.
    and it holds the file's name, the mode, the counts and a `rejections`
    composition of `{ rowNumber, code, column }`. Each `code` is an `errors`
    catalog key, so `@r10c/i18n-check` covers it. It is written once, claimed
-   under `catalog-import:<id>`, so two attempts racing on one sheet report one
-   outcome. Its routes are reads, and `creatable: false` keeps "New" off its
+   under `catalog-import:<id>` by entifix's `writeRecordOnce`, so two
+   attempts racing on one sheet report one outcome, and a stored record that
+   no longer revives is a protocol failure, never a second write. Its routes are reads, and `creatable: false` keeps "New" off its
    list. It is append-only, like a commission entry, so it carries no
    revision.
 
@@ -122,7 +140,9 @@ already written.
    guarded by that permission rather than by `write`, because the verb is the
    only route behind it. Its draft holds the parsed rows and the key, never a
    `File` (ADR 0032), so a refreshed tab resumes the review and a resubmit
-   resumes the import.
+   resumes the import. The wizard is entifix's `SheetImportWizard`, given
+   the mode as its one choice and the references it resolves names against
+   before it reads the sheet.
 
 8. **A row whose SKU names an offering updates it.** `ProductOffering.sku`
    is the vendor's own code, unique within the organization's catalog store

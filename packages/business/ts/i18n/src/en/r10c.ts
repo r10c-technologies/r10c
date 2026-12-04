@@ -918,6 +918,7 @@ export const r10c: EsR10c = {
       counterSale: 'Sell at the counter',
       customerImports: 'Customer imports',
       customerImport: 'Import customers',
+      customerPriceImport: 'Import customer prices',
     },
     customerImport: {
       steps: {
@@ -950,6 +951,37 @@ export const r10c: EsR10c = {
         failed: 'The import did not complete.',
       },
     },
+    customerPriceImport: {
+      steps: {
+        file: 'File',
+        preview: 'Review',
+      },
+      file: {
+        prompt:
+          'Choose a CSV or Excel sheet with one price per row: the customer’s NIT or CUI, the product’s SKU and its price. Leave the price empty to take that product off their list.',
+        label: 'Price sheet',
+        template: 'Download the template',
+        reading: 'Reading the sheet…',
+        read: '{{file}}: {{ready}} rows ready, {{rejected}} with problems.',
+        unreadable:
+          'This file could not be read. Save it as CSV or as Excel (.xlsx).',
+        required:
+          'Choose a sheet with at least one price that can be imported.',
+      },
+      preview: {
+        prompt:
+          'Review what will be imported before confirming. Each row’s customer and product are looked up on import.',
+        ready: 'Rows to import: {{count}}',
+        setting: 'Rows that set a price: {{count}}',
+        removing:
+          'Rows without a price: {{count}}. Each takes that product off the customer’s list, who pays the list price again.',
+        rejected: 'Rows that will not be imported: {{count}}',
+        row: 'Row',
+        column: 'Column',
+        reason: 'Reason',
+        failed: 'The import did not complete.',
+      },
+    },
     customer: {
       noCurrency:
         'There is no currency to keep this account in yet: publish a product first.',
@@ -961,6 +993,7 @@ export const r10c: EsR10c = {
         listPrice: 'List price:',
         add: 'Add price',
         remove: 'Remove price {{position}}',
+        download: 'Download their prices',
       },
       creditLimit: {
         hint: 'The most this customer may owe. A limit below their balance sells them nothing more on account.',

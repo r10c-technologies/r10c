@@ -18,6 +18,8 @@ export const CUSTOMER_IMPORT_DUPLICATE = 'customerImportDuplicate';
 export const CUSTOMER_IMPORT_EMPTY = 'customerImportEmpty';
 export const CUSTOMER_IMPORT_TOO_LARGE = 'customerImportTooLarge';
 export const CUSTOMER_OPENING_AFTER_MOVEMENTS = 'customerOpeningAfterMovements';
+export const CUSTOMER_PRICE_CUSTOMER_UNKNOWN = 'customerPriceCustomerUnknown';
+export const CUSTOMER_PRICE_NOT_LISTED = 'customerPriceNotListed';
 
 const where = {
   rowNumber: Schema.Number,
@@ -100,5 +102,34 @@ export class CustomerOpeningAfterMovements extends Failure.conflict<CustomerOpen
   {
     message: ({ rowNumber }) =>
       `row ${String(rowNumber)}: an opening balance is only an account's first movement`,
+  },
+) {}
+
+/**
+ * A price row naming a NIT or CUI none of the vendor's customers holds
+ * (ADR 0088 §10): a price sheet sets prices, and never creates a customer.
+ */
+export class CustomerPriceCustomerUnknown extends Failure.notFound<CustomerPriceCustomerUnknown>()(
+  'CustomerPriceCustomerUnknown',
+  CUSTOMER_PRICE_CUSTOMER_UNKNOWN,
+  where,
+  {
+    message: ({ rowNumber }) =>
+      `row ${String(rowNumber)}: no customer has this NIT or CUI`,
+  },
+) {}
+
+/**
+ * A row with no price, taking off a product the customer has no price for
+ * (ADR 0088 §10): nothing to take off, so nothing is written — a write would
+ * move the list's revision under anybody editing it.
+ */
+export class CustomerPriceNotListed extends Failure.notFound<CustomerPriceNotListed>()(
+  'CustomerPriceNotListed',
+  CUSTOMER_PRICE_NOT_LISTED,
+  where,
+  {
+    message: ({ rowNumber }) =>
+      `row ${String(rowNumber)}: the customer has no price for this product`,
   },
 ) {}

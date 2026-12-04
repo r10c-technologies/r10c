@@ -538,3 +538,70 @@ export const recordGuide = (
       }),
     },
   );
+
+/**
+ * A cash-on-delivery order of one unit from the hardware store, dispatched
+ * and delivered by the lab's courier: what a buyer may ask to return. Answers
+ * the order's id and the checkout's capability, whose nonce the buyer asks
+ * with.
+ */
+export const deliveredOrder = async (bearer: string) => {
+  const offering = await sellable(HARDWARE.organizationId, 1);
+  const checkout = await startCheckout([
+    {
+      vendorId: HARDWARE.organizationId,
+      paymentMethod: 'cod',
+      lines: [
+        {
+          offeringId: offering.offeringId,
+          quantity: 1,
+          amount: offering.amount,
+        },
+      ],
+    },
+  ]);
+  if (checkout.status !== 202)
+    throw new Error(
+      `the checkout start answered ${String(checkout.status)}: ${JSON.stringify(checkout.problem)}`,
+    );
+  const placed = await settled(checkout.flowId, {
+    capability: checkout.capability,
+  });
+  if (placed.state !== 'completed')
+    throw new Error(`the checkout ended ${placed.state}`);
+  const orderId = String(
+    present((await ordersOf(checkout.flowId))[0], 'the order')['id'],
+  );
+  const guided = await recordGuide(orderId, bearer);
+  if (guided.status !== 200)
+    throw new Error(`recording the guide answered ${String(guided.status)}`);
+  const dispatched = await fetch(
+    `${FLEET.fulfilment}/api/shipping-order/${orderId}/dispatch`,
+    {
+      method: 'POST',
+      headers: { authorization: bearer, 'content-type': 'application/json' },
+      body: '{}',
+    },
+  );
+  if (dispatched.status !== 202)
+    throw new Error(`dispatch answered ${String(dispatched.status)}`);
+  const delaySeconds = Number(
+    await configValue(
+      'fulfilment-service',
+      'fulfilment',
+      'courierSimulatorDelaySeconds',
+    ),
+  );
+  await eventually(
+    async () =>
+      (await mongo('order'))
+        .collection('product-order')
+        .findOne({ id: orderId }),
+    order => order?.['status'] === 'fulfilled',
+    {
+      timeoutMs: (delaySeconds + 90) * 1000,
+      what: 'the parcel to be delivered',
+    },
+  );
+  return { orderId, capability: checkout.capability, delaySeconds };
+};

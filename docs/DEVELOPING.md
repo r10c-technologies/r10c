@@ -1058,6 +1058,35 @@ Discussions, not done here:
 The time recorded for the run measures agent wall-clock, not a person's day,
 so compare the file counts, not the minutes.
 
+## Adding a sheet import
+
+Three imports load rows from a spreadsheet — the catalog (ADR 0084), a
+vendor's customers (ADR 0088 §8) and their prices (ADR 0088 §10) — and all
+three run on entifix's sheet import (entifix ADR 0037). A fourth writes the
+parts that are its own and nothing else:
+
+| Part                        | Where                    | Yours to write                                                                                   |
+| --------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `SheetLayout` + row reading | business, `values/`      | the columns, their headers in `es` and `en`, the required ones, and what a row's cells mean      |
+| the use case                | business, `use-cases/`   | `importRow(row, rowKey)`: write the row or answer `refuseRow(code, column)`; then the record     |
+| `claimed` / the row's write | the store's `mongo` cell | one unit claimed by `rowKey`, conditional on what the row read; the record via `writeRecordOnce` |
+| the wizard                  | the domain's Next shell  | a thin `SheetImportWizard`: copy keys, `interpret`, `payloadOf`, `submit`, an optional summary   |
+
+What you do **not** write, because `runSheetImport` and the wizard already
+do: the cap (a sheet past it is refused whole, before any row), counting the
+rows the browser could not read, reading a row's claim again after a refusal
+(so a row another attempt at the same sheet wrote is answered as written),
+the header matching, the template download, the review table and the draft.
+A copy of any of those in an importer is the debt this section exists to
+stop; `@entifix/business`'s `SheetImportStatuses` and `SheetImportRejection`
+are the record's status and rejection shapes, so an importer declares no
+status enum of its own.
+
+Each row's codes are `errors` catalog keys, so `@r10c/i18n-check` covers
+them, and the live pass for an import fires a burst over one key and over one
+record and asserts the invariant, not just the happy path (see
+`apps/fleet-e2e/src/commerce/customer-price-import.live.spec.ts`).
+
 ## Backends
 
 - Compose `@entifix/service-shell` through `@r10c/shells-effect-service`

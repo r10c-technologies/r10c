@@ -94,11 +94,21 @@ describeFlowStarterContract('the HTTP flow starter', coordinator => {
 
 describePublishedPriceReaderContract('the HTTP price reader', catalog => {
   serve(url => {
-    const offeringId = (url.searchParams.get('rsql') ?? '').replace(
-      'offeringId==',
-      '',
+    // The selectors the reader asked by, unquoted.
+    const selectors = Object.fromEntries(
+      (url.searchParams.get('rsql') ?? '').split(';').map(part => {
+        const [member = '', value = ''] = part.split('==');
+        return [member, value.replace(/^["']|["']$/g, '')];
+      }),
     );
-    const answer = catalog(offeringId);
+    const answer = catalog(
+      selectors['offeringId'] === undefined
+        ? {
+            vendorId: String(selectors['vendorId']),
+            sku: String(selectors['sku']),
+          }
+        : { offeringId: selectors['offeringId'] },
+    );
     return answer === undefined
       ? undefined
       : {

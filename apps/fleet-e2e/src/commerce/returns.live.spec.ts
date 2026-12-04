@@ -177,7 +177,9 @@ it('lets a burst of returns on one line return it once', async () => {
   const ends = await Promise.all(flows.map(flowId => finished(flowId)));
 
   expect(ends.filter(end => end.state === 'completed')).toHaveLength(1);
-  expect(ends.filter(end => end.state === 'failed')).toHaveLength(7);
+  // The rest are refused at their claim, the first step, so nothing ran
+  // before it and each ends having left nothing behind.
+  expect(ends.filter(end => end.state === 'compensated')).toHaveLength(7);
   expect(await orderNamed(orderId)).toMatchObject({
     status: 'returned',
     items: [{ returnedQuantity: TWO_METRES, returningQuantity: 0 }],
@@ -199,9 +201,10 @@ it('releases a return whose refund cannot be made, leaving the order as it was',
   let flowId: string | undefined;
   try {
     flowId = await flowOf(await returnOf(orderId, ONE_METRE));
-    // The refund is the pivot: unreachable before it, the claim is undone.
+    // The refund is the pivot, never sent to a process that is not there:
+    // nothing is in doubt, so the claim is undone (#824).
     const ended = await finished(flowId, 180_000);
-    expect(ended.state).toBe('failed');
+    expect(ended.state).toBe('compensated');
   } finally {
     if (!listening(PAYMENT_PORT)) await restart(PAYMENT_ENTRY, PAYMENT_PORT);
   }

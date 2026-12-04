@@ -31,7 +31,9 @@ import {
   CounterSaleWizard,
   CUSTOMER_IMPORT_LIST_SURFACE,
   CUSTOMER_IMPORT_SURFACE,
+  CUSTOMER_PRICE_IMPORT_SURFACE,
   CustomerImportWizard,
+  CustomerPriceImportWizard,
   SALES_CRUDS,
 } from '@r10c/shells-next-sales';
 import {
@@ -81,6 +83,22 @@ function CustomerImportTab({ step }: { readonly step: string | undefined }) {
   const nav = useTabEntityNav('master');
   return (
     <CustomerImportWizard
+      {...(step === undefined ? {} : { step })}
+      onFinished={({ id }) =>
+        nav.toEntity(CUSTOMER_IMPORT_LIST_SURFACE.entityKey, id)
+      }
+    />
+  );
+}
+
+function CustomerPriceImportTab({
+  step,
+}: {
+  readonly step: string | undefined;
+}) {
+  const nav = useTabEntityNav('master');
+  return (
+    <CustomerPriceImportWizard
       {...(step === undefined ? {} : { step })}
       onFinished={({ id }) =>
         nav.toEntity(CUSTOMER_IMPORT_LIST_SURFACE.entityKey, id)
@@ -243,6 +261,12 @@ const wizardKind = wizardTabKind({
   [CUSTOMER_IMPORT_SURFACE.key]: {
     titleKey: CUSTOMER_IMPORT_SURFACE.navLabelKey,
     render: step => <CustomerImportTab step={step} />,
+  },
+  // Customers' own prices from a sheet (ADR 0088 §10), landing on the same
+  // import record.
+  [CUSTOMER_PRICE_IMPORT_SURFACE.key]: {
+    titleKey: CUSTOMER_PRICE_IMPORT_SURFACE.navLabelKey,
+    render: step => <CustomerPriceImportTab step={step} />,
   },
   // The till, addressed `wizard:counter-sale[:<step>]`. It is an Asistente for
   // the taxonomy's own reason — guided, multi-step, and it ends — and it owns no

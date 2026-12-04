@@ -3,18 +3,14 @@ import { randomBytes } from 'node:crypto';
 import {
   closeMongo,
   configValue,
+  deliveredOrder,
   eventually,
   FLEET,
   flowStatus,
   HARDWARE,
   mongo,
-  ordersOf,
-  present,
-  recordGuide,
-  sellable,
   settled,
   sleep,
-  startCheckout,
   vendorBearer,
 } from '../support/lab';
 import { kill, listening, restart } from '../support/processes';
@@ -57,57 +53,7 @@ const refundBoundMs = async () =>
  */
 const pickedUp = async () => {
   const bearer = await vendorBearer(HARDWARE.organizationId);
-  const offering = await sellable(HARDWARE.organizationId, 1);
-  const checkout = await startCheckout([
-    {
-      vendorId: HARDWARE.organizationId,
-      paymentMethod: 'cod',
-      lines: [
-        {
-          offeringId: offering.offeringId,
-          quantity: 1,
-          amount: offering.amount,
-        },
-      ],
-    },
-  ]);
-  expect(checkout.status).toBe(202);
-  expect(
-    (await settled(checkout.flowId, { capability: checkout.capability })).state,
-  ).toBe('completed');
-  const orderId = String(
-    present((await ordersOf(checkout.flowId))[0], 'the order')['id'],
-  );
-
-  // Delivered by the lab's courier.
-  expect((await recordGuide(orderId, bearer, 'G-CHAOS-1')).status).toBe(200);
-  const dispatched = await fetch(
-    `${FLEET.fulfilment}/api/shipping-order/${orderId}/dispatch`,
-    {
-      method: 'POST',
-      headers: { authorization: bearer, 'content-type': 'application/json' },
-      body: '{}',
-    },
-  );
-  expect(dispatched.status).toBe(202);
-  const delaySeconds = Number(
-    await configValue(
-      'fulfilment-service',
-      'fulfilment',
-      'courierSimulatorDelaySeconds',
-    ),
-  );
-  await eventually(
-    async () =>
-      (await mongo('order'))
-        .collection('product-order')
-        .findOne({ id: orderId }),
-    order => order?.['status'] === 'fulfilled',
-    {
-      timeoutMs: (delaySeconds + 90) * 1000,
-      what: 'the parcel to be delivered',
-    },
-  );
+  const { orderId, capability, delaySeconds } = await deliveredOrder(bearer);
 
   // The buyer asks; the vendor sends a courier.
   const asked = await fetch(
@@ -116,7 +62,7 @@ const pickedUp = async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        cancelNonce: checkout.capability.nonce,
+        cancelNonce: capability.nonce,
         lines: [{ itemIndex: 0, quantity: 1 }],
         reason: 'damaged',
       }),

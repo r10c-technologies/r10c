@@ -137,6 +137,7 @@ none of it reads the Nx cache
   > the server's own allowlist for the query, read from source like the
   > entities (`declaredFilterableMembers()`). A `member` on any other action
   > fails the build.
+
 - **Every `entities` member** is a declared `@entity()`
   (`declaredEntityResources()`).
 - **Every `permissions` member** is granted to some role through `can` over

@@ -239,6 +239,31 @@ const customerImportVerbHandlers = [
   }),
 ];
 
+export const CUSTOMER_PRICE_IMPORT_VERB_URL = `${APP_URL}/api/sales/customer-import/import-prices`;
+
+/** The price sheet's verb as the service answers it: every row written. */
+const customerPriceImportVerbHandlers = [
+  http.post(CUSTOMER_PRICE_IMPORT_VERB_URL, async ({ request }) => {
+    const body = (await request.json()) as {
+      fileName: string;
+      rows: unknown[];
+    };
+    return HttpResponse.json({
+      meta: { type: 'entity', entity: 'customer-import' },
+      data: {
+        ...customerImportSeed[0],
+        fileName: body.fileName,
+        sheet: 'prices',
+        status: 'completed',
+        rowCount: body.rows.length,
+        createdCount: body.rows.length,
+        rejectedCount: 0,
+        rejections: undefined,
+      },
+    });
+  }),
+];
+
 /** What each customer verb was sent, in order, for a journey to assert. */
 export const customerVerbs: Array<{
   readonly verb: string;
@@ -1753,6 +1778,7 @@ const base = defineEntifixE2eTest({
     ...customerHandlers,
     ...customerImports.handlers,
     ...customerImportVerbHandlers,
+    ...customerPriceImportVerbHandlers,
     ...agreements.handlers,
     ...commissionEntries.handlers,
     ...settlementRuns.handlers,

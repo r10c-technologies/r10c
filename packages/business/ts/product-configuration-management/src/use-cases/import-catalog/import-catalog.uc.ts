@@ -1,7 +1,9 @@
 import { permissionForUseCase } from '@entifix/authz';
 import {
   EntityRepositoryFactoryTag,
+  refuseRow,
   type RepositoryFailure,
+  runSheetImport,
 } from '@entifix/business';
 import { Failure, useCase } from '@entifix/core';
 import {
@@ -28,14 +30,12 @@ import {
 } from '@r10c/business-ts-sales-vocabulary';
 import { Effect, Schema } from 'effect';
 
-import type { ImportRejection } from '../../entities/catalog-import';
 import { CatalogImport } from '../../entities/catalog-import';
 import { ProductOffering } from '../../entities/product-offering';
 import { ProductOfferingPrice } from '../../entities/product-offering-price';
 import { ProductSpecification } from '../../entities/product-specification';
 import {
   CatalogImportCommandsTag,
-  type ImportedRowOutcome,
   type UpdatedRow,
 } from '../../ports/catalog-import';
 import {
@@ -492,14 +492,6 @@ export class ImportCatalogUC {
     return Effect.gen(function* () {
       const { organizationId, key, at, payload } = input;
       const unread = payload.unread ?? [];
-      const sheetRows = payload.rows.length + unread.length;
-      if (sheetRows > input.maxRows) {
-        return yield* new ImportTooLarge({
-          rows: sheetRows,
-          max: input.maxRows,
-        });
-      }
-
       const commands = yield* CatalogImportCommandsTag;
       const factory = yield* EntityRepositoryFactoryTag;
       const specifications = yield* factory.for(ProductSpecification, {
@@ -716,296 +708,257 @@ export class ImportCatalogUC {
           } satisfies UpdatedRow;
         });
 
-      const rejections: ImportRejection[] = [];
-      const written: ImportedRowOutcome[] = [];
-      const reject = (rowNumber: number, code: string, column: string) => {
-        rejections.push({ rowNumber, code, column });
-      };
-
-      for (const row of payload.rows) {
-        const refused = importRowRefusal(row);
-        if (refused !== undefined) {
-          reject(refused.rowNumber, refused.code, refused.column);
-          continue;
-        }
-        const rowKey = `${key}:${String(row.rowNumber)}`;
-        const earlier = yield* commands.claimed(organizationId, rowKey);
-        if (earlier !== undefined) {
-          written.push(earlier);
-          continue;
-        }
-        if (
-          row.sku !== undefined &&
-          payload.rows.some(
-            other => other.rowNumber < row.rowNumber && other.sku === row.sku,
+      /** A row checked as a save would check it, and written as one unit. */
+      const importRow = (row: ImportRow, rowKey: string) =>
+        Effect.gen(function* () {
+          const refused = importRowRefusal(row);
+          if (refused !== undefined)
+            return refuseRow(refused.code, refused.column);
+          if (
+            row.sku !== undefined &&
+            payload.rows.some(
+              other => other.rowNumber < row.rowNumber && other.sku === row.sku,
+            )
           )
-        ) {
-          reject(row.rowNumber, IMPORT_DUPLICATE, 'sku');
-          continue;
-        }
-        const coded =
-          row.sku === undefined
-            ? undefined
-            : (yield* offerings.load<ProductOffering>({
+            return refuseRow(IMPORT_DUPLICATE, 'sku');
+          const coded =
+            row.sku === undefined
+              ? undefined
+              : (yield* offerings.load<ProductOffering>({
+                  filtering: [
+                    { property: 'sku', operator: 'eq', value: row.sku },
+                  ],
+                  pageSize: 1,
+                })).items[0];
+          if (coded !== undefined) {
+            const update = yield* updateOf(row, coded);
+            if ('code' in update) return refuseRow(update.code, update.column);
+            const outcome = yield* commands.updateRow(
+              organizationId,
+              rowKey,
+              update,
+            );
+            // Another attempt at this sheet may have been the one to move it:
+            // the run reads the claim again before it reports the refusal.
+            return outcome === 'changed'
+              ? refuseRow(STALE_REVISION, 'sku')
+              : outcome;
+          }
+          // A variant of another row's product pins that product's
+          // specification (§9): it states none of its own, and must name one
+          // the catalog holds — on sale, when the sheet publishes.
+          let pinned: ProductSpecification | undefined;
+          if (row.variantOf !== undefined) {
+            const base = yield* bySku(row.variantOf);
+            if (base === undefined)
+              return refuseRow(IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
+            const stated = specificationCellOf(row);
+            if (stated !== undefined)
+              return refuseRow(IMPORT_SPECIFICATION_CHANGED, stated);
+            const pinnedByBase =
+              writtenRows.get(row.variantOf)?.specification ??
+              (yield* specifications.load<ProductSpecification>({
                 filtering: [
-                  { property: 'sku', operator: 'eq', value: row.sku },
+                  {
+                    property: 'id',
+                    operator: 'eq',
+                    value: base.specificationId,
+                  },
                 ],
                 pageSize: 1,
               })).items[0];
-        if (coded !== undefined) {
-          const update = yield* updateOf(row, coded);
-          if ('code' in update) {
-            reject(row.rowNumber, update.code, update.column);
-            continue;
+            if (pinnedByBase === undefined)
+              return refuseRow(IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
+            // The product is the series, and the base may still pin a version
+            // retired since (ADR 0079): the variant pins the series' active
+            // version, or — drafting — its latest one.
+            pinned = currentVersionOf(
+              pinnedByBase,
+              (yield* specifications.load<ProductSpecification>({
+                filtering: [
+                  {
+                    property: 'specKey',
+                    operator: 'eq',
+                    value: seriesKeyOf(pinnedByBase),
+                  },
+                ],
+                pageSize: VARIANT_SIBLINGS_PAGE,
+              })).items,
+            );
+            if (
+              payload.mode === 'publish' &&
+              pinned.lifecycleStatus !== 'active'
+            )
+              return refuseRow(SPECIFICATION_NOT_ACTIVE, 'variantOf');
           }
-          const outcome = yield* commands.updateRow(
-            organizationId,
-            rowKey,
-            update,
-          );
-          if (outcome !== 'changed') {
-            written.push(outcome);
-            continue;
+
+          const named =
+            pinned === undefined
+              ? yield* specifications.load<ProductSpecification>({
+                  filtering: [
+                    { property: 'name', operator: 'eq', value: row.name },
+                  ],
+                  pageSize: 10,
+                })
+              : { items: [] as ProductSpecification[] };
+          if (
+            named.items.some(
+              ({ lifecycleStatus }) =>
+                lifecycleStatus === 'in-design' || lifecycleStatus === 'active',
+            ) ||
+            payload.rows.some(
+              other =>
+                pinned === undefined &&
+                other.rowNumber < row.rowNumber &&
+                other.sku === undefined &&
+                row.sku === undefined &&
+                other.name.trim().toLowerCase() ===
+                  row.name.trim().toLowerCase(),
+            )
+          ) {
+            // ⚠️ The product may be this very row, written by another attempt
+            // at the same sheet since its claim was read: its claim commits with
+            // its records, so the run reads it again before reporting this.
+            // Measured — ten attempts at once refused three rows of their own
+            // sheet as duplicates without that read.
+            return refuseRow(IMPORT_DUPLICATE, 'name');
           }
-          // Another attempt at this sheet may have been the one to move it.
-          const raced = yield* commands.claimed(organizationId, rowKey);
-          if (raced !== undefined) written.push(raced);
-          else reject(row.rowNumber, STALE_REVISION, 'sku');
-          continue;
-        }
-        // A variant of another row's product pins that product's
-        // specification (§9): it states none of its own, and must name one
-        // the catalog holds — on sale, when the sheet publishes.
-        let pinned: ProductSpecification | undefined;
-        if (row.variantOf !== undefined) {
-          const base = yield* bySku(row.variantOf);
-          if (base === undefined) {
-            reject(row.rowNumber, IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
-            continue;
+
+          const records = recordsOf(row, payload.mode, at, pinned);
+          const { offering } = records;
+          // A new product's characteristics are declared by its own cells; a
+          // variant states values against the version it joins (ADR 0084 §9).
+          if (row.characteristics !== undefined) {
+            const stated = characteristicsOfRow(
+              row.characteristics,
+              pinned === undefined ? undefined : (pinned.characteristics ?? []),
+            );
+            if ('code' in stated) return refuseRow(stated.code, 'name');
+            if (stated.rows !== undefined)
+              records.specification.characteristics =
+                stated.rows.length === 0
+                  ? undefined
+                  : stated.rows.map(characteristicRowOf);
+            offering.characteristicValues =
+              stated.values.length === 0
+                ? undefined
+                : stated.values.map(characteristicValueEntryOf);
           }
-          const stated = specificationCellOf(row);
-          if (stated !== undefined) {
-            reject(row.rowNumber, IMPORT_SPECIFICATION_CHANGED, stated);
-            continue;
-          }
-          const pinnedByBase =
-            writtenRows.get(row.variantOf)?.specification ??
-            (yield* specifications.load<ProductSpecification>({
-              filtering: [
-                { property: 'id', operator: 'eq', value: base.specificationId },
-              ],
-              pageSize: 1,
-            })).items[0];
-          if (pinnedByBase === undefined) {
-            reject(row.rowNumber, IMPORT_REFERENCE_UNRESOLVED, 'variantOf');
-            continue;
-          }
-          // The product is the series, and the base may still pin a version
-          // retired since (ADR 0079): the variant pins the series' active
-          // version, or — drafting — its latest one.
-          pinned = currentVersionOf(
-            pinnedByBase,
-            (yield* specifications.load<ProductSpecification>({
-              filtering: [
-                {
-                  property: 'specKey',
-                  operator: 'eq',
-                  value: seriesKeyOf(pinnedByBase),
-                },
-              ],
-              pageSize: VARIANT_SIBLINGS_PAGE,
-            })).items,
-          );
+          // On sale in the same write, so checked as a publication is.
           if (
             payload.mode === 'publish' &&
-            pinned.lifecycleStatus !== 'active'
-          ) {
-            reject(row.rowNumber, SPECIFICATION_NOT_ACTIVE, 'variantOf');
-            continue;
-          }
-        }
-
-        const named =
-          pinned === undefined
-            ? yield* specifications.load<ProductSpecification>({
-                filtering: [
-                  { property: 'name', operator: 'eq', value: row.name },
-                ],
-                pageSize: 10,
-              })
-            : { items: [] as ProductSpecification[] };
-        if (
-          named.items.some(
-            ({ lifecycleStatus }) =>
-              lifecycleStatus === 'in-design' || lifecycleStatus === 'active',
-          ) ||
-          payload.rows.some(
-            other =>
-              pinned === undefined &&
-              other.rowNumber < row.rowNumber &&
-              other.sku === undefined &&
-              row.sku === undefined &&
-              other.name.trim().toLowerCase() === row.name.trim().toLowerCase(),
+            missingCharacteristics(
+              records.specification.characteristics ?? [],
+              offering.characteristicValues,
+            ).length > 0
           )
-        ) {
-          // ⚠️ The product may be this very row, written by another attempt
-          // at the same sheet between the claim read above and this one: its
-          // claim commits with its records, so a product seen here has a
-          // claim to be seen too. Measured — ten attempts at once refused
-          // three rows of their own sheet as duplicates without this read.
-          const raced = yield* commands.claimed(organizationId, rowKey);
-          if (raced !== undefined) {
-            written.push(raced);
-            continue;
-          }
-          reject(row.rowNumber, IMPORT_DUPLICATE, 'name');
-          continue;
-        }
-
-        const records = recordsOf(row, payload.mode, at, pinned);
-        const { offering } = records;
-        // A new product's characteristics are declared by its own cells; a
-        // variant states values against the version it joins (ADR 0084 §9).
-        if (row.characteristics !== undefined) {
-          const stated = characteristicsOfRow(
-            row.characteristics,
-            pinned === undefined ? undefined : (pinned.characteristics ?? []),
-          );
-          if ('code' in stated) {
-            reject(row.rowNumber, stated.code, 'name');
-            continue;
-          }
-          if (stated.rows !== undefined)
-            records.specification.characteristics =
-              stated.rows.length === 0
-                ? undefined
-                : stated.rows.map(characteristicRowOf);
-          offering.characteristicValues =
-            stated.values.length === 0
-              ? undefined
-              : stated.values.map(characteristicValueEntryOf);
-        }
-        // On sale in the same write, so checked as a publication is.
-        if (
-          payload.mode === 'publish' &&
-          missingCharacteristics(
-            records.specification.characteristics ?? [],
-            offering.characteristicValues,
-          ).length > 0
-        ) {
-          reject(row.rowNumber, CHARACTERISTICS_INCOMPLETE, 'name');
-          continue;
-        }
-        if (row.variantValues !== undefined)
-          offering.variantValues = normalizedVariant(row.variantValues);
-        const composed = yield* composeOnto(row, offering);
-        if (composed !== undefined) {
-          reject(row.rowNumber, composed.code, composed.column);
-          continue;
-        }
-        // The combination is checked against the product's other variants
-        // here and claimed by the store with the offering; a new product has
-        // none yet, so its first variant only claims (ADR 0085).
-        let variantKey: string | undefined;
-        if (offering.variantValues !== undefined) {
-          const slot =
-            pinned === undefined
-              ? { key: variantKeyOf(offering.variantValues) }
-              : yield* variantSlotOf(
-                  organizationId,
-                  offerings,
-                  offering,
-                  offering.variantValues,
-                  seriesKeyOf(pinned),
-                );
-          if (slot === undefined || typeof slot === 'string') {
-            reject(row.rowNumber, VARIANT_INVALID, variantColumnOf(row));
-            continue;
-          }
-          variantKey = slot.key;
-        }
-        // On sale in the same write, so checked as a publication is: what one
-        // kit takes from each component, and which suggestions are on sale.
-        const kitStock =
-          payload.mode === 'publish'
-            ? yield* kitStockOfOffering(offerings, offering)
-            : undefined;
-        if (typeof kitStock === 'string') {
-          reject(row.rowNumber, KIT_INVALID, 'kit');
-          continue;
-        }
-        const suggested =
-          payload.mode === 'publish'
-            ? yield* suggestionsOnSaleOf(offerings, offering)
-            : undefined;
-        const created = yield* commands.importRow(organizationId, rowKey, {
-          ...records,
-          ...(pinned === undefined ? {} : { pinned: true }),
-          ...(variantKey === undefined ? {} : { variantKey }),
-          seal: specification =>
-            payload.mode === 'draft'
-              ? Effect.succeed(undefined)
-              : Effect.gen(function* () {
-                  // A pinned specification is released already, its hash
-                  // with it.
-                  if (pinned === undefined)
-                    specification.contentHash =
-                      yield* contentHashOf(specification);
-                  return catalogPublishedEvent(
-                    offeringPublication({
-                      offering,
-                      specification,
-                      price: records.price,
-                      vendorId: organizationId,
-                      at,
-                      ...(kitStock === undefined
-                        ? {}
-                        : { kitComponents: kitStock }),
-                      ...(suggested === undefined
-                        ? {}
-                        : { suggestedOfferingIds: suggested }),
-                    }),
-                    input.source,
+            return refuseRow(CHARACTERISTICS_INCOMPLETE, 'name');
+          if (row.variantValues !== undefined)
+            offering.variantValues = normalizedVariant(row.variantValues);
+          const composed = yield* composeOnto(row, offering);
+          if (composed !== undefined)
+            return refuseRow(composed.code, composed.column);
+          // The combination is checked against the product's other variants
+          // here and claimed by the store with the offering; a new product has
+          // none yet, so its first variant only claims (ADR 0085).
+          let variantKey: string | undefined;
+          if (offering.variantValues !== undefined) {
+            const slot =
+              pinned === undefined
+                ? { key: variantKeyOf(offering.variantValues) }
+                : yield* variantSlotOf(
+                    organizationId,
+                    offerings,
+                    offering,
+                    offering.variantValues,
+                    seriesKeyOf(pinned),
                   );
-                }),
-        });
-        if (created !== 'skuTaken' && created !== 'variantTaken') {
-          written.push(created);
+            if (slot === undefined || typeof slot === 'string')
+              return refuseRow(VARIANT_INVALID, variantColumnOf(row));
+            variantKey = slot.key;
+          }
+          // On sale in the same write, so checked as a publication is: what one
+          // kit takes from each component, and which suggestions are on sale.
+          const kitStock =
+            payload.mode === 'publish'
+              ? yield* kitStockOfOffering(offerings, offering)
+              : undefined;
+          if (typeof kitStock === 'string')
+            return refuseRow(KIT_INVALID, 'kit');
+          const suggested =
+            payload.mode === 'publish'
+              ? yield* suggestionsOnSaleOf(offerings, offering)
+              : undefined;
+          const created = yield* commands.importRow(organizationId, rowKey, {
+            ...records,
+            ...(pinned === undefined ? {} : { pinned: true }),
+            ...(variantKey === undefined ? {} : { variantKey }),
+            seal: specification =>
+              payload.mode === 'draft'
+                ? Effect.succeed(undefined)
+                : Effect.gen(function* () {
+                    // A pinned specification is released already, its hash
+                    // with it.
+                    if (pinned === undefined)
+                      specification.contentHash =
+                        yield* contentHashOf(specification);
+                    return catalogPublishedEvent(
+                      offeringPublication({
+                        offering,
+                        specification,
+                        price: records.price,
+                        vendorId: organizationId,
+                        at,
+                        ...(kitStock === undefined
+                          ? {}
+                          : { kitComponents: kitStock }),
+                        ...(suggested === undefined
+                          ? {}
+                          : { suggestedOfferingIds: suggested }),
+                      }),
+                      input.source,
+                    );
+                  }),
+          });
+          // Another sheet took the code or the combination between this row's
+          // reads and its write — or another attempt at this one did, and
+          // claimed the row, which the run reads again.
+          if (created === 'variantTaken')
+            return refuseRow(VARIANT_INVALID, variantColumnOf(row));
+          if (created === 'skuTaken') return refuseRow(IMPORT_DUPLICATE, 'sku');
           if (row.sku !== undefined)
             writtenRows.set(row.sku, {
               offering,
               specification: records.specification,
             });
-          continue;
-        }
-        // Another sheet took the code or the combination between this row's
-        // reads and its write — or another attempt at this one did, and
-        // claimed the row.
-        const raced = yield* commands.claimed(organizationId, rowKey);
-        if (raced !== undefined) written.push(raced);
-        else if (created === 'variantTaken')
-          reject(row.rowNumber, VARIANT_INVALID, variantColumnOf(row));
-        else reject(row.rowNumber, IMPORT_DUPLICATE, 'sku');
-      }
+          return created;
+        });
 
-      for (const problem of unread)
-        reject(problem.rowNumber, problem.code, problem.column);
-      rejections.sort((one, other) => one.rowNumber - other.rowNumber);
+      const result = yield* runSheetImport({
+        key,
+        rows: payload.rows,
+        unread,
+        maxRows: input.maxRows,
+        tooLarge: (rows, max) => new ImportTooLarge({ rows, max }),
+        claimed: rowKey => commands.claimed(organizationId, rowKey),
+        importRow,
+      });
 
       const record = new CatalogImport(payload.fileName);
       record.id = key;
       record.mode = payload.mode;
       record.importedAt = at;
-      record.rowCount = sheetRows;
-      record.createdCount = written.filter(
+      record.rowCount = result.rowCount;
+      record.createdCount = result.written.filter(
         ({ change }) => change === 'create',
       ).length;
-      record.updatedCount = written.filter(
+      record.updatedCount = result.written.filter(
         ({ change }) => change === 'update',
       ).length;
-      record.rejectedCount = rejections.length;
-      record.rejections = rejections.length === 0 ? undefined : rejections;
-      record.status = rejections.length === 0 ? 'completed' : 'partial';
+      record.rejectedCount = result.rejections.length;
+      record.rejections =
+        result.rejections.length === 0 ? undefined : result.rejections;
+      record.status = result.status;
       return yield* commands.record(organizationId, record);
     });
   }

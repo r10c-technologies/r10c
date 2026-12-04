@@ -62,40 +62,64 @@ export const httpPublishedPriceReaderLayer = (catalogUrl: string) =>
       const unavailable = new UpstreamUnavailable({
         upstream: 'marketplace-service',
       });
+      /**
+       * The first record whose members equal `selectors`, read as a price by
+       * `priced`. Each value is quoted, so a SKU's `-` or `/` is a value.
+       */
+      const firstPrice = (
+        selectors: Readonly<Record<string, string>>,
+        priced: (
+          record: Readonly<Record<string, unknown>> | undefined,
+        ) => ReturnType<typeof publishedPriceOf>,
+      ) =>
+        Effect.tryPromise({
+          try: () =>
+            fetch(
+              `${catalogUrl}/published-offering?rsql=${encodeURIComponent(
+                Object.entries(selectors)
+                  .map(
+                    ([member, value]) =>
+                      `${member}=="${value.replace(/["\\]/g, '\\$&')}"`,
+                  )
+                  .join(';'),
+              )}&pageSize=1`,
+            ),
+          catch: () => unavailable,
+        }).pipe(
+          Effect.flatMap(response =>
+            response.status >= 500
+              ? Effect.fail(unavailable)
+              : !response.ok
+                ? Effect.succeed(undefined)
+                : Effect.promise(
+                    () =>
+                      response.json() as Promise<{
+                        data?: {
+                          items?: ReadonlyArray<Record<string, unknown>>;
+                        };
+                      }>,
+                  ).pipe(
+                    Effect.map(payload => priced(payload.data?.items?.[0])),
+                  ),
+          ),
+          On(Failure.isCategory('unavailable')).retry({
+            key: { dependency: 'marketplace-service' },
+            idempotent: true,
+          }),
+          Effect.provideService(RetryBudgetTag, budget),
+        );
       return {
         priceOf: offeringId =>
-          Effect.tryPromise({
-            try: () =>
-              fetch(
-                `${catalogUrl}/published-offering?rsql=${encodeURIComponent(
-                  `offeringId==${offeringId}`,
-                )}&pageSize=1`,
-              ),
-            catch: () => unavailable,
-          }).pipe(
-            Effect.flatMap(response =>
-              response.status >= 500
-                ? Effect.fail(unavailable)
-                : !response.ok
-                  ? Effect.succeed(undefined)
-                  : Effect.promise(
-                      () =>
-                        response.json() as Promise<{
-                          data?: {
-                            items?: ReadonlyArray<Record<string, unknown>>;
-                          };
-                        }>,
-                    ).pipe(
-                      Effect.map(payload =>
-                        publishedPriceOf(offeringId, payload.data?.items?.[0]),
-                      ),
-                    ),
-            ),
-            On(Failure.isCategory('unavailable')).retry({
-              key: { dependency: 'marketplace-service' },
-              idempotent: true,
-            }),
-            Effect.provideService(RetryBudgetTag, budget),
+          firstPrice({ offeringId }, record =>
+            publishedPriceOf(offeringId, record),
+          ),
+        // A SKU is one vendor's code, so the vendor is always part of the
+        // question (ADR 0088 §10).
+        bySku: (vendorId, sku) =>
+          firstPrice({ vendorId, sku }, record =>
+            typeof record?.['offeringId'] === 'string'
+              ? publishedPriceOf(record['offeringId'], record)
+              : undefined,
           ),
       };
     }),

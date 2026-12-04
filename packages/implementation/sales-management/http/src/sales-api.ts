@@ -46,6 +46,8 @@ import {
   CustomerImportTooLarge,
   type CustomerPricesPayload,
   CustomerRetired,
+  type ImportCustomerPricesPayload,
+  ImportCustomerPricesUC,
   type ImportCustomersPayload,
   ImportCustomersUC,
   type InterestWaiverPayload,
@@ -326,6 +328,35 @@ const importCustomers = verbEndpoint(ImportCustomersUC, {
 });
 
 /**
+ * `POST /api/customer-import/import-prices` — customers' own prices from a
+ * sheet of `NIT | SKU | Precio` the browser already read (ADR 0088 §10),
+ * answered with the import's record. Keyed as the customer import is: the
+ * `Idempotency-Key` is the record's id and every row's claim root.
+ */
+const importCustomerPrices = verbEndpoint(ImportCustomerPricesUC, {
+  idempotent: 'unit',
+  handler: (request: EntityApiRequest, context: EntityApiContext) =>
+    Effect.gen(function* () {
+      const key = Option.getOrElse(
+        yield* Effect.serviceOption(IdempotencyKeyTag),
+        () => globalThis.crypto.randomUUID(),
+      );
+      const record = yield* ImportCustomerPricesUC.run({
+        organizationId: organizationOf(context),
+        key,
+        at: new Date(),
+        maxRows: (yield* CustomerImportLimitTag).maxRows,
+        payload: request.payload as ImportCustomerPricesPayload,
+      });
+      return makeEntityEnvelope(
+        CustomerImport,
+        record,
+        context.links.record(record.id),
+      );
+    }),
+});
+
+/**
  * A vendor's customer imports, read-only: the import verb writes every
  * record, and nothing edits or deletes one — it is the account of what a
  * sheet did.
@@ -337,7 +368,7 @@ export const customerImportApi = defineEntityApi(
     verbs: ['list', 'get'],
     guard: { kind: 'organization' },
     errors: [CustomerImportTooLarge],
-    useCases: [importCustomers],
+    useCases: [importCustomers, importCustomerPrices],
   },
 );
 

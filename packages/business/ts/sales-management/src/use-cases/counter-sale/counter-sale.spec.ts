@@ -172,6 +172,7 @@ const world = (
         Effect.succeed(entity === Customer ? customers : channels),
     } as never),
     Layer.succeed(PublishedPriceReaderTag, {
+      bySku: () => Effect.succeed(undefined),
       priceOf: offeringId => Effect.succeed(prices[offeringId]),
     }),
     Layer.succeed(

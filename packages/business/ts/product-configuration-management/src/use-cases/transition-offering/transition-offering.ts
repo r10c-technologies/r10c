@@ -556,7 +556,11 @@ export const transitionOffering = Effect.gen(function* () {
   // what its own specification says it always has (ADR 0014). Publication
   // only, and never on a restatement: the rebuild walk re-announces what was
   // already on sale.
-  if (specification !== undefined && next === 'published' && restating !== true) {
+  if (
+    specification !== undefined &&
+    next === 'published' &&
+    restating !== true
+  ) {
     const missing = missingCharacteristics(
       specification.characteristics ?? [],
       offering.characteristicValues,

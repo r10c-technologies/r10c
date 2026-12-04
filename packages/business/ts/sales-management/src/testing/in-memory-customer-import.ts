@@ -6,6 +6,7 @@ import type {
   CustomerImportCommands,
   CustomerRowOutcome,
 } from '../ports/customer-import';
+import { CustomerPriceRow } from '../values/customer-price';
 import {
   type InMemoryCustomerLedger,
   makeInMemoryCustomerLedger,
@@ -108,6 +109,36 @@ export const makeInMemoryCustomerImportCommands = (
           outcome: 'created',
           change: row.change,
           customerId: id,
+        };
+        claims.set(at(organizationId, key), {
+          ...outcome,
+          outcome: 'replayed',
+        });
+        return outcome;
+      }),
+
+    priceRow: (organizationId, key, row) =>
+      Effect.sync(() => {
+        const known = claims.get(at(organizationId, key));
+        if (known !== undefined)
+          return { ...known, outcome: 'replayed' as const };
+        const stored = customers.get(at(organizationId, row.customerId));
+        if (stored === undefined || stored.revision !== row.revision)
+          return 'changed' as const;
+        const written = copyOf(stored);
+        written.prices =
+          row.prices.length === 0
+            ? undefined
+            : row.prices.map(
+                ({ offeringId, amount }) =>
+                  new CustomerPriceRow(offeringId, amount),
+              );
+        written.revision = (stored.revision ?? 0) + 1;
+        customers.set(at(organizationId, row.customerId), written);
+        const outcome: CustomerRowOutcome = {
+          outcome: 'created',
+          change: row.change,
+          customerId: row.customerId,
         };
         claims.set(at(organizationId, key), {
           ...outcome,

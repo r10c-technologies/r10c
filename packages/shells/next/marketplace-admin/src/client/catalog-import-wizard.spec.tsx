@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 
-import { assertWizardDefinition } from '@entifix/core';
 import { useDraftsState } from '@entifix/next-shell';
 import { EntifixQueryProvider } from '@entifix/react-integration';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -9,13 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createClientAdapters } from './adapters/create-client-adapters.js';
 import {
-  CATALOG_IMPORT_WIZARD,
+  CATALOG_IMPORT_MODE,
   CatalogImportWizard,
-  columnLabel,
   importPayloadOf,
-  isImportable,
-  readSheetOf,
-  sheetLocaleOf,
+  interpretCatalogSheet,
 } from './catalog-import-wizard.js';
 import type {
   CatalogImportOutcome,
@@ -104,37 +100,13 @@ afterEach(() => {
   useDraftsState.setState({ drafts: {} });
 });
 
-describe('the definition', () => {
-  it('is three steps ending in a review', () => {
-    expect(() => assertWizardDefinition(CATALOG_IMPORT_WIZARD)).not.toThrow();
-    expect(CATALOG_IMPORT_WIZARD.steps.map(step => step.kind)).toEqual([
-      'choice',
-      'form',
-      'summary',
-    ]);
-  });
-
-  it('reads a sheet only once one was kept, and imports one with a row', () => {
-    const none = readSheetOf({});
-    const kept = readSheetOf({
-      fileName: 'a.csv',
-      key: 'k',
-      rows: [{ rowNumber: 2 }],
-      problems: [],
+describe('the choice', () => {
+  it('asks how to leave the products, drafts unless told', () => {
+    expect(CATALOG_IMPORT_MODE).toEqual({
+      id: 'mode',
+      options: ['draft', 'publish'],
+      initial: 'draft',
     });
-
-    expect(isImportable(none)).toBe(false);
-    expect(isImportable(kept)).toBe(true);
-    expect(
-      isImportable({ ...kept, problems: [{ rowNumber: 1, code: 'x' }] }),
-    ).toBe(false);
-    expect(columnLabel({ price: 'Precio' } as never, 'price')).toBe('Precio');
-    expect(columnLabel({} as never, undefined)).toBe('');
-    expect([
-      sheetLocaleOf('en'),
-      sheetLocaleOf('es'),
-      sheetLocaleOf('fr'),
-    ]).toEqual(['en', 'es', 'es']);
   });
 });
 
@@ -327,6 +299,23 @@ describe('a unit the sheet misspells (#786)', () => {
   });
 });
 
+describe('interpretCatalogSheet', () => {
+  it('reads a sheet written in English by its English headers and decimals', () => {
+    const read = interpretCatalogSheet(
+      [
+        ['Name', 'Price', 'Unit'],
+        ['Screw', '1.50', 'UN'],
+      ],
+      'en',
+      { brands: [], categories: [], deviceModels: [], terms: [] },
+    );
+    expect(read.sheetProblems).toEqual([]);
+    expect(read.rows).toEqual([
+      expect.objectContaining({ rowNumber: 2, name: 'Screw', amount: 150 }),
+    ]);
+  });
+});
+
 describe('importPayloadOf (#786)', () => {
   const row = { rowNumber: 2, name: 'Tornillo' } as never;
   const refused = { rowNumber: 4, name: 'Tuerca' } as never;
@@ -356,12 +345,19 @@ describe('importPayloadOf (#786)', () => {
     });
   });
 
-  it('sends the importable rows alone for a draft kept before either was', () => {
+  it('leaves the rows drafts when no mode was taken', () => {
     expect(
       importPayloadOf(
-        { fileName: 'a.csv', key: 'k', rows: [row], problems: [] },
-        'publish',
+        {
+          fileName: 'a.csv',
+          key: 'k',
+          rows: [row],
+          problems: [],
+          readable: [row],
+          unread: [],
+        },
+        undefined,
       ),
-    ).toEqual({ fileName: 'a.csv', mode: 'publish', rows: [row], unread: [] });
+    ).toEqual({ fileName: 'a.csv', mode: 'draft', rows: [row], unread: [] });
   });
 });

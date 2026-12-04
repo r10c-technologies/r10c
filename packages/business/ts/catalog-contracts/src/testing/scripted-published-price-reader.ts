@@ -5,7 +5,10 @@ import {
   publishedPriceOf,
   type PublishedPriceReader,
 } from '../values/published-price';
-import type { CatalogScript } from './published-price-reader.contract';
+import type {
+  CatalogLookup,
+  CatalogScript,
+} from './published-price-reader.contract';
 
 /**
  * A {@link PublishedPriceReader} whose catalog answers as `catalog` says, for
@@ -15,19 +18,32 @@ import type { CatalogScript } from './published-price-reader.contract';
  */
 export const makeScriptedPublishedPriceReader = (
   catalog: CatalogScript,
-): PublishedPriceReader => ({
-  priceOf: offeringId =>
+): PublishedPriceReader => {
+  const answerOf = (
+    lookup: CatalogLookup,
+    priced: (
+      record: Readonly<Record<string, unknown>> | undefined,
+    ) => ReturnType<typeof publishedPriceOf>,
+  ) =>
     Effect.suspend(() => {
-      const answer = catalog(offeringId);
+      const answer = catalog(lookup);
       if (answer === undefined || answer.status >= 500) {
         return Effect.fail(
           new UpstreamUnavailable({ upstream: 'marketplace-service' }),
         );
       }
       return Effect.succeed(
-        answer.status === 200
-          ? publishedPriceOf(offeringId, answer.record)
-          : undefined,
+        answer.status === 200 ? priced(answer.record) : undefined,
       );
-    }),
-});
+    });
+  return {
+    priceOf: offeringId =>
+      answerOf({ offeringId }, record => publishedPriceOf(offeringId, record)),
+    bySku: (vendorId, sku) =>
+      answerOf({ vendorId, sku }, record =>
+        typeof record?.['offeringId'] === 'string'
+          ? publishedPriceOf(record['offeringId'], record)
+          : undefined,
+      ),
+  };
+};

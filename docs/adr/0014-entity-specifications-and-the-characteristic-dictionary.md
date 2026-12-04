@@ -33,8 +33,8 @@ the parts of it that turned out otherwise.
 
 1. **Characteristics are a `composition` on `ProductSpecification`**, rows of
    `CharacteristicRow { code, label, valueType, termId?, choices?, unit?,
-   required? }` (`@r10c/business-ts-catalog-contracts`). There is no separate
-   `EntitySpecification`: the versioned specification ADR 0079 built *is* the
+required? }` (`@r10c/business-ts-catalog-contracts`). There is no separate
+   `EntitySpecification`: the versioned specification ADR 0079 built _is_ the
    product model, and two would have been two lifecycles for one thing. A
    release freezes the rows with the version (`SPECIFICATION_CONTENT` hashes
    them), `revise` copies them, and `writableWhen: in-design` refuses a write to
@@ -67,7 +67,7 @@ the parts of it that turned out otherwise.
    detail page. No characteristic enters the RSQL allowlist; the one typed
    `scalarCollection` of tokens does.
 6. **The form draws descriptors** (`EntityForm descriptors`, `useEntityForm({
-   descriptors })`, `describeField`), entifix ADR 0035. The prop is not called
+descriptors })`, `describeField`), entifix ADR 0035. The prop is not called
    `fields`: `useEntityForm` already had a `fields` option that narrows.
 7. **Answered from ADR 0079:** an order line copies its characteristics as
    sold, label and value and unit, with its variant values beside them.

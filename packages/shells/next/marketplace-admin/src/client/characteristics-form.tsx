@@ -75,7 +75,9 @@ export const draftOf = (
  */
 export const withTerm = (
   row: CharacteristicDraft,
-  term: Pick<DictionaryTerm, 'id' | 'code' | 'label' | 'valueType' | 'values'> | undefined,
+  term:
+    | Pick<DictionaryTerm, 'id' | 'code' | 'label' | 'valueType' | 'values'>
+    | undefined,
   locale: Locale,
 ): CharacteristicDraft =>
   term === undefined
@@ -117,11 +119,14 @@ export const categoryTrail = (
   categories: readonly Pick<ProductCategory, 'id' | 'parentId'>[],
   categoryId: string | undefined,
 ): string[] => {
+  const parentOf = new Map(
+    categories.map(one => [String(one.id), one.parentId] as const),
+  );
   const trail: string[] = [];
   let current = categoryId;
   while (current !== undefined && !trail.includes(current)) {
     trail.push(current);
-    current = categories.find(one => String(one.id) === current)?.parentId;
+    current = parentOf.get(current);
   }
   return trail;
 };
@@ -169,13 +174,20 @@ export function CharacteristicsForm({
     (record.characteristics ?? []).map(draftOf),
   );
   const [nextKey, setNextKey] = useState(rows.length);
-  const update = (key: number, change: (row: CharacteristicDraft) => CharacteristicDraft) =>
-    setRows(current => current.map(row => (row.key === key ? change(row) : row)));
+  const update = (
+    key: number,
+    change: (row: CharacteristicDraft) => CharacteristicDraft,
+  ) =>
+    setRows(current =>
+      current.map(row => (row.key === key ? change(row) : row)),
+    );
 
   if (terms.isLoading || categories.isLoading) {
     return (
       <form id={formId} onSubmit={event => event.preventDefault()}>
-        <Text muted>{t('marketplaceAdmin.product.characteristics.loading')}</Text>
+        <Text muted>
+          {t('marketplaceAdmin.product.characteristics.loading')}
+        </Text>
       </form>
     );
   }
@@ -285,7 +297,10 @@ export function CharacteristicsForm({
                         onChange={event => {
                           const valueType = event.currentTarget
                             .value as CharacteristicValueType;
-                          update(row.key, current => ({ ...current, valueType }));
+                          update(row.key, current => ({
+                            ...current,
+                            valueType,
+                          }));
                         }}
                       >
                         {CHARACTERISTIC_VALUE_TYPES.map(type => (
@@ -309,7 +324,10 @@ export function CharacteristicsForm({
                           value={row.choices}
                           onChange={event => {
                             const choices = event.currentTarget.value;
-                            update(row.key, current => ({ ...current, choices }));
+                            update(row.key, current => ({
+                              ...current,
+                              choices,
+                            }));
                           }}
                         />
                       </Stack>
@@ -336,7 +354,10 @@ export function CharacteristicsForm({
                         checked={row.required}
                         onChange={event => {
                           const required = event.currentTarget.checked;
-                          update(row.key, current => ({ ...current, required }));
+                          update(row.key, current => ({
+                            ...current,
+                            required,
+                          }));
                         }}
                       />
                       <span>{field('required')}</span>

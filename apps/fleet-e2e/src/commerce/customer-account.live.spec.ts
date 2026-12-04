@@ -142,10 +142,10 @@ it('undoes a sale that would pass the limit before its commit point', async () =
     const flowId = await sellOnAccount();
     const ended = await finished(flowId);
 
-    // Undone before its commit point: the projection reads a refused flow as
-    // `failed`, naming the refusal, and nothing it held is left behind.
+    // Undone before its commit point: the projection reads it `compensated`,
+    // naming the refusal, and nothing it held is left behind.
     expect(ended).toMatchObject({
-      state: 'failed',
+      state: 'compensated',
       failure: { code: 'creditLimitExceeded' },
     });
     expect(await ordersOf(flowId)).toEqual([]);

@@ -159,6 +159,12 @@ const SCREENS = [
     path: '/es/workspace?tab=wizard:customer-import',
     ready: { role: 'button', name: 'Continuar' },
   },
+  // Customers' own prices from a sheet (ADR 0088 §10).
+  {
+    screen: 'asistentes-customer-price-import',
+    path: '/es/workspace?tab=wizard:customer-price-import',
+    ready: { role: 'button', name: 'Continuar' },
+  },
   {
     screen: 'customer-statement-print',
     path: '/es/sales/customer/customer-constructora-sol/statement',

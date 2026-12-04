@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CUSTOMER_IMPORT_URL,
+  CUSTOMER_PRICE_IMPORT_URL,
   makeCustomerImportPort,
 } from './customer-import-port.js';
 
@@ -38,6 +39,22 @@ describe('the customer import route', () => {
       },
       body: JSON.stringify(payload),
     });
+  });
+
+  it('posts a price sheet to its own verb', async () => {
+    const fetcher = respond(200, { data: { id: 'import-2' } });
+    const prices = { fileName: 'precios.csv', locale: 'es' as const, rows: [] };
+
+    const outcome = await makeCustomerImportPort({ fetcher }).submitPrices(
+      'key-2',
+      prices,
+    );
+
+    expect(outcome).toEqual({ ok: true, id: 'import-2' });
+    expect(fetcher).toHaveBeenCalledWith(
+      CUSTOMER_PRICE_IMPORT_URL,
+      expect.objectContaining({ body: JSON.stringify(prices) }),
+    );
   });
 
   it('answers a refusal by its code, or unexpected without one', async () => {

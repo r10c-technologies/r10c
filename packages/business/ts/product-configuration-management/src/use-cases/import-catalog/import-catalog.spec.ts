@@ -336,11 +336,7 @@ describe('two attempts at one sheet at once', () => {
     // name check now sees, and its claim — just after this attempt's first
     // claim read.
     let reads = 0;
-    const claimed = commands.claimed;
-    (commands as { claimed: typeof claimed }).claimed = (
-      organizationId,
-      key,
-    ) => {
+    (commands as { claimed: typeof commands.claimed }).claimed = () => {
       reads += 1;
       return reads === 1
         ? Effect.succeed(undefined)
@@ -1314,7 +1310,16 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
   const plain = (rows: readonly object[] | undefined) =>
     rows?.map(row =>
       Object.fromEntries(
-        ['code', 'label', 'valueType', 'termId', 'choices', 'unit', 'required', 'value']
+        [
+          'code',
+          'label',
+          'valueType',
+          'termId',
+          'choices',
+          'unit',
+          'required',
+          'value',
+        ]
           .map(key => [key, (row as Record<string, unknown>)[key]])
           .filter(([, value]) => value !== undefined),
       ),
@@ -1366,7 +1371,12 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
           row(2, {
             characteristics: [
               thread,
-              { code: 'acabado', value: ' zincado ', label: 'acabado', valueType: 'string' },
+              {
+                code: 'acabado',
+                value: ' zincado ',
+                label: 'acabado',
+                valueType: 'string',
+              },
             ],
           }),
           row(3, { characteristics: [] }),
@@ -1377,7 +1387,13 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
     expect(record).toMatchObject({ createdCount: 2, rejectedCount: 0 });
     const [first, second] = commands.state.rows;
     expect(plain(first?.specification.characteristics)).toEqual([
-      { code: 'threadDesignation', label: 'Rosca', valueType: 'enum', termId: 'term-thread', choices: 'M6, M8' },
+      {
+        code: 'threadDesignation',
+        label: 'Rosca',
+        valueType: 'enum',
+        termId: 'term-thread',
+        choices: 'M6, M8',
+      },
       { code: 'acabado', label: 'acabado', valueType: 'string' },
     ]);
     expect(plain(first?.offering.characteristicValues)).toEqual([
@@ -1395,11 +1411,18 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
       await run({
         rows: [
           row(2, {
-            characteristics: [{ ...thread, choices: undefined, valueType: 'enum' }],
+            characteristics: [
+              { ...thread, choices: undefined, valueType: 'enum' },
+            ],
           }),
           row(3, {
             characteristics: [
-              { code: 'length', value: 'largo', label: 'Largo', valueType: 'number' },
+              {
+                code: 'length',
+                value: 'largo',
+                label: 'Largo',
+                valueType: 'number',
+              },
             ],
           }),
         ],
@@ -1429,7 +1452,12 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
             variantOf: 'TOR-6',
             variantValues: [{ axis: 'size', value: 'extra' }],
             characteristics: [
-              { code: 'gauge', value: '12', label: 'gauge', valueType: 'string' },
+              {
+                code: 'gauge',
+                value: '12',
+                label: 'gauge',
+                valueType: 'string',
+              },
             ],
           }),
         ],
@@ -1446,9 +1474,24 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
   });
 
   it('refuses to put on sale a product missing a required characteristic', async () => {
-    const { run } = world([Object.assign(declared(true), { characteristics: [{ code: 'threadDesignation', label: 'Rosca', valueType: 'enum' as const, choices: 'M6, M8', required: true }] })], {
-      offerings: [base({ characteristicValues: undefined })],
-    });
+    const { run } = world(
+      [
+        Object.assign(declared(true), {
+          characteristics: [
+            {
+              code: 'threadDesignation',
+              label: 'Rosca',
+              valueType: 'enum' as const,
+              choices: 'M6, M8',
+              required: true,
+            },
+          ],
+        }),
+      ],
+      {
+        offerings: [base({ characteristicValues: undefined })],
+      },
+    );
 
     const record = valueOf(
       await run({
@@ -1480,7 +1523,12 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
             sku: 'TOR-6',
             name: 'Tornillo M6',
             characteristics: [
-              { code: 'length', value: '30', label: 'Largo', valueType: 'number' },
+              {
+                code: 'length',
+                value: '30',
+                label: 'Largo',
+                valueType: 'number',
+              },
             ],
           }),
         ],
@@ -1494,7 +1542,9 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
     ]);
 
     const refused = world([declared()], {
-      offerings: [base({ variantValues: undefined, characteristicValues: undefined })],
+      offerings: [
+        base({ variantValues: undefined, characteristicValues: undefined }),
+      ],
     });
     const second = valueOf(
       await refused.run({
@@ -1535,11 +1585,15 @@ describe('the characteristic columns (ADR 0084 §9)', () => {
   it('clears an update’s values when the version declares none and nothing is stated', async () => {
     const bare = Object.assign(declared(), { characteristics: undefined });
     const { commands, run } = world([bare], {
-      offerings: [base({ variantValues: undefined, characteristicValues: undefined })],
+      offerings: [
+        base({ variantValues: undefined, characteristicValues: undefined }),
+      ],
     });
     valueOf(
       await run({
-        rows: [row(2, { sku: 'TOR-6', name: 'Tornillo M6', characteristics: [] })],
+        rows: [
+          row(2, { sku: 'TOR-6', name: 'Tornillo M6', characteristics: [] }),
+        ],
       }),
     );
     const [written] = commands.state.updated;

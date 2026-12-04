@@ -1,10 +1,16 @@
 'use client';
 
 import { type EntityRepositoryTag, loadUCFactory } from '@entifix/business';
-import { type FilterGroup, formattingLocale } from '@entifix/core';
+import {
+  currencyDigits,
+  type FilterGroup,
+  formatScaled,
+  formattingLocale,
+} from '@entifix/core';
 import type { EntityVerbFormProps } from '@entifix/next-shell';
 import {
   Button,
+  ButtonLink,
   Cluster,
   Money,
   MoneyInput,
@@ -20,12 +26,14 @@ import { useDataLoading } from '@entifix/react-integration';
 import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
 import {
   type Customer,
+  customerPriceSheetCsv,
   MAX_CUSTOMER_PRICES,
 } from '@r10c/business-ts-sales-management';
 import { useEffect, useState } from 'react';
 
 import type { CustomerStatement } from './client-types';
 import { useSalesAdapters, useSalesVendor } from './sales-context';
+import { sheetLocale } from './sheet-locale';
 
 /** The names the customer's verbs declare their forms under. */
 export const CUSTOMER_PRICES_FORM = 'customer-prices';
@@ -60,6 +68,36 @@ const useVendorOfferings = (pageSize: number) => {
     initialPageSize: pageSize,
     baseFiltering: vendorFiltering(vendorId),
     queryKey: ['published-offering', 'customer', vendorId, pageSize],
+  });
+};
+
+/** The vendor's published products a list names, by their ids. */
+export const listedFiltering = (
+  vendorId: string | undefined,
+  offeringIds: readonly string[],
+): FilterGroup<PublishedOffering> => ({
+  operator: 'and',
+  values: [
+    ...(vendorFiltering(vendorId)?.values ?? []),
+    { property: 'offeringId', operator: 'in', values: [...offeringIds] },
+  ],
+});
+
+/**
+ * The published offerings a customer's list names — by the list's own ids,
+ * never a page of the vendor's catalog, so a list naming a product past the
+ * picker's page still downloads whole. One page holds any list: a list is
+ * at most `MAX_CUSTOMER_PRICES` long, the most a page answers.
+ */
+const useListedOfferings = (offeringIds: readonly string[]) => {
+  const adapters = useSalesAdapters();
+  const vendorId = useSalesVendor();
+  return useDataLoading<PublishedOffering, EntityRepositoryTag>({
+    uc: loadUCFactory<PublishedOffering>(),
+    ctx: adapters.publishedOfferingRest,
+    initialPageSize: MAX_CUSTOMER_PRICES,
+    baseFiltering: listedFiltering(vendorId, offeringIds),
+    queryKey: ['published-offering', 'customer-prices', vendorId, offeringIds],
   });
 };
 
@@ -120,6 +158,7 @@ export function CustomerPricesForm({
     >
       <Stack gap="s">
         <Text muted>{t('sales.customer.prices.hint')}</Text>
+        <CustomerPriceDownload record={record} />
         {rows.length === 0 ? (
           <Text data-testid="customer-prices-empty">
             {t('sales.customer.prices.none')}
@@ -237,6 +276,62 @@ export function CustomerPricesForm({
         ) : null}
       </Stack>
     </form>
+  );
+}
+
+/**
+ * A customer's list as the price sheet loads it (ADR 0088 §10): their NIT or
+ * CUI, each product's SKU and the amount as this locale writes it, so the
+ * file edits in a spreadsheet and loads back unchanged. The products are read
+ * by the list's own ids. A product published
+ * without a SKU cannot be named in a sheet, so it is left out; a customer
+ * without a tax id cannot be either, so there is nothing to download.
+ */
+export function CustomerPriceDownload({
+  record,
+}: {
+  readonly record: Customer;
+}) {
+  const t = useT('r10c');
+  const offerings = useListedOfferings(
+    (record.prices ?? []).map(({ offeringId }) => offeringId),
+  ).items;
+  const locale = useLocale();
+  const written = sheetLocale(locale);
+  const taxId = record.taxId ?? '';
+  const lines = (taxId === '' ? [] : (record.prices ?? [])).flatMap(
+    ({ offeringId, amount }) => {
+      const offering = offerings.find(one => one.offeringId === offeringId);
+      const digits =
+        offering === undefined ? undefined : currencyDigits(offering.currency);
+      return offering?.sku === undefined || digits === undefined
+        ? []
+        : [
+            {
+              taxId,
+              sku: offering.sku,
+              price: formatScaled(amount, digits, written, {
+                grouping: false,
+              }),
+            },
+          ];
+    },
+  );
+  if (lines.length === 0) return null;
+  return (
+    <Cluster gap="xs">
+      <ButtonLink
+        variant="secondary"
+        size="sm"
+        data-testid="customer-prices-download"
+        href={`data:text/csv;charset=utf-8,${encodeURIComponent(
+          customerPriceSheetCsv(written, lines),
+        )}`}
+        download={`prices-${taxId}.csv`}
+      >
+        {t('sales.customer.prices.download')}
+      </ButtonLink>
+    </Cluster>
   );
 }
 

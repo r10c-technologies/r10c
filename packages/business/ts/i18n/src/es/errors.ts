@@ -321,6 +321,10 @@ export const errors = {
   buyerNotLinked:
     'No tienes cuenta de crédito con este vendedor. Pídele una invitación.',
   buyerPartyMissing: 'Inicia sesión en la tienda para vincular tu cuenta.',
+  customerPriceCustomerUnknown:
+    'No tiene ningún cliente con ese NIT o CUI. Agréguelo antes de ponerle precios.',
+  customerPriceNotListed:
+    'Ese cliente no tiene precio propio para ese producto: no hay nada que quitar.',
   customerPricesInvalid:
     'La lista de precios no se puede guardar: un producto se repite, no está publicado o no es tuyo, o la lista es demasiado larga.',
 };

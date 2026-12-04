@@ -49,7 +49,11 @@ const listed = async (rsql: string) => {
 it('projects the seeded characteristics, a facet token for each a term holds', async () => {
   const screw = await published(SCREW);
   expect(screw['characteristicTokens']).toEqual(
-    expect.arrayContaining(['headType:Phillips', 'length:38', 'material:Acero']),
+    expect.arrayContaining([
+      'headType:Phillips',
+      'length:38',
+      'material:Acero',
+    ]),
   );
   const cable = await published(CABLE);
   // The gauge is the seller's own: shown, never a facet.
@@ -121,7 +125,9 @@ it('keeps the characteristics on the order line, as sold', async () => {
   expect(status.state).toBe('completed');
 
   const order = present(
-    (await (await mongo('order'))
+    (await (
+      await mongo('order')
+    )
       .collection('product-order')
       .findOne({ 'items.offeringId': DRYWALL }, { sort: { _id: -1 } })) ??
       undefined,

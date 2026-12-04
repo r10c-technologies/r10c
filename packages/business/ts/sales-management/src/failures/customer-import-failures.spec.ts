@@ -8,6 +8,8 @@ import {
   CustomerImportEmpty,
   CustomerImportTooLarge,
   CustomerOpeningAfterMovements,
+  CustomerPriceCustomerUnknown,
+  CustomerPriceNotListed,
 } from './customer-import-failures.js';
 
 describe('the customer import refusals', () => {
@@ -20,6 +22,8 @@ describe('the customer import refusals', () => {
       new CustomerImportEmpty({ rowNumber: 1 }),
       new CustomerImportTooLarge({ rows: 600, max: 500 }),
       new CustomerOpeningAfterMovements({ rowNumber: 5 }),
+      new CustomerPriceCustomerUnknown({ rowNumber: 6, column: 'taxId' }),
+      new CustomerPriceNotListed({ rowNumber: 7, column: 'price' }),
     ];
 
     expect(refusals.map(refusal => refusal.code)).toEqual([
@@ -30,6 +34,8 @@ describe('the customer import refusals', () => {
       'customerImportEmpty',
       'customerImportTooLarge',
       'customerOpeningAfterMovements',
+      'customerPriceCustomerUnknown',
+      'customerPriceNotListed',
     ]);
     expect(refusals.map(refusal => refusal.message)).toEqual([
       'the sheet has a column the customer template does not',
@@ -39,6 +45,8 @@ describe('the customer import refusals', () => {
       'the sheet has no customers',
       'an import takes at most 500 customers; this one has 600',
       "row 5: an opening balance is only an account's first movement",
+      'row 6: no customer has this NIT or CUI',
+      'row 7: the customer has no price for this product',
     ]);
   });
 });

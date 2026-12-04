@@ -1,12 +1,14 @@
+import {
+  type SheetImportStatus,
+  SheetImportStatuses,
+  SheetImportStatusTones,
+} from '@entifix/business';
 import type { Entity, EntityId } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
 
 import {
   type CatalogImportMode,
   CatalogImportModes,
-  type CatalogImportStatus,
-  CatalogImportStatuses,
-  CatalogImportStatusTones,
 } from '../../values/catalog-import-status';
 import {
   type ImportRejection,
@@ -47,7 +49,7 @@ export class CatalogImport implements Entity {
   #id?: EntityId;
   #fileName: string;
   #mode: CatalogImportMode = 'draft';
-  #status: CatalogImportStatus = 'completed';
+  #status: SheetImportStatus = 'completed';
   #importedAt?: Date;
   #rowCount = 0;
   #createdCount = 0;
@@ -101,15 +103,15 @@ export class CatalogImport implements Entity {
   @accessor({
     type: 'enum',
     labelKey: 'entity:catalog-import.fields.status',
-    enumValues: CatalogImportStatuses,
-    enumTones: CatalogImportStatusTones,
+    enumValues: SheetImportStatuses,
+    enumTones: SheetImportStatusTones,
     enumLabelKey: 'entity:catalog-import.values.status',
     filterable: true,
   })
-  get status(): CatalogImportStatus {
+  get status(): SheetImportStatus {
     return this.#status;
   }
-  set status(value: CatalogImportStatus) {
+  set status(value: SheetImportStatus) {
     this.#status = value;
   }
 

@@ -1,11 +1,15 @@
+import {
+  type SheetImportStatus,
+  SheetImportStatuses,
+  SheetImportStatusTones,
+} from '@entifix/business';
 import type { Entity, EntityId } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
 
 import {
-  type CustomerImportStatus,
-  CustomerImportStatuses,
-  CustomerImportStatusTones,
-} from '../../values/customer-import-status';
+  type CustomerImportSheet,
+  CustomerImportSheets,
+} from '../../values/customer-import-sheet-kind';
 import {
   type CustomerImportRejection,
   CustomerImportRejectionRow,
@@ -40,7 +44,8 @@ export class CustomerImport implements Entity {
   // #region properties
   #id?: EntityId;
   #fileName: string;
-  #status: CustomerImportStatus = 'completed';
+  #sheet: CustomerImportSheet = 'customers';
+  #status: SheetImportStatus = 'completed';
   #importedAt?: Date;
   #rowCount = 0;
   #createdCount = 0;
@@ -77,16 +82,30 @@ export class CustomerImport implements Entity {
 
   @accessor({
     type: 'enum',
+    labelKey: 'entity:customer-import.fields.sheet',
+    enumValues: CustomerImportSheets,
+    enumLabelKey: 'entity:customer-import.values.sheet',
+    filterable: true,
+  })
+  get sheet(): CustomerImportSheet {
+    return this.#sheet;
+  }
+  set sheet(value: CustomerImportSheet) {
+    this.#sheet = value;
+  }
+
+  @accessor({
+    type: 'enum',
     labelKey: 'entity:customer-import.fields.status',
-    enumValues: CustomerImportStatuses,
-    enumTones: CustomerImportStatusTones,
+    enumValues: SheetImportStatuses,
+    enumTones: SheetImportStatusTones,
     enumLabelKey: 'entity:customer-import.values.status',
     filterable: true,
   })
-  get status(): CustomerImportStatus {
+  get status(): SheetImportStatus {
     return this.#status;
   }
-  set status(value: CustomerImportStatus) {
+  set status(value: SheetImportStatus) {
     this.#status = value;
   }
 

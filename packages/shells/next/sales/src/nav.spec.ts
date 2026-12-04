@@ -67,6 +67,19 @@ describe('the sales navigation', () => {
     });
   });
 
+  it('guards the price import with its own verb', () => {
+    const [, guided] = SALES_NAV;
+
+    expect(guided?.items[2]).toEqual({
+      label: 'r10c:sales.nav.customerPriceImport',
+      href: '/wizards/import-customer-prices',
+      icon: '¤',
+      workspace: 'wizard:customer-price-import',
+      permission: 'sales-management:customer-import:import-prices',
+      entitled: true,
+    });
+  });
+
   it('gates both on the organization`s provisioning', () => {
     // Tenant-plane and vendor-owned, so ADR 0007's second ceiling applies: an
     // organization provisioned for nothing sees neither.

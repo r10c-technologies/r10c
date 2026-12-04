@@ -1,14 +1,8 @@
+import type { SheetImportRejection } from '@entifix/business';
 import { accessor } from '@entifix/core';
 
 /** One refused row of an import, as its `rejections` composition holds it. */
-export interface ImportRejection {
-  /** The row's number as the sheet shows it: the header is row 1. */
-  readonly rowNumber: number;
-  /** The `errors` catalog key the row was refused with. */
-  readonly code: string;
-  /** The column the refusal names, when it names one. */
-  readonly column?: string;
-}
+export type ImportRejection = SheetImportRejection;
 
 /**
  * A **value**, not an entity: it has no id and is never addressed apart from

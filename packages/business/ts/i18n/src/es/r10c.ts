@@ -962,6 +962,7 @@ export const r10c = {
       counterSale: 'Vender en mostrador',
       customerImports: 'Importaciones de clientes',
       customerImport: 'Importar clientes',
+      customerPriceImport: 'Importar precios de clientes',
     },
     customerImport: {
       steps: {
@@ -994,6 +995,37 @@ export const r10c = {
         failed: 'La importación no se completó.',
       },
     },
+    customerPriceImport: {
+      steps: {
+        file: 'Archivo',
+        preview: 'Revisión',
+      },
+      file: {
+        prompt:
+          'Elija una hoja CSV o Excel con un precio por fila: el NIT o CUI del cliente, el SKU del producto y su precio. Deje el precio vacío para quitarle ese producto de su lista.',
+        label: 'Hoja de precios',
+        template: 'Descargar la plantilla',
+        reading: 'Leyendo la hoja…',
+        read: '{{file}}: {{ready}} filas listas, {{rejected}} con problemas.',
+        unreadable:
+          'No se pudo leer este archivo. Guárdelo como CSV o como Excel (.xlsx).',
+        required:
+          'Elija una hoja con al menos un precio que se pueda importar.',
+      },
+      preview: {
+        prompt:
+          'Revise lo que se importará antes de confirmar. El cliente y el producto de cada fila se buscan al importar.',
+        ready: 'Filas que se importarán: {{count}}',
+        setting: 'Filas que ponen un precio: {{count}}',
+        removing:
+          'Filas sin precio: {{count}}. Cada una le quita ese producto al cliente, que vuelve a pagar el precio de lista.',
+        rejected: 'Filas que no se importarán: {{count}}',
+        row: 'Fila',
+        column: 'Columna',
+        reason: 'Motivo',
+        failed: 'La importación no se completó.',
+      },
+    },
     customer: {
       noCurrency:
         'Todavía no hay en qué moneda llevar esta cuenta: publica un producto primero.',
@@ -1005,6 +1037,7 @@ export const r10c = {
         listPrice: 'Precio de lista:',
         add: 'Agregar precio',
         remove: 'Quitar precio {{position}}',
+        download: 'Descargar sus precios',
       },
       creditLimit: {
         hint: 'Lo más que este cliente puede deber. Con un límite menor que su saldo no se le vende más al crédito.',

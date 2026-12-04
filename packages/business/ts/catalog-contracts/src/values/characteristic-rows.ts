@@ -91,7 +91,10 @@ export class CharacteristicRow implements Characteristic {
   }
 
   /** An enum's choices, comma-separated — a row is a flat string map. */
-  @accessor({ type: 'string', labelKey: 'entity:characteristic.fields.choices' })
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:characteristic.fields.choices',
+  })
   get choices(): string | undefined {
     return this.#choices;
   }
@@ -177,7 +180,9 @@ export const publishedCharacteristicsOf = (
   rows: readonly Characteristic[] | undefined,
   values: readonly CharacteristicValue[] | undefined,
 ): PublishedCharacteristicValue[] | undefined => {
-  const stated = new Map((values ?? []).map(({ code, value }) => [code, value]));
+  const stated = new Map(
+    (values ?? []).map(({ code, value }) => [code, value]),
+  );
   const published = (rows ?? []).flatMap(row => {
     const value = stated.get(row.code);
     if (value === undefined) return [];
