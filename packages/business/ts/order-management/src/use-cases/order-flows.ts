@@ -30,6 +30,7 @@ import {
   OrderNotAwaitingPayment,
   OrderNotTransitionable,
   PaymentPending,
+  ReceiptClosed,
 } from '../failures/order-failures';
 import {
   composeAccessLinkMail,
@@ -49,6 +50,7 @@ import {
   type CapabilityRefusal,
   digestOf,
   isCapabilityDigest,
+  isReceiptOpen,
   mintAccessToken,
   StorefrontUrl,
   verifyCancelCapability,
@@ -495,7 +497,8 @@ export const buyerReceipt = (input: {
  * replacing any earlier link (ADR 0076 §6). With `notSentSince`, only when no
  * link went out after it. Answers the token **for the mail alone** — it must
  * never reach a step outcome, the journal or a log — or `undefined` when the
- * group does not exist or the interval had not passed.
+ * group does not exist, its receipt can no longer open, or the interval had
+ * not passed.
  */
 export const issueAccessLink = (input: {
   readonly groupId: string;
@@ -504,8 +507,12 @@ export const issueAccessLink = (input: {
   Effect.gen(function* () {
     const hours = yield* AccessLinkHours;
     const groups = yield* CheckoutGroupStoreTag;
-    const token = mintAccessToken();
     const now = new Date();
+    // A link to a receipt that could not open would redeem into "this receipt
+    // has moved": none is minted, and the caller answers as for a miss.
+    const current = yield* groups.get(input.groupId);
+    if (current === undefined || !isReceiptOpen(current, now)) return undefined;
+    const token = mintAccessToken();
     const group = yield* groups.issueAccess(
       input.groupId,
       {
@@ -516,6 +523,47 @@ export const issueAccessLink = (input: {
       input.notSentSince,
     );
     return group === undefined ? undefined : { group, token };
+  });
+
+/**
+ * Mi cuenta opening one of the buyer's receipts (#826): mint a one-time access
+ * link for a group **the caller's own party placed**, and hand its token back
+ * rather than mail it. The storefront redeems it at once, exactly as a mailed
+ * link is redeemed, so the receipt keeps one credential — the capability — and
+ * the session only ever proves whose group it is (ADR 0076 §6, ADR 0093 §5).
+ *
+ * A group someone else placed answers as an absent one; a receipt past its
+ * window is said plainly ({@link ReceiptClosed}). The link replaces any mailed
+ * one still unspent, and leaves the mailing stamp alone, so find-my-order's
+ * interval is untouched. The token must never reach a log.
+ */
+export const openReceiptAccess = (input: {
+  readonly groupId: string;
+  /** The session's party; a session with none placed nothing. */
+  readonly partyId: string | undefined;
+}) =>
+  Effect.gen(function* () {
+    const hours = yield* AccessLinkHours;
+    const groups = yield* CheckoutGroupStoreTag;
+    const group = yield* groups.get(input.groupId);
+    if (
+      group === undefined ||
+      input.partyId === undefined ||
+      group.buyerId !== input.partyId
+    ) {
+      return yield* new NotFound({ entity: 'checkout-group' });
+    }
+    const now = new Date();
+    if (!isReceiptOpen(group, now)) return yield* new ReceiptClosed();
+    const token = mintAccessToken();
+    const issued = yield* groups.issueAccess(group.id as string, {
+      digest: digestOf(token),
+      expiresAt: new Date(now.getTime() + hours * HOUR_MILLISECONDS),
+    });
+    if (issued === undefined) {
+      return yield* new NotFound({ entity: 'checkout-group' });
+    }
+    return { token };
   });
 
 /**
@@ -576,10 +624,13 @@ export const sendReceiptMail = (input: { readonly groupId: string }) =>
     if (current.contact.length === 0) {
       return { id: input.groupId, outcome: 'no-contact' as const };
     }
-    // Read just above, and a group is never removed once placed.
-    const issued = (yield* issueAccessLink({
-      groupId: input.groupId,
-    })) as { readonly group: CheckoutGroup; readonly token: string };
+    // Read just above, and a group is never removed once placed: what can
+    // refuse a link is a receipt past its window, whose link would redeem into
+    // nothing — so nothing is mailed.
+    const issued = yield* issueAccessLink({ groupId: input.groupId });
+    if (issued === undefined) {
+      return { id: input.groupId, outcome: 'receipt-closed' as const };
+    }
     const orders = yield* (yield* ProductOrderStoreTag).forGroup(input.groupId);
     const mail = composeReceiptMail({
       group: issued.group,
@@ -622,6 +673,7 @@ export const sendAccessLink = (input: {
       if (group === undefined || group.contact[0]?.email !== email) {
         return 'no-match';
       }
+      if (!isReceiptOpen(group, new Date())) return 'receipt-closed';
       const interval = yield* AccessLinkIntervalSeconds;
       const issued = yield* issueAccessLink({
         groupId: String(group.id),

@@ -164,10 +164,15 @@ const tellBuyer = (order: ProductOrder) =>
     )) as CheckoutGroup;
     if (current.contact.length === 0) return;
     const issued = yield* issueAccessLink({ groupId: order.groupId });
-    const { group, token } = issued as {
-      readonly group: CheckoutGroup;
-      readonly token: string;
-    };
+    // A receipt past its window has no link to send the buyer to: the
+    // proposal stands, and the trace says why nobody was told.
+    if (issued === undefined) {
+      return yield* Effect.annotateCurrentSpan(
+        'adjustment.mail.skipped',
+        'receipt-closed',
+      );
+    }
+    const { group, token } = issued;
     // There is a contact, so there is a mail.
     const mail = composeAdjustmentMail({
       group,

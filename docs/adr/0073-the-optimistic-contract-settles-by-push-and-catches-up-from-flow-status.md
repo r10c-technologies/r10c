@@ -13,6 +13,7 @@
 - Revised: 2026-11-04 — a write whose flow parks past its commit point settles there (#489): a vendor's `dispatch` waited on a delivery flow that only ends with the courier's report, days later, which held the report's own verbs disabled until the report arrived. `flow.waiting` confirms it, and so does a catch-up reading `waiting` with `committed` (entifix 0.17.0, slip grammar 2)
 - Revised: 2026-11-04 — the push a pending write settles by left with each announcement rather than at the outbox relay's next sweep, up to 15 s later; measured 8 s before, 3 ms after (#492, ADR 0072)
 - Revised: 2026-11-16 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — a storefront checkout settles on `flow.waiting`, since a link segment waits for days past the commit point
+- Revised: 2026-12-06 — on the storefront the push channel and the pending-flow store are mounted by the order-status route alone, so a flow settling while the visitor is on another page toasts nowhere; every action that starts one lands on order status, which catches up (#566)
 
 ## Context
 
@@ -70,6 +71,10 @@ value at another `v` is discarded, not migrated.
 - On the storefront the scope is anonymous: the store keeps flow ids and their
   age only, because an intent or a status link could carry personal data or a
   capability and nothing scopes an anonymous storage to one person.
+- On the storefront, too, the store and the push channel live in the
+  order-status route's layout, not the app's: every action that starts a flow
+  redirects there, and on any other page they cost the `effect` runtime on the
+  first load and toast nothing a visitor asked about (#566).
 
 ### Settle by push, catch up from flow-status
 

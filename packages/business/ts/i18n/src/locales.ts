@@ -1,4 +1,4 @@
-import { defineLocales } from '@entifix/core';
+import { defineLocales } from '@entifix/core/i18n';
 
 /**
  * The languages r10c ships, Spanish first and by default.
@@ -17,7 +17,7 @@ import { defineLocales } from '@entifix/core';
  *
  * Its own subpath so a proxy never loads the catalogs beside it.
  */
-declare module '@entifix/core' {
+declare module '@entifix/core/i18n' {
   interface LocaleRegister {
     locale: 'es' | 'en';
   }

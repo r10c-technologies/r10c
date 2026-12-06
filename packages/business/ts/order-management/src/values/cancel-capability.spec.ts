@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   digestOf,
+  isReceiptOpen,
   verifyCancelCapability,
   verifyReceiptCapability,
 } from './cancel-capability.js';
@@ -145,5 +146,22 @@ describe('verifyReceiptCapability', () => {
     expect(verifyReceiptCapability({ receiptEndsAt: OPEN }, nonce, NOW)).toBe(
       'noCapability',
     );
+  });
+});
+
+describe('isReceiptOpen', () => {
+  const NOW = new Date('2026-12-06T12:00:00.000Z');
+
+  it('is open only with a capability and a window still ahead', () => {
+    expect(
+      [
+        { cancelDigest: 'd', receiptEndsAt: '2026-12-07T00:00:00.000Z' },
+        { cancelDigest: 'd', receiptEndsAt: new Date('2026-12-06T00:00:00Z') },
+        { cancelDigest: 'd', receiptEndsAt: 'not a date' },
+        { cancelDigest: 'd' },
+        { cancelDigest: '', receiptEndsAt: '2026-12-07T00:00:00.000Z' },
+        { receiptEndsAt: '2026-12-07T00:00:00.000Z' },
+      ].map(group => isReceiptOpen(group, NOW)),
+    ).toEqual([true, false, false, false, false, false]);
   });
 });

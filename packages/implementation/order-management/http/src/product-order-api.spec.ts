@@ -696,8 +696,39 @@ describe('the receipt mail step (ADR 0076 §6)', () => {
   });
 });
 
+describe('Mi cuenta opening a receipt (#826)', () => {
+  const [openReceipt] = checkoutGroupApi.options.useCases;
+  const opening = (partyId: string) =>
+    openReceipt?.handler(
+      { params: { id: GROUP } },
+      context({ partyRole: 'buyer', partyId }),
+    ) as Effect.Effect<{ token: string }, never, never>;
+
+  it('answers the buyer who placed the group a token the redemption takes', async () => {
+    const w = world();
+    await seeded(w);
+
+    const { token } = await w.run(opening('buyer-1'));
+    const redeemed = await w.run(
+      at(accessRedemption, {
+        payload: { token, capabilityDigest: digestOf('mine') },
+      }),
+    );
+
+    expect(openReceipt?.guard).toEqual({ kind: 'permission' });
+    expect(redeemed).toEqual({ id: GROUP });
+  });
+
+  it('answers anybody else as if there were no such group', async () => {
+    const w = world();
+    await seeded(w);
+
+    expect((await w.refusal(opening('buyer-2'))).code).toBe('notFound');
+  });
+});
+
 describe('find my order (ADR 0076 §6)', () => {
-  const [sendLink] = checkoutGroupApi.options.useCases;
+  const [, sendLink] = checkoutGroupApi.options.useCases;
 
   it('opens only to the storefront’s own crossing token', () => {
     expect(sendLink?.guard).toEqual({

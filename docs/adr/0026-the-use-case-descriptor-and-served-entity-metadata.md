@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-19
 - Area: entities
-- Read when: adding a verb to an entity, or reading affordances in the browser — the descriptor is served from `$metadata` filtered by the verified principal, and an inline descriptor makes every invariant pass vacuously
+- Read when: adding a verb to an entity, or reading affordances in the browser — `$metadata` serves it per verified principal, and an inline descriptor makes every invariant pass vacuously
 - Revised: 2026-11-29 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) — the runtime descriptors arrived as `EntityForm`'s `descriptors` prop (entifix ADR 0035), drawn from a `ProductSpecification` version's characteristics; `EntitySpecification` was deleted.
 - Revised: 2026-08-20 — two facts found while building it (#118): the decorator
   writes two metadata bags rather than one, and `permissionForUseCase` gained a
@@ -24,6 +24,7 @@
 - Revised: 2026-10-20 — Effect 4 (entifix 0.2.0): the shell's `withHealthRoutes` wrapper became the `healthRoutes` route layer; the decision is unchanged.
 - Revised: 2026-10-28 by [ADR 0065](0065-use-case-resolution-and-the-routing-slip.md) — a served descriptor carries `composition` (the variant and recipe it resolves to for the caller), and a verb the caller resolves to nothing is omitted
 - Revised: 2026-10-29 by [ADR 0071](0071-http-cells-hold-descriptors-and-the-slice-shell-builds-the-api.md) — a descriptor drives the verb's endpoint and its link too: the route, the guard's permission and the `rel`/`href` an envelope carries come from one declaration, and entifix 0.12.0 builds them
+- Revised: 2026-12-06 — the `Read when` line was shortened to keep `CLAUDE.md` under its size ceiling (#606); the decision and its text are unchanged
 
 ## Context
 

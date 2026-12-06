@@ -10,9 +10,7 @@ import {
   decodeBuyerContact,
   EMAIL_NOT_VALID,
   EmailNotValid,
-  FILLED_INPUT_PATTERN,
   normalizePhone,
-  PHONE_INPUT_PATTERN,
   PHONE_NOT_GUATEMALAN,
   PhoneNotGuatemalan,
 } from './buyer-contact.js';
@@ -34,6 +32,7 @@ import {
   municipioBelongsTo,
   municipioOf,
 } from './guatemala-geography.js';
+import { FILLED_INPUT_PATTERN, PHONE_INPUT_PATTERN } from './input-patterns.js';
 
 const destination = {
   departamento: '01',

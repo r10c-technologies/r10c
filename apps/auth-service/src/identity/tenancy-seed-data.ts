@@ -1,3 +1,4 @@
+import { MODULES } from '@r10c/business-ts-authz-grants';
 import type { OrganizationSeed } from '@r10c/implementation-auth-mongo';
 import type { SeededVendor } from '@r10c/utils-ts-fleet';
 
@@ -254,19 +255,17 @@ export const membershipSeedData = (
   vendorMemberSeedData(organizationId, ALAN).membership;
 
 /**
- * What the demo organization is provisioned for.
+ * What the demo organization is provisioned for: every module (ADR 0096).
  *
- * ⚠️ **A domain whose screens are entitlement-gated must be listed here, or the
- * vendor cannot see them at all.** `stock-management` joined the list when the
- * stock surface landed, and the omission is the failure worth remembering: the
- * slice was promoted, the service seeded, every route answered, and the sidebar
- * showed no Operaciones section — because ADR 0007's *second* ceiling is the
- * organization's provisioning, and it is independent of what the roles grant.
- * Alan holds `stock-management:stock-item:read`; his organization was not
- * provisioned for the domain, so the nav filter dropped the section and there
- * was nothing to click and no error anywhere.
+ * ⚠️ **A domain whose screens are entitlement-gated must be a module, or the
+ * vendor cannot see them at all.** `stock-management` once landed with every
+ * route answering and no Operaciones section in the sidebar, because ADR
+ * 0007's *second* ceiling is the organization's provisioning, independent of
+ * what the roles grant — and the list here was kept by hand. It is `MODULES`
+ * now, which the back office's Módulos screen lists and `@r10c/slices` checks
+ * against each slice's deployment.
  *
- * `catalog-reference` is deliberately still absent: nobody is provisioned for
+ * `catalog-reference` is deliberately not a module: nobody is provisioned for
  * the operator-owned platform vocabulary, and gating it would hide the
  * marketplace's own taxonomy from every vendor (ADR 0022).
  */
@@ -276,28 +275,6 @@ export const entitlementSeedData = (
   {
     id: `entitlement-${organizationId}`,
     organizationId,
-    domains: [
-      'product-configuration-management',
-      'stock-management',
-      // `order-management` joined for exactly the reason `stock-management` did,
-      // and the note above is the reason it was not forgotten this time.
-      'order-management',
-      // `sales-management` is what makes the channels and the till visible.
-      // Without it a vendor with every grant in the table sees no Ventas
-      // section and no way to sell at their own counter.
-      'sales-management',
-      // `settlement-management` is what makes a vendor's own commercial terms
-      // and their statement visible. It is here although the *records* are the
-      // platform's rather than the vendor's, because being provisioned for
-      // settlement is precisely what "we have terms with this organization"
-      // means — and the reads are scoped to the caller, so a vendor sees their
-      // own agreement and nobody else's.
-      'settlement-management',
-      // `shipping-order-management` is what makes a vendor ship: the delivery
-      // flow's fragments require it, payment's cash-on-delivery check refuses
-      // without it, and the storefront offers cash on delivery only for a
-      // seller who holds it (ADR 0070).
-      'shipping-order-management',
-    ],
+    domains: MODULES.map(module => module.domain),
   },
 ];

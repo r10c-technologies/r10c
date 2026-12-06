@@ -2837,7 +2837,8 @@
                 "type": "string",
                 "enum": [
                   "sent",
-                  "no-contact"
+                  "no-contact",
+                  "receipt-closed"
                 ]
               }
             },
@@ -2887,7 +2888,7 @@
           "definitions": {}
         }
       },
-      "fingerprint": "04a623c264a6f3"
+      "fingerprint": "01a31379efc83a"
     },
     {
       "ref": "order.open-group@3",

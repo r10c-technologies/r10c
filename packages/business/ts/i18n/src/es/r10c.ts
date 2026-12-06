@@ -117,6 +117,29 @@ export const r10c = {
       identity: 'Identidad',
       users: 'Usuarios',
       accountSection: 'Cuenta',
+      reports: 'Consultas',
+      modules: 'Módulos',
+    },
+    modules: {
+      overline: 'Organización',
+      title: 'Módulos',
+      subtitle:
+        'Lo que tu organización tiene contratado, y si cada parte está funcionando ahora.',
+      failed:
+        'No se pudieron leer los módulos de tu organización. Intenta de nuevo en un momento.',
+      names: {
+        'product-configuration-management': 'Catálogo',
+        'stock-management': 'Inventario',
+        'order-management': 'Pedidos',
+        'sales-management': 'Ventas y clientes',
+        'shipping-order-management': 'Envíos',
+        'settlement-management': 'Liquidaciones',
+      },
+      status: {
+        ready: 'Funcionando',
+        unreachable: 'No responde',
+        'not-provisioned': 'No contratado',
+      },
     },
     organization: {
       overline: 'Organización',
@@ -443,6 +466,12 @@ export const r10c = {
         failed:
           'No se pudieron leer tus pedidos. Intenta de nuevo en un momento.',
         number: 'Pedido {{number}}',
+        open: 'Ver comprobante',
+        openLabel: 'Ver comprobante del pedido {{number}}',
+        closed:
+          'Ese comprobante ya no se puede abrir: terminó el plazo para consultarlo.',
+        openFailed:
+          'No se pudo abrir el comprobante. Intenta de nuevo en un momento.',
       },
       credit: {
         heading: 'Tus cuentas con vendedores',

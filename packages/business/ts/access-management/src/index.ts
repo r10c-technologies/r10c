@@ -17,4 +17,5 @@ export { ACCESS_DOMAIN } from './domain';
 export * from './entities/entitlement';
 export * from './entities/membership';
 export * from './entities/role';
+export * from './ports';
 export * from './values';

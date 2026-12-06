@@ -3,10 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buyerOrdersOf,
   buyerStatementOf,
+  openReceiptToken,
   postAsBuyer,
   readBuyerOrders,
   readBuyerStatement,
+  receiptOpeningOf,
 } from './account-reads';
+
+// Request time is Next's to reach; here there is no request to wait for.
+vi.mock('next/server', () => ({ connection: async () => undefined }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -162,5 +167,52 @@ describe('posting as the buyer', () => {
       vi.fn(() => Promise.reject(new Error('down'))),
     );
     expect(await postAsBuyer('tok', '/x', {})).toBe(false);
+  });
+});
+
+describe('opening a receipt from Mi cuenta (#826)', () => {
+  it('takes the token, says a closed receipt is closed, and fails anything else', () => {
+    expect(receiptOpeningOf(true, { token: 't-1' })).toEqual({
+      kind: 'token',
+      token: 't-1',
+    });
+    expect(receiptOpeningOf(true, {})).toEqual({ kind: 'failed' });
+    expect(receiptOpeningOf(false, { code: 'receiptClosed' })).toEqual({
+      kind: 'closed',
+    });
+    expect(receiptOpeningOf(false, { code: 'notFound' })).toEqual({
+      kind: 'failed',
+    });
+    expect(receiptOpeningOf(false, undefined)).toEqual({ kind: 'failed' });
+  });
+
+  it('posts the verb on the buyer’s own session', async () => {
+    const fetched = answer(200, { token: 't-1' });
+    vi.stubGlobal('fetch', fetched);
+
+    const opening = await openReceiptToken('session', 'g 1');
+
+    expect(opening).toEqual({ kind: 'token', token: 't-1' });
+    const [url, init] = fetched.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toMatch(/\/checkout-group\/g%201\/open-receipt$/);
+    expect(init.method).toBe('POST');
+    expect(JSON.stringify(init.headers)).toContain('Bearer session');
+  });
+
+  it('fails when order-service answers nothing readable or is unreachable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('nope', { status: 502 }))),
+    );
+    expect(await openReceiptToken('s', 'g')).toEqual({ kind: 'failed' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('down'))),
+    );
+    expect(await openReceiptToken('s', 'g')).toEqual({ kind: 'failed' });
   });
 });

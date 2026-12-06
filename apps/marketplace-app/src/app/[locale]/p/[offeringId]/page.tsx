@@ -1,7 +1,7 @@
 import {
   productMetadata,
   ProductPage,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/product';
 
 import { requireLocale } from '../../locale-param';
 

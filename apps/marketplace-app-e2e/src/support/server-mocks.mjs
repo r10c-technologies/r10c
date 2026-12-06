@@ -349,11 +349,47 @@ const buyerStatementHandler = http.get(
           }),
 );
 
-/** A buyer's own orders: none placed while signed in, in this profile. */
+/**
+ * The checkouts the signed-in buyer started, by flow id, and one placed long
+ * ago whose receipt is past its window — what Mi cuenta lists (ADR 0093 §5).
+ */
+const buyerFlows = new Set();
+const CLOSED_RECEIPT = 'e2e-receipt-closed';
+
+/** A buyer's own orders: the ones they started signed in, newest first. */
 const buyerOrdersHandler = http.get(
   'http://localhost:3105/api/checkout-group',
   ({ request }) =>
-    isBuyer(request) ? HttpResponse.json({ data: { items: [] } }) : notABuyer(),
+    isBuyer(request)
+      ? HttpResponse.json({
+          data: {
+            items: [...buyerFlows, CLOSED_RECEIPT].reverse().map(id => ({
+              id,
+              number: id === CLOSED_RECEIPT ? 'OLD-0001' : `N-${id.slice(-4)}`,
+              placedAt: '2026-12-01T10:00:00.000Z',
+              totals: [{ amount: 12_000, currency: 'GTQ' }],
+            })),
+          },
+        })
+      : notABuyer(),
+);
+
+/**
+ * Mi cuenta opening a receipt (#826): a one-time token for a group the
+ * session's buyer placed — the suite's `e2e-token-<flowId>`, which the access
+ * stub below redeems — `409 receiptClosed` for the old one, and anything else
+ * answered as absent.
+ */
+const openReceiptHandler = http.post(
+  'http://localhost:3105/api/checkout-group/:id/open-receipt',
+  ({ request, params }) =>
+    !isBuyer(request)
+      ? problem('Forbidden', 'forbidden', 'forbidden', 403)
+      : params.id === CLOSED_RECEIPT
+        ? problem('ReceiptClosed', 'receiptClosed', 'conflict', 409)
+        : buyerFlows.has(params.id)
+          ? HttpResponse.json({ token: `e2e-token-${params.id}` })
+          : problem('NotFound', 'notFound', 'notFound', 404),
 );
 
 /** Ratings a buyer sent, by order id, as the receipt posted them (ADR 0094). */
@@ -641,6 +677,7 @@ const checkoutHandler = http.post(CHECKOUT_URL, async ({ request }) => {
   const flowId = `e2e-flow-${kind}-${String(started)}`;
   baskets.set(flowId, vendors);
   contacts.set(flowId, contactRowOf(body.contact));
+  if (body?.buyerToken === BUYER_TOKEN) buyerFlows.add(flowId);
   return HttpResponse.json(
     {
       meta: { type: 'flowAccepted' },
@@ -1023,6 +1060,7 @@ setupServer(
   buyerLinksHandler,
   buyerStatementHandler,
   buyerOrdersHandler,
+  openReceiptHandler,
   buyerRatingHandler,
   ...collections.flatMap(({ handlers }) => handlers),
 ).listen({

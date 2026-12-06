@@ -1542,6 +1542,9 @@ the flow per caller and omits a verb the caller cannot reach.
 - Runtime: bring up `infra/local`, then `pnpm nx run <service>:dev` and exercise
   the routes (`/api/health`, `/api/config`, the entity routes). For frontends,
   drive the `/catalog/*` pages.
+- The storefront's first-load budget: `pnpm nx run @r10c/marketplace-app:bundle-budget`
+  (builds first; CI runs it with the app build) — FRONTEND.md → "The
+  first-load budget".
 - UX numbers: `pnpm nx run @r10c/ux-capture:measure` — the measurement the UX
   programme's Batch 0 took and #566 compares against, committed so the after
   pass is the same measurement. `static` counts raw colours, inline styles and

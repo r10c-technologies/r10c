@@ -112,6 +112,29 @@ export const r10c: EsR10c = {
       identity: 'Identity',
       users: 'Users',
       accountSection: 'Account',
+      reports: 'Reports',
+      modules: 'Modules',
+    },
+    modules: {
+      overline: 'Organization',
+      title: 'Modules',
+      subtitle:
+        'What your organization is subscribed to, and whether each part is working right now.',
+      failed:
+        'Your organization’s modules could not be read. Try again in a moment.',
+      names: {
+        'product-configuration-management': 'Catalog',
+        'stock-management': 'Stock',
+        'order-management': 'Orders',
+        'sales-management': 'Sales and customers',
+        'shipping-order-management': 'Shipping',
+        'settlement-management': 'Settlements',
+      },
+      status: {
+        ready: 'Working',
+        unreachable: 'Not answering',
+        'not-provisioned': 'Not subscribed',
+      },
     },
     organization: {
       overline: 'Organization',
@@ -421,6 +444,11 @@ export const r10c: EsR10c = {
         empty: 'You have not ordered anything with this account yet.',
         failed: 'Your orders could not be read. Try again in a moment.',
         number: 'Order {{number}}',
+        open: 'View receipt',
+        openLabel: 'View receipt for order {{number}}',
+        closed:
+          'That receipt can no longer be opened: its time to be read has passed.',
+        openFailed: 'The receipt could not be opened. Try again in a moment.',
       },
       credit: {
         heading: 'Your accounts with sellers',

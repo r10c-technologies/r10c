@@ -22,20 +22,22 @@ import {
   coordinatorCrossingToken,
 } from './checkout-config';
 import {
+  type CheckoutFormState,
+  type ContactValues,
+  tenderField,
+} from './checkout-form';
+import {
   acceptedFlowId,
   checkoutStartBody,
   chooseTenders,
   refusedSeller,
   type SellerLines,
-  tenderField,
   tendersOffered,
 } from './checkout-start';
 import {
   buyerTaxOfValues,
-  type CheckoutFormState,
   contactErrors,
   contactOf,
-  type ContactValues,
   contactValuesOf,
   namesNoContact,
   refusalQuery,

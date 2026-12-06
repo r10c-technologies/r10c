@@ -1,5 +1,6 @@
 import { type EntityApiContext, RequestPrincipalTag } from '@entifix/business';
 import { NotFound } from '@entifix/core';
+import { OrganizationEntitlementTag } from '@r10c/business-ts-access-management';
 import {
   type FiscalIdentity,
   InvalidFiscalIdentity,
@@ -14,8 +15,12 @@ import { organizationApi, organizationEndpoints } from './organization-api.js';
 
 const [setFiscalIdentity, setPaymentLinkAcceptance, setWhatsappNumber] =
   organizationApi.options.useCases;
-const [readFiscalIdentity, readPaymentLinkAcceptance, readWhatsappNumber] =
-  organizationEndpoints;
+const [
+  readEntitlement,
+  readFiscalIdentity,
+  readPaymentLinkAcceptance,
+  readWhatsappNumber,
+] = organizationEndpoints;
 
 const FISCAL: FiscalIdentity = {
   taxId: '10000003',
@@ -235,6 +240,32 @@ describe('GET whatsapp-number', () => {
 
   it('answers NotFound for any organization but the active one', async () => {
     expect(await read('org-1', 'org-2')).toEqual(
+      Exit.fail(new NotFound({ entity: 'organization' })),
+    );
+  });
+});
+
+describe('GET entitlement (ADR 0096)', () => {
+  const read = (organizationId: string | undefined) =>
+    Effect.runPromiseExit(
+      readEntitlement.handler({} as never).pipe(
+        Effect.provideService(OrganizationEntitlementTag, {
+          domainsOf: () => Effect.succeed(['stock-management']),
+        }),
+        Effect.provideService(RequestPrincipalTag, {
+          organizationId,
+        } as never),
+      ) as Effect.Effect<unknown, unknown>,
+    );
+
+  it('answers the caller its own organization’s modules, read now', async () => {
+    expect(await read('org-1')).toEqual(
+      Exit.succeed({ organizationId: 'org-1', domains: ['stock-management'] }),
+    );
+  });
+
+  it('answers NotFound to a session acting for no organization', async () => {
+    expect(await read(undefined)).toEqual(
       Exit.fail(new NotFound({ entity: 'organization' })),
     );
   });

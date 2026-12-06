@@ -23,6 +23,28 @@ const signIn = async (page: Page) => {
     ]);
 };
 
+/** Buy the desk lamp on account, signed in; the flow id answered. */
+const checkoutOnAccount = async (
+  page: Page,
+  network: Parameters<typeof scriptStream>[0],
+) => {
+  const script = scriptStream(network);
+  await signIn(page);
+  await page.goto('/es/p/offering-aurora-desk-lamp');
+  await page
+    .getByRole('form', { name: 'Comprar' })
+    .getByRole('button', { name: 'Añadir al carrito' })
+    .click();
+  await page.waitForURL(/\/es\/cart(\?|$)/);
+  await page.getByTestId('review').filter({ visible: true }).click();
+  await page.waitForURL(/\/es\/cart\/review/);
+  await fillDelivery(page, { 'demo-organization': 'account' });
+  await page.getByTestId('checkout').filter({ visible: true }).click();
+  await page.waitForURL(/\/es\/order\/status\/e2e-flow-/);
+  script.outcome = 'flow.completed';
+  return /\/order\/status\/([^/?#]+)/.exec(page.url())?.[1] ?? '';
+};
+
 test.describe('Mi cuenta (ADR 0093 §5)', () => {
   test('offers a signed-out visitor the shop’s sign-in, returning to Mi cuenta', async ({
     page,
@@ -73,6 +95,33 @@ test.describe('Mi cuenta (ADR 0093 §5)', () => {
       await expect(page.getByTestId('statement-summary')).toBeVisible();
       await expectAccessible(page, `account-statement:${palette}`);
     });
+
+  test('opens one of the buyer’s receipts in place, and says when one has closed (#826)', async ({
+    page,
+    network,
+  }) => {
+    test.setTimeout(120_000);
+    const flowId = await checkoutOnAccount(page, network);
+    await expect(page.getByTestId('order-id')).toBeVisible();
+
+    await page.goto('/es/account');
+    await page
+      .getByTestId(`account-order-${flowId}`)
+      .getByRole('button', { name: 'Ver comprobante' })
+      .click();
+    await page.waitForURL(new RegExp(`/es/order/status/${flowId}`));
+    await expect(page.getByTestId('order-id')).toBeVisible();
+
+    await page.goto('/es/account');
+    await page
+      .getByTestId('account-order-e2e-receipt-closed')
+      .getByRole('button', { name: 'Ver comprobante' })
+      .click();
+    await page.waitForURL(/\/es\/account\?receipt=closed/);
+    await expect(page.getByTestId('account-receipt-refused')).toContainText(
+      'ya no se puede abrir',
+    );
+  });
 
   test('a session sales-service does not answer is a signed-out visitor', async ({
     page,

@@ -1,3 +1,4 @@
+import { accessManagementCapabilities } from './capabilities/access-management.capabilities.js';
 import { authnCapabilities } from './capabilities/authn.capabilities.js';
 import { catalogReferenceCapabilities } from './capabilities/catalog-reference.capabilities.js';
 import { marketplaceCatalogCapabilities } from './capabilities/marketplace-catalog.capabilities.js';
@@ -18,6 +19,7 @@ import type { Capability } from './types.js';
  * `@useCase()` and flow recipe must have an entry.
  */
 export const CAPABILITIES: readonly Capability[] = [
+  ...accessManagementCapabilities,
   ...authnCapabilities,
   ...catalogReferenceCapabilities,
   ...marketplaceCatalogCapabilities,

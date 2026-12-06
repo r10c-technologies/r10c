@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-16
 - Area: business
-- Read when: editing a specification something points at, two people saving one record, or a tenant needing its own field or step — a released version is never edited, and a stale `revision` answers `409`
+- Read when: editing a specification something points at, or two people saving one record — a released version is never edited, and a stale `revision` answers `409`
 - Revised: 2026-11-17 — a missing `revision` answers `400 invalid`, not `invalidBody`, and a status move increments `revision`, as entifix's revision check decides ([entifix ADR 0032](https://github.com/r10c-technologies/entifix/blob/main/docs/adr/0032-a-save-names-the-revision-it-read.md))
 - Revised: 2026-11-19 — open questions 3 and 6 answered by the build of §1–§3 (#664): `obsolete` is a person's verb refused while a published offering pins the version, and `specKey` is a member of its own set from the create's `code`; a rebuild restates a publication whatever its pin now stands at
 - Revised: 2026-11-21 by [ADR 0082](0082-an-offering-is-sold-in-a-unit-with-a-step.md) — proposed: the line's copy also holds its unit, `pricePer` and total, so `amount` is the price of `pricePer` units rather than always of one
@@ -11,6 +11,7 @@
 - Revised: 2026-11-24 — Accepted on the live fleet (#695): a released version refuses a `PUT` with `409`, two racing releases and two racing revises each land exactly once, and an order line carries the version it was sold under (`specification-versioning.live.spec.ts`)
 - Revised: 2026-11-24 by [entifix ADR 0029](https://github.com/r10c-technologies/entifix/blob/main/docs/adr/0029-a-verb-declares-the-states-it-is-legal-from.md) §6–§7 (#767) — §1's "edit and delete only in design" is declared on `ProductSpecification` (`writableWhen`, `deletableWhen`) instead of checked in a `prepare`: the store refuses a `PUT` or `DELETE` of a released version `409 unavailableInState` in the write itself, the form renders it read-only with the reason, and New version opens the draft it wrote. `specificationReleased` is gone.
 - Revised: 2026-11-29 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) — §5's data half is built (#796–#799): a tenant declares a `CharacteristicRow` on its own `ProductSpecification` version in design, not a `CharacteristicSpecification`; an offering's values are checked against its pin and drawn as descriptors. Open question 2 is answered: an order line copies them as sold. §1 no longer names `EntitySpecification` or `CharacteristicSpecification`, both deleted.
+- Revised: 2026-12-06 — the `Read when` line was shortened to keep `CLAUDE.md` under its size ceiling (#606); the decision and its text are unchanged
 
 ## Context
 

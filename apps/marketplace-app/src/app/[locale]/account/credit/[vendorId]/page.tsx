@@ -1,4 +1,4 @@
-import { AccountCreditPage } from '@r10c/shells-next-marketplace/server';
+import { AccountCreditPage } from '@r10c/shells-next-marketplace/routes/account-credit';
 import type { Metadata } from 'next';
 
 import { requireLocale } from '../../../locale-param';

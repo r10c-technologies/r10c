@@ -1,3 +1,4 @@
+import { requestFetch } from '../request-fetch';
 import { orderServiceUrl } from './checkout-config';
 import { readReceiptTicket } from './receipt-cookie';
 
@@ -31,11 +32,11 @@ export async function receiptEvidenceResponse(
   const receipt = await readReceiptTicket();
   if (receipt === undefined) return notFound();
 
-  const upstream = await fetch(
+  const upstream = await requestFetch(
     `${orderServiceUrl()}/product-order/${encodeURIComponent(
       orderId,
     )}/buyer-payment-evidence/${encodeURIComponent(evidenceId)}`,
-    { headers: { 'x-cancel-nonce': receipt.cancelNonce }, cache: 'no-store' },
+    { headers: { 'x-cancel-nonce': receipt.cancelNonce } },
   ).catch(() => undefined);
   if (upstream?.ok !== true) return notFound();
 

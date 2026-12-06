@@ -90,8 +90,33 @@ const FISCAL_PATH =
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
-  if (url.pathname === '/api/health/live') {
+  // Ready too: the Módulos screen probes it as stock-service's readiness
+  // (ADR 0096), which is what stands in for one module that is up.
+  if (
+    url.pathname === '/api/health/live' ||
+    url.pathname === '/api/health/ready'
+  ) {
     response.writeHead(200).end('ok');
+    return;
+  }
+  // What the active organization is provisioned for, read live (ADR 0096):
+  // stock and orders, so the screen shows a module up, one not answering —
+  // nothing listens at order-service's address under this profile — and the
+  // rest not subscribed.
+  if (request.method === 'GET' && url.pathname === '/api/entitlement') {
+    const principal = principalOf(request.headers.authorization);
+    if (principal === null || typeof principal.organizationId !== 'string') {
+      json(response, 404, {
+        type: 'about:blank',
+        code: 'notFound',
+        status: 404,
+      });
+      return;
+    }
+    json(response, 200, {
+      organizationId: principal.organizationId,
+      domains: ['stock-management', 'order-management'],
+    });
     return;
   }
   if (request.method === 'GET' && url.pathname === '/api/me') {

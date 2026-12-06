@@ -526,6 +526,7 @@ export const app: EsApp = {
     // A screen that is not an entity's list, by the name its menu shows.
     screens: {
       'page:/account/organization': 'My organization',
+      'page:/account/modules': 'Modules',
       'page:/account/sessions': 'Sessions',
       'storefront:cart': 'Cart',
       'storefront:checkoutReview': 'Review the order',
@@ -539,6 +540,7 @@ export const app: EsApp = {
       'storefront:orderStatus': 'Order page',
       'storefront:orderFind': 'Find my order',
       'storefront:orderAccess': 'Open my order',
+      'storefront:account': 'My account',
       'storefront:accountLink': 'Link my account',
       'storefront:accountCredit': 'My credit with a seller',
     },

@@ -632,6 +632,7 @@ export const entity = {
       redactedAt: 'Datos personales eliminados el',
     },
     useCases: {
+      openReceipt: 'Abrir el comprobante',
       sendAccessLink: 'Enviar un enlace de acceso',
     },
   },

@@ -1097,6 +1097,16 @@ catalog's lifetime, never remembering a failed read) and rewrites a miss onto
 `/[locale]/missing`, a static page whose only content is `notFound()`. A failed
 read passes through: an outage must not read as a missing product.
 
+⚠️ **A read of one person's data waits for the request** (#827). Reading a
+cookie does not end the prerender: a page that reads one is still prerendered
+at runtime. Node's `fetch` reads the clock when a response body ends, so an
+uncached read that finished inside that stage showed as an unstable
+`Date.now()`, intermittently, at sign-in. Every render-time read of a session,
+a receipt or a buyer's accounts goes through the shell's `requestFetch`, which
+awaits `connection()` first. `request-fetch.spec.ts` fails a module that writes
+`cache: 'no-store'` anywhere else; a `'use server'` module is exempt, because
+an action already runs at request time.
+
 ⚠️ **A page navigated away from stays in the DOM**, hidden by React's
 `<Activity>`. A Playwright `getByText` finds the hidden copy too, so e2e looks
 text up inside a role query (`getByRole('main')`), which skips what is
@@ -1287,10 +1297,34 @@ without carrying its status (see ADR 0051's consequences) — asserting `200` wo
 pin that defect in place, and asserting `404` would fail a page behaving exactly
 as recorded.
 
+## The first-load budget
+
+Every storefront build is held to `apps/marketplace-app/bundle-budget.json`
+by `pnpm nx run @r10c/marketplace-app:bundle-budget`, which CI's app build runs
+beside `build` (#566). It reads the build's own
+`.next/diagnostics/route-bundle-stats.json`, gzips each route's first-load
+chunks, and fails on a route over its budget, a route that ships `effect`
+without saying so, a route with no budget, or a budget whose route is gone.
+Budgets sit about 5% over what was measured; one moves only in the commit that
+says why.
+
+Two rules keep a route light, and the gate is what notices when one slips:
+
+- **A route imports its own entry**, `@r10c/shells-next-marketplace/routes/<route>`,
+  never the `/server` barrel. A server module ships every `'use client'` module
+  it reaches as a client reference with its page, rendered or not — through one
+  barrel of every page, the home page shipped the order-status island and the
+  `effect` runtime behind it.
+- **The browser takes entifix's lean entries** — `@entifix/react-controls/primitives`,
+  `/i18next`, `/catalogs`, `@entifix/core/i18n`, `@entifix/next-shell/confirm-action`
+  — never a package root, which reaches the back office's screens and `effect`
+  (entifix ADR 0038). The push channel and the pending-flow store are mounted
+  by the order-status route alone (ADR 0073), the one route budgeted with
+  `effect: true`.
+
 ## Deferred
 
-Product imagery beyond fixed aspect-ratio placeholders, a CI bundle-size
-budget. The checkout (`checkout-review-page.tsx`) and Partial Prerendering
+Product imagery beyond fixed aspect-ratio placeholders. The checkout (`checkout-review-page.tsx`) and Partial Prerendering
 (`cacheComponents: true` in `marketplace-app`) are built.
 
 ---

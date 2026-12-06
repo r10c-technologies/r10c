@@ -77,6 +77,7 @@ const world = async (
     readonly orders?: (real: ProductOrderStore) => ProductOrderStore;
     readonly contact?: boolean;
     readonly mailFails?: boolean;
+    readonly receiptClosed?: boolean;
   } = {},
 ) => {
   const stores = makeInMemoryOrderStores();
@@ -115,7 +116,11 @@ const world = async (
       Object.assign(new CheckoutGroup(), {
         id: 'g-1',
         cancelDigest: digestOf(NONCE),
-        receiptEndsAt: new Date('2099-01-01T00:00:00.000Z'),
+        receiptEndsAt: new Date(
+          options.receiptClosed === true
+            ? '2000-01-01T00:00:00.000Z'
+            : '2099-01-01T00:00:00.000Z',
+        ),
         totals: [new GroupTotal(15000, 'GTQ'), new GroupTotal(100, 'USD')],
         contact:
           options.contact === false
@@ -285,10 +290,14 @@ describe('the adjust-lines verb', () => {
   it('proposes all the same when there is nobody to mail, or the mail fails', async () => {
     const silent = await world({ contact: false });
     const failing = await world({ mailFails: true });
+    const closed = await world({ receiptClosed: true });
 
     expect((await silent.ok(adjust(2400))).adjustmentStatus).toBe('proposed');
     expect((await failing.ok(adjust(2400))).adjustmentStatus).toBe('proposed');
+    expect((await closed.ok(adjust(2400))).adjustmentStatus).toBe('proposed');
     expect(silent.notifier.sent).toEqual([]);
+    // A receipt past its window has no link to send the buyer to.
+    expect(closed.notifier.sent).toEqual([]);
   });
 
   it.each([

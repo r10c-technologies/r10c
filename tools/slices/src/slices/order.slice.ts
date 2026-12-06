@@ -121,9 +121,10 @@ export const orderSlice: SliceDeclaration = {
     'GET /api/checkout-group/$metadata',
     'GET /api/checkout-group/:id/buyer-receipt',
     // The buyer's way back (ADR 0076 §6): the checkout's receipt mail, a
-    // mailed link's redemption, and "find my order", the storefront's one
-    // crossing into this slice.
+    // mailed link's redemption, "find my order", the storefront's one
+    // crossing into this slice, and Mi cuenta opening a receipt (#826).
     'POST /api/checkout-group/:id/receipt-mail',
+    'POST /api/checkout-group/:id/open-receipt',
     'POST /api/checkout-group/access',
     'POST /api/checkout-group/send-access-link',
   ],

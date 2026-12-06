@@ -31,6 +31,9 @@ export default defineEntifixTest({
     // `companions-read.ts` (covered here) and the cell reads; the storefront
     // e2e drives the strips.
     '**/lib/catalog/bought-together.tsx',
+    // Each route's entry (#566): re-exports of a page and its metadata,
+    // which are excluded or covered where they are written.
+    '**/routes/**',
     // A product page's reads and each route's metadata: compositions of cell
     // reads through the module-level runner, like the pages. What they decide
     // is pure and covered here (`page-metadata`, `product-json-ld`); that they
@@ -78,6 +81,10 @@ export default defineEntifixTest({
     // here. What they decide is `access-redemption.ts` and `receipt-state.ts`,
     // covered here; `marketplace-app-e2e` redeems a link end to end.
     '**/lib/cart/access-action.ts',
+    // The redemption both access paths share — a mailed link and Mi cuenta's
+    // opened receipt (#826): `fetch`, `cookies()` and `redirect`, like the
+    // action it was lifted from. What it decides is `redeemedGroup`, covered.
+    '**/lib/cart/access-redeem.ts',
     // Mi cuenta's session read and its two actions (ADR 0093): `cookies()`,
     // `fetch` and `redirect`, like the actions above. What they decide is
     // `buyer-accounts.ts` and `account-reads.ts`, covered here; the storefront

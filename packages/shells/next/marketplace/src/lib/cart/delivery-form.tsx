@@ -11,17 +11,18 @@ import {
   FILLED_INPUT_PATTERN,
   GUATEMALA_DEPARTAMENTOS,
   PHONE_INPUT_PATTERN,
-} from '@r10c/business-ts-order-contracts';
+} from '@r10c/business-ts-order-contracts/input';
 import { useActionState, useSyncExternalStore } from 'react';
 
 import { placeOrder } from './checkout-action';
-import { type Tender, tenderField } from './checkout-start';
 import {
   type CheckoutFormState,
   type ContactField,
   contactFieldName,
   EMPTY_CHECKOUT_FORM,
-} from './delivery-contact';
+  type Tender,
+  tenderField,
+} from './checkout-form';
 
 /** The copy the form shows, resolved on the server in the buyer's locale. */
 export interface DeliveryFormLabels {

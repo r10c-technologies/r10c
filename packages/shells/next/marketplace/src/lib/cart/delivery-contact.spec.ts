@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { contactFieldName, EMPTY_CHECKOUT_FORM } from './checkout-form';
 import {
   buyerTaxOfValues,
   contactErrors,
-  contactFieldName,
   contactOf,
   contactValuesOf,
-  EMPTY_CHECKOUT_FORM,
   namesNoContact,
   refusalQuery,
   refusedState,

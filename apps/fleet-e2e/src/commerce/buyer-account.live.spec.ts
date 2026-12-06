@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import {
+  capability,
   closeMongo,
   FLEET,
   HARDWARE,
   offeringIdOf,
   present,
+  sellable,
   settled,
   startCheckout,
   tokenFor,
@@ -201,3 +203,67 @@ it.runIf(MAILBOX !== undefined)(
   },
   300_000,
 );
+
+/**
+ * Mi cuenta opens one of the buyer's receipts (#826, ADR 0076 §6): the buyer's
+ * own session mints a one-time link for a group their party placed, which the
+ * storefront redeems in place — re-keying the receipt, as a mailed link does,
+ * so the nonce the checkout browser held no longer opens it.
+ */
+it('opens a receipt the buyer placed, from their own session only, and re-keys it', async () => {
+  const party = `party-receipt-${run}`;
+  const token = (await buyer(party)).slice('Bearer '.length);
+  const offering = await sellable(HARDWARE.organizationId, 1);
+  const checkout = await startCheckout(
+    [
+      {
+        vendorId: HARDWARE.organizationId,
+        paymentMethod: 'cod',
+        lines: [
+          {
+            offeringId: offering.offeringId,
+            quantity: 1,
+            amount: offering.amount,
+          },
+        ],
+      },
+    ],
+    token,
+  );
+  expect(checkout.status, JSON.stringify(checkout.problem)).toBe(202);
+  await settled(checkout.flowId, { capability: checkout.capability });
+
+  const open = async (authorization: string) =>
+    fetch(`${FLEET.order}/api/checkout-group/${checkout.flowId}/open-receipt`, {
+      method: 'POST',
+      headers: {
+        authorization,
+        'content-type': 'application/json',
+        'idempotency-key': key(),
+      },
+      body: '{}',
+    });
+  const readReceipt = (nonce: string) =>
+    fetch(
+      `${FLEET.order}/api/checkout-group/${checkout.flowId}/buyer-receipt`,
+      { headers: { 'x-cancel-nonce': nonce } },
+    );
+
+  // Another buyer's session finds nothing there.
+  expect((await open(await buyer(`party-other-${run}`))).status).toBe(404);
+
+  const opened = await open(`Bearer ${token}`);
+  expect(opened.status).toBe(200);
+  const { token: link } = (await opened.json()) as { token: string };
+
+  const fresh = capability();
+  const redeemed = await fetch(`${FLEET.order}/api/checkout-group/access`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'idempotency-key': key() },
+    body: JSON.stringify({ token: link, capabilityDigest: fresh.digest }),
+  });
+  expect(redeemed.status).toBeLessThan(300);
+
+  expect((await readReceipt(fresh.nonce)).status).toBe(200);
+  expect((await readReceipt(checkout.capability.nonce)).status).toBe(401);
+});

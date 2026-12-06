@@ -1,4 +1,4 @@
-import { OrderAccessPage } from '@r10c/shells-next-marketplace/server';
+import { OrderAccessPage } from '@r10c/shells-next-marketplace/routes/order-access';
 import type { Metadata } from 'next';
 
 import { requireLocale } from '../../locale-param';

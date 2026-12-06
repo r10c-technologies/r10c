@@ -4,6 +4,7 @@
 - Date: 2026-12-03
 - Area: auth
 - Read when: a storefront buyer signs in or buys on credit — the audience is the host's
+- Revised: 2026-12-06 — §5: each order on `/account` opens its receipt through a one-time link the buyer's session mints and the storefront redeems in place ([ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) §6, #826)
 
 ## Context
 
@@ -163,6 +164,12 @@ The storefront serves the signed-in buyer's own records:
 
 Each read is the buyer's own access token sent as a bearer to the owning
 service. That service narrows the read to the verified party.
+
+An order on `/account` opens its receipt: the buyer's session asks
+order-service for a one-time access link to a group their party placed, and the
+storefront redeems it at once, as a mailed link is redeemed. The receipt keeps
+the capability as its one credential; opening re-keys it, so the browser that
+checked out no longer reads it ([ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) §6).
 
 ## Consequences
 

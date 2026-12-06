@@ -1,3 +1,4 @@
+import { requestFetch } from '../request-fetch';
 import { orderServiceUrl } from './checkout-config';
 
 /**
@@ -20,11 +21,11 @@ export const readBuyerReceiptAnswer = (
   groupId: string,
   nonce: string,
 ): Promise<BuyerReceiptAnswer> =>
-  fetch(
+  requestFetch(
     `${orderServiceUrl()}/checkout-group/${encodeURIComponent(
       groupId,
     )}/buyer-receipt`,
-    { headers: { 'x-cancel-nonce': nonce }, cache: 'no-store' },
+    { headers: { 'x-cancel-nonce': nonce } },
   )
     .then(async (response): Promise<BuyerReceiptAnswer> => {
       if (response.ok) {

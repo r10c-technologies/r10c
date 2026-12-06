@@ -134,6 +134,22 @@ const verifyUntil = (
 };
 
 /**
+ * Can this group's receipt still be opened at all — a capability to swap and a
+ * window not yet over? Asked before minting an access link, so a link is never
+ * sent or handed out for a receipt it could not open (ADR 0076 §6).
+ */
+export const isReceiptOpen = (
+  group: Pick<BuyerCapabilityHolder, 'cancelDigest' | 'receiptEndsAt'>,
+  now: Date,
+): boolean => {
+  if (group.cancelDigest === undefined || group.cancelDigest === '')
+    return false;
+  if (group.receiptEndsAt === undefined) return false;
+  const endsAt = new Date(group.receiptEndsAt);
+  return !Number.isNaN(endsAt.getTime()) && endsAt.getTime() > now.getTime();
+};
+
+/**
  * May the holder of this nonce **cancel** an order in this group? Only before
  * `cancelWindowEndsAt` (ADR 0058 §5).
  */

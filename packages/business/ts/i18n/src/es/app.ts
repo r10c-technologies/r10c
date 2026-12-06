@@ -542,6 +542,7 @@ export const app = {
     // A screen that is not an entity's list, by the name its menu shows.
     screens: {
       'page:/account/organization': 'Mi organización',
+      'page:/account/modules': 'Módulos',
       'page:/account/sessions': 'Sesiones',
       'storefront:cart': 'Carrito',
       'storefront:checkoutReview': 'Revisar el pedido',
@@ -555,6 +556,7 @@ export const app = {
       'storefront:orderStatus': 'Página del pedido',
       'storefront:orderFind': 'Encontrar mi pedido',
       'storefront:orderAccess': 'Abrir mi pedido',
+      'storefront:account': 'Mi cuenta',
       'storefront:accountLink': 'Vincular mi cuenta',
       'storefront:accountCredit': 'Mi crédito con un vendedor',
     },

@@ -400,7 +400,8 @@ jobs:
         with:
           nx-cache: build-app-${{ strategy.job-index }}
           nx-cache-from: nx-cache-build-libs
-      - run: pnpm nx run-many -t build,typecheck,container --projects="${{ matrix.chunk }}"
+      # bundle-budget reads the storefront build this step just made (#566).
+      - run: pnpm nx run-many -t build,typecheck,container,bundle-budget --projects="${{ matrix.chunk }}"
       - if: ${{ !cancelled() && env.NX_REMOTE_CACHE_NAME != '' }}
         uses: ./.github/actions/nx-cache-upload
 

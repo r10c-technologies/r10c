@@ -1,6 +1,7 @@
 import { bearerHeader, sessionToken } from '@entifix/next-shell/server';
 
 import { salesServiceUrl } from '../cart/checkout-config';
+import { requestFetch } from '../request-fetch';
 import { type BuyerSession, buyerSessionOf } from './buyer-accounts';
 
 /**
@@ -11,9 +12,8 @@ import { type BuyerSession, buyerSessionOf } from './buyer-accounts';
 export async function readBuyerSession(): Promise<BuyerSession> {
   const token = await sessionToken();
   if (token === undefined) return buyerSessionOf(undefined, undefined, null);
-  const response = await fetch(`${salesServiceUrl()}/buyer-link`, {
+  const response = await requestFetch(`${salesServiceUrl()}/buyer-link`, {
     headers: bearerHeader(token),
-    cache: 'no-store',
   }).catch(() => undefined);
   return buyerSessionOf(
     token,

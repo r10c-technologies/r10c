@@ -4,6 +4,7 @@ import {
   screenAddress,
 } from '@entifix/authz';
 import { ACCOUNT_DESTINATIONS } from '@entifix/next-shell/server';
+import { Entitlement } from '@r10c/business-ts-access-management';
 import { UserIdentity } from '@r10c/business-ts-authn';
 import { SET_FISCAL_IDENTITY } from '@r10c/business-ts-party-management';
 
@@ -54,6 +55,21 @@ export const AUTH_NAV: GuardedNavSection[] = [
         href: '/account/organization',
         icon: '▣',
         permission: SET_FISCAL_IDENTITY,
+      },
+    ],
+  },
+  {
+    // Consultas (ADR 0033): a screen that reads and writes nothing. Its first
+    // is the organization's modules and whether each is answering (ADR 0096);
+    // never `entitled`, because it is where a shop learns what it lacks.
+    title: 'r10c:auth.nav.reports',
+    type: 'report',
+    items: [
+      {
+        label: 'r10c:auth.nav.modules',
+        href: '/account/modules',
+        icon: '▤',
+        permission: permissionForEntity(Entitlement, 'read'),
       },
     ],
   },

@@ -1,3 +1,4 @@
+import { permissionForEntity } from '@entifix/authz';
 import {
   defineEntityApi,
   type EntityApiContext,
@@ -6,6 +7,10 @@ import {
   verbEndpoint,
 } from '@entifix/business';
 import { defineEndpoint, entityKey, implement, NotFound } from '@entifix/core';
+import {
+  Entitlement,
+  OrganizationEntitlementTag,
+} from '@r10c/business-ts-access-management';
 import {
   type FiscalIdentityPayload,
   Organization,
@@ -141,7 +146,42 @@ const readWhatsappNumber = defineEndpoint({
   guard: { kind: 'permission', permission: SET_WHATSAPP_NUMBER },
 });
 
+/**
+ * `GET /api/entitlement` — the modules the caller's active organization is
+ * provisioned for, read from the store now rather than from the token, which
+ * states them as they stood at sign-in (ADR 0096). Narrowed to the caller,
+ * never named by them (ADR 0053): there is no id to get wrong, and a session
+ * acting for no organization is answered `NotFound`.
+ */
+const readEntitlement = defineEndpoint({
+  name: 'entitlement',
+  method: 'GET',
+  path: '/api/entitlement',
+  success: Schema.Struct({
+    organizationId: Schema.String,
+    domains: Schema.Array(Schema.String),
+  }),
+  errors: [NotFound],
+  guard: {
+    kind: 'permission',
+    permission: permissionForEntity(Entitlement, 'read'),
+  },
+});
+
 export const organizationEndpoints = [
+  implement(readEntitlement, () =>
+    Effect.gen(function* () {
+      const { organizationId } = yield* RequestPrincipalTag;
+      if (organizationId === undefined || organizationId === null) {
+        return yield* Effect.fail(new NotFound({ entity: 'organization' }));
+      }
+      const entitlement = yield* OrganizationEntitlementTag;
+      return {
+        organizationId,
+        domains: yield* entitlement.domainsOf(organizationId),
+      };
+    }),
+  ),
   implement(readFiscalIdentity, ({ params }) =>
     Effect.gen(function* () {
       const principal = yield* RequestPrincipalTag;

@@ -8,7 +8,7 @@ import '@r10c/i18n-catalog';
 import { isLocale, type Locale, locales } from '@entifix/core';
 import { getServerTFor } from '@entifix/next-i18n/server';
 import { clientCatalog } from '@r10c/i18n-catalog';
-import { storefrontOrigin } from '@r10c/shells-next-marketplace/server';
+import { storefrontOrigin } from '@r10c/shells-next-marketplace/routes/layout';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 

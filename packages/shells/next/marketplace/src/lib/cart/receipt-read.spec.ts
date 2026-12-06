@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readBuyerReceiptAnswer } from './receipt-read';
 
+// Request time is Next's to reach; here there is no request to wait for.
+vi.mock('next/server', () => ({ connection: async () => undefined }));
+
 const answer = (response: Response) =>
   vi.stubGlobal(
     'fetch',

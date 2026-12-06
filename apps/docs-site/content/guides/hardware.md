@@ -11,6 +11,8 @@ paso a paso, y nombra el caso de uso detrás de cada paso.
 
 ## 1. Dejar la tienda lista
 
+- Ver qué módulos tiene contratados la tienda, y si cada uno está
+  funcionando: :use-case[access-management:entitlement:read].
 - Registrar los datos fiscales de la tienda, que van en cada factura electrónica:
   :use-case[party-management:organization:set-fiscal-identity].
 - Indicar el número de WhatsApp que verá el comprador:
@@ -151,6 +153,8 @@ que recibió, sin necesidad de una cuenta.
   :use-case[sales-management:buyer-link:redeem], :use-case[sales-management:buyer-link:unlink].
 - Encuentra su pedido otra vez con su correo, por un enlace de un solo uso
   :use-case[order-management:checkout-group:send-access-link].
+- Abre el comprobante de cualquiera de sus pedidos desde Mi cuenta, con su
+  propia sesión :use-case[order-management:checkout-group:open-receipt].
 
 ## 11. La gente de la tienda
 

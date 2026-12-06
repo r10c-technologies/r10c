@@ -53,6 +53,9 @@ export const authSlice: SliceDeclaration = {
     'GET|POST /api/user-identity',
     'GET /api/user-identity/:id',
     'GET /api/user-identity/$metadata',
+    // A shop's modules, read live and narrowed to its active organization
+    // (ADR 0096).
+    'GET /api/entitlement',
     'POST /api/user-identity/:id/update-aspects',
     'POST /api/user-identity/:id/revoke-sessions',
     'POST /api/user-identity/sign-out-others',

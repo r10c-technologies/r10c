@@ -389,6 +389,9 @@
     },
     {
       "path": "./packages/implementation/order-signals/mongo"
+    },
+    {
+      "path": "./tools/bundle-budget"
     }
   ],
   "compilerOptions": {

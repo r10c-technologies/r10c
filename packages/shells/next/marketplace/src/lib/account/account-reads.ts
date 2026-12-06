@@ -1,6 +1,7 @@
 import { bearerHeader } from '@entifix/next-shell/server';
 
 import { orderServiceUrl, salesServiceUrl } from '../cart/checkout-config';
+import { requestFetch } from '../request-fetch';
 
 /** One checkout the buyer placed, as Mi cuenta lists it (ADR 0093 §5). */
 export interface BuyerOrder {
@@ -115,15 +116,63 @@ export const buyerStatementOf = (
 };
 
 const readJson = (url: string, token: string, init: RequestInit = {}) =>
-  fetch(url, {
+  requestFetch(url, {
     ...init,
     headers: { ...bearerHeader(token), ...init.headers },
-    cache: 'no-store',
   })
     .then(async response =>
       response.ok ? ((await response.json()) as unknown) : undefined,
     )
     .catch(() => undefined);
+
+/** What order-service answered Mi cuenta asking to open a receipt (#826). */
+export type ReceiptOpening =
+  | { readonly kind: 'token'; readonly token: string }
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'failed' };
+
+/**
+ * The opening from the verb's answer: its token, a receipt whose window is
+ * over said as such, and anything else — not theirs, unreachable — a failure.
+ */
+export const receiptOpeningOf = (
+  ok: boolean,
+  payload: unknown,
+): ReceiptOpening => {
+  const row = rowOf(payload);
+  if (ok) {
+    const token = stringOf(row?.['token']);
+    return token === '' ? { kind: 'failed' } : { kind: 'token', token };
+  }
+  return row?.['code'] === 'receiptClosed'
+    ? { kind: 'closed' }
+    : { kind: 'failed' };
+};
+
+/**
+ * Ask order-service for a one-time access token to one of the buyer's
+ * receipts, on their own session. The token goes straight to the redemption;
+ * it is never logged.
+ */
+export const openReceiptToken = (
+  token: string,
+  groupId: string,
+): Promise<ReceiptOpening> =>
+  requestFetch(
+    `${orderServiceUrl()}/checkout-group/${encodeURIComponent(groupId)}/open-receipt`,
+    {
+      method: 'POST',
+      headers: { ...bearerHeader(token), 'content-type': 'application/json' },
+      body: '{}',
+    },
+  )
+    .then(async response =>
+      receiptOpeningOf(
+        response.ok,
+        await response.json().catch(() => undefined),
+      ),
+    )
+    .catch((): ReceiptOpening => ({ kind: 'failed' }));
 
 /** The buyer's latest checkouts, newest first; `undefined` when unreadable. */
 export const readBuyerOrders = async (
@@ -158,7 +207,7 @@ export const postAsBuyer = (
   body: unknown,
   idempotencyKey?: string,
 ): Promise<boolean> =>
-  fetch(`${salesServiceUrl()}${path}`, {
+  requestFetch(`${salesServiceUrl()}${path}`, {
     method: 'POST',
     headers: {
       ...bearerHeader(token),
@@ -168,7 +217,6 @@ export const postAsBuyer = (
         : { 'idempotency-key': idempotencyKey }),
     },
     body: JSON.stringify(body),
-    cache: 'no-store',
   })
     .then(response => response.ok)
     .catch(() => false);
