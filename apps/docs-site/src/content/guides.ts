@@ -11,6 +11,7 @@ import {
 
 import { workspaceRoot } from './catalog';
 import { docsCopy } from './copy';
+import { rolesGranting } from './use-cases';
 
 export const GUIDES_FOLDER = 'guides';
 
@@ -68,9 +69,82 @@ export const guideProblems = (
     });
   });
 
+/**
+ * Why a use case a merchant's screens show is in no vertical guide. A guide is
+ * for the store's own people, so two kinds stay out, and each is checked
+ * rather than taken on trust: `operator` — some permission it needs is held by
+ * no store role (`admin` or `user`), so only the platform's staff reach it;
+ * `own-session` — it acts on the signed-in person's own session, from their
+ * account page, whatever store they work in.
+ */
+export type OutsideGuides = 'operator' | 'own-session';
+
+export const OUTSIDE_GUIDES: Readonly<Record<string, OutsideGuides>> = {
+  'authn:user-identity:sign-out-others': 'own-session',
+  'authn:user-device:sign-out-session': 'own-session',
+  'catalog-reference:product-brand:retire': 'operator',
+  'catalog-reference:product-brand:restore': 'operator',
+  'catalog-reference:product-category:retire': 'operator',
+  'catalog-reference:product-category:restore': 'operator',
+  'catalog-reference:device-model:retire': 'operator',
+  'catalog-reference:device-model:restore': 'operator',
+  'settlement-management:agreement:write': 'operator',
+  'settlement-management:settlement-run:write': 'operator',
+};
+
+const STORE_ROLES = ['admin', 'user'];
+
+/**
+ * What a guide leaves out (ADR 0095 §4): every implemented use case with a
+ * screen, for the guide's vertical, that the guide does not cite — unless
+ * {@link OUTSIDE_GUIDES} says why, and the reason holds.
+ */
+export const uncitedProblems = (
+  guides: readonly GuideFile[],
+  capabilities: readonly Capability[] = CAPABILITIES,
+): readonly string[] => [
+  ...Object.entries(OUTSIDE_GUIDES).flatMap(([id, reason]) => {
+    const capability = capabilities.find(entry => entry.id === id);
+    if (capability === undefined)
+      return [`OUTSIDE_GUIDES names '${id}', which the register lacks`];
+    const holds =
+      reason === 'operator'
+        ? capability.permissions.some(
+            permission =>
+              !rolesGranting(permission).some(role =>
+                STORE_ROLES.includes(role),
+              ),
+          )
+        : capability.screens.length > 0 &&
+          capability.screens.every(screen =>
+            screen.startsWith('page:/account'),
+          );
+    return holds
+      ? []
+      : [
+          `'${id}' is not ${reason === 'operator' ? 'operator-only' : 'on the own account page'}`,
+        ];
+  }),
+  ...guides.flatMap(({ name, markdown }) => {
+    if (!isVertical(name)) return [];
+    const cited = new Set([...markdown.matchAll(CITATION)].map(([, id]) => id));
+    return capabilities
+      .filter(
+        capability =>
+          capability.status === 'implemented' &&
+          capability.screens.length > 0 &&
+          citesFor(capability, name) &&
+          OUTSIDE_GUIDES[capability.id] === undefined &&
+          !cited.has(capability.id),
+      )
+      .map(capability => `guides/${name}.md never cites '${capability.id}'`);
+  }),
+];
+
 /** The vertical guides, refused at build when one cites what its vertical does not do. */
 export const verticalGuidesSource = (): DocsSource => {
-  const problems = guideProblems(readGuides());
+  const guides = readGuides();
+  const problems = [...guideProblems(guides), ...uncitedProblems(guides)];
   if (problems.length > 0) {
     throw new Error(`docs-site: ${problems.join('; ')}`);
   }

@@ -1,3 +1,4 @@
+import { describeEntityColumns } from '@entifix/core';
 import { OrderItem, ProductOrder } from '@r10c/business-ts-order-management';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -42,5 +43,20 @@ describe('PRODUCT_ORDER_LIST_VIEW', () => {
       'paymentMethod',
     ])
       expect(PRODUCT_ORDER_LIST_VIEW.hiddenColumns).not.toContain(member);
+  });
+});
+
+describe('PRODUCT_ORDER_LIST_VIEW', () => {
+  // EntityTable throws on a hidden column that is no column — a member drawn
+  // nowhere (`display: 'none'`) included — and takes the whole list down.
+  it('hides only columns the list draws', () => {
+    const drawn = describeEntityColumns(ProductOrder)
+      .filter(column => column.presentation !== 'none')
+      .map(column => column.name);
+    expect(
+      PRODUCT_ORDER_LIST_VIEW.hiddenColumns?.filter(
+        name => !drawn.includes(name),
+      ),
+    ).toEqual([]);
   });
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { adjustmentOutcomeOf, isAdjustmentOutcome } from './adjustment-outcome';
+import {
+  adjustmentOutcomeOf,
+  applyingOrderOf,
+  isAdjustmentOutcome,
+} from './adjustment-outcome';
 
 describe('an answer to an adjustment (ADR 0092 §3)', () => {
   it('narrows a query param to the closed set', () => {
@@ -21,5 +25,51 @@ describe('an answer to an adjustment (ADR 0092 §3)', () => {
     expect(adjustmentOutcomeOf('accepted', undefined, undefined)).toBe(
       'failed',
     );
+  });
+});
+
+describe('the order an acceptance is applying', () => {
+  const orders = [
+    { orderId: 'a', adjustment: { status: 'proposed' } },
+    { orderId: 'b', adjustment: { status: 'proposed' } },
+    { orderId: 'c' },
+  ];
+  const accepted = { outcome: 'accepted', flowId: 'f' } as const;
+
+  it('is the one order the flow applies to, never another seller’s', () => {
+    expect(
+      applyingOrderOf(orders, { ...accepted, orderId: 'a' })?.orderId,
+    ).toBe('a');
+    expect(
+      applyingOrderOf(orders, { ...accepted, orderId: 'b' })?.orderId,
+    ).toBe('b');
+  });
+
+  it('is none once applied, without a flow, or for another answer', () => {
+    expect(
+      applyingOrderOf([{ orderId: 'a', adjustment: { status: 'applied' } }], {
+        ...accepted,
+        orderId: 'a',
+      }),
+    ).toBeUndefined();
+    expect(
+      applyingOrderOf(orders, { ...accepted, orderId: 'c' }),
+    ).toBeUndefined();
+    expect(
+      applyingOrderOf(orders, { outcome: 'accepted', orderId: 'a' }),
+    ).toBeUndefined();
+    expect(
+      applyingOrderOf(orders, {
+        outcome: 'rejected',
+        flowId: 'f',
+        orderId: 'a',
+      }),
+    ).toBeUndefined();
+    expect(
+      applyingOrderOf([{ orderId: 'a', adjustment: { status: 'accepted' } }], {
+        ...accepted,
+        orderId: 'a',
+      })?.orderId,
+    ).toBe('a');
   });
 });

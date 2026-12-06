@@ -100,6 +100,18 @@ const SCREENS = [
     path: '/es/order/product-order',
     ready: { record: '7KQ4-M2XD' },
   },
+  // A buyer's return request, listed and opened for the vendor's decision
+  // (ADR 0090).
+  {
+    screen: 'operaciones-return-requests',
+    path: '/es/order/return-request',
+    ready: { record: '7KQ4-RTRN' },
+  },
+  {
+    screen: 'return-request',
+    path: '/es/order/return-request/return-request-1',
+    ready: { role: 'button', name: 'Aceptar devolución' },
+  },
   {
     screen: 'order-awaiting-payment',
     path: '/es/order/product-order/product-order-awaiting-link-1',
@@ -249,6 +261,21 @@ const DIALOGS = [
     screen: 'dialog-account-payment',
     path: '/es/sales/customer/customer-constructora-sol',
     verb: 'Registrar abono',
+  },
+  {
+    screen: 'dialog-buyer-invite',
+    path: '/es/sales/customer/customer-constructora-sol',
+    verb: 'Invitar a la tienda',
+  },
+  {
+    screen: 'dialog-return-request-accept',
+    path: '/es/order/return-request/return-request-1',
+    verb: 'Aceptar devolución',
+  },
+  {
+    screen: 'dialog-return-request-decline',
+    path: '/es/order/return-request/return-request-1',
+    verb: 'Rechazar devolución',
   },
   {
     screen: 'dialog-statement-mail',

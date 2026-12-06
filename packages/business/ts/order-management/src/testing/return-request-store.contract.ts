@@ -20,6 +20,7 @@ const plain = (request: ReturnRequest | undefined) =>
     decidedAt: request.decidedAt?.toISOString(),
     lines: request.lines.map(line => ({
       itemIndex: line.itemIndex,
+      name: line.name,
       quantity: line.quantity,
     })),
   };
@@ -37,7 +38,11 @@ export const aReturnRequest = (
     vendorId: 'v-1',
     groupId: 'grp-1',
     lines: [
-      Object.assign(new ReturnRequestLine(), { itemIndex: 0, quantity: 1 }),
+      Object.assign(new ReturnRequestLine(), {
+        itemIndex: 0,
+        name: 'Lámpara',
+        quantity: 1,
+      }),
     ],
     reason: 'damaged' as const,
     note: 'llegó rayado',

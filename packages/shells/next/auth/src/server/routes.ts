@@ -7,7 +7,7 @@ import type { SignInAudience } from '@r10c/business-ts-authn';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { authorizationHeader } from './principal';
-import { safeRedirect, shopLanding } from './redirect';
+import { redirectWithin, safeRedirect, shopLanding } from './redirect';
 import {
   AUTH_SERVICE_URL,
   type AuthResult,
@@ -86,7 +86,7 @@ const oidcStartFor = (audience: SignInAudience) =>
     if (res?.ok !== true) {
       const failed = new URL('/', request.nextUrl.origin);
       failed.searchParams.set('error', 'providerUnavailable');
-      return NextResponse.redirect(failed);
+      return redirectWithin(failed, request.nextUrl.origin);
     }
 
     const { authorizationUrl } = await res.json();
@@ -119,7 +119,7 @@ const oidcCallbackFor = (audience: SignInAudience) =>
     if (providerError !== null || code === null || state === null) {
       const failed = new URL('/', origin);
       failed.searchParams.set('error', providerError ?? 'invalidRequest');
-      return NextResponse.redirect(failed);
+      return redirectWithin(failed, origin);
     }
 
     const { device, issued } = readDeviceContext(request);
@@ -137,7 +137,7 @@ const oidcCallbackFor = (audience: SignInAudience) =>
     if (res === undefined) {
       const failed = new URL('/', origin);
       failed.searchParams.set('error', 'providerUnavailable');
-      return NextResponse.redirect(failed);
+      return redirectWithin(failed, origin);
     }
 
     const data = await res.json();
@@ -145,7 +145,7 @@ const oidcCallbackFor = (audience: SignInAudience) =>
     if (!res.ok) {
       const failed = new URL('/', origin);
       failed.searchParams.set('error', data.code ?? 'unexpected');
-      return NextResponse.redirect(failed);
+      return redirectWithin(failed, origin);
     }
 
     await setSessionCookies(data);
@@ -162,7 +162,7 @@ const oidcCallbackFor = (audience: SignInAudience) =>
       audience === 'shop'
         ? shopLanding(data.redirect, origin)
         : safeRedirect(data.redirect, origin);
-    const response = NextResponse.redirect(new URL(landing, origin));
+    const response = redirectWithin(landing, origin);
     return issued ? applyDeviceCookie(response, device.deviceId) : response;
   };
 

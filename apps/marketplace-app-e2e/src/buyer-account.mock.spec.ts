@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { expectAccessible, PALETTES, usePalette } from './a11y';
 import { fillDelivery } from './support/delivery';
 import { expect, scriptStream, test } from './support/stream-fixture';
 
@@ -53,6 +54,25 @@ test.describe('Mi cuenta (ADR 0093 §5)', () => {
     );
     await expect(page.getByTestId('statement-unlink')).toBeVisible();
   });
+
+  // Mi cuenta and a vendor's statement are a signed-in buyer's own screens,
+  // so the storefront's walk, signed out, never reaches them (ADR 0075).
+  for (const palette of PALETTES)
+    test(`Mi cuenta and a statement meet the gate in ${palette}`, async ({
+      page,
+    }) => {
+      await usePalette(page, palette);
+      await signIn(page);
+      await page.goto('/es/account');
+      await expect(
+        page.getByTestId('account-vendor-demo-organization'),
+      ).toBeVisible();
+      await expectAccessible(page, `account:${palette}`);
+
+      await page.goto('/es/account/credit/demo-organization');
+      await expect(page.getByTestId('statement-summary')).toBeVisible();
+      await expectAccessible(page, `account-statement:${palette}`);
+    });
 
   test('a session sales-service does not answer is a signed-out visitor', async ({
     page,

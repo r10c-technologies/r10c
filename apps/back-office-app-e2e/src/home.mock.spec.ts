@@ -35,10 +35,11 @@ test('a vendor sees what needs them today, with the seeded counts', async ({
 }) => {
   await page.goto('/es/home');
 
-  // Two shipments wait for dispatch, one position has nothing to sell, and
-  // the next run pays Q 125.50.
+  // Three shipments wait on the vendor — two to dispatch and a return the
+  // courier collects, the worklist the tile counts — one position has nothing
+  // to sell, and the next run pays Q 125.50.
   await expect(
-    page.getByRole('link', { name: /Envíos por despachar.*2/ }),
+    page.getByRole('link', { name: /Envíos por despachar.*3/ }),
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: /Productos agotados.*1/ }),
@@ -78,7 +79,7 @@ test('a stock read that fails leaves the other tiles standing', async ({
     tiles(page).filter({ hasText: 'Productos agotados' }).getByRole('button'),
   ).toBeVisible();
   // ...and the others are still there to activate.
-  const dispatch = page.getByRole('link', { name: /Envíos por despachar.*2/ });
+  const dispatch = page.getByRole('link', { name: /Envíos por despachar.*3/ });
   await dispatch.focus();
   await expect(dispatch).toBeFocused();
   await expect(

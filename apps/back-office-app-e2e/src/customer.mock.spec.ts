@@ -234,3 +234,37 @@ test('sells to the customer on account at their own price, and names them on the
     (ringUps.at(-1)?.body as { buyerTax?: unknown }).buyerTax,
   ).toBeUndefined();
 });
+
+test('sets a customer’s credit limit, in the account’s currency', async ({
+  page,
+}) => {
+  await page.goto('/es/sales/customer/customer-constructora-sol');
+  await openVerb(page, 'Definir límite de crédito');
+  const form = page.getByRole('dialog', {
+    name: 'Definir límite de crédito',
+  });
+  await form.getByRole('textbox', { name: 'Límite de crédito' }).fill('7500');
+  await form.getByRole('button', { name: 'Definir límite de crédito' }).click();
+
+  await expect.poll(() => customerVerbs.at(-1)?.verb).toBe('set-credit-limit');
+  expect(customerVerbs.at(-1)?.body).toEqual({
+    creditLimit: 750_000,
+    currency: 'GTQ',
+  });
+});
+
+test('invites a customer to the shop, at the address on file (ADR 0093 §3)', async ({
+  page,
+}) => {
+  await page.goto('/es/sales/customer/customer-constructora-sol');
+  await openVerb(page, 'Invitar a la tienda');
+  const form = page.getByRole('dialog', { name: 'Invitar a la tienda' });
+
+  await expect(form).toContainText(
+    'La invitación para comprar al crédito en la tienda se enviará a compras@constructora-sol.test.',
+  );
+  await form.getByRole('button', { name: 'Invitar a la tienda' }).click();
+
+  await expect.poll(() => customerVerbs.at(-1)?.verb).toBe('invite-buyer');
+  expect(customerVerbs.at(-1)?.body).toEqual({ language: 'es' });
+});

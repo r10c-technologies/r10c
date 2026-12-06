@@ -48,7 +48,12 @@ export default defineEntifixTest({
   name: '@r10c/fleet-e2e',
   root: import.meta.dirname,
   thresholds: false,
-  exclude: !live ? ['**/*.live.spec.ts'] : cluster ? KILLS_PROCESSES : [],
+  // The demo stage (`*.stage.spec.ts`) runs on its own target, never in the
+  // pass: it leaves its moments behind on purpose.
+  exclude: [
+    '**/*.stage.spec.ts',
+    ...(!live ? ['**/*.live.spec.ts'] : cluster ? KILLS_PROCESSES : []),
+  ],
   hookTimeout: 120_000,
   testTimeout: 300_000,
   fileParallelism: false,

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { allowedRedirectOrigins, safeRedirect, shopLanding } from './redirect';
+import {
+  allowedRedirectOrigins,
+  locationWithin,
+  redirectWithin,
+  safeRedirect,
+  shopLanding,
+} from './redirect';
 
 /** This host, which is also `DEFAULT_REDIRECT`'s default now. */
 const SELF = 'http://localhost:3001';
@@ -97,5 +103,31 @@ describe('shopLanding', () => {
     expect(shopLanding(SELF, SHOP)).toBe('/');
     expect(shopLanding('https://evil.example/x', SHOP)).toBe('/');
     expect(shopLanding(undefined, SHOP)).toBe('/');
+  });
+});
+
+describe('locationWithin', () => {
+  // Next's listener, behind the edge that owns :3000 (ADR 0072).
+  const origin = 'http://localhost:3200';
+
+  it('answers a path for a target on this app, so the browser stays on its own origin', () => {
+    expect(locationWithin('/es/account?x=1#top', origin)).toBe(
+      '/es/account?x=1#top',
+    );
+    expect(
+      locationWithin(new URL('/?error=invalidState', origin), origin),
+    ).toBe('/?error=invalidState');
+  });
+
+  it('keeps a target on another origin absolute', () => {
+    expect(locationWithin('http://localhost:3001/es/home', origin)).toBe(
+      'http://localhost:3001/es/home',
+    );
+  });
+
+  it('redirects with a 307 to that location', () => {
+    const response = redirectWithin('/es', origin);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('/es');
   });
 });

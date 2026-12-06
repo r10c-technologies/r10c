@@ -452,7 +452,14 @@ export const SAMPLE_TERMS: readonly SampleTerm[] = [
     code: 'material',
     label: { es: 'Material', en: 'Material' },
     valueType: 'enum',
-    values: ['Acero', 'Acero inoxidable', 'Galvanizado', 'Latón', 'PVC', 'Cobre'],
+    values: [
+      'Acero',
+      'Acero inoxidable',
+      'Galvanizado',
+      'Latón',
+      'PVC',
+      'Cobre',
+    ],
     appliesTo: ['hardware'],
   },
   {

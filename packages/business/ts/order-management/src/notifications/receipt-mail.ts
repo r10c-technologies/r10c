@@ -274,14 +274,18 @@ export const composeReturnDecisionMail = (input: {
 /**
  * A seller adjusted measured lines before payment (ADR 0092 §3): each line's
  * quantity as ordered and as measured, the new total, and where to accept or
- * reject it — the buyer's receipt. To the group's email on file, in the
- * buyer's locale; `undefined` for a group with no contact.
+ * reject it — the buyer's receipt, opened by a one-time access link, since the
+ * buyer may read the mail on a device that never held the receipt. To the
+ * group's email on file, in the buyer's locale; `undefined` for a group with
+ * no contact.
  */
 export const composeAdjustmentMail = (input: {
   readonly group: CheckoutGroup;
   readonly order: ProductOrder;
+  readonly link: string;
+  readonly linkHours: number;
 }): BuyerMail | undefined => {
-  const { group, order } = input;
+  const { group, order, link, linkHours } = input;
   const contact = group.contact[0];
   if (contact === undefined) return undefined;
   const copy = copyFor(group.locale).adjustment;
@@ -301,25 +305,33 @@ export const composeAdjustmentMail = (input: {
   return {
     to: contact.email,
     subject: fillMailTemplate(copy.subject, number),
-    ...render([
+    ...render(
       [
-        fillMailTemplate(copyFor(group.locale).receipt.greeting, {
-          name: contact.name,
-        }),
+        [
+          fillMailTemplate(copyFor(group.locale).receipt.greeting, {
+            name: contact.name,
+          }),
+        ],
+        [fillMailTemplate(copy.intro, number)],
+        lines,
+        [
+          fillMailTemplate(copy.total, {
+            amount: money(
+              localeOf(group.locale),
+              // Written with the lines it totals.
+              order.adjustmentTotal as number,
+              order.currency,
+            ),
+          }),
+        ],
+        [copy.closing],
+        [
+          fillMailTemplate(copyFor(group.locale).access.link, {
+            hours: linkHours,
+          }),
+        ],
       ],
-      [fillMailTemplate(copy.intro, number)],
-      lines,
-      [
-        fillMailTemplate(copy.total, {
-          amount: money(
-            localeOf(group.locale),
-            // Written with the lines it totals.
-            order.adjustmentTotal as number,
-            order.currency,
-          ),
-        }),
-      ],
-      [copy.closing],
-    ]),
+      { href: link, label: copyFor(group.locale).access.action },
+    ),
   };
 };

@@ -12,7 +12,11 @@ import {
   soldAsOf,
   stockSourceOf,
 } from '@r10c/business-ts-sales-vocabulary';
-import { configSourceFor, SEEDED_VENDORS } from '@r10c/utils-ts-fleet';
+import {
+  configSourceFor,
+  sampleOfferingId,
+  SEEDED_VENDORS,
+} from '@r10c/utils-ts-fleet';
 import { type Db, MongoClient } from 'mongodb';
 
 /**
@@ -71,14 +75,7 @@ export const [HARDWARE, PHONE, SHOEMAKING] = SEEDED_VENDORS;
  * A seeded product's offering id, by its key in the store's catalog — the id
  * the catalog seed writes for its position, under the store's prefix.
  */
-export const offeringIdOf = (
-  vendor: (typeof SEEDED_VENDORS)[number],
-  key: string,
-): string => {
-  const index = vendor.products.findIndex(product => product.key === key);
-  if (index < 0) throw new Error(`${vendor.slug} seeds no product '${key}'`);
-  return `${vendor.idPrefix}product-offering-${String(index + 1)}`;
-};
+export const offeringIdOf = sampleOfferingId;
 
 /** Each store's offering ids whose seeded status is `status`. */
 export const offeringIdsWith = (
@@ -311,11 +308,17 @@ export interface Capability {
   readonly digest: string;
 }
 
-/** A buyer's capability, minted the way the storefront mints one. */
-export const capability = (): Capability => {
-  const nonce = randomBytes(32).toString('hex');
-  return { nonce, digest: createHash('sha256').update(nonce).digest('hex') };
-};
+/**
+ * A buyer's capability, minted the way the storefront mints one — or, given a
+ * nonce, the one that nonce is: the demo stage names its receipts by a
+ * stable nonce, so a second run reaches the same ones.
+ */
+export const capability = (
+  nonce: string = randomBytes(32).toString('hex'),
+): Capability => ({
+  nonce,
+  digest: createHash('sha256').update(nonce).digest('hex'),
+});
 
 export interface Segment {
   readonly vendorId: string;
@@ -369,13 +372,39 @@ const pinOf = async (offeringId: string) => {
   };
 };
 
+/** The buyer's contact on a checkout; a spec that names none buys as Ana. */
+export interface Contact {
+  readonly name: string;
+  readonly phone: string;
+  readonly email: string;
+}
+
+const ANA: Contact = {
+  name: 'Ana López',
+  phone: '+50255551234',
+  email: 'ana@correo.com',
+};
+
+export interface CheckoutOptions {
+  /** The receipt's capability; a fresh one when absent. */
+  readonly capability?: Capability;
+  /**
+   * The start's `Idempotency-Key`; a fresh one when absent. The same key
+   * reaches the flow it first started (ADR 0066), which is how the demo stage
+   * runs twice and stages once.
+   */
+  readonly idempotencyKey?: string;
+  readonly contact?: Contact;
+}
+
 /** `POST /api/flow/checkout`, as the storefront starts one. */
 export const startCheckout = async (
   segments: readonly Segment[],
   /** The signed-in buyer's access token, forwarded as the storefront does (ADR 0093 §4). */
   buyerToken?: string,
+  options: CheckoutOptions = {},
 ): Promise<Started> => {
-  const cap = capability();
+  const cap = options.capability ?? capability();
   const pins = new Map(
     await Promise.all(
       segments
@@ -404,7 +433,10 @@ export const startCheckout = async (
   const res = await fetch(`${FLEET.transaction}/api/flow/checkout`, {
     method: 'POST',
     // The coordinator's inbound token — the one the storefront holds.
-    headers: await crossingHeaders('transaction-service'),
+    headers: await crossingHeaders(
+      'transaction-service',
+      options.idempotencyKey,
+    ),
     body: JSON.stringify({
       channel: { type: 'storefront' },
       ...(buyerToken === undefined ? {} : { buyerToken }),
@@ -435,9 +467,7 @@ export const startCheckout = async (
       // A storefront checkout names where its parcels go (ADR 0076 §3); the
       // receipt mail lands in Mailpit.
       contact: {
-        name: 'Ana López',
-        phone: '+50255551234',
-        email: 'ana@correo.com',
+        ...(options.contact ?? ANA),
         destination: {
           departamento: '01',
           municipio: '0108',
@@ -540,6 +570,69 @@ export const recordGuide = (
   );
 
 /**
+ * An order's parcel guided, dispatched and delivered by the lab's courier.
+ * Each move is taken only from the state before it, so a parcel already
+ * dispatched or delivered is waited on rather than moved again — which is what
+ * lets the demo stage run twice.
+ */
+export const deliver = async (orderId: string, bearer: string) => {
+  const delaySeconds = Number(
+    await configValue(
+      'fulfilment-service',
+      'fulfilment',
+      'courierSimulatorDelaySeconds',
+    ),
+  );
+  const orders = (await mongo('order')).collection('product-order');
+  const status = async () =>
+    String((await orders.findOne({ id: orderId }))?.['status'] ?? '');
+  if ((await status()) === 'fulfilled') return { delaySeconds };
+  const shipment = await (
+    await mongo(`fulfilment_${await vendorOf(orderId)}`)
+  )
+    .collection('shipping-order')
+    .findOne({ id: orderId });
+  if (shipment?.['trackingNumber'] === undefined) {
+    const guided = await recordGuide(orderId, bearer);
+    if (guided.status !== 200)
+      throw new Error(`recording the guide answered ${String(guided.status)}`);
+  }
+  if (
+    shipment?.['status'] === undefined ||
+    shipment['status'] === 'awaiting-dispatch'
+  ) {
+    const dispatched = await fetch(
+      `${FLEET.fulfilment}/api/shipping-order/${orderId}/dispatch`,
+      {
+        method: 'POST',
+        headers: { authorization: bearer, 'content-type': 'application/json' },
+        body: '{}',
+      },
+    );
+    if (dispatched.status !== 202)
+      throw new Error(`dispatch answered ${String(dispatched.status)}`);
+  }
+  await eventually(status, current => current === 'fulfilled', {
+    timeoutMs: (delaySeconds + 90) * 1000,
+    what: `order ${orderId} to be delivered`,
+  });
+  return { delaySeconds };
+};
+
+/** The vendor an order was placed with. */
+const vendorOf = async (orderId: string) =>
+  String(
+    present(
+      (await (
+        await mongo('order')
+      )
+        .collection('product-order')
+        .findOne({ id: orderId })) ?? undefined,
+      `order ${orderId}`,
+    )['vendorId'],
+  );
+
+/**
  * A cash-on-delivery order of one unit from the hardware store, dispatched
  * and delivered by the lab's courier: what a buyer may ask to return. Answers
  * the order's id and the checkout's capability, whose nonce the buyer asks
@@ -572,36 +665,6 @@ export const deliveredOrder = async (bearer: string) => {
   const orderId = String(
     present((await ordersOf(checkout.flowId))[0], 'the order')['id'],
   );
-  const guided = await recordGuide(orderId, bearer);
-  if (guided.status !== 200)
-    throw new Error(`recording the guide answered ${String(guided.status)}`);
-  const dispatched = await fetch(
-    `${FLEET.fulfilment}/api/shipping-order/${orderId}/dispatch`,
-    {
-      method: 'POST',
-      headers: { authorization: bearer, 'content-type': 'application/json' },
-      body: '{}',
-    },
-  );
-  if (dispatched.status !== 202)
-    throw new Error(`dispatch answered ${String(dispatched.status)}`);
-  const delaySeconds = Number(
-    await configValue(
-      'fulfilment-service',
-      'fulfilment',
-      'courierSimulatorDelaySeconds',
-    ),
-  );
-  await eventually(
-    async () =>
-      (await mongo('order'))
-        .collection('product-order')
-        .findOne({ id: orderId }),
-    order => order?.['status'] === 'fulfilled',
-    {
-      timeoutMs: (delaySeconds + 90) * 1000,
-      what: 'the parcel to be delivered',
-    },
-  );
+  const { delaySeconds } = await deliver(orderId, bearer);
   return { orderId, capability: checkout.capability, delaySeconds };
 };

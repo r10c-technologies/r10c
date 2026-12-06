@@ -863,9 +863,16 @@ export const r10c: EsR10c = {
       label: 'Message the buyer on WhatsApp',
       text: {
         preparing: 'Hi, about your order {{number}}: we are preparing it.',
+        about: 'Hi, I am writing about your order {{number}}.',
         dispatched:
           'Hi, your order {{number}} is on its way. Your tracking number is {{tracking}}.',
         delivered: 'Hi, did your order {{number}} arrive well?',
+        pickup:
+          'Hi, about the return of your order {{number}}: a courier will come to collect it.',
+        pickedUp:
+          'Hi, the courier has collected the return of your order {{number}}.',
+        received:
+          'Hi, we received the return of your order {{number}}; your refund is on its way.',
       },
     },
     guide: {

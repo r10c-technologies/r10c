@@ -277,7 +277,8 @@ describe('the sample dictionary (ADR 0014)', () => {
       expect(term.code).toMatch(/^[a-z][a-zA-Z0-9]*$/);
       expect((term.values ?? []).length > 0).toBe(term.valueType === 'enum');
       if (term.unit !== undefined) expect(term.valueType).toBe('number');
-      for (const key of term.appliesTo ?? []) expect(sampleCategory(key)).toBeDefined();
+      for (const key of term.appliesTo ?? [])
+        expect(sampleCategory(key)).toBeDefined();
     }
     expect(sampleTermId('length')).toBe('term-length');
     expect(() => sampleTermId('size')).toThrow(/No sample term/);
@@ -294,20 +295,36 @@ describe('the sample dictionary (ADR 0014)', () => {
       },
       { code: 'gauge', label: 'Calibre', valueType: 'string' },
     ]);
-    expect(sampleCharacteristicRows(['bateria-10000', 'cargador-usb-c-20w'])).toEqual([
+    expect(
+      sampleCharacteristicRows(['bateria-10000', 'cargador-usb-c-20w']),
+    ).toEqual([
       expect.objectContaining({ code: 'connectorType' }),
-      { code: 'capacity', label: 'Capacidad', valueType: 'number', unit: 'mAh' },
+      {
+        code: 'capacity',
+        label: 'Capacidad',
+        valueType: 'number',
+        unit: 'mAh',
+      },
       expect.objectContaining({ code: 'power', termId: 'term-power' }),
     ]);
-    expect(
-      sampleCharacteristicRows(['cargador-usb-c-20w'])[0],
-    ).toMatchObject({ required: true });
+    expect(sampleCharacteristicRows(['cargador-usb-c-20w'])[0]).toMatchObject({
+      required: true,
+    });
     expect(sampleCharacteristicRows(['no-such-product'])).toEqual([]);
     expect(
       sampleCharacteristicRows(['x'], {
-        x: [{ code: 'own', value: 'v', required: true, own: { label: 'Own', valueType: 'string' } }],
+        x: [
+          {
+            code: 'own',
+            value: 'v',
+            required: true,
+            own: { label: 'Own', valueType: 'string' },
+          },
+        ],
       }),
-    ).toEqual([{ code: 'own', label: 'Own', valueType: 'string', required: true }]);
+    ).toEqual([
+      { code: 'own', label: 'Own', valueType: 'string', required: true },
+    ]);
     expect(() =>
       sampleCharacteristicRows(['x'], { x: [{ code: 'loose', value: 'v' }] }),
     ).toThrow(/declares no label/);

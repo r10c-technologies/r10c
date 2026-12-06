@@ -455,6 +455,73 @@ export const app = {
         'De abrir la tienda a cobrar la comisión, para cada tipo de comercio del MVP.',
       inSpanish: '(en español, el idioma de los comerciantes a quienes sirven)',
     },
+    demo: {
+      title: 'Guion de la demostración',
+      description:
+        'Cada paso de la demostración por vertical, quién lo hace, en qué pantalla y desde qué momento preparado.',
+      stage:
+        'Antes de mostrar: `pnpm run demo:stage` deja cada momento en el laboratorio recién reiniciado, por los mismos flujos que usa un comercio. Katherine (`katherine@example.com`) es la compradora; cada tienda la atiende su administrador. Toda cuenta sembrada usa la contraseña `Password123!`.',
+      sheets: 'Hojas de ejemplo',
+      sheetsIntro:
+        'La hoja de clientes ya está cargada por la preparación; la de precios se carga en vivo.',
+      customersSheet: 'Clientes',
+      pricesSheet: 'Precios por cliente',
+      step: 'Paso',
+      who: 'Quién',
+      screen: 'Pantalla',
+      startsFrom: 'Parte de',
+      useCase: 'Caso de uso',
+      receiptOnly: 'Con el recibo, sin permiso',
+      personas: {
+        buyer: 'Katherine, compradora',
+        vendor: 'El administrador de la tienda',
+      },
+      moments: {
+        live: 'Nada preparado: se hace en vivo',
+        'customers-imported':
+          'Los clientes de la tienda, ya cargados de su hoja',
+        'buyer-linked': 'Katherine, vinculada a su cuenta en la tienda',
+        delivered: 'Un pedido de Katherine, entregado',
+        overdue: 'Constructora Sol, con un saldo vencido y su interés',
+        'on-account': 'Una compra de Katherine a su cuenta',
+        measured:
+          'Un corte medido de cable, esperando el ajuste antes del pago',
+        adjusted:
+          'Otro corte medido, con un ajuste propuesto esperando a Katherine',
+        returning: 'Una devolución pedida por Katherine, esperando a la tienda',
+        rated: 'El martillo, calificado por quienes lo recibieron',
+      },
+      steps: {
+        'buy-by-the-metre':
+          'Katherine compra cable por metro y paga contra entrega',
+        'buy-by-the-yard': 'Katherine compra cuerina por yarda',
+        'my-account': 'Katherine ve su crédito y sus movimientos en Mi cuenta',
+        'buy-on-account':
+          'Katherine compra a su cuenta, al precio que le dieron',
+        'ask-to-return': 'Katherine pide devolver parte de un pedido entregado',
+        'accept-return-by-courier':
+          'La tienda acepta la devolución y manda a recogerla',
+        'record-pickup':
+          'La tienda registra que el mensajero recogió el paquete',
+        'adjust-measured-cut': 'La tienda ajusta el corte a lo que midió',
+        'accept-adjustment':
+          'Katherine acepta el ajuste y el pago espera el nuevo total',
+        'overdue-statement':
+          'La tienda abre el estado de cuenta vencido con su interés',
+        'mail-statement': 'La tienda envía el estado de cuenta por correo',
+        'load-price-sheet':
+          'La tienda carga los precios por cliente desde la hoja',
+        'sell-at-the-counter':
+          'La tienda vende en mostrador a la cuenta del cliente',
+        'see-ratings': 'Katherine ve la calificación del martillo',
+        'filter-by-my-phone': 'Katherine filtra por el modelo de su teléfono',
+        'dispatch-with-a-guide': 'La tienda registra la guía y despacha',
+        'decline-return': 'La tienda rechaza una devolución y explica por qué',
+        'own-prices': 'La tienda ve los precios propios de un cliente',
+        'take-back-at-the-counter':
+          'La tienda recibe una devolución en mostrador',
+      },
+    },
     // A domain as a merchant reads it, never its ODA name (#787).
     domains: {
       'party-management': 'Personas y organizaciones',

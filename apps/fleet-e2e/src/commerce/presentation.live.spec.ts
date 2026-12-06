@@ -172,6 +172,29 @@ it('lets a burst of rolls and loose metres over the last of the cable take only 
   // Hold all but two and a half rolls' worth, so the burst competes for
   // exactly that much and the rest of the lab keeps its cable.
   const LEFT = 250_000;
+  // A lab the demo was staged on holds some cable already: receive what the
+  // burst needs, through the vendor's own ledger, rather than assume a seed.
+  const short = LEFT + 1000 - (await free(METRE));
+  if (short > 0) {
+    const received = await fetch(`${FLEET.stock}/api/stock-movement`, {
+      method: 'POST',
+      headers: {
+        authorization: await vendorBearer(HARDWARE.organizationId),
+        'content-type': 'application/json',
+        'idempotency-key': key(),
+      },
+      body: JSON.stringify({
+        meta: { type: 'entity', entity: 'stock-movement' },
+        data: {
+          offeringId: METRE,
+          unit: 'M',
+          quantity: short,
+          reason: 'receipt',
+        },
+      }),
+    });
+    expect(received.status, await received.text()).toBeLessThan(300);
+  }
   const padding = (await free(METRE)) - LEFT;
   expect(padding).toBeGreaterThan(0);
   const stockHeaders = {

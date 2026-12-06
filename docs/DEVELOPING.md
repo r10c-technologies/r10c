@@ -354,6 +354,11 @@ settlement cannot disagree about who exists:
 
 Every seeded account's password is `Password123!`. Alan is also a member of the
 phone store, not by default, so the organization switcher has somewhere to go.
+**Katherine** (`katherine@example.com`, `user-7`) is the demo's buyer: the
+`buyer` role and no membership, signing in at the storefront like any buyer
+(ADR 0093). Her name, party and NIT are `DEMO_BUYER` in `@r10c/utils-ts-fleet`,
+which each store's sample customer sheet also reads, so the customer she is
+in every store is the one she links to.
 Each store's catalog is a hand-written list in
 `packages/utils/ts/fleet/src/sample-stores/`, with invented names and brands
 (ADR 0025) and **illustrative** prices in quetzales; the stores are flagged
@@ -1440,6 +1445,42 @@ config-service was still seeding, and `node --watch` then waits for a file
 change, not a retry — so it came up only when a rebuild happened to touch it.
 The target now curls `GET :3190/api/health/ready` first, with a three-second
 deadline per attempt: one without it hung on a half-open socket.
+
+### Staging the demo
+
+A fresh lab holds a catalog and no history: no order, no buyer, no balance,
+no request. `pnpm run demo:stage` puts on it every moment the demo script
+starts from ([ADR 0095](adr/0095-the-demo-script-is-a-register-and-a-live-spec-walks-it.md)),
+through the fleet's own routes and flows only:
+
+```sh
+pnpm run back-office:dev:reset    # then, once every port answers:
+pnpm run demo:stage               # ~12 minutes, mostly the simulated courier
+# the script, walked against what it staged:
+E2E_PROFILE=live pnpm exec playwright test -c apps/back-office-app-e2e/playwright.config.ts demo.live
+E2E_PROFILE=live pnpm exec playwright test -c apps/marketplace-app-e2e/playwright.config.ts demo.live
+```
+
+It runs as `@r10c/fleet-e2e:demo-stage`, a Vitest file excluded from the
+suite's own run. Katherine's invitations are read from Mailpit, so on a
+fleet with no mailbox her link and the sale on her account are skipped. Every flow starts under a key named for its moment and every
+receipt's nonce derives from the same name (`demoKey`, `demoNonce` in
+`@r10c/utils-ts-fleet`), so **a second run finds each moment and changes
+nothing**. It honours `FLEET_TARGET=cluster` like the live pass, which makes
+it the seed step of the cloud demo environment.
+
+The script itself is `DEMO_SCRIPTS` in `tools/capabilities/src/demo-scripts.ts`,
+rendered per vertical at `/es/demo/<vertical>/` on the documentation site with
+each store's sample sheets. Each walk is a `demo.live.spec.ts` that opens every
+scripted step's screen at its staged moment and asserts the verb is offered;
+it clicks nothing through, so it runs any number of times after one stage.
+
+⚠️ **Run the walks with `playwright test`, not `pnpm nx e2e`, while the fleet
+runs.** The Nx target
+first builds the app and every library under it, fifty-odd tasks; the one time
+it ran beside a `dev` fleet it left every service of that fleet down, and the
+walk signed in against no auth-service (`?error=providerUnavailable`). Playwright alone
+reuses the servers `dev` started.
 
 ## Flows, fragments and the checks that hold them
 

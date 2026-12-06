@@ -38,7 +38,9 @@ describe('readLearnedCompanions', () => {
     ['no answer', () => Promise.reject(new Error('ECONNREFUSED'))],
   ])('logs %s and reads it as nothing learned', async (_, respond) => {
     answering(respond);
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logged = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
 
     expect(await readLearnedCompanions('case')).toEqual([]);
     expect(logged).toHaveBeenCalledOnce();

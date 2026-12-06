@@ -8,6 +8,7 @@
     "mp:dev:reset": "bash infra/local/reset.sh && nx run marketplace-app:dev",
     "back-office:dev": "nx run back-office-app:dev",
     "back-office:dev:reset": "bash infra/local/reset.sh && nx run back-office-app:dev",
+    "demo:stage": "E2E_PROFILE=live pnpm nx run @r10c/fleet-e2e:demo-stage --output-style=static",
     "dev-infra:doctor": "bash infra/local/doctor.sh",
     "dev-infra:map": "node tools/fleet-map.mjs",
     "dev-ports:free": "bash tools/free-ports.sh",

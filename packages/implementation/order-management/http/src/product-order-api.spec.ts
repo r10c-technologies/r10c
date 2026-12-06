@@ -108,6 +108,9 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     Layer.succeed(ProductRatingStoreTag, ratings.store),
     Layer.succeed(BuyerNotifierTag, notifier),
     Layer.succeed(AdjustMaxPercentTag, 15),
+    // An adjustment's mail carries the buyer's way back (ADR 0076 §6).
+    Layer.succeed(AccessLinkHours, 24),
+    Layer.succeed(StorefrontUrl, 'http://shop.test'),
   );
   type R =
     | ProductOrderStoreTag
@@ -122,7 +125,9 @@ const world = (windows = { cancelWindowSeconds: 600, receiptDays: 30 }) => {
     | ReturnRequestStoreTag
     | ProductRatingStoreTag
     | BuyerNotifierTag
-    | AdjustMaxPercentTag;
+    | AdjustMaxPercentTag
+    | AccessLinkHours
+    | StorefrontUrl;
   return {
     stores,
     requests,

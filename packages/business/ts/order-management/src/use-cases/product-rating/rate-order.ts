@@ -41,7 +41,12 @@ export const rateOrderAsBuyer = (input: {
   Effect.gen(function* () {
     const order = yield* (yield* ProductOrderStoreTag).get(input.orderId);
     if (order === undefined) return yield* new CancelNotAuthorized();
-    yield* groupForBuyer(order.groupId, input.nonce, verifyReceiptCapability);
+    yield* groupForBuyer(
+      order.groupId,
+      input.nonce,
+      verifyReceiptCapability,
+      input.now,
+    );
     if (order.status !== 'fulfilled')
       return yield* new OrderNotRatable({
         orderId: input.orderId,

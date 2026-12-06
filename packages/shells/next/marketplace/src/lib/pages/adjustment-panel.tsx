@@ -31,15 +31,25 @@ export function AdjustmentPanel({
   locale,
   order,
   names,
+  applying = false,
 }: {
   readonly locale: Locale;
   readonly order: ReceiptOrder;
   /** Each line's name, by its offering, as the card shows it. */
   readonly names: ReadonlyMap<string, string>;
+  /**
+   * The buyer's acceptance started the flow that applies it, which the read
+   * may not show yet: what they answered is no longer offered to answer.
+   */
+  readonly applying?: boolean;
 }) {
   const t = getServerTFor(locale, 'r10c');
-  const adjustment = order.adjustment;
-  if (adjustment === undefined) return undefined;
+  const read = order.adjustment;
+  if (read === undefined) return undefined;
+  const adjustment =
+    applying && read.status === 'proposed'
+      ? { ...read, status: 'accepted' as const }
+      : read;
   const asLabel = quantityLabel(
     (key, values) => (values ? t(key, values) : t(key)),
     locale,

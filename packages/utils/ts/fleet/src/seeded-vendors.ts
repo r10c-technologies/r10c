@@ -160,3 +160,14 @@ export const sampleMediaPath = (
   vendor: Pick<SeededVendor, 'slug'>,
   product: Pick<SampleProduct, 'key'>,
 ): string => `/samples/${vendor.slug}/${product.key}.svg`;
+
+/**
+ * The offering id a sample store's product is seeded under: the store's
+ * prefix and the product's place in its catalog. What the stage, the live
+ * suite and the demo walk all name a product by.
+ */
+export const sampleOfferingId = (vendor: SeededVendor, key: string): string => {
+  const index = vendor.products.findIndex(product => product.key === key);
+  if (index < 0) throw new Error(`${vendor.slug} seeds no product '${key}'`);
+  return `${vendor.idPrefix}product-offering-${String(index + 1)}`;
+};

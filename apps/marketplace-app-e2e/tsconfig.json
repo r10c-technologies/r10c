@@ -33,6 +33,9 @@
       "path": "../../packages/testing/catalog-fixtures"
     },
     {
+      "path": "../../tools/capabilities"
+    },
+    {
       "path": "../../packages/business/ts/marketplace-vendor"
     },
     {

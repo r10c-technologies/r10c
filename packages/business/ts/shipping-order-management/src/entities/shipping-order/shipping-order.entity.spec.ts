@@ -97,6 +97,16 @@ describe('ShippingOrder', () => {
     expect(flowId).toMatchObject({ filterable: false, sortable: false });
   });
 
+  it('draws no checkout id, and reads its return by the order it came back from', () => {
+    const members = new Map(
+      describeEntityColumns(ShippingOrder).map(member => [member.name, member]),
+    );
+    expect(members.get('groupId')?.presentation).toBe('none');
+    expect(members.get('returnId')?.references).toEqual({
+      entity: 'order-management:product-return',
+    });
+  });
+
   it('reads its amounts as money in minor units of its own currency', () => {
     // Every amount in the fleet is stored in minor units. Without `money`, a
     // generated table prints 5499 where a person reads Q54.99.

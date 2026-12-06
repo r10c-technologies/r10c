@@ -100,6 +100,9 @@ export default defineEntifixTest({
     // A buyer's answer to a seller's adjustment (ADR 0092 §3), the same shape:
     // what it decides is `adjustment-outcome.ts`, covered here.
     '**/lib/cart/adjustment-action.ts',
+    // The adjustment flow's settle, like the cancellation's: a `fetch` over
+    // the receipt's cookie, deciding nothing `settle-decision.ts` does not.
+    '**/lib/cart/settle-adjustment-action.ts',
     // A buyer's rating (ADR 0094), the same shape: what it decides is
     // `rating-outcome.ts`, covered here.
     '**/lib/cart/rating-action.ts',

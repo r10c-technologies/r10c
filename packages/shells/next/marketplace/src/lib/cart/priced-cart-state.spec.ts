@@ -117,7 +117,14 @@ describe('pricedCartOf', () => {
   it('copies what each line is sold as: its characteristics and its variant', () => {
     const screw = Object.assign(offering('o-1', 'v-1', 500), {
       characteristics: [
-        { code: 'length', label: 'Largo', value: '50', valueType: 'number' as const, unit: 'mm', termCode: 'length' },
+        {
+          code: 'length',
+          label: 'Largo',
+          value: '50',
+          valueType: 'number' as const,
+          unit: 'mm',
+          termCode: 'length',
+        },
       ],
       variantValues: [{ axis: 'color' as const, value: 'Negro' }],
     });
@@ -125,11 +132,16 @@ describe('pricedCartOf', () => {
 
     const [sold, bare] = pricedCartOf([
       { line: { offeringId: 'o-1', quantity: 1 }, offering: screw },
-      { line: { offeringId: 'o-2', quantity: 1 }, offering: Object.assign(plain, { variantValues: [] }) },
+      {
+        line: { offeringId: 'o-2', quantity: 1 },
+        offering: Object.assign(plain, { variantValues: [] }),
+      },
     ]).priced;
 
     expect(sold).toMatchObject({
-      characteristics: [{ label: 'Largo', value: '50', valueType: 'number', unit: 'mm' }],
+      characteristics: [
+        { label: 'Largo', value: '50', valueType: 'number', unit: 'mm' },
+      ],
       variantValues: [{ axis: 'color', value: 'Negro' }],
     });
     expect(bare).not.toHaveProperty('characteristics');

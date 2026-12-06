@@ -35,6 +35,20 @@ paso a paso, y nombra el caso de uso detrás de cada paso.
   conserva la versión con la que se vendió
   :use-case[product-configuration-management:product-specification:revise],
   :use-case[product-configuration-management:product-specification:release].
+- Cargar el catálogo desde una hoja de cálculo cuando la tienda ya lo lleva en
+  un archivo: cada fila se carga por su cuenta y la hoja dice cuál no entró
+  :use-case[product-configuration-management:catalog-import:import].
+- Declarar en la ficha las características que el comprador compara, y llenar
+  sus valores en cada oferta para que pueda filtrar por ellas
+  :use-case[product-configuration-management:product-specification:set-characteristics], :use-case[product-configuration-management:product-offering:set-characteristic-values].
+- Sugerir lo que se compra junto, que el comprador ve al lado del producto
+  :use-case[product-configuration-management:product-offering:set-suggestions].
+- Retirar una ficha que ya no se vende, o marcarla obsoleta cuando otra la
+  reemplaza; lo vendido conserva la suya
+  :use-case[product-configuration-management:product-specification:retire], :use-case[product-configuration-management:product-specification:obsolete].
+- Vender un juego a un solo precio, la caja de herramientas con su martillo y
+  sus desarmadores, que descuenta cada pieza de su propia existencia
+  :use-case[product-configuration-management:product-offering:set-kit].
 
 ## 3. Contar la existencia
 
@@ -44,6 +58,8 @@ paso a paso, y nombra el caso de uso detrás de cada paso.
 - Consultar la posición de cada producto y lo que hay apartado por compras en
   curso :use-case[stock-management:stock-item:read],
   :use-case[stock-management:reservation:read].
+- Revisar el historial de cada producto: qué entró, qué salió y por qué
+  :use-case[stock-management:stock-movement:read].
 
 ## 4. Publicar
 
@@ -88,3 +104,63 @@ paso a paso, y nombra el caso de uso detrás de cada paso.
   :use-case[settlement-management:vendor-payout:read]. Entregar ese pago a la
   cuenta de la tienda está planificado y todavía no construido
   :use-case[settlement-management:vendor-payout:disburse].
+
+## 8. Después de la venta
+
+- Recibir en el mostrador lo que el comprador trae de vuelta. La devolución es
+  un registro propio: la venta no se toca, y el dinero o el crédito regresa
+  con la mercadería :use-case[order-management:product-order:return].
+- Atender las solicitudes de devolución que el comprador hace desde su recibo:
+  aceptarla, para que la traiga o para que la recoja un mensajero, o
+  rechazarla diciendo por qué
+  :use-case[order-management:return-request:accept], :use-case[order-management:return-request:decline].
+- Cuando la recoge un mensajero, anotar que la recogió y que llegó a la
+  tienda; el reembolso espera a la mercadería
+  :use-case[shipping-order-management:shipping-order:record-pickup], :use-case[shipping-order-management:shipping-order:record-receipt].
+- Ajustar una línea medida cuando el corte no salió exacto, el cable que salió con medio metro de más, antes de que el comprador pague: él acepta o rechaza el ajuste
+  desde su recibo
+  :use-case[order-management:product-order:adjust-lines], :use-case[order-management:product-order:adjustment].
+
+## 9. Clientes y crédito
+
+- Dar de alta a los clientes de la tienda, o cargarlos desde una hoja con lo
+  que ya debían
+  :use-case[sales-management:customer:write], :use-case[sales-management:customer-import:import].
+- Darle a un cliente sus propios precios, uno por uno o desde una hoja de
+  precios
+  :use-case[sales-management:customer:set-prices], :use-case[sales-management:customer-import:import-prices].
+- Fijar hasta cuánto puede comprar al crédito
+  :use-case[sales-management:customer:set-credit-limit].
+- Leer su estado de cuenta: cada cargo, abono e interés es un movimiento, y
+  ningún saldo se escribe encima de otro
+  :use-case[sales-management:account-movement:read].
+- Registrar lo que paga, devolverle un saldo a favor y perdonarle un interés
+  :use-case[sales-management:customer:record-payment], :use-case[sales-management:customer:refund-credit], :use-case[sales-management:customer:waive-interest].
+- Enviarle su estado de cuenta al correo que tiene registrado
+  :use-case[sales-management:customer:send-statement].
+- Invitarlo a comprar en línea con su cuenta, y deshacer el enlace cuando
+  haga falta
+  :use-case[sales-management:customer:invite-buyer], :use-case[sales-management:customer:unlink-buyer].
+
+## 10. Lo que hace el comprador
+
+Desde el recibo de su pedido, el comprador pide una devolución y califica lo
+que recibió, sin necesidad de una cuenta.
+
+- Acepta la invitación con su propia sesión, y puede soltar el enlace él mismo
+  :use-case[sales-management:buyer-link:redeem], :use-case[sales-management:buyer-link:unlink].
+- Encuentra su pedido otra vez con su correo, por un enlace de un solo uso
+  :use-case[order-management:checkout-group:send-access-link].
+
+## 11. La gente de la tienda
+
+- Darle a cada persona el papel que le toca, y cerrar sus sesiones cuando deja
+  de trabajar en la tienda
+  :use-case[authn:user-identity:update-aspects], :use-case[authn:user-identity:revoke-sessions].
+
+## 12. Ensayarlo
+
+El [guion de la demostración](/es/demo/hardware/) recorre esto mismo, paso a
+paso. Para probar las cargas están la
+[hoja de clientes](/samples/hardware-clientes.csv) y la
+[hoja de precios](/samples/hardware-precios.csv) de la tienda de ejemplo.

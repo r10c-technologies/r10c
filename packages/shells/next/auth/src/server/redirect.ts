@@ -1,3 +1,5 @@
+import { NextResponse } from 'next/server';
+
 import { DEFAULT_REDIRECT } from './session';
 
 /**
@@ -76,3 +78,28 @@ export const shopLanding = (
   const safe = new URL(safeRedirect(candidate, origin), origin);
   return safe.origin === new URL(origin).origin ? safe.toString() : '/';
 };
+
+/**
+ * Where to send a browser, as a `Location` value: a path when the target is
+ * on `origin`, the full URL otherwise. A route handler's `request.nextUrl.origin`
+ * is Next's own listener — `:3200` behind the edge that owns `:3000`
+ * (ADR 0072) — so an absolute `Location` built from it sends the browser off
+ * the origin it is on, where the push stream is not served. A relative one
+ * resolves against the URL the browser actually used.
+ */
+export const locationWithin = (
+  target: URL | string,
+  origin: string,
+): string => {
+  const url = new URL(target, origin);
+  return url.origin === new URL(origin).origin
+    ? `${url.pathname}${url.search}${url.hash}`
+    : url.toString();
+};
+
+/** A `307` to {@link locationWithin}. */
+export const redirectWithin = (target: URL | string, origin: string) =>
+  new NextResponse(null, {
+    status: 307,
+    headers: { location: locationWithin(target, origin) },
+  });

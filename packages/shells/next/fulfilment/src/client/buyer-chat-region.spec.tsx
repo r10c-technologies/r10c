@@ -47,6 +47,34 @@ describe('BuyerChatRegion', () => {
     expect(hrefOf()).toContain('7KQ4-M2XD');
   });
 
+  it('speaks of collecting a return, not of preparing it, on a pickup', () => {
+    const hrefFor = (members: Partial<ShippingOrder>) => {
+      const { unmount } = render(
+        <BuyerChatRegion shipment={aShipment(members)} />,
+      );
+      const href = hrefOf();
+      unmount();
+      return href;
+    };
+    const preparing = hrefFor({});
+    const pickups = (['awaiting-pickup', 'picked-up', 'received'] as const).map(
+      status => hrefFor({ direction: 'return', status }),
+    );
+
+    for (const href of pickups) expect(href).toContain('7KQ4-M2XD');
+    expect(new Set([preparing, ...pickups]).size).toBe(4);
+
+    // A shipment that ended without arriving promises no courier.
+    const ended = (['withdrawn', 'refused', 'returned'] as const).map(status =>
+      hrefFor({ status }),
+    );
+    expect(hrefFor({ direction: 'return', status: 'withdrawn' })).toBe(
+      ended[0],
+    );
+    expect(new Set(ended).size).toBe(1);
+    expect([preparing, ...pickups]).not.toContain(ended[0]);
+  });
+
   it('offers no chat once the address was removed', () => {
     const { container } = render(
       <BuyerChatRegion shipment={aShipment({ destination: [] })} />,

@@ -95,12 +95,13 @@ export function AmountDueCell({ shipment }: { shipment: ShippingOrder }) {
  *
  * ⚠️ A list view, not `hiddenFields`: the record still shows them. `orderId`
  * goes because the number names the same order in words a person reads out.
+ * `groupId` is not here because it is drawn nowhere (`display: 'none'`), and
+ * a hidden column that is no column throws.
  */
 export const SHIPPING_ORDER_LIST_VIEW: EntityCrudListView = {
   hiddenColumns: [
     'orderId',
     'redactedAt',
-    'groupId',
     'taxableBase',
     'taxAmount',
     'taxRegime',

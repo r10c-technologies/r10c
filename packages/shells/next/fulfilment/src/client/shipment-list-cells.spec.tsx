@@ -1,3 +1,4 @@
+import { describeEntityColumns } from '@entifix/core';
 import {
   ShipmentDestination,
   ShippingLine,
@@ -140,5 +141,20 @@ describe('SHIPPING_ORDER_LIST_VIEW', () => {
       'amountDue',
     ])
       expect(SHIPPING_ORDER_LIST_VIEW.hiddenColumns).not.toContain(member);
+  });
+});
+
+describe('SHIPPING_ORDER_LIST_VIEW', () => {
+  // EntityTable throws on a hidden column that is no column — a member drawn
+  // nowhere (`display: 'none'`) included — and takes the whole list down.
+  it('hides only columns the list draws', () => {
+    const drawn = describeEntityColumns(ShippingOrder)
+      .filter(column => column.presentation !== 'none')
+      .map(column => column.name);
+    expect(
+      SHIPPING_ORDER_LIST_VIEW.hiddenColumns?.filter(
+        name => !drawn.includes(name),
+      ),
+    ).toEqual([]);
   });
 });

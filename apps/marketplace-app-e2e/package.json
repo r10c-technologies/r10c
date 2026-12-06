@@ -28,12 +28,14 @@
     }
   },
   "devDependencies": {
+    "@entifix/testing-e2e": "catalog:",
     "@r10c/business-ts-catalog-reference": "workspace:*",
     "@r10c/business-ts-i18n": "workspace:*",
     "@r10c/business-ts-marketplace-catalog": "workspace:*",
-    "@entifix/testing-e2e": "catalog:",
     "@r10c/business-ts-marketplace-vendor": "workspace:*",
+    "@r10c/capabilities": "workspace:*",
     "@r10c/testing-catalog-fixtures": "workspace:*",
-    "@r10c/utils-ts-fleet": "workspace:*"
+    "@r10c/utils-ts-fleet": "workspace:*",
+    "mongodb": "7.9.0"
   }
 }

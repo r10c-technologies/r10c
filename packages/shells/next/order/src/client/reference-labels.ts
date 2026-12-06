@@ -1,5 +1,8 @@
 import type { ReferenceLabelRegistration } from '@entifix/business';
-import { ProductOrder } from '@r10c/business-ts-order-management';
+import {
+  ProductOrder,
+  ProductReturn,
+} from '@r10c/business-ts-order-management';
 
 import { createClientAdapters } from './adapters/create-client-adapters';
 
@@ -13,8 +16,12 @@ import { createClientAdapters } from './adapters/create-client-adapters';
  * Registering it is what makes the fallback apply: an unregistered target
  * has nobody to ask.
  *
+ * A return is read by the order it came back from (`labelMember`), which is
+ * how a return request names the return its acceptance started.
+ *
  * Exported for the host to list, never for another shell (ADR 0077).
  */
 export const ORDER_REFERENCE_LABELS: readonly ReferenceLabelRegistration[] = [
   [ProductOrder, createClientAdapters().productOrderRest],
+  [ProductReturn, createClientAdapters().productReturnRest],
 ];

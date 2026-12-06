@@ -56,7 +56,8 @@ export const characteristicLines = (
         ? undefined
         : terms.find(one => one.code === characteristic.termCode);
     return {
-      label: term === undefined ? characteristic.label : termLabel(term, locale),
+      label:
+        term === undefined ? characteristic.label : termLabel(term, locale),
       value: characteristicValueText(characteristic, locale, words),
     };
   });

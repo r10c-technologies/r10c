@@ -438,6 +438,74 @@ export const app: EsApp = {
         'From opening the store to collecting the commission, for each kind of merchant in the MVP.',
       inSpanish: '(in Spanish, the language of the merchants they are for)',
     },
+    demo: {
+      title: 'Demo script',
+      description:
+        'Each step of the demo per vertical, who takes it, on which screen and from which staged moment.',
+      stage:
+        'Before showing it: `pnpm run demo:stage` leaves every moment on a freshly reset lab, through the same flows a merchant uses. Katherine (`katherine@example.com`) is the buyer; each store is run by its admin. Every seeded account uses the password `Password123!`.',
+      sheets: 'Sample sheets',
+      sheetsIntro:
+        'The customer sheet is already loaded by the stage; the price sheet is loaded live.',
+      customersSheet: 'Customers',
+      pricesSheet: 'Prices per customer',
+      step: 'Step',
+      who: 'Who',
+      screen: 'Screen',
+      startsFrom: 'Starts from',
+      useCase: 'Use case',
+      receiptOnly: 'By the receipt, no permission',
+      personas: {
+        buyer: 'Katherine, the buyer',
+        vendor: 'The store’s admin',
+      },
+      moments: {
+        live: 'Nothing staged: done live',
+        'customers-imported':
+          'The store’s customers, already loaded from its sheet',
+        'buyer-linked': 'Katherine, linked to her account at the store',
+        delivered: 'One of Katherine’s orders, delivered',
+        overdue: 'Constructora Sol, with an overdue balance and its interest',
+        'on-account': 'A purchase of Katherine’s on her account',
+        measured:
+          'A measured cut of cable, waiting for its adjustment before payment',
+        adjusted:
+          'Another measured cut, with an adjustment proposed and waiting on Katherine',
+        returning: 'A return Katherine asked for, waiting on the store',
+        rated: 'The hammer, rated by those who received it',
+      },
+      steps: {
+        'buy-by-the-metre':
+          'Katherine buys cable by the metre and pays on delivery',
+        'buy-by-the-yard': 'Katherine buys faux leather by the yard',
+        'my-account':
+          'Katherine sees her credit and her movements in Mi cuenta',
+        'buy-on-account':
+          'Katherine buys on her account, at the price she was given',
+        'ask-to-return': 'Katherine asks to return part of a delivered order',
+        'accept-return-by-courier':
+          'The store accepts the return and sends a courier for it',
+        'record-pickup':
+          'The store records that the courier picked the parcel up',
+        'adjust-measured-cut': 'The store adjusts the cut to what it measured',
+        'accept-adjustment':
+          'Katherine accepts the adjustment and the payment waits for the new total',
+        'overdue-statement':
+          'The store opens the overdue statement with its interest',
+        'mail-statement': 'The store mails the statement',
+        'load-price-sheet':
+          'The store loads prices per customer from the sheet',
+        'sell-at-the-counter':
+          'The store sells at the counter on the customer’s account',
+        'see-ratings': 'Katherine sees the hammer’s rating',
+        'filter-by-my-phone': 'Katherine filters by her phone’s model',
+        'dispatch-with-a-guide': 'The store records the guide and dispatches',
+        'decline-return': 'The store declines a return and says why',
+        'own-prices': 'The store sees a customer’s own prices',
+        'take-back-at-the-counter':
+          'The store takes a return back at the counter',
+      },
+    },
     // A domain as a merchant reads it, never its ODA name (#787).
     domains: {
       'party-management': 'People and organizations',

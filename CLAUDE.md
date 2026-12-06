@@ -10,7 +10,7 @@ loaded only when a task needs it.
 Each doc, and when you need it:
 
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — layering, use cases, adapters, Effect backends, auth, transactions, observability.
-- [BUSINESS-ARCHITECTURE.md](docs/BUSINESS-ARCHITECTURE.md) — the **business** side: capability map, ODA/SID glossary, planes, publication, stock.
+- [BUSINESS-ARCHITECTURE.md](docs/BUSINESS-ARCHITECTURE.md) — the **business** side: capability map, ODA/SID glossary, planes, publication, stock. Read before adding an entity or a domain.
 - [ENTIFIX.md](docs/ENTIFIX.md) — entities, links, the use case, the adapter contract, the RSQL query protocol.
 - [FRONTEND.md](docs/FRONTEND.md) — design system (tokens, layout, Storybook) **and** workspace tabs + TanStack data.
 - [I18N.md](docs/I18N.md) — locales, catalogs, routing, entity label keys, error codes, the three i18n gates.
@@ -106,10 +106,6 @@ index below.
   **GitHub issue under a milestone**. Exposure is decided per commit,
   permanently: commission rates, named vendors and courier terms are
   Notion-only (ADR 0025).
-- **The business map is a separate document.** Which capability owns an entity,
-  its plane and its ODA/SID name are in
-  [BUSINESS-ARCHITECTURE.md](docs/BUSINESS-ARCHITECTURE.md) — read it before
-  adding an entity or a domain package.
 
 ## Decision index
 
@@ -228,6 +224,7 @@ Every decision is an ADR, its line generated from the record's `- Area:` and
 - [0074](docs/adr/0074-change-validation-and-the-cache-it-may-trust.md) **Change Validation, and what may trust the cache it carries** — read when a CI job rebuilds what another built, adding a job to `change_validation.yml`, or about to restore `.nx/cache` — Nx 24 ignores a restored cache, and a repository-wide check never reads it.
 - [0080](docs/adr/0080-a-capability-register-holds-one-thin-entry-per-use-case.md) _(Proposed)_ **A capability register holds one thin entry per use case** — read when adding a use case or publishing to the docs site — the id is a permission shape, and `implemented` must resolve to code.
 - [0083](docs/adr/0083-the-fleet-runs-on-gcp-on-demand.md) _(Proposed)_ **The fleet runs on GCP on demand, and the demo environment is still a lab** — read when declaring a cloud resource, writing the up or down command, or asking whether "nothing runs in production" still holds — one zonal cluster scaled to zero, reset like the lab.
+- [0095](docs/adr/0095-the-demo-script-is-a-register-and-a-live-spec-walks-it.md) **The demo script is a register, and a live spec walks it** — read when staging or rehearsing a demo — a moment is staged only through the fleet's flows.
 
 **Superseded**, for their reasoning only: [0039](docs/adr/0039-multi-step-sagas-are-orchestrated.md), [0043](docs/adr/0043-the-optimistic-mutation-contract.md), [0052](docs/adr/0052-the-checkout-saga.md), [0055](docs/adr/0055-a-coordinator-resumes-from-its-own-record.md).
 
@@ -239,34 +236,34 @@ The framework's own records, by entifix's numbers, at the installed release,
 each with when to read it. r10c may narrow one, never loosen it (ADR 0025);
 `@r10c/docs-check` fails when the catalog moves and these links do not.
 
-- [0001](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0001-the-tier-contract-and-the-host-seam.md) **The tier contract and the host seam** — when an entifix import drags in a capability.
-- [0002](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0002-entifix-is-mit.md) **entifix is MIT** — when the framework's licence matters to something r10c ships.
-- [0003](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0003-releasing-without-a-credential.md) **Releasing without a credential** — when an entifix change merged and no version arrived to adopt.
-- [0004](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0004-the-examples-are-the-composability-proof.md) **The examples are the composability proof** — when an entity class has to compile inside a Next application.
-- [0005](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0005-content-an-entity-describes.md) **Content an entity describes** — when declaring locales or holding text in several languages.
-- [0006](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0006-the-public-contract-is-entities-use-cases-and-ports.md) **The public contract is entities, use cases and ports** — when an export makes its caller build a mechanism (ADR 0060 narrows it).
-- [0007](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0007-the-host-supplies-the-role-ladder.md) **The host supplies the role ladder; the screen taxonomy is entifix's** — when adding a role or a fifth screen type.
-- [0008](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0008-an-entity-can-declare-a-hierarchy.md) **An entity can declare a hierarchy** — when records nest, as r10c's category tree does (ADR 0062).
-- [0009](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0009-a-unit-of-work-the-outbox-inbox-and-command-claim-join.md) **A unit of work the outbox, inbox and command claim join** — when a write announces itself or a fold must run once.
-- [0010](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0010-entity-routes-are-derived-and-the-repository-comes-from-context.md) **Entity routes are derived, and the repository comes from context** — when binding an entity's routes to storage through `EntityRepositoryFactoryTag`.
-- [0011](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0011-like-ignores-accents.md) **`like` ignores accents** — when `cafe` does not find `Café`.
-- [0012](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0012-facet-counts-are-a-port-of-their-own.md) **Facet counts are a port of their own** — when a filter choice shows a count (`$facets`).
-- [0013](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0013-failures-are-typed-values-decided-at-the-shell.md) **Failures are typed values, decided at the shell** — when adding a refusal or mapping a status; r10c's side is ADR 0064.
-- [0014](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0014-retry-once-at-the-layer-above-under-a-budget.md) **Retry once at the layer above, under a budget** — when adding a retry or a `Schedule`; the dials are config rows, group `retry`.
-- [0015](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0015-composed-flows-and-use-case-resolution.md) **Composed flows and use-case resolution** — when adding a step to a flow; r10c's side is ADR 0065.
-- [0016](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0016-a-flow-engine-port-and-a-durable-workflow-adapter.md) **A flow engine port and a durable workflow adapter** — when a flow must survive its process dying.
-- [0017](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0017-circuit-breaker-and-bulkhead-ports.md) **Circuit breaker and bulkhead ports** — when a failing dependency drags its callers down.
-- [0018](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0018-one-outbox-ordered-per-aggregate.md) **One outbox, ordered per aggregate** — when emitting or consuming a domain event.
-- [0019](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0019-the-envelope-is-a-schema-codec-over-an-open-message-registry.md) **The envelope is a Schema codec over an open registry** — when adding a message type.
-- [0020](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0020-endpoints-are-descriptors-and-the-shell-builds-an-httpapi.md) **Endpoints are Schema descriptors, and the shell builds an HttpApi** — when adding a route or a guard; r10c's side is ADR 0071.
-- [0021](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0021-server-push-and-the-multiplexed-channel.md) **Server push is a port, served over one multiplexed stream per tab** — when pushing to a browser; r10c's side is ADR 0072.
-- [0022](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0022-two-settle-modes-and-the-pending-flow-store.md) **Two settle modes and the pending-flow store** — when a write answers `202`; r10c's side is ADR 0073.
-- [0024](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0024-wcag-2-2-aa-and-the-gates-that-ratchet-to-it.md) **WCAG 2.2 AA, and gates that ratchet to it** — when a screen fails axe; r10c's side is ADR 0075.
-- [0025](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0025-the-token-contract.md) **The token contract** — when adding a palette, a focus ring is hard to see, or a target is under 24px.
-- [0026](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0026-actions-hierarchy-overflow-and-destructive-verbs.md) **Actions, and a destructive verb that declares its undo** — when adding a verb, or a delete takes one click; `@r10c/slices` checks each Undo's inverse is granted.
-- [0027](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0027-the-table-evolves-natively.md) **The table evolves natively** — when a list pivots oddly or a sort goes unannounced.
-- [0028](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0028-states-an-organism-must-render.md) **The states an organism must render** — when a failed load is a dead end or a save gives no sign.
-- [0029](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0029-a-verb-declares-the-states-it-is-legal-from.md) **A verb's legal states, and a record's write states** — when a form offers a move its status forbids, or a Save or Delete its service always refuses (`writableWhen`/`deletableWhen`).
-- [0030](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0030-a-reference-names-its-target-through-the-owners-read-port.md) **A reference names its target, and a record names itself** — when a screen shows an id where a person needs a name (`apps/back-office-app/src/lib/reference-labels.ts`).
-- [0031](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0031-entifix-docs-carries-the-records-and-a-docs-engine-reads-any-repositorys.md) **`@entifix/docs` carries the records** — when a site shows entifix's records from a clone, or a record parser is about to be written twice.
-- [0032](https://github.com/r10c-technologies/entifix/blob/v0.23.27/docs/adr/0032-a-save-names-the-revision-it-read.md) **A save names the revision it read** — when a save answers `409 staleRevision`, an update arrives without a `revision`, or a verb changes a record a form may be editing; r10c's side is ADR 0079.
+- [0001](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0001-the-tier-contract-and-the-host-seam.md) **The tier contract and the host seam** — when an entifix import drags in a capability.
+- [0002](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0002-entifix-is-mit.md) **entifix is MIT** — when the framework's licence matters to something r10c ships.
+- [0003](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0003-releasing-without-a-credential.md) **Releasing without a credential** — when an entifix change merged and no version arrived to adopt.
+- [0004](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0004-the-examples-are-the-composability-proof.md) **The examples are the composability proof** — when an entity class has to compile inside a Next application.
+- [0005](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0005-content-an-entity-describes.md) **Content an entity describes** — when declaring locales or holding text in several languages.
+- [0006](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0006-the-public-contract-is-entities-use-cases-and-ports.md) **The public contract is entities, use cases and ports** — when an export makes its caller build a mechanism (ADR 0060 narrows it).
+- [0007](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0007-the-host-supplies-the-role-ladder.md) **The host supplies the role ladder; the screen taxonomy is entifix's** — when adding a role or a fifth screen type.
+- [0008](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0008-an-entity-can-declare-a-hierarchy.md) **An entity can declare a hierarchy** — when records nest, as r10c's category tree does (ADR 0062).
+- [0009](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0009-a-unit-of-work-the-outbox-inbox-and-command-claim-join.md) **A unit of work the outbox, inbox and command claim join** — when a write announces itself or a fold must run once.
+- [0010](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0010-entity-routes-are-derived-and-the-repository-comes-from-context.md) **Entity routes are derived, and the repository comes from context** — when binding an entity's routes to storage through `EntityRepositoryFactoryTag`.
+- [0011](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0011-like-ignores-accents.md) **`like` ignores accents** — when `cafe` does not find `Café`.
+- [0012](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0012-facet-counts-are-a-port-of-their-own.md) **Facet counts are a port of their own** — when a filter choice shows a count (`$facets`).
+- [0013](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0013-failures-are-typed-values-decided-at-the-shell.md) **Failures are typed values, decided at the shell** — when adding a refusal or mapping a status; r10c's side is ADR 0064.
+- [0014](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0014-retry-once-at-the-layer-above-under-a-budget.md) **Retry once at the layer above, under a budget** — when adding a retry or a `Schedule`; the dials are config rows, group `retry`.
+- [0015](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0015-composed-flows-and-use-case-resolution.md) **Composed flows and use-case resolution** — when adding a step to a flow; r10c's side is ADR 0065.
+- [0016](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0016-a-flow-engine-port-and-a-durable-workflow-adapter.md) **A flow engine port and a durable workflow adapter** — when a flow must survive its process dying.
+- [0017](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0017-circuit-breaker-and-bulkhead-ports.md) **Circuit breaker and bulkhead ports** — when a failing dependency drags its callers down.
+- [0018](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0018-one-outbox-ordered-per-aggregate.md) **One outbox, ordered per aggregate** — when emitting or consuming a domain event.
+- [0019](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0019-the-envelope-is-a-schema-codec-over-an-open-message-registry.md) **The envelope is a Schema codec over an open registry** — when adding a message type.
+- [0020](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0020-endpoints-are-descriptors-and-the-shell-builds-an-httpapi.md) **Endpoints are Schema descriptors, and the shell builds an HttpApi** — when adding a route or a guard; r10c's side is ADR 0071.
+- [0021](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0021-server-push-and-the-multiplexed-channel.md) **Server push is a port, served over one multiplexed stream per tab** — when pushing to a browser; r10c's side is ADR 0072.
+- [0022](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0022-two-settle-modes-and-the-pending-flow-store.md) **Two settle modes and the pending-flow store** — when a write answers `202`; r10c's side is ADR 0073.
+- [0024](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0024-wcag-2-2-aa-and-the-gates-that-ratchet-to-it.md) **WCAG 2.2 AA, and gates that ratchet to it** — when a screen fails axe; r10c's side is ADR 0075.
+- [0025](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0025-the-token-contract.md) **The token contract** — when adding a palette, a focus ring is hard to see, or a target is under 24px.
+- [0026](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0026-actions-hierarchy-overflow-and-destructive-verbs.md) **Actions, and a destructive verb that declares its undo** — when adding a verb, or a delete takes one click; `@r10c/slices` checks each Undo's inverse is granted.
+- [0027](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0027-the-table-evolves-natively.md) **The table evolves natively** — when a list pivots oddly or a sort goes unannounced.
+- [0028](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0028-states-an-organism-must-render.md) **The states an organism must render** — when a failed load is a dead end or a save gives no sign.
+- [0029](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0029-a-verb-declares-the-states-it-is-legal-from.md) **A verb's legal states, and a record's write states** — when a form offers a move its status forbids, or a Save or Delete its service always refuses (`writableWhen`/`deletableWhen`).
+- [0030](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0030-a-reference-names-its-target-through-the-owners-read-port.md) **A reference names its target, and a record names itself** — when a screen shows an id where a person needs a name (`apps/back-office-app/src/lib/reference-labels.ts`).
+- [0031](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0031-entifix-docs-carries-the-records-and-a-docs-engine-reads-any-repositorys.md) **`@entifix/docs` carries the records** — when a site shows entifix's records from a clone, or a record parser is about to be written twice.
+- [0032](https://github.com/r10c-technologies/entifix/blob/v0.23.28/docs/adr/0032-a-save-names-the-revision-it-read.md) **A save names the revision it read** — when a save answers `409 staleRevision`, an update arrives without a `revision`, or a verb changes a record a form may be editing; r10c's side is ADR 0079.

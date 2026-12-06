@@ -164,6 +164,16 @@ describe('a buyer asking for a return', () => {
 
     expect(first._tag).toBe('Success');
     const stored = await Effect.runPromise(world.requests.get(idOf(first)));
+    // Each line names the product as it was sold, for the seller to read.
+    expect(
+      stored?.lines.map(({ itemIndex, quantity, name }) => ({
+        itemIndex,
+        quantity,
+        name,
+      })),
+    ).toEqual([
+      { itemIndex: 0, quantity: 1, name: expect.stringMatching(/\S/) },
+    ]);
     expect({
       orderNumber: stored?.orderNumber,
       vendorId: stored?.vendorId,

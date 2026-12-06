@@ -28,6 +28,7 @@
     "@r10c/business-ts-stock-management": "workspace:*",
     "@r10c/capabilities": "workspace:*",
     "@r10c/slices": "workspace:*",
+    "@r10c/utils-ts-fleet": "workspace:*",
     "@xyflow/react": "13.0.2",
     "fumadocs-ui": "16.19.5",
     "i18next": "27.2.2",

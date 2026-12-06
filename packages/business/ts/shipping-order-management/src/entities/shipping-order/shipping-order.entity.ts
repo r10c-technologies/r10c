@@ -159,11 +159,14 @@ export class ShippingOrder implements Entity {
   }
 
   /** The checkout group the order belongs to. */
+  // The buyer's checkout, which a vendor never reads (ADR 0069): an id no
+  // screen here can name, so it is filtered by and never drawn.
   @accessor({
     references: { entity: 'order-management:checkout-group' },
     type: 'string',
     labelKey: 'entity:shipping-order.fields.groupId',
     filterable: true,
+    display: 'none',
   })
   get groupId(): string {
     return this.#groupId;
@@ -327,8 +330,12 @@ export class ShippingOrder implements Entity {
     this.#direction = value;
   }
 
-  /** The return a pickup collects the goods of; absent on a delivery. */
+  /**
+   * The return a pickup collects the goods of; absent on a delivery. A
+   * reference, read by the order it came back from.
+   */
   @accessor({
+    references: { entity: 'order-management:product-return' },
     type: 'string',
     labelKey: 'entity:shipping-order.fields.returnId',
     display: 'whenSet',

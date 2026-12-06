@@ -966,6 +966,7 @@ export const entity: EsEntity = {
   'return-request-line': {
     fields: {
       itemIndex: 'Order line',
+      name: 'Product',
       quantity: 'Quantity',
     },
   },

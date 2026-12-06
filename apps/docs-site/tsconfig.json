@@ -37,6 +37,9 @@
   ],
   "references": [
     {
+      "path": "../../packages/utils/ts/fleet"
+    },
+    {
       "path": "../../tools/slices"
     },
     {

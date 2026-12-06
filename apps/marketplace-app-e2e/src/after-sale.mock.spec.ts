@@ -67,8 +67,13 @@ test('accepts a seller’s adjustment of a measured line before paying', async (
   );
   await adjustment.getByRole('button', { name: 'Aceptar ajuste' }).click();
 
-  await page.waitForURL(/adjustment=accepted/);
+  // The receipt follows the flow that applies it, so it never offers the
+  // proposal it just answered again (ADR 0073).
+  await page.waitForURL(/adjustment=accepted&flow=e2e-adjustment-[^&]+&order=/);
   await expect(page.getByTestId('adjustment-done')).toBeVisible();
+  await expect(
+    adjustment.getByRole('button', { name: 'Aceptar ajuste' }),
+  ).toHaveCount(0);
   // The seller's own panel, not the alert above it that also says the answer
   // was sent.
   await expect(page.getByTestId('adjustment-e2e-vendor-down')).toContainText(
