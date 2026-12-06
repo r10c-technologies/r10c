@@ -23,16 +23,6 @@ import { type NextRequest, NextResponse } from 'next/server';
  */
 const SIGNED_OUT_ONLY = ['/'];
 
-/**
- * A `307` to a path on the origin the browser is on. `request.nextUrl.origin`
- * is Next's own `:3201` behind the edge that owns `:3001` (ADR 0072), so an
- * absolute `Location` built from it sends the browser off the edge, where the
- * push stream is not served. Relative, it resolves against the URL the browser
- * used — the auth shell's `redirectWithin`, inlined for the reason above.
- */
-const redirectHere = (path: string) =>
-  new NextResponse(null, { status: 307, headers: { location: path } });
-
 const matches = (pathname: string, routes: readonly string[]): boolean =>
   routes.some(
     route =>
@@ -72,9 +62,9 @@ export function proxy(request: NextRequest) {
     // A path relative to this origin: sign-in is served here now, so the
     // absolute URL the admin app used to build (to disambiguate two apps'
     // `/account` routes) no longer has two apps to disambiguate.
-    const response = redirectHere(
-      `/${locale.locale}?${new URLSearchParams({ redirect: pathname }).toString()}`,
-    );
+    const signin = new URL(`/${locale.locale}`, request.nextUrl.origin);
+    signin.searchParams.set('redirect', pathname);
+    const response = NextResponse.redirect(signin);
     rememberLocale(response, locale.locale);
     return response;
   }
@@ -82,7 +72,9 @@ export function proxy(request: NextRequest) {
   // Signed in with nothing to show at the front door: go to the dashboard
   // rather than the sign-in card.
   if (signedOutOnly) {
-    const response = redirectHere(localeHref(locale.locale, '/home'));
+    const target = request.nextUrl.clone();
+    target.pathname = localeHref(locale.locale, '/home');
+    const response = NextResponse.redirect(target);
     rememberLocale(response, locale.locale);
     return response;
   }
