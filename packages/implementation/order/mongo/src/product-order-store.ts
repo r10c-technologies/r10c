@@ -1667,7 +1667,11 @@ export const MongoCheckoutGroupStoreLayer = Layer.effect(
                 $set: {
                   accessDigest: grant.digest,
                   accessExpiresAt: grant.expiresAt,
-                  accessSentAt: grant.sentAt,
+                  // A link handed to a signed-in buyer was not mailed: the
+                  // last mailing's stamp, and find-my-order's interval, stay.
+                  ...(grant.sentAt === undefined
+                    ? {}
+                    : { accessSentAt: grant.sentAt }),
                 },
               },
               { returnDocument: 'after', ...WITHOUT_ID },

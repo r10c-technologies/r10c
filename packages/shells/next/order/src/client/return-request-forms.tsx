@@ -39,7 +39,7 @@ export function AcceptReturnRequestForm({
         </legend>
         <Stack gap="2xs">
           {ReturnModes.map(option => (
-            <label key={option} className="flex items-center gap-2">
+            <label key={option} className="flex items-center gap-2xs">
               <input
                 type="radio"
                 name={`${formId}-mode`}

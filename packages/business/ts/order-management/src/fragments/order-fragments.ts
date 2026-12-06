@@ -338,7 +338,7 @@ export const orderNotifyBuyer = defineFragment({
     input: openStruct({ groupId: GroupId }),
     output: openStruct({
       id: GroupId,
-      outcome: Schema.Literals(['sent', 'no-contact']),
+      outcome: Schema.Literals(['sent', 'no-contact', 'receipt-closed']),
     }),
     failure: participantRefusal(['notFound']),
   },

@@ -1,6 +1,6 @@
 import { formattingLocale, type Locale, localeHref } from '@entifix/core';
 import { getServerTFor } from '@entifix/i18n';
-import { ConfirmAction } from '@entifix/next-shell';
+import { ConfirmAction } from '@entifix/next-shell/confirm-action';
 import {
   Alert,
   ButtonLink,

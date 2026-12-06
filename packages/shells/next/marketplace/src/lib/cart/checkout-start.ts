@@ -17,28 +17,7 @@ import type {
 import { Option, Schema } from 'effect';
 
 import { type MoneyTotal, totalsByCurrency } from '../catalog/money';
-
-/**
- * How a buyer pays one seller: a card at checkout, cash on delivery, or a
- * payment link the seller sends and confirms (ADR 0081).
- */
-export type Tender = 'card' | 'cod' | 'link' | 'account';
-
-const TENDERS: readonly Tender[] = ['card', 'cod', 'link', 'account'];
-
-/** The form field prefix a seller's tender travels under, `method:<id>`. */
-export const TENDER_PREFIX = 'method:';
-
-/**
- * What a form field says, narrowed — or `undefined` when it names no tender.
- * ⚠️ **No default** (ADR 0076 §7): a tender the buyer never chose is one the
- * receipt would name for them, so an absent choice stays absent.
- */
-export const tenderOf = (value: unknown): Tender | undefined =>
-  TENDERS.find(tender => tender === value);
-
-/** The form field one seller's tender travels in. */
-export const tenderField = (vendorId: string) => `${TENDER_PREFIX}${vendorId}`;
+import { type Tender, tenderOf } from './checkout-form';
 
 /**
  * The tenders a seller takes: a card always; cash on delivery only where the

@@ -42,6 +42,7 @@ import {
   lineTotalsProblem,
   moveOrder,
   openGroup,
+  openReceiptAccess,
   placeOrder,
   redeemAccess,
   sendAccessLink,
@@ -788,6 +789,13 @@ describe('the buyer’s way back: an access link', () => {
     expect(fresh.group.id).toBe(GROUP);
   });
 
+  it('mints nothing for a receipt whose window is over', async () => {
+    const { run, placed } = world();
+    await placed('paid', { cancelWindowSeconds: 600, receiptDays: 0 });
+
+    expect(await run(issue(GROUP))).toBeUndefined();
+  });
+
   it('refuses a missing token, a wrong one, or a digest that is not one', async () => {
     const { run, refusal, placed } = world();
     await placed();
@@ -805,6 +813,72 @@ describe('the buyer’s way back: an access link', () => {
     expect(refusals.map(answer => answer.code)).toEqual(
       Array(4).fill('cancelNotAuthorized'),
     );
+  });
+});
+
+describe('Mi cuenta opening a receipt (#826)', () => {
+  const open = (groupId: string, party: { id?: string } = { id: 'buyer-1' }) =>
+    openReceiptAccess({ groupId, partyId: party.id }).pipe(
+      Effect.provideService(AccessLinkHours, 24),
+    );
+
+  it('hands the buyer who placed it a token that redeems into the receipt', async () => {
+    const { run, placed, stores } = world();
+    await placed();
+
+    const { token } = await run(open(GROUP));
+    const redeemed = await run(
+      redeemAccess({ token, capabilityDigest: digestOf('mine') }),
+    );
+    const receipt = await run(buyerReceipt({ groupId: GROUP, nonce: 'mine' }));
+
+    expect(redeemed).toEqual({ id: GROUP });
+    expect(receipt.group.id).toBe(GROUP);
+    // Handed out, not mailed: find-my-order's interval is untouched.
+    expect((await run(stores.groups.get(GROUP)))?.accessSentAt).toBeUndefined();
+  });
+
+  it('answers a group removed under it as one that is not there', async () => {
+    const { refusal, placed, stores } = world();
+    await placed();
+    const vanishing = Object.assign(stores.groups, {
+      issueAccess: () => Effect.succeed(undefined),
+    });
+
+    expect(vanishing.issueAccess).toBeDefined();
+    expect((await refusal(open(GROUP))).code).toBe('notFound');
+  });
+
+  it('answers a group another party placed as one that is not there', async () => {
+    const { refusal, placed } = world();
+    await placed();
+
+    const foreign = await refusal(open(GROUP, { id: 'buyer-2' }));
+    const absent = await refusal(open(crypto.randomUUID()));
+    const partyless = await refusal(open(GROUP, {}));
+
+    expect([foreign.code, absent.code, partyless.code]).toEqual(
+      Array(3).fill('notFound'),
+    );
+  });
+
+  it('says plainly that a receipt past its window, or a sale with none, is closed', async () => {
+    const { run, refusal, placed } = world();
+    await placed('paid', { cancelWindowSeconds: 600, receiptDays: 0 });
+    const counter = crypto.randomUUID();
+    await run(
+      openGroup({
+        group: aGroup({ id: counter }),
+        commandId: undefined,
+        cancelWindowSeconds: 600,
+        receiptDays: 30,
+      }),
+    );
+
+    const ended = await refusal(open(GROUP));
+    const none = await refusal(open(counter));
+
+    expect([ended.code, none.code]).toEqual(['receiptClosed', 'receiptClosed']);
   });
 });
 
@@ -831,14 +905,18 @@ describe('the buyer’s mail', () => {
     return { notifier, provide };
   };
   /** A storefront group, with its contact, and one order in it. */
-  const storefront = async (w: ReturnType<typeof world>, locale = 'es') => {
+  const storefront = async (
+    w: ReturnType<typeof world>,
+    locale = 'es',
+    receiptDays = 30,
+  ) => {
     await w.run(
       openGroup({
         group: aGroup({ cancelDigest: digestOf(NONCE), locale }),
         contact: CONTACT,
         commandId: undefined,
         cancelWindowSeconds: 600,
-        receiptDays: 30,
+        receiptDays,
       }),
     );
     const placed = await w.run(
@@ -897,6 +975,23 @@ describe('the buyer’s mail', () => {
 
     expect(counter).toEqual({ id: GROUP, outcome: 'no-contact' });
     expect(unknown.code).toBe('notFound');
+    expect(notifier.sent).toEqual([]);
+  });
+
+  it('mails nothing for a receipt past its window, by either way back', async () => {
+    const w = world();
+    const { notifier, provide } = mailing();
+    const order = await storefront(w, 'es', 0);
+
+    const receipt = await w.run(provide(sendReceiptMail({ groupId: GROUP })));
+    const lookup = await w.run(
+      provide(
+        sendAccessLink({ number: order.number, email: 'ana@correo.com' }),
+      ),
+    );
+
+    expect(receipt).toEqual({ id: GROUP, outcome: 'receipt-closed' });
+    expect(lookup).toEqual({ accepted: true });
     expect(notifier.sent).toEqual([]);
   });
 

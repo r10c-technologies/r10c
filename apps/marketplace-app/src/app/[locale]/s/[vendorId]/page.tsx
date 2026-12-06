@@ -1,7 +1,7 @@
 import {
   sellerMetadata,
   SellerPage,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/seller';
 
 import { requireLocale } from '../../locale-param';
 

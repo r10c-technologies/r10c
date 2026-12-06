@@ -3,12 +3,12 @@ import '@r10c/business-ts-i18n/locales';
 
 import type { Locale } from '@entifix/core';
 import { defineCatalogs, type LocaleCatalogs } from '@entifix/i18n';
-import { shellCatalogs, type ShellResources } from '@entifix/next-shell';
+import { shellCatalogs, type ShellResources } from '@entifix/next-shell/catalogs';
 import {
   controlsCatalogs,
   type ControlsResources,
   registerFallbackCatalog,
-} from '@entifix/react-controls';
+} from '@entifix/react-controls/catalogs';
 import { r10cCatalogs, type R10cOwnResources } from '@r10c/business-ts-i18n';
 
 import { DEFAULT_NS, NAMESPACES } from './namespaces.js';

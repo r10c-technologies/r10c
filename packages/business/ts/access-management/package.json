@@ -43,7 +43,8 @@
   "dependencies": {
     "@swc/helpers": "0.5.23",
     "@entifix/core": "catalog:",
-    "@entifix/authz": "catalog:"
+    "@entifix/authz": "catalog:",
+    "effect": "4.0.7"
   },
   "devDependencies": {
     "@entifix/testing-unit": "catalog:"

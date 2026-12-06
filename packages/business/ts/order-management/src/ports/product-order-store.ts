@@ -383,7 +383,12 @@ export class ProductOrderStoreTag extends Context.Service<
 export interface AccessGrant {
   readonly digest: string;
   readonly expiresAt: Date;
-  readonly sentAt: Date;
+  /**
+   * When the link was mailed. Absent for a link handed to a signed-in buyer
+   * rather than mailed, which leaves the last mailing's stamp — and with it
+   * find-my-order's interval — as it was.
+   */
+  readonly sentAt?: Date;
 }
 
 export interface CheckoutGroupStore {

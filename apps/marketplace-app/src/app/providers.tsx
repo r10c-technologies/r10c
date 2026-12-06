@@ -2,36 +2,16 @@
 
 import type { Locale } from '@entifix/core';
 import type { LocaleCatalogs } from '@entifix/i18n';
-import {
-  ANONYMOUS_WORKSPACE_SCOPE,
-  PendingFlowsProvider,
-} from '@entifix/next-shell';
-import { ToastProvider, ToastRegion } from '@entifix/react-controls';
 import { I18nProvider } from '@entifix/react-controls/i18next';
 import {
   type ThemeOption,
   ThemeProvider,
+  ToastProvider,
+  ToastRegion,
   useT,
 } from '@entifix/react-controls/primitives';
-import { makeEventSourcePushChannel } from '@entifix/react-integration/event-source';
 import { installClientCatalog } from '@r10c/i18n-catalog/client';
-import {
-  heldCapabilities,
-  StorefrontPushProvider,
-} from '@r10c/shells-next-marketplace';
 import { type PropsWithChildren, useMemo } from 'react';
-
-/**
- * The tab's one push stream, through the edge's `/api/realtime` route
- * (ADR 0072). A storefront visitor holds no session, so there is nothing to
- * refresh; what admits them to their own checkout's flow is the capability the
- * order-status page holds while it waits, presented on every (re)open.
- */
-const pushChannel = makeEventSourcePushChannel({
-  url: '/api/realtime/stream',
-  refresh: () => Promise.resolve(),
-  capabilities: heldCapabilities,
-});
 
 /**
  * Split out so the theme captions resolve against the locale `I18nProvider`
@@ -73,18 +53,11 @@ export function Providers({
   return (
     <I18nProvider locale={locale}>
       <ThemedProviders>
+        {/* No push channel here: only the order-status route follows a flow,
+            and it mounts its own (order/status/push-providers.tsx), so no
+            other page ships the stream or the store behind it (#566). */}
         <ToastProvider>
-          {/* Anonymous: the store keeps flow ids only, and a flow settles by
-              push or by the order-status page's own catch-up (ADR 0073). */}
-          <PendingFlowsProvider
-            scope={ANONYMOUS_WORKSPACE_SCOPE}
-            channel={pushChannel}
-          >
-            {/* The same channel, for a receipt to follow its orders on. */}
-            <StorefrontPushProvider channel={pushChannel}>
-              {children}
-            </StorefrontPushProvider>
-          </PendingFlowsProvider>
+          {children}
           <ToastRegion />
         </ToastProvider>
       </ThemedProviders>

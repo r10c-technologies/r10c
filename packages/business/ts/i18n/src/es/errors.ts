@@ -60,6 +60,8 @@ export const errors = {
     'Este pedido no se puede cancelar desde aquí. Puede que el plazo de cancelación haya terminado.',
   invalidQuery: 'La consulta no es válida.',
   notFound: 'No se encontró el registro.',
+  receiptClosed:
+    'Este comprobante ya no se puede abrir: terminó el plazo para consultarlo.',
   // Un fallo *por fila* de una acción masiva: el registro ya estaba en el
   // estado pedido, así que no se escribió nada. No es un error de la ejecución
   // — se informa por fila para que un recuento de éxitos no mienta sobre ella.

@@ -18,12 +18,9 @@ import { redirect } from 'next/navigation';
 
 import { accountWith } from '../account/buyer-accounts';
 import { readBuyerSession } from '../account/buyer-session';
+import { CONTACT_FIELDS } from '../cart/checkout-form';
 import { tendersOffered } from '../cart/checkout-start';
-import {
-  BUYER_TAX_ERROR_CODES,
-  CONTACT_FIELDS,
-  refusedState,
-} from '../cart/delivery-contact';
+import { BUYER_TAX_ERROR_CODES, refusedState } from '../cart/delivery-contact';
 import { DeliveryForm } from '../cart/delivery-form';
 import { readPricedCart } from '../cart/priced-cart';
 import { reviewedTotalsOf } from '../cart/priced-cart-state';

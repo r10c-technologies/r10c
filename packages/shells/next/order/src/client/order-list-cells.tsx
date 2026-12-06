@@ -34,6 +34,9 @@ export const PRODUCT_ORDER_LIST_VIEW: EntityCrudListView = {
   hiddenColumns: [
     'vendorId',
     'groupId',
+    // A sale on account names its customer by `customerName`, copied beside
+    // it; the id is the vendor's tenant record and reads as a UUID (#566).
+    'customerId',
     'channel',
     'paidAt',
     'sellerTaxId',

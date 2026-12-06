@@ -90,6 +90,16 @@
         "options": {
           "command": "docker build -f tools/docker/next.Dockerfile --build-arg APP=marketplace-app -t r10c/marketplace-app:local apps/marketplace-app"
         }
+      },
+      "bundle-budget": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "cache": false,
+        "options": {
+          "command": "node tools/bundle-budget/src/check.ts apps/marketplace-app"
+        }
       }
     }
   }

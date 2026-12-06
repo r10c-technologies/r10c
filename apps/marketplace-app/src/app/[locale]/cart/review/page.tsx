@@ -1,7 +1,7 @@
 import {
   checkoutReviewMetadata,
   CheckoutReviewPage,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/checkout-review';
 
 import { type LocaleRouteProps, requireLocale } from '../../locale-param';
 

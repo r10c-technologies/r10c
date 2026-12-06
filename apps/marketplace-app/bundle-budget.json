@@ -1,0 +1,69 @@
+{
+  "$comment": "Gzipped client JS on first load, per route, checked against every storefront build by `nx run @r10c/marketplace-app:bundle-budget` (#566, entifix ADR 0038). Each budget is the measured size plus about 5%: a route that outgrows it names the import that grew it, and the budget moves only in the commit that says why. `effect: true` only where a page follows a flow over the push channel.",
+  "routes": {
+    "/[locale]": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/account": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/account/credit/[vendorId]": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/account/link": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/c/[category]": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/cart": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/cart/review": {
+      "gzipKb": 221,
+      "effect": false
+    },
+    "/[locale]/missing": {
+      "gzipKb": 212,
+      "effect": false
+    },
+    "/[locale]/order/access": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/order/find": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/order/find/sent": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/order/status/[flowId]": {
+      "gzipKb": 295,
+      "effect": true
+    },
+    "/[locale]/p/[offeringId]": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/s/[vendorId]": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/[locale]/search": {
+      "gzipKb": 216,
+      "effect": false
+    },
+    "/_not-found": {
+      "gzipKb": 140,
+      "effect": false
+    }
+  }
+}

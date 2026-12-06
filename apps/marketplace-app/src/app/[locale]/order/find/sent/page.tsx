@@ -1,4 +1,4 @@
-import { OrderFindPage } from '@r10c/shells-next-marketplace/server';
+import { OrderFindPage } from '@r10c/shells-next-marketplace/routes/order-find';
 import type { Metadata } from 'next';
 
 import { requireLocale } from '../../../locale-param';

@@ -1,6 +1,6 @@
 import { getServerTFor } from '@entifix/i18n';
-import { SignOutButton } from '@r10c/shells-next-auth';
-import { AccountPage } from '@r10c/shells-next-marketplace/server';
+import { SignOutButton } from '@r10c/shells-next-auth/sign-out';
+import { AccountPage } from '@r10c/shells-next-marketplace/routes/account';
 import type { Metadata } from 'next';
 
 import { requireLocale } from '../locale-param';
@@ -28,6 +28,7 @@ export default async function AccountRoute({
   const query = await searchParams;
   const linked = query?.['linked'];
   const unlinked = query?.['unlinked'];
+  const receipt = query?.['receipt'];
   const t = getServerTFor(locale, 'r10c');
 
   return (
@@ -41,6 +42,7 @@ export default async function AccountRoute({
       }
       {...(typeof linked === 'string' ? { linked } : {})}
       {...(typeof unlinked === 'string' ? { unlinked } : {})}
+      {...(receipt === 'closed' || receipt === 'failed' ? { receipt } : {})}
     />
   );
 }

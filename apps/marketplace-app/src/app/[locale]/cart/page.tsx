@@ -2,7 +2,7 @@ import {
   cartMetadata,
   CartPage,
   parseCartNotice,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/cart';
 
 import { type LocaleRouteProps, requireLocale } from '../locale-param';
 

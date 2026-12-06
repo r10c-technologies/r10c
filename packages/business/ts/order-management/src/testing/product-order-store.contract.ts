@@ -232,6 +232,21 @@ export const describeProductOrderStoreContract = (
       expect(stored?.accessSentAt?.getTime()).toBe(later(400).getTime());
     });
 
+    it('stores a link handed out rather than mailed without touching the mailing stamp', async () => {
+      const { groups } = await make();
+      await run(groups.open(aGroup(), undefined));
+      await run(groups.issueAccess(GROUP, grant('d-1')));
+
+      const handed = await run(
+        groups.issueAccess(GROUP, { digest: 'd-2', expiresAt: later(3600) }),
+      );
+
+      expect(handed?.accessDigest).toBe('d-2');
+      const stored = await run(groups.get(GROUP));
+      expect(stored?.accessDigest).toBe('d-2');
+      expect(stored?.accessSentAt?.getTime()).toBe(AT.getTime());
+    });
+
     it('redeems an access link once, before it expires, into a new cancel digest', async () => {
       const { groups } = await make();
       await run(groups.open(aGroup(), undefined));

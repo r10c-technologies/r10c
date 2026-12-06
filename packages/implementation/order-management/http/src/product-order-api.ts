@@ -70,6 +70,8 @@ import {
   moveOrder,
   NoAdjustmentProposed,
   openGroup,
+  openReceiptAccess,
+  OpenReceiptUC,
   type OrderGuide,
   orderNarrowing,
   OrderNotAwaitingPayment,
@@ -392,6 +394,18 @@ export const checkoutGroupApi = defineEntityApi(CheckoutGroup, GROUP_KEY, {
     },
   },
   useCases: [
+    // Mi cuenta opening a receipt (#826): the buyer's own session proves the
+    // group is theirs, and the answer is a one-time access token the
+    // storefront redeems at once — so the receipt keeps its one credential.
+    // The token is in the body only, never in a log.
+    verbEndpoint(OpenReceiptUC, {
+      guard: { kind: 'permission' },
+      handler: (request: EntityApiRequest, context: EntityApiContext) =>
+        openReceiptAccess({
+          groupId: idOf(request),
+          partyId: principalOf(context).partyId,
+        }),
+    }),
     // "Find my order" (ADR 0076 §6): reached only through the storefront,
     // whose own crossing token alone opens it — never a session, never the
     // coordinator's token. Always `202`, the same body whatever matched.
@@ -604,7 +618,7 @@ const receiptMail = defineEndpoint({
   params,
   success: Schema.Struct({
     id: Schema.String,
-    outcome: Schema.Literals(['sent', 'no-contact']),
+    outcome: Schema.Literals(['sent', 'no-contact', 'receipt-closed']),
   }),
   errors: [NotFound, Unavailable],
   guard: {

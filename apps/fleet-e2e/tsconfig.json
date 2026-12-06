@@ -18,10 +18,13 @@
       "path": "../../packages/business/ts/sales-vocabulary"
     },
     {
-      "path": "../../packages/business/ts/authn"
+      "path": "../../packages/business/ts/sales-management"
     },
     {
-      "path": "../../packages/business/ts/sales-management"
+      "path": "../../packages/business/ts/authz-grants"
+    },
+    {
+      "path": "../../packages/business/ts/authn"
     }
   ]
 }

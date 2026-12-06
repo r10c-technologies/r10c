@@ -9,6 +9,7 @@ import { makeAppLayer } from '@r10c/shells-effect-auth';
 import { seedAuth } from './seed';
 
 export {
+  entitlementSeedData,
   individualSeedData,
   membershipSeedData,
   partyRoleSeedData,
@@ -44,6 +45,7 @@ export {
   makeMongoAccountRepository,
   makeMongoSessionScopeResolver,
   makeMongoUserDeviceRepository,
+  MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,

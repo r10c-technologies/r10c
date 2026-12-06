@@ -1,4 +1,7 @@
-import { homeMetadata, HomePage } from '@r10c/shells-next-marketplace/server';
+import {
+  homeMetadata,
+  HomePage,
+} from '@r10c/shells-next-marketplace/routes/home';
 
 import { type LocaleRouteProps, requireLocale } from './locale-param';
 

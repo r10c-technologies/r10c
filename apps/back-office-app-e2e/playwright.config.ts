@@ -43,7 +43,17 @@ export default defineEntifixE2eConfig({
         url: `http://localhost:3201${READY_PATH}`,
         reuseExistingServer: true,
         ...(mock
-          ? { env: { AUTH_SERVICE_URL: `http://localhost:${FAKE_AUTH_PORT}` } }
+          ? {
+              env: {
+                AUTH_SERVICE_URL: `http://localhost:${FAKE_AUTH_PORT}`,
+                // Módulos probes stock-service's readiness (ADR 0096): the
+                // fake answers it, so one module reads as working.
+                STOCK_SERVICE_URL: `http://localhost:${FAKE_AUTH_PORT}`,
+                // And order-service's, at an address nothing listens on —
+                // fixed here, so a dev fleet on 3105 cannot answer for it.
+                ORDER_SERVICE_URL: 'http://localhost:39105',
+              },
+            }
           : {}),
       },
       {

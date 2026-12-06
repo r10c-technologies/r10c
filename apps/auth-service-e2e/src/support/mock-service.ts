@@ -38,6 +38,7 @@ import { ZitadelActionsLayer, ZitadelManagementTag } from '@entifix/zitadel';
 import {
   AuthnHostLayer,
   endpoints,
+  entitlementSeedData,
   entityIdentifierSeedData,
   IdTokenStoreTag,
   individualSeedData,
@@ -51,6 +52,7 @@ import {
   makeRedisProviderSessionIndex,
   makeSessionIdentityProvider,
   membershipSeedData,
+  MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
@@ -179,6 +181,8 @@ const base = Layer.mergeAll(
     // which is what makes her sessions carry no tenant scope.
     individual: individualSeedData,
     membership: membershipSeedData('e2e-organization'),
+    // What it is provisioned for: every module, as the fleet seed says.
+    entitlement: entitlementSeedData('e2e-organization'),
     // The organization Alan acts for, so its fiscal identity can be set.
     organization: [
       {
@@ -240,6 +244,7 @@ const withAccounts = Layer.provideMerge(
     SessionScopeResolverLayer,
     UserDeviceRepositoryLayer,
     NotificationLayer,
+    MongoOrganizationEntitlementLayer,
     MongoOrganizationFiscalIdentityLayer,
     MongoOrganizationPaymentLinkAcceptanceLayer,
     MongoOrganizationWhatsappNumberLayer,

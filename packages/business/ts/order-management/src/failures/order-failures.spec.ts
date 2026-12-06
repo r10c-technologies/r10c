@@ -19,12 +19,25 @@ import {
   OrderNotTransitionable,
   PaymentPending,
   RatingLineUnknown,
+  ReceiptClosed,
   ReturnInvalid,
   ReturnRequestDecided,
   ReturnRequestOpen,
   ReturnStale,
   ReturnWindowClosed,
 } from './order-failures.js';
+
+describe('a receipt past its window (#826)', () => {
+  it('is a conflict said plainly', () => {
+    const closed = new ReceiptClosed();
+
+    expect([closed.code, closed.category, closed.message]).toEqual([
+      'receiptClosed',
+      'conflict',
+      'this receipt can no longer be opened',
+    ]);
+  });
+});
 
 describe('the order refusals', () => {
   it('are typed failures with the codes the errors catalog renders', () => {

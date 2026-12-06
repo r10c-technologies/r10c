@@ -64,6 +64,19 @@ export class CancelNotAuthorized extends Failure.unauthenticated<CancelNotAuthor
 ) {}
 
 /**
+ * A buyer asking Mi cuenta to open a receipt whose window is over: past its
+ * `receiptEndsAt`, or a sale that never had one to give. Said plainly, unlike
+ * {@link CancelNotAuthorized}: the buyer's own session already proved the
+ * order is theirs, so there is nothing to forge (ADR 0076 §6).
+ */
+export class ReceiptClosed extends Failure.conflict<ReceiptClosed>()(
+  'ReceiptClosed',
+  'receiptClosed',
+  {},
+  { message: () => 'this receipt can no longer be opened' },
+) {}
+
+/**
  * A payment-link move on an order no longer waiting for its payment: the
  * window lapsed and expired it, the buyer withdrew it, or it was confirmed
  * already. A confirmation that lost to an expiry is refused with this, and the

@@ -6,7 +6,7 @@ import {
   isReturnRequestOutcome,
   orderStatusMetadata,
   OrderStatusPage,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/order-status';
 
 import { requireLocale } from '../../../locale-param';
 

@@ -198,6 +198,12 @@ const SCREENS = [
     ready: { role: 'heading', name: 'Datos fiscales', level: 1 },
   },
   {
+    // The first Consultas screen (ADR 0075, ADR 0096).
+    screen: 'account-modules',
+    path: '/es/account/modules',
+    ready: { role: 'heading', name: 'Módulos', level: 1 },
+  },
+  {
     screen: 'user-create',
     path: '/es/users/new',
     ready: { role: 'textbox', name: 'Correo' },

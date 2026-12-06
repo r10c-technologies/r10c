@@ -47,6 +47,17 @@ describe('PRODUCT_ORDER_LIST_VIEW', () => {
 });
 
 describe('PRODUCT_ORDER_LIST_VIEW', () => {
+  // A row is scanned by names: an id column reads as a UUID (b0-04, #566).
+  it('draws no column that holds another record’s id', () => {
+    const shown = describeEntityColumns(ProductOrder)
+      .filter(column => column.presentation !== 'none')
+      .map(column => column.name)
+      .filter(name => !PRODUCT_ORDER_LIST_VIEW.hiddenColumns?.includes(name));
+    expect(shown.filter(name => /Id$/.test(name))).toEqual([]);
+  });
+});
+
+describe('PRODUCT_ORDER_LIST_VIEW', () => {
   // EntityTable throws on a hidden column that is no column — a member drawn
   // nowhere (`display: 'none'`) included — and takes the whole list down.
   it('hides only columns the list draws', () => {

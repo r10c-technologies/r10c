@@ -46,6 +46,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // Their own orders and receipts, narrowed to the orders they placed.
     `${ORDER_DOMAIN}:product-order:read`,
     `${ORDER_DOMAIN}:checkout-group:read`,
+    // Opening one of those receipts from Mi cuenta: a one-time access link
+    // for a group they placed, redeemed at once (#826, ADR 0076 §6).
+    `${ORDER_DOMAIN}:checkout-group:open-receipt`,
     // Linking to a vendor's customer record with the vendor's invitation, and
     // ending it; reading their own accounts (ADR 0093 §3, §5).
     `${SALES_DOMAIN}:buyer-link:read`,
@@ -326,6 +329,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // The WhatsApp number its buyers may write to (#671): public, and the
     // organization's own to state. A literal, as above.
     'party-management:organization:set-whatsapp-number',
+    // Which modules the organization is provisioned for, read live rather
+    // than from the token, for its Módulos screen (ADR 0096). Its own active
+    // organization only, which auth-service enforces. A literal, as above.
+    'access-management:entitlement:read',
     // A vendor's shipments: reading them, handing a parcel to a courier, and
     // recording what the courier reported — and, before the dispatch, the guide
     // the parcel leaves with (ADR 0081 §11). Verbs rather than a `write`,

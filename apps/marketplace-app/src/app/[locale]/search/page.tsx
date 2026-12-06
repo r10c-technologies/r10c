@@ -1,7 +1,7 @@
 import {
   searchMetadata,
   SearchPage,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/search';
 
 import { requireLocale } from '../locale-param';
 

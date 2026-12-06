@@ -34,6 +34,17 @@ export const orderManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // Mi cuenta opening one of a signed-in buyer's receipts (#826): a one-time
+  // access link for a group they placed, redeemed in place like a mailed one.
+  {
+    id: 'order-management:checkout-group:open-receipt',
+    oda: 'TMFC002',
+    entities: ['order-management:checkout-group'],
+    permissions: ['order-management:checkout-group:open-receipt'],
+    screens: ['storefront:account', 'storefront:orderStatus'],
+    status: 'implemented',
+    verticals: 'all',
+  },
   {
     id: 'order-management:product-order:cancel',
     oda: 'TMFC002',

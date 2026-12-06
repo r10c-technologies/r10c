@@ -9,10 +9,12 @@ import {
   HeadingTwo,
   Money,
   Stack,
+  SubmitButton,
   Text,
 } from '@entifix/react-controls/primitives';
 import type { ReactNode } from 'react';
 
+import { openReceipt } from '../account/account-actions';
 import { readBuyerOrders } from '../account/account-reads';
 import { readBuyerSession } from '../account/buyer-session';
 import { storePaths } from '../routing/paths';
@@ -39,6 +41,7 @@ export async function AccountPage({
   signOut,
   linked,
   unlinked,
+  receipt,
 }: {
   readonly locale: Locale;
   readonly signOut: ReactNode;
@@ -46,6 +49,8 @@ export async function AccountPage({
   readonly linked?: string;
   /** A vendor whose link the buyer just ended. */
   readonly unlinked?: string;
+  /** Why the receipt the buyer asked to open did not open (#826). */
+  readonly receipt?: 'closed' | 'failed';
 }) {
   const t = getServerTFor(locale, 'r10c');
   const buyer = await readBuyerSession();
@@ -96,6 +101,17 @@ export async function AccountPage({
         {unlinked === undefined ? null : (
           <Alert tone="info" data-testid="account-unlinked">
             {t('storefront.account.credit.unlinked')}
+          </Alert>
+        )}
+
+        {receipt === undefined ? null : (
+          <Alert
+            tone={receipt === 'closed' ? 'info' : 'warning'}
+            data-testid="account-receipt-refused"
+          >
+            {receipt === 'closed'
+              ? t('storefront.account.orders.closed')
+              : t('storefront.account.orders.openFailed')}
           </Alert>
         )}
 
@@ -165,7 +181,7 @@ export async function AccountPage({
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2xs p-0">
               {orders.map(order => (
-                <li key={order.id}>
+                <li key={order.id} data-testid={`account-order-${order.id}`}>
                   <Cluster justify="between" gap="s">
                     <Text>
                       {t('storefront.account.orders.number', {
@@ -187,6 +203,20 @@ export async function AccountPage({
                         </Text>
                       ))}
                     </Stack>
+                    {/* The receipt opens through a one-time link minted on
+                        the buyer's session and redeemed in place (#826). */}
+                    <form action={openReceipt}>
+                      <input type="hidden" name="locale" value={locale} />
+                      <input type="hidden" name="groupId" value={order.id} />
+                      <SubmitButton
+                        variant="secondary"
+                        aria-label={t('storefront.account.orders.openLabel', {
+                          number: order.number,
+                        })}
+                      >
+                        {t('storefront.account.orders.open')}
+                      </SubmitButton>
+                    </form>
                   </Cluster>
                 </li>
               ))}

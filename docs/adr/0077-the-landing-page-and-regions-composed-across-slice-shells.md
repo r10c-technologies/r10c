@@ -4,7 +4,8 @@
 - Date: 2026-11-15
 - Revised: 2026-11-15 — built for the product workspace (#564): the factory also takes `related` columns, since the offering list reads stock through the stock shell's adapter the same way the page's region does, and the shell keeps its own pictures and prices as regions of its own
 - Area: frontend
-- Read when: adding the back office's landing page, or a record page shows records another slice owns — the home has no screen type and writes nothing, and only the host passes one shell's region into another's page
+- Read when: a record page shows records another slice owns, or changing the back office's home — only the host passes one shell's region into another's page
+- Revised: 2026-12-06 — the `Read when` line was shortened to keep `CLAUDE.md` under its size ceiling (#606); the decision and its text are unchanged
 
 ## Context
 

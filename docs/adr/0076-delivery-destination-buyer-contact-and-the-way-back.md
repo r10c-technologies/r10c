@@ -1,6 +1,7 @@
 # 76. Delivery destination, buyer contact, order numbers, and the buyer's way back to an order
 
 - Revised: 2026-12-03 by [ADR 0093](0093-a-buyer-signs-in-at-the-storefront-and-buys-on-a-vendors-account.md) — a storefront buyer may sign in and read "Mi cuenta"; the receipt capability is unchanged, and stays the only way to an order placed signed out.
+- Revised: 2026-12-06 — §6: Mi cuenta opens a signed-in buyer's receipt through a one-time link minted on their session and redeemed in place; the capability stays the receipt's only credential, and a link is never minted for a receipt past its window (#826)
 
 - Status: Accepted
 - Date: 2026-11-14
@@ -292,6 +293,27 @@ storefront's token opens no other route — entifix's crossing guard gained a
 - `accessSentAt` and `order.accessLinkIntervalSeconds` limit sends to one per
   interval per group, which bounds what the route can do to a victim's inbox.
   The fleet has no other rate limit, and ADR 0058 recorded that.
+
+**Opening a receipt from Mi cuenta** (#826, ADR 0093 §5). A signed-in
+buyer's checkout groups are listed by their session, and each one opens through
+the same one-time link a mail carries: `POST
+/api/checkout-group/:id/open-receipt`, the entity verb `open-receipt`, guarded
+by its derived permission, which only `buyer` holds. It answers the token in
+the body for a group whose `buyerId` is the session's `partyId` — anyone
+else's answers `404` as an absent one does — and the storefront redeems it at
+once, exactly as the access page does. So:
+
+- The receipt routes keep **one credential**, the capability. The session only
+  ever proves whose group it is; a second credential on a receipt route would
+  make it as strong as the weaker of the two.
+- Opening re-keys the receipt, as a mailed link does: the browser that checked
+  out reads it no longer. The buyer chose to open it here.
+- The link is not mailed, so `accessSentAt` is left as it was and "find my
+  order"'s interval is untouched.
+- A receipt past `receiptEndsAt`, or a group with no capability, is refused
+  `409 receiptClosed` — said plainly, because the session already proved it is
+  the buyer's — and the receipt mail and "find my order" mint nothing for one
+  either.
 
 ### 7. The payment choice is explicit
 

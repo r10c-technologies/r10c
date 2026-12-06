@@ -1,7 +1,7 @@
 import {
   categoryMetadata,
   CategoryPage,
-} from '@r10c/shells-next-marketplace/server';
+} from '@r10c/shells-next-marketplace/routes/category';
 
 import { requireLocale } from '../../locale-param';
 

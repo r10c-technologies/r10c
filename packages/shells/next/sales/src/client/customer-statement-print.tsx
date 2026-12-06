@@ -82,7 +82,7 @@ export function CustomerStatementPrint({
           no chrome to skip: the keyboard gate holds every screen to it. */}
       <a
         href="#statement"
-        className="sr-only focus-ring focus:not-sr-only focus:absolute focus:top-s focus:left-s focus:z-50 focus:rounded-md focus:bg-surface-elevated focus:px-s focus:py-2xs focus:text-content print:hidden"
+        className="sr-only focus-ring focus:not-sr-only focus:absolute focus:top-s focus:left-s focus:z-overlay focus:rounded-md focus:bg-surface-elevated focus:px-s focus:py-2xs focus:text-content print:hidden"
       >
         {t('sales.customer.statement.skipToStatement')}
       </a>

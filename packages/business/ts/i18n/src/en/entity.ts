@@ -595,6 +595,7 @@ export const entity: EsEntity = {
       redactedAt: 'Personal details removed on',
     },
     useCases: {
+      openReceipt: 'Open the receipt',
       sendAccessLink: 'Send an access link',
     },
   },

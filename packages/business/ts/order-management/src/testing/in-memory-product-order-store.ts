@@ -635,7 +635,7 @@ export const makeInMemoryOrderStores = (): {
         }
         group.accessDigest = grant.digest;
         group.accessExpiresAt = grant.expiresAt;
-        group.accessSentAt = grant.sentAt;
+        if (grant.sentAt !== undefined) group.accessSentAt = grant.sentAt;
         return copyGroup(group);
       }),
     redeemAccess: (accessDigest, cancelDigest, now) =>

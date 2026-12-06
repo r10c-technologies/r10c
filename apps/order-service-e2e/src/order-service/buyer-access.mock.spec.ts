@@ -8,7 +8,9 @@ import {
   bearerFor,
   E2E_CROSSING_TOKEN,
   E2E_ORGANIZATION_ID,
+  E2E_PARTY_ID,
   E2E_STOREFRONT_TOKEN,
+  signTokenFor,
 } from '../support/tokens';
 
 /**
@@ -60,7 +62,11 @@ const CONTACT = {
 
 /** A storefront checkout's group, with its contact and one order in it. */
 /** `null` opens a counter sale's group, which names no contact. */
-const checkout = async (nonce: string, contact: unknown = CONTACT) => {
+const checkout = async (
+  nonce: string,
+  contact: unknown = CONTACT,
+  buyerId?: string,
+) => {
   const groupId = crypto.randomUUID();
   const opened = await post(
     '/api/checkout-group',
@@ -68,6 +74,7 @@ const checkout = async (nonce: string, contact: unknown = CONTACT) => {
       id: groupId,
       cancelDigest: digest(nonce),
       locale: 'es',
+      ...(buyerId === undefined ? {} : { buyerId }),
       ...(contact === null ? {} : { contact }),
     },
     { headers: crossing() },
@@ -268,5 +275,36 @@ describe('find my order', () => {
     });
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe('Mi cuenta opening a receipt (#826)', () => {
+  const buyer = async (partyId = E2E_PARTY_ID) => ({
+    Authorization: `Bearer ${await signTokenFor(['buyer'], 'user-7', null, 'customer', partyId)}`,
+  });
+  const open = async (groupId: string, headers: object) =>
+    post(`/api/checkout-group/${groupId}/open-receipt`, {}, { headers });
+
+  it('answers the buyer who placed it a token that re-keys the receipt', async () => {
+    const groupId = await checkout('old-nonce', CONTACT, E2E_PARTY_ID);
+
+    const opened = await open(groupId, await buyer());
+    const redeemed = await redeem(String(opened.data.token), 'mine');
+    const fresh = await readReceipt(groupId, 'mine');
+    const old = await readReceipt(groupId, 'old-nonce');
+
+    expect(opened.status).toBe(200);
+    expect(redeemed.data).toEqual({ id: groupId });
+    expect([fresh.status, old.status]).toEqual([200, 401]);
+  });
+
+  it('answers another buyer as if there were no such group, and no session at all with 401', async () => {
+    const groupId = await checkout('n', CONTACT, E2E_PARTY_ID);
+
+    const other = await open(groupId, await buyer('party-someone-else'));
+    const nobody = await open(groupId, anonymous);
+
+    expect(other.status).toBe(404);
+    expect(nobody.status).toBe(401);
   });
 });

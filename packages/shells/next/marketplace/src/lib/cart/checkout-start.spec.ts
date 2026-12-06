@@ -1,14 +1,13 @@
 import { Invalid, problemOf } from '@entifix/core';
 import { VendorDoesNotShip } from '@r10c/business-ts-flow-contracts';
 
+import { tenderField, tenderOf } from './checkout-form.js';
 import {
   acceptedFlowId,
   checkoutStartBody,
   chooseTenders,
   refusedSeller,
   sellerParts,
-  tenderField,
-  tenderOf,
   tendersOffered,
 } from './checkout-start.js';
 

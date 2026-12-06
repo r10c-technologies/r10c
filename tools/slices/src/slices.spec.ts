@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { type Permission, permissionMatches } from '@entifix/authz';
-import { ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
+import { MODULES, ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
 import { describe, expect, it } from 'vitest';
 
 import { FLEET, matchesPattern } from './fleet.js';
@@ -410,6 +410,30 @@ describe('Every business domain package is claimed by a slice', () => {
         ).toBe(true);
       }
     }
+  });
+});
+
+describe('ADR 0096 — a module is an entitled domain its slice deploys', () => {
+  it.each(MODULES)(
+    '$domain is owned by an active slice deploying $deployment',
+    ({ domain, deployment }) => {
+      const owners = SLICES.filter(slice => slice.domains.includes(domain));
+
+      expect(owners.map(slice => slice.status)).toEqual(['active']);
+      expect(owners[0]?.deployments).toContain(deployment);
+    },
+  );
+
+  it('lists every domain a tenant-plane store hosts', () => {
+    const tenantDomains = SLICES.filter(slice => slice.status === 'active')
+      .flatMap(slice => slice.stores)
+      .filter(store => store.plane === 'tenant')
+      .flatMap(store => store.hosts);
+    const modules = MODULES.map(module => module.domain);
+
+    expect(tenantDomains.filter(domain => !modules.includes(domain))).toEqual(
+      [],
+    );
   });
 });
 

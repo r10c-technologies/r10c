@@ -4,10 +4,11 @@
 - Date: 2026-10-25
 - Revised: 2026-10-26 — the suites were written (#427): where a suite and its double live, what counts as a port, and the two limits the build found
 - Area: platform
-- Read when: writing the spec for a `mongo`, `sql`, `redis` or `http` cell, or a cell misses the 100% gate — fake the driver one level below the adapter, run every port's contract suite, and prove a race against the live lab
+- Read when: writing the spec for a `mongo`, `sql`, `redis` or `http` cell, or a cell misses the 100% gate — fake the driver below the adapter and run every port's contract suite
 - Revised: 2026-10-28 by [ADR 0064](0064-failures-reach-the-slice-shell.md) — `describeFailureContract` from `@entifix/testing-unit` joins every cell's suite: each failure a package defines is registered, categorised, and round-trips through its problem body without a stack
 - Revised: 2026-10-28 by [ADR 0065](0065-use-case-resolution-and-the-routing-slip.md) — a use case with variants runs its contract suite once per variant through `forEachVariant`
 - Revised: 2026-11-02 by [ADR 0071](0071-http-cells-hold-descriptors-and-the-slice-shell-builds-the-api.md) — an HTTP cell's spec calls its handlers directly; `serveRoutes` and `@r10c/testing-http` are gone with the hand routers
+- Revised: 2026-12-06 — the `Read when` line was shortened to keep `CLAUDE.md` under its size ceiling (#606); the decision and its text are unchanged
 
 ## Context
 

@@ -35,11 +35,23 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./push": {
+      "@r10c/source": "./src/push.ts",
+      "types": "./dist/push.d.ts",
+      "import": "./dist/push.js",
+      "default": "./dist/push.js"
+    },
     "./server": {
       "@r10c/source": "./src/server.ts",
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js",
       "default": "./dist/server.js"
+    },
+    "./routes/*": {
+      "@r10c/source": "./src/routes/*.ts",
+      "types": "./dist/routes/*.d.ts",
+      "import": "./dist/routes/*.js",
+      "default": "./dist/routes/*.js"
     }
   },
   "dependencies": {

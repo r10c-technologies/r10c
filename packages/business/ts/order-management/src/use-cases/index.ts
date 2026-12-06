@@ -1,5 +1,6 @@
 export * from './cancel-product-order';
 export * from './fiscal-certification';
+export * from './open-receipt';
 export * from './order-adjustment';
 export * from './order-flows';
 export * from './payment-link';

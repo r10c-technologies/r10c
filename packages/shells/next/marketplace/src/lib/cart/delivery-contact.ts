@@ -1,60 +1,14 @@
 import { contactProblems } from '@r10c/business-ts-order-contracts';
 import { buyerTaxOf, type BuyerTaxProblem } from '@r10c/business-ts-tax-policy';
 
-/**
- * The review step's delivery and contact fields, by form name. Kept flat on
- * the form — one native `Select` names the municipio, and its departamento is
- * the code's first two digits — and nested only when the checkout starts
- * ([ADR 0076](../../../../../../../docs/adr/0076-delivery-destination-buyer-contact-and-the-way-back.md) §2).
- */
-export const CONTACT_FIELDS = [
-  'name',
-  'phone',
-  'email',
-  'municipio',
-  'zona',
-  'addressLine',
-  'reference',
-  // Whom the order's documents are issued to (ADR 0078 §6): consumidor final
-  // unless the buyer names a NIT or a CUI.
-  'taxIdType',
-  'taxId',
-  'taxName',
-] as const;
-
-export type ContactField = (typeof CONTACT_FIELDS)[number];
-
-/** What the buyer typed, field by field, as text. */
-export type ContactValues = Readonly<Partial<Record<ContactField, string>>>;
-
-/**
- * Where the review form stands after a refused submit: what the buyer typed,
- * kept so nothing is lost, and the error code each field answered with. Held
- * in action state only — never in a URL or a cookie, because it is personal.
- *
- * The tenders ride beside the contact: what the buyer chose per seller, and
- * the sellers whose choice was missing (ADR 0076 §7).
- */
-export interface CheckoutFormState {
-  readonly values: ContactValues;
-  readonly errors: Readonly<Partial<Record<ContactField, string>>>;
-  /** The tender chosen for each seller, by vendor id, as the form sent it. */
-  readonly tenders: Readonly<Record<string, string>>;
-  /** The sellers the buyer has still to choose a tender for. */
-  readonly tendersMissing: readonly string[];
-}
-
-export const EMPTY_CHECKOUT_FORM: CheckoutFormState = {
-  values: {},
-  errors: {},
-  tenders: {},
-  tendersMissing: [],
-};
-
-/** The prefix a field's name carries on the form, so it cannot collide. */
-const PREFIX = 'contact.';
-
-export const contactFieldName = (field: ContactField) => `${PREFIX}${field}`;
+import {
+  type CheckoutFormState,
+  CONTACT_FIELDS,
+  type ContactField,
+  contactFieldName,
+  type ContactValues,
+  EMPTY_CHECKOUT_FORM,
+} from './checkout-form';
 
 /** The buyer's typed values, read off a submitted form. */
 export const contactValuesOf = (formData: FormData): ContactValues =>

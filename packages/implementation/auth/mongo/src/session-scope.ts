@@ -8,6 +8,9 @@ import { isPartyRoleName } from '@r10c/business-ts-party-management';
 import { Effect, Layer } from 'effect';
 import type { Db } from 'mongodb';
 
+import { ENTITLEMENT_COLLECTION } from './organization-announcements.js';
+import { entitledDomainsOf } from './organization-entitlement.js';
+
 /**
  * An account with no party record at all — a self-registered sign-up, which has
  * created no `Individual` yet. That is precisely a buyer, and `customer` is
@@ -127,20 +130,14 @@ const scopeIn = async (
   // lookup on the hot path is exactly what carrying it on the session
   // avoids. The cost is stated: a change is stale until the next sign-in.
   const entitlement = await db
-    .collection('entitlement')
+    .collection(ENTITLEMENT_COLLECTION)
     .findOne({ organizationId });
-  const domains = entitlement?.['domains'];
 
   return {
     organizationId,
     partyId,
     partyRole,
-    // A row whose `domains` is missing or malformed reads as provisioned for
-    // nothing rather than for everything: this is a ceiling, so the
-    // direction to be wrong in is the narrow one.
-    entitlements: Array.isArray(domains)
-      ? domains.filter((domain): domain is string => typeof domain === 'string')
-      : [],
+    entitlements: entitledDomainsOf(entitlement),
   };
 };
 
