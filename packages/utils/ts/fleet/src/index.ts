@@ -49,6 +49,7 @@ export const configSourceFor = (key: string) => ({
   headers: { [SERVICE_TOKEN_HEADER]: serviceToken() },
 });
 
+export * from './demo-moments.js';
 export * from './flow.js';
 export * from './sample-stores/index.js';
 export * from './seeded-vendors.js';

@@ -13,7 +13,9 @@ describe.each(SITE_LOCALES)('the %s merchant page (#787)', locale => {
 
   it('names a screen as its menu does, never by its workspace address', () => {
     expect(merchant).toBeDefined();
-    expect(markdown).not.toMatch(/\b(master|operation|wizard|storefront|page):/);
+    expect(markdown).not.toMatch(
+      /\b(master|operation|wizard|storefront|page):/,
+    );
   });
 
   it('heads each domain in the reader’s language, never its ODA name', () => {

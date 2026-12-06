@@ -903,9 +903,16 @@ export const r10c = {
       text: {
         preparing:
           'Hola, te escribo por tu pedido {{number}}: lo estamos preparando.',
+        about: 'Hola, te escribo por tu pedido {{number}}.',
         dispatched:
           'Hola, tu pedido {{number}} va en camino. Tu guía es {{tracking}}.',
         delivered: 'Hola, ¿recibiste bien tu pedido {{number}}?',
+        pickup:
+          'Hola, sobre la devolución de tu pedido {{number}}: un mensajero pasará a recogerla.',
+        pickedUp:
+          'Hola, el mensajero ya recogió la devolución de tu pedido {{number}}.',
+        received:
+          'Hola, recibimos la devolución de tu pedido {{number}}; el reembolso va en camino.',
       },
     },
     guide: {

@@ -63,6 +63,12 @@
       "path": "../../packages/business/ts/authn"
     },
     {
+      "path": "../../packages/utils/ts/fleet"
+    },
+    {
+      "path": "../../tools/capabilities"
+    },
+    {
       "path": "../../packages/business/ts/product-configuration-management"
     },
     {

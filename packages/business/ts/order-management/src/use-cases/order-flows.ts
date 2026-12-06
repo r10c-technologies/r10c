@@ -389,7 +389,8 @@ export const cancelOrderAsStaff = (input: {
 /**
  * The group a buyer's capability opens, with nothing told about why it did not:
  * every capability failure answers alike, because saying which part was wrong
- * would teach a caller how to forge the rest.
+ * would teach a caller how to forge the rest. The clock is the caller's: a
+ * use case told when it runs verifies the window at that instant.
  */
 export const groupForBuyer = (
   groupId: string,
@@ -399,12 +400,13 @@ export const groupForBuyer = (
     nonce: string | undefined,
     now: Date,
   ) => CapabilityRefusal | undefined,
+  now: Date,
 ) =>
   Effect.gen(function* () {
     const groups = yield* CheckoutGroupStoreTag;
     const group = yield* groups.get(groupId);
     const refusal =
-      group === undefined ? 'noCapability' : verify(group, nonce, new Date());
+      group === undefined ? 'noCapability' : verify(group, nonce, now);
     if (group === undefined || refusal !== undefined) {
       // On the trace rather than in a log: the failure is the answer, and only
       // the slice shell logs (ADR 0064).
@@ -436,7 +438,12 @@ export const cancelOrderAsBuyer = (input: {
     const store = yield* ProductOrderStoreTag;
     const order = yield* store.get(input.orderId);
     if (order === undefined) return yield* new CancelNotAuthorized();
-    yield* groupForBuyer(order.groupId, input.nonce, verifyCancelCapability);
+    yield* groupForBuyer(
+      order.groupId,
+      input.nonce,
+      verifyCancelCapability,
+      new Date(),
+    );
     // The payment is not confirmed yet: a state the buyer can wait out.
     if (order.status === 'pending') {
       return yield* new PaymentPending({ orderId: input.orderId });
@@ -476,6 +483,7 @@ export const buyerReceipt = (input: {
       input.groupId,
       input.nonce,
       verifyReceiptCapability,
+      new Date(),
     );
     const store = yield* ProductOrderStoreTag;
     const orders = yield* store.forGroup(input.groupId);
@@ -541,7 +549,7 @@ export const redeemAccess = (input: {
   });
 
 /** The address a mailed token opens, on the storefront, in the buyer's locale. */
-const accessLinkOf = (group: CheckoutGroup, token: string) =>
+export const accessLinkOf = (group: CheckoutGroup, token: string) =>
   Effect.map(
     StorefrontUrl,
     origin =>
@@ -559,14 +567,19 @@ const accessLinkOf = (group: CheckoutGroup, token: string) =>
  */
 export const sendReceiptMail = (input: { readonly groupId: string }) =>
   Effect.gen(function* () {
-    const issued = yield* issueAccessLink({ groupId: input.groupId });
-    if (issued === undefined) {
+    const current = yield* (yield* CheckoutGroupStoreTag).get(input.groupId);
+    if (current === undefined) {
       return yield* new NotFound({ entity: 'checkout-group' });
     }
-    // A counter sale, or a contact already removed: nobody to write to.
-    if (issued.group.contact.length === 0) {
+    // A counter sale, or a contact already removed: nobody to write to, so
+    // no link is drawn — one would replace the buyer's and stamp a send.
+    if (current.contact.length === 0) {
       return { id: input.groupId, outcome: 'no-contact' as const };
     }
+    // Read just above, and a group is never removed once placed.
+    const issued = (yield* issueAccessLink({
+      groupId: input.groupId,
+    })) as { readonly group: CheckoutGroup; readonly token: string };
     const orders = yield* (yield* ProductOrderStoreTag).forGroup(input.groupId);
     const mail = composeReceiptMail({
       group: issued.group,
@@ -871,7 +884,12 @@ const orderForBuyer = (orderId: string, nonce: string | undefined) =>
     const store = yield* ProductOrderStoreTag;
     const order = yield* store.get(orderId);
     if (order === undefined) return yield* new CancelNotAuthorized();
-    yield* groupForBuyer(order.groupId, nonce, verifyReceiptCapability);
+    yield* groupForBuyer(
+      order.groupId,
+      nonce,
+      verifyReceiptCapability,
+      new Date(),
+    );
     return order;
   });
 

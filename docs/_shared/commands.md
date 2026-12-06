@@ -24,6 +24,8 @@ pnpm run back-office:dev     # back-office-app       :3001 (edge) → Next :3201
 # existing value.
 pnpm run mp:dev:reset
 pnpm run back-office:dev:reset
+pnpm run demo:stage          # put every demo moment on a running lab, through
+                             # its own flows; idempotent (ADR 0095)
 pnpm run dev-infra:doctor    # read-only ladder view + the command that fixes it
 pnpm run dev-ports:free      # kill leftover listeners on every fleet port (each
                              # dev target already frees its own port first) and

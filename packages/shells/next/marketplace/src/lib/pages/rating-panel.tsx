@@ -27,7 +27,9 @@ export function RatingPanel({
 }) {
   const t = getServerTFor(locale, 'r10c');
   // One group per offering: two lines of one offering are one rating.
-  const offerings = Array.from(new Set(order.lines.map(line => line.offeringId)));
+  const offerings = Array.from(
+    new Set(order.lines.map(line => line.offeringId)),
+  );
   return (
     <details data-testid={`rating-${order.vendorId}`}>
       <summary className="touch-target cursor-pointer underline">

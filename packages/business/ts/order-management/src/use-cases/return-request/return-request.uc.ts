@@ -160,8 +160,14 @@ export const requestReturnAsBuyer = (input: {
     const orders = yield* ProductOrderStoreTag;
     const order = yield* orders.get(input.orderId);
     if (order === undefined) return yield* new CancelNotAuthorized();
-    yield* groupForBuyer(order.groupId, input.nonce, verifyReceiptCapability);
-    yield* priced(
+    yield* groupForBuyer(
+      order.groupId,
+      input.nonce,
+      verifyReceiptCapability,
+      input.now,
+    );
+    // Priced as the return would be, which also names each line as sold.
+    const asked = yield* priced(
       order,
       input.payload.lines,
       input.payload.reason,
@@ -174,8 +180,12 @@ export const requestReturnAsBuyer = (input: {
     request.orderNumber = order.number;
     request.vendorId = order.vendorId;
     request.groupId = order.groupId;
-    request.lines = input.payload.lines.map(line =>
-      Object.assign(new ReturnRequestLine(), line),
+    request.lines = asked.lines.map(line =>
+      Object.assign(new ReturnRequestLine(), {
+        itemIndex: line.itemIndex,
+        quantity: line.quantity,
+        name: line.name,
+      }),
     );
     request.reason = input.payload.reason;
     const note = input.payload.note?.trim() ?? '';
@@ -207,7 +217,12 @@ export const withdrawReturnRequestAsBuyer = (input: {
     const requests = yield* ReturnRequestStoreTag;
     const request = yield* requests.get(input.requestId);
     if (request === undefined) return yield* new CancelNotAuthorized();
-    yield* groupForBuyer(request.groupId, input.nonce, verifyReceiptCapability);
+    yield* groupForBuyer(
+      request.groupId,
+      input.nonce,
+      verifyReceiptCapability,
+      input.now,
+    );
     const withdrawn = yield* requests.decide(input.requestId, {
       status: 'withdrawn',
       at: input.now,

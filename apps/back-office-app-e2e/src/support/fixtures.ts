@@ -34,6 +34,7 @@ import { PublishedVendor } from '@r10c/business-ts-marketplace-vendor';
 import {
   ProductOrder,
   ProductReturn,
+  ReturnRequest,
 } from '@r10c/business-ts-order-management';
 import {
   CatalogImport,
@@ -293,8 +294,9 @@ const customerHandlers = [
             revision: 2,
           },
         });
-      // A statement mailed answers the customer it went to (ADR 0088 §9).
-      if (verb === 'send-statement')
+      // A statement mailed, or an invitation, answers the customer it went
+      // to (ADR 0088 §9, ADR 0093 §3).
+      if (verb === 'send-statement' || verb === 'invite-buyer')
         return HttpResponse.json({
           meta: { type: 'entity', entity: 'customer' },
           data: seeded,
@@ -660,6 +662,100 @@ const returnHandlers = [
   ),
 ];
 
+export const RETURN_REQUEST_ID = 'return-request-1';
+export const DECLINED_REQUEST_ID = 'return-request-2';
+
+/** Every decision the return-request screen sent in this run, with its body. */
+export const returnDecisions: {
+  requestId: string;
+  verb: 'accept' | 'decline';
+  body: unknown;
+}[] = [];
+
+const requestOf = (id: string, number: string) => ({
+  id,
+  orderId: FULFILLED_ORDER_ID,
+  orderNumber: number,
+  vendorId: 'e2e-organization',
+  groupId: 'group-3',
+  lines: [{ itemIndex: 0, name: 'Aurora Desk Lamp', quantity: 1 }],
+  reason: 'damaged',
+  note: 'La pantalla llegó rota',
+  status: 'requested',
+  requestedAt: '2026-11-04T10:00:00.000Z',
+  version: 1,
+});
+
+/** Two open requests a buyer made from their receipt (ADR 0090). */
+const returnRequests = entityBackendHandlers(ReturnRequest, {
+  baseUrl: `${ORDER_SERVICE_URL}/return-request`,
+  seed: [
+    requestOf(RETURN_REQUEST_ID, '7KQ4-RTRN'),
+    requestOf(DECLINED_REQUEST_ID, '7KQ4-DCLN'),
+  ],
+});
+
+/**
+ * The vendor's two decisions, answered as order-service does (ADR 0090 §3):
+ * `accept` starts the return and answers `202` with it to follow; `decline`
+ * answers the request as it now stands.
+ */
+const returnRequestHandlers = [
+  http.get(`${APP_URL}/api/order/return-request/$metadata`, () =>
+    HttpResponse.json({
+      meta: { type: 'entityMetadata', entity: 'return-request' },
+      data: {
+        actions: ['read'],
+        useCases: describeEntityUseCases(ReturnRequest),
+      },
+    }),
+  ),
+  http.post(
+    `${ORDER_SERVICE_URL}/return-request/:id/accept`,
+    async ({ params, request }) => {
+      returnDecisions.push({
+        requestId: String(params['id']),
+        verb: 'accept',
+        body: await request.json().catch(() => undefined),
+      });
+      return HttpResponse.json(
+        {
+          meta: { type: 'flowAccepted', entity: 'return-request' },
+          data: {
+            flowId: RETURN_FLOW_ID,
+            links: [
+              { rel: 'status', href: `/api/realtime/flow/${RETURN_FLOW_ID}` },
+              { rel: 'stream', href: '/api/realtime/stream' },
+            ],
+          },
+        },
+        { status: 202 },
+      );
+    },
+  ),
+  http.post(
+    `${ORDER_SERVICE_URL}/return-request/:id/decline`,
+    async ({ params, request }) => {
+      const body = await request.json().catch(() => undefined);
+      returnDecisions.push({
+        requestId: String(params['id']),
+        verb: 'decline',
+        body,
+      });
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'return-request' },
+        data: {
+          ...requestOf(String(params['id']), '7KQ4-DCLN'),
+          status: 'declined',
+          declineReason: (body as { reason?: string } | undefined)?.reason,
+          decidedAt: '2026-11-05T10:00:00.000Z',
+          version: 2,
+        },
+      });
+    },
+  ),
+];
+
 /** Every adjustment the order screen proposed in this run, with its body. */
 export const adjustmentsAsked: { orderId: string; body: unknown }[] = [];
 
@@ -772,9 +868,13 @@ const shipment = (
 export const AWAITING_SHIPMENT_NUMBER = 'A1A1-0001';
 export const AWAITING_SHIPMENT_2_NUMBER = 'A2A2-0002';
 
+/** A return a courier collects from the buyer (ADR 0090 §4). */
+export const PICKUP_SHIPMENT_ID = 'shipping-order-pickup';
+export const PICKUP_SHIPMENT_NUMBER = 'P1P1-0005';
+
 /**
  * The shipments a seeded vendor holds: two awaiting — one cash on delivery,
- * one paid by card — one out, one refused.
+ * one paid by card — one out, one refused, and a return a courier collects.
  */
 export const shipmentSeed = () => [
   shipment(
@@ -792,6 +892,18 @@ export const shipmentSeed = () => [
   ),
   shipment(DISPATCHED_SHIPMENT_ID, 'ord-d1', 'D1D1-0003', 'dispatched'),
   shipment(REFUSED_SHIPMENT_ID, 'ord-r1', 'R1R1-0004', 'refused'),
+  // A return a courier collects from the buyer (ADR 0090 §4).
+  {
+    ...shipment(
+      PICKUP_SHIPMENT_ID,
+      'ord-p1',
+      PICKUP_SHIPMENT_NUMBER,
+      'awaiting-pickup',
+    ),
+    direction: 'return',
+    returnId: 'product-return-1',
+    amountDue: 0,
+  },
 ];
 
 const shippingOrders = entityBackendHandlers(ShippingOrder, {
@@ -902,6 +1014,17 @@ const shippingVerbHandlers = [
         },
         { status: 202 },
       );
+    },
+  ),
+  http.post(
+    `${FULFILMENT_SERVICE_URL}/shipping-order/:id/record-pickup`,
+    ({ params }) => {
+      const id = String(params['id']);
+      moveShipment(id, 'picked-up');
+      return HttpResponse.json({
+        meta: { type: 'entity', entity: 'shipping-order' },
+        data: shippingOrders.backend.rows().find(r => r['id'] === id),
+      });
     },
   ),
   http.post(
@@ -1807,6 +1930,8 @@ const base = defineEntifixE2eTest({
     ...cancelHandlers,
     ...productReturns.handlers,
     ...returnHandlers,
+    ...returnRequests.handlers,
+    ...returnRequestHandlers,
     ...adjustmentHandlers,
     ...shippingOrders.handlers,
     ...fulfilmentMetadataHandlers,

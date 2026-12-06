@@ -16,6 +16,10 @@ import {
 } from '../../ports/product-order-store.js';
 import { makeInMemoryOrderStores } from '../../testing/in-memory-product-order-store.js';
 import { makeRecordingBuyerNotifier } from '../../testing/recording-buyer-notifier.js';
+import {
+  AccessLinkHours,
+  StorefrontUrl,
+} from '../../values/cancel-capability.js';
 import { digestOf } from '../../values/cancel-capability.js';
 import { checkoutContactOf } from '../../values/checkout-contact.js';
 import { GroupTotal } from '../../values/group-total.js';
@@ -85,6 +89,8 @@ const world = async (
     Layer.succeed(CheckoutGroupStoreTag, stores.groups),
     Layer.succeed(AdjustMaxPercentTag, 15),
     Layer.succeed(BuyerNotifierTag, notifier),
+    Layer.succeed(AccessLinkHours, 24),
+    Layer.succeed(StorefrontUrl, 'http://shop.test'),
     Layer.succeed(
       FlowStarterTag,
       makeScriptedFlowStarter((recipe, input, key) => {
@@ -264,6 +270,15 @@ describe('the adjust-lines verb', () => {
       'El vendedor ajustó tu pedido ABCD-EFGH',
       'El vendedor ajustó tu pedido ABCD-EFGH',
     ]);
+    // Each carries a fresh link to the receipt, and only the latest opens it.
+    const links = notifier.sent.map(
+      mail =>
+        /http:\/\/shop\.test\/es\/order\/access\?token=\S+/.exec(
+          mail.text,
+        )?.[0],
+    );
+    expect(links[0]).toBeDefined();
+    expect(links[1]).not.toBe(links[0]);
     expect(second.adjustmentId).not.toBe(first.adjustmentId);
   });
 

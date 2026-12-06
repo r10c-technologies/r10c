@@ -8,10 +8,16 @@ import {
 } from '@r10c/slices';
 import { describe, expect, it } from 'vitest';
 
+import {
+  DEMO_SCRIPTS,
+  demoScriptProblems,
+  type DemoStep,
+  MOMENTS,
+} from './demo-scripts.js';
 import { DOMAINS } from './domains.js';
 import { CAPABILITIES } from './registry.js';
 import { coverageProblems, registerProblems, type World } from './resolve.js';
-import type { Capability } from './types.js';
+import { type Capability, VERTICALS } from './types.js';
 import { realWorld } from './world.js';
 
 const world = realWorld({
@@ -266,5 +272,80 @@ describe('Each check can fail (planted)', () => {
     expect(problemsOf(crud)).toBe('');
     const unserved: World = { ...world, serves: () => false };
     expect(problemsOf(crud, unserved)).toContain('resolves to no @useCase');
+  });
+});
+
+describe('The demo scripts (ADR 0095)', () => {
+  it('cite only implemented use cases, on their own screens, granted to whoever clicks', () => {
+    expect(demoScriptProblems(DEMO_SCRIPTS, CAPABILITIES, world)).toEqual([]);
+  });
+
+  it('script every vertical, and stage every moment they start from', () => {
+    expect(Object.keys(DEMO_SCRIPTS).sort()).toEqual([...VERTICALS].sort());
+    const used = new Set(
+      Object.values(DEMO_SCRIPTS).flatMap(steps => steps.map(s => s.moment)),
+    );
+    expect([...MOMENTS].filter(moment => !used.has(moment))).toEqual([]);
+  });
+
+  describe('refuses', () => {
+    const step: DemoStep = {
+      key: 'a',
+      persona: 'vendor',
+      capability: 'order-management:product-order:cancel',
+      screen: 'operation:product-order',
+      moment: 'live',
+    };
+    const problems = (steps: readonly DemoStep[]) =>
+      demoScriptProblems({ hardware: steps }, CAPABILITIES, world).join('\n');
+
+    it('a key used twice', () => {
+      expect(problems([step, step])).toContain("'a' is used twice");
+    });
+    it('a screen nothing serves', () => {
+      expect(problems([{ ...step, screen: 'operation:ghost' }])).toContain(
+        'served nowhere',
+      );
+    });
+    it('a use case the register lacks', () => {
+      expect(
+        problems([{ ...step, capability: 'order-management:ghost:haunt' }]),
+      ).toContain('not in the register');
+    });
+    it('a use case shown elsewhere', () => {
+      expect(problems([{ ...step, screen: 'master:customer' }])).toContain(
+        'is not shown on',
+      );
+    });
+    it('a use case not implemented, or not this vertical’s', () => {
+      expect(
+        problems([
+          {
+            ...step,
+            capability: 'settlement-management:vendor-payout:disburse',
+            screen: 'operation:vendor-payout',
+          },
+        ]),
+      ).toContain('is planned');
+      expect(
+        problems([
+          {
+            ...step,
+            capability:
+              'marketplace-catalog:published-offering:filter-by-device',
+            screen: 'storefront:category',
+          },
+        ]),
+      ).toContain("is not this vertical's");
+    });
+    it('a permission the persona is not granted', () => {
+      expect(problems([{ ...step, persona: 'buyer' }])).toContain(
+        'the buyer is not granted',
+      );
+    });
+    it('a step with no use case off the buyer’s storefront', () => {
+      const { capability: _none, ...bare } = step;
+      expect(problems([bare])).toContain('may cite no use case');
+    });
   });
 });

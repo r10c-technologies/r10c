@@ -48,6 +48,10 @@ export const REPLACEABLE_ADJUSTMENT: readonly AdjustmentStatus[] = [
   'failed',
 ];
 
+/** The adjustments that close an order to another: running, or applied. */
+export const CLOSING_ADJUSTMENT: readonly AdjustmentStatus[] =
+  AdjustmentStatuses.filter(status => !REPLACEABLE_ADJUSTMENT.includes(status));
+
 /** One line a seller adjusted: which, from what, to what, and its new total. */
 export class AdjustedLine {
   // #region properties

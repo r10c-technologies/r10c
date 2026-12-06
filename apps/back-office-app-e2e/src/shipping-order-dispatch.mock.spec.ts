@@ -8,6 +8,8 @@ import {
   dispatches,
   expect,
   moveShipment,
+  PICKUP_SHIPMENT_ID,
+  PICKUP_SHIPMENT_NUMBER,
   record,
   REFUSED_SHIPMENT_ID,
   shipmentSeed,
@@ -25,6 +27,12 @@ import { scriptStream } from './support/flow-stream';
  * record screen, its verbs from `$metadata` and the shared optimistic path.
  */
 test.beforeEach(() => {
+  shippingOrderBackend.seed(shipmentSeed());
+});
+
+// The backend lives in the app's process, shared with every later file: put
+// back what this file's moves changed.
+test.afterAll(() => {
   shippingOrderBackend.seed(shipmentSeed());
 });
 
@@ -123,6 +131,18 @@ test('dispatches a shipment, waits on its delivery flow, then records the delive
 
   await page.getByRole('button', { name: 'Registrar entrega' }).click();
   await expect(page.getByText('Entregado').first()).toBeVisible();
+});
+
+test('lists a return the courier collects, and records its pickup (ADR 0090 §4)', async ({
+  page,
+}) => {
+  await page.goto('/fulfilment/shipping-order');
+  await expect(record(page, PICKUP_SHIPMENT_NUMBER).first()).toBeVisible();
+
+  await page.goto(`/fulfilment/shipping-order/${PICKUP_SHIPMENT_ID}`);
+  await expect(page.getByRole('button', { name: 'Despachar' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Registrar recolección' }).click();
+  await expect(page.getByText('Recogido').first()).toBeVisible();
 });
 
 test('offers each shipment only the moves its status allows', async ({

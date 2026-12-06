@@ -11,20 +11,38 @@ import {
   ReturnRequestStatusTones,
 } from '../../values/return-request';
 
-/** One line of a request: an order line's index and how much of it. */
+/**
+ * One line of a request: an order line's index and how much of it, and the
+ * line's name as it was sold — copied when the request is made, so a seller
+ * reads which product without opening the order.
+ */
 export class ReturnRequestLine {
   #itemIndex = 0;
+  #name = '';
   #quantity = 0;
 
+  // The address of the line on its order: what the return claims by, and no
+  // use to a person reading the request.
   @accessor({
     type: 'number',
     labelKey: 'entity:return-request-line.fields.itemIndex',
+    display: 'none',
   })
   get itemIndex(): number {
     return this.#itemIndex;
   }
   set itemIndex(value: number) {
     this.#itemIndex = value;
+  }
+
+  // Server-owned (ADR 0090 §2): overwritten from the order when the request
+  // is made, whatever a buyer sends.
+  @accessor({ labelKey: 'entity:return-request-line.fields.name' })
+  get name(): string {
+    return this.#name;
+  }
+  set name(value: string) {
+    this.#name = value;
   }
 
   @accessor({
@@ -56,6 +74,7 @@ export class ReturnRequestLine {
 @entity({
   domain: 'order-management',
   key: 'return-request',
+  labelMember: 'orderNumber',
   labelKey: 'entity:return-request.label',
   pluralKey: 'entity:return-request.plural',
   creatable: false,
@@ -203,8 +222,12 @@ export class ReturnRequest implements Entity {
     this.#mode = value;
   }
 
-  /** The return the acceptance started; its flow is keyed on this request. */
+  /**
+   * The return the acceptance started; its flow is keyed on this request. A
+   * reference, so a seller reads the return by its order rather than its id.
+   */
   @accessor({
+    references: { entity: 'order-management:product-return' },
     type: 'string',
     labelKey: 'entity:return-request.fields.returnId',
   })

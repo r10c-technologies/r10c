@@ -261,12 +261,20 @@ describe('composeAdjustmentMail', () => {
     });
 
   it('shows each line as ordered and as measured, and the new total', () => {
-    const mail = composeAdjustmentMail({ group: aGroup(), order: adjusted() });
+    const mail = composeAdjustmentMail({
+      group: aGroup(),
+      order: adjusted(),
+      link: LINK,
+      linkHours: 24,
+    });
 
     expect(mail?.subject).toBe('El vendedor ajustó tu pedido ABCD-EFGH');
     expect(mail?.text).toContain('Cable: 2.5 m → 2.37 m');
     expect(mail?.text).toMatch(/Nuevo total: Q\s94\.80/);
     expect(mail?.text).toContain('Acepta o rechaza el ajuste en tu recibo.');
+    // The receipt the buyer answers from, on any device (ADR 0076 §6).
+    expect(mail?.text).toContain(`Abrir mi pedido: ${LINK}`);
+    expect(mail?.html).toContain(`href="${LINK}"`);
   });
 
   it('writes to nobody for a group with no contact', () => {
@@ -274,6 +282,8 @@ describe('composeAdjustmentMail', () => {
       composeAdjustmentMail({
         group: aGroup({ contact: [] }),
         order: adjusted(),
+        link: LINK,
+        linkHours: 24,
       }),
     ).toBeUndefined();
   });

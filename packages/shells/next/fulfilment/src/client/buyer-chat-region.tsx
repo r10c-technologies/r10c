@@ -2,15 +2,30 @@
 
 import { Card, Stack, Text, useT } from '@entifix/react-controls';
 import { whatsappChatUrl } from '@r10c/business-ts-order-contracts';
-import type { ShippingOrder } from '@r10c/business-ts-shipping-order-management';
+import type {
+  ShippingOrder,
+  ShippingStatus,
+} from '@r10c/business-ts-shipping-order-management';
 
-/** Which prefilled message the chat opens on, by where the parcel stands. */
-const stepOf = (status: string) =>
-  status === 'dispatched'
-    ? 'dispatched'
-    : status === 'delivered'
-      ? 'delivered'
-      : 'preparing';
+/**
+ * Which prefilled message the chat opens on, by where the parcel stands — a
+ * pickup (ADR 0090 §4) is collected from the buyer, not prepared for them.
+ * Every status names its own, so a shipment that ended without arriving — a
+ * parcel refused or returned, a pickup or delivery withdrawn — says nothing
+ * about a courier that is not coming.
+ */
+const STEP: Readonly<Record<ShippingStatus, string>> = {
+  'awaiting-dispatch': 'preparing',
+  held: 'preparing',
+  dispatched: 'dispatched',
+  delivered: 'delivered',
+  refused: 'about',
+  returned: 'about',
+  withdrawn: 'about',
+  'awaiting-pickup': 'pickup',
+  'picked-up': 'pickedUp',
+  received: 'received',
+};
 
 /**
  * A WhatsApp chat with the buyer, prefilled with the order and where its
@@ -27,7 +42,7 @@ export function BuyerChatRegion({
   const phone = shipment.destination[0]?.phone;
   const chat = whatsappChatUrl(
     phone,
-    t(`fulfilment.whatsapp.text.${stepOf(shipment.status)}`, {
+    t(`fulfilment.whatsapp.text.${STEP[shipment.status]}`, {
       number: shipment.orderNumber,
       tracking: shipment.trackingNumber ?? '',
     }),

@@ -22,6 +22,13 @@ describe('an order as a seller reads it', () => {
     for (const member of ['id', 'objectKey', 'sha256'])
       expect(evidence.get(member)?.presentation, member).toBe('none');
     expect(presented(ProductOrder).get('buyerId')?.presentation).toBe('none');
+    // A return request's line names its product, not its position (#rehearsal).
+    expect(presented(ReturnRequestLine).get('itemIndex')?.presentation).toBe(
+      'none',
+    );
+    expect(presented(ReturnRequestLine).get('name')?.presentation).not.toBe(
+      'none',
+    );
   });
 
   it('leaves what a later state fills out until it does', () => {

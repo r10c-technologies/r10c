@@ -31,3 +31,30 @@ export const adjustmentOutcomeOf = (
       : undefined;
   return code === 'noAdjustmentProposed' ? code : 'failed';
 };
+
+/**
+ * The order an accepted adjustment's flow is applying, while it still shows
+ * the adjustment unapplied — and only that order: another seller's proposal
+ * in the same basket stays the buyer's to answer.
+ */
+export const applyingOrderOf = <
+  Order extends {
+    readonly orderId: string;
+    readonly adjustment?: { readonly status: string };
+  },
+>(
+  orders: readonly Order[],
+  input: {
+    readonly outcome?: AdjustmentOutcome;
+    readonly flowId?: string;
+    readonly orderId?: string;
+  },
+): Order | undefined =>
+  input.outcome === 'accepted' && input.flowId !== undefined
+    ? orders.find(
+        order =>
+          order.orderId === input.orderId &&
+          (order.adjustment?.status === 'proposed' ||
+            order.adjustment?.status === 'accepted'),
+      )
+    : undefined;

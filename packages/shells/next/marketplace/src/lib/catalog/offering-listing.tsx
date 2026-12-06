@@ -182,34 +182,36 @@ export async function OfferingListing({
       ...(one.unit === undefined ? {} : { unit: one.unit }),
     }));
   const withChoices = (choices: readonly string[]) =>
-    searchRequest({ ...searched, ch: [...choices], page: [], sort: [] }, context)
-      .filtering;
+    searchRequest(
+      { ...searched, ch: [...choices], page: [], sort: [] },
+      context,
+    ).filtering;
 
   // Three reads in parallel: the page, and the counts beside its filters. A
   // failed count renders the panel without numbers, never the page without
   // products.
   const [{ value: result, failed }, counts, characteristicCounts] =
     await Promise.all([
-    runReadOutcome(
-      PublishedOffering,
-      searchOfferings(searched, context),
-      emptyPage<PublishedOffering>(),
-    ),
-    runRead(
-      PublishedOffering,
-      loadOfferingFacetCounts(searched, context, counted),
-      {} as OfferingFacetCounts,
-    ),
-    runRead(
-      PublishedOffering,
-      loadCharacteristicCounts(
-        searched.ch,
-        facetTerms.map(one => one.code),
-        withChoices,
+      runReadOutcome(
+        PublishedOffering,
+        searchOfferings(searched, context),
+        emptyPage<PublishedOffering>(),
       ),
-      new Map(),
-    ),
-  ]);
+      runRead(
+        PublishedOffering,
+        loadOfferingFacetCounts(searched, context, counted),
+        {} as OfferingFacetCounts,
+      ),
+      runRead(
+        PublishedOffering,
+        loadCharacteristicCounts(
+          searched.ch,
+          facetTerms.map(one => one.code),
+          withChoices,
+        ),
+        new Map(),
+      ),
+    ]);
 
   // The brands and sellers its cards name, read once for the page (#567).
   const names = await loadCardNames(result.items);

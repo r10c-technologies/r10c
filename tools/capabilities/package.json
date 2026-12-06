@@ -8,6 +8,10 @@
     ".": {
       "@r10c/source": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./demo-scripts": {
+      "@r10c/source": "./src/demo-scripts.ts",
+      "default": "./src/demo-scripts.ts"
     }
   },
   "nx": {

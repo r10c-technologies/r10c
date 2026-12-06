@@ -48,11 +48,19 @@ export const SAMPLE_CHARACTERISTICS: Readonly<
   ],
   'cable-thhn-12': [
     { code: 'material', value: 'Cobre' },
-    { code: 'gauge', value: '12 AWG', own: { label: 'Calibre', valueType: 'string' } },
+    {
+      code: 'gauge',
+      value: '12 AWG',
+      own: { label: 'Calibre', valueType: 'string' },
+    },
   ],
   'cable-thhn-14': [
     { code: 'material', value: 'Cobre' },
-    { code: 'gauge', value: '14 AWG', own: { label: 'Calibre', valueType: 'string' } },
+    {
+      code: 'gauge',
+      value: '14 AWG',
+      own: { label: 'Calibre', valueType: 'string' },
+    },
   ],
   'tubo-pvc': [{ code: 'material', value: 'PVC' }],
   // Accesorios Punto Cel.
@@ -181,4 +189,7 @@ export const sampleCharacteristicRows = (
 export const sampleCharacteristicValues = (
   key: string,
 ): { code: string; value: string }[] =>
-  (SAMPLE_CHARACTERISTICS[key] ?? []).map(({ code, value }) => ({ code, value }));
+  (SAMPLE_CHARACTERISTICS[key] ?? []).map(({ code, value }) => ({
+    code,
+    value,
+  }));

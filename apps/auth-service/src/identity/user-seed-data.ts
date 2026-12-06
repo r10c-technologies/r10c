@@ -56,6 +56,17 @@ export const userIdentitySeedData: ReadonlyArray<Record<string, unknown>> = [
     role: 'admin',
     identifiers: ['identifier-7'],
   },
+  // The demo's buyer (ADR 0095): a storefront customer and nothing else — no
+  // membership, so a shop sign-in opens her own party, `party-user-7`
+  // (ADR 0093), and the back office refuses her. `demo:stage` links her to a
+  // customer of each store's.
+  {
+    id: 'user-7',
+    displayName: 'Katherine Johnson',
+    status: 'active',
+    role: 'buyer',
+    identifiers: ['identifier-8'],
+  },
 ];
 
 export const entityIdentifierSeedData: ReadonlyArray<Record<string, unknown>> =
@@ -107,6 +118,13 @@ export const entityIdentifierSeedData: ReadonlyArray<Record<string, unknown>> =
       userId: 'user-6',
       type: IdentifierType.Email,
       value: 'hedy@example.com',
+      verified: true,
+    },
+    {
+      id: 'identifier-8',
+      userId: 'user-7',
+      type: IdentifierType.Email,
+      value: 'katherine@example.com',
       verified: true,
     },
   ];

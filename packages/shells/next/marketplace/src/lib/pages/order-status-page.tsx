@@ -25,7 +25,10 @@ import {
 import { getOffering } from '@r10c/implementation-marketplace-catalog-next';
 import { getVendor } from '@r10c/implementation-marketplace-vendor-next';
 
-import type { AdjustmentOutcome } from '../cart/adjustment-outcome';
+import {
+  type AdjustmentOutcome,
+  applyingOrderOf,
+} from '../cart/adjustment-outcome';
 import { cancelOrder } from '../cart/cancel-action';
 import type { CancelOutcome } from '../cart/cancel-outcome';
 import type { CancelTicket } from '../cart/cancel-ticket';
@@ -51,6 +54,7 @@ import { ReceiptWatch } from '../cart/receipt-watch';
 import { readReceipt } from '../cart/receipt-write';
 import type { ReturnRequestOutcome } from '../cart/return-request-outcome';
 import { refreshCheckout, settleCheckout } from '../cart/settle-action';
+import { settleAdjustment } from '../cart/settle-adjustment-action';
 import { settleCancellation } from '../cart/settle-cancel-action';
 import { runRead } from '../catalog/catalog-reads';
 import { characteristicValueText } from '../catalog/characteristics';
@@ -82,6 +86,8 @@ export async function OrderStatusPage({
   evidenceOutcome,
   returnRequestOutcome,
   adjustmentOutcome,
+  adjustmentFlowId,
+  adjustmentOrderId,
   ratingOutcome,
 }: {
   readonly locale: Locale;
@@ -93,6 +99,10 @@ export async function OrderStatusPage({
   readonly returnRequestOutcome?: ReturnRequestOutcome;
   /** What the buyer's answer to an adjustment did (ADR 0092 §3). */
   readonly adjustmentOutcome?: AdjustmentOutcome;
+  /** The flow an accepted adjustment runs on, which the receipt follows. */
+  readonly adjustmentFlowId?: string;
+  /** The order that flow applies an adjustment to. */
+  readonly adjustmentOrderId?: string;
   /** What a rating did (ADR 0094). */
   readonly ratingOutcome?: RatingOutcome;
 }) {
@@ -109,6 +119,8 @@ export async function OrderStatusPage({
           evidenceOutcome={evidenceOutcome}
           returnRequestOutcome={returnRequestOutcome}
           adjustmentOutcome={adjustmentOutcome}
+          adjustmentFlowId={adjustmentFlowId}
+          adjustmentOrderId={adjustmentOrderId}
           ratingOutcome={ratingOutcome}
         />
       </StoreShell>
@@ -252,6 +264,8 @@ async function ReceiptView({
   evidenceOutcome,
   returnRequestOutcome,
   adjustmentOutcome,
+  adjustmentFlowId,
+  adjustmentOrderId,
   ratingOutcome,
 }: {
   readonly locale: Locale;
@@ -260,6 +274,9 @@ async function ReceiptView({
   readonly evidenceOutcome?: EvidenceOutcome;
   readonly returnRequestOutcome?: ReturnRequestOutcome;
   readonly adjustmentOutcome?: AdjustmentOutcome;
+  readonly adjustmentFlowId?: string;
+  /** The order that flow applies an adjustment to. */
+  readonly adjustmentOrderId?: string;
   readonly ratingOutcome?: RatingOutcome;
 }) {
   const tErrors = getServerTFor(locale, 'errors');
@@ -293,6 +310,13 @@ async function ReceiptView({
   )
     ? cancelTicket
     : undefined;
+  // The adjustment flow this browser's acceptance started, on one order.
+  const applyingOrder = applyingOrderOf(receipt.orders, {
+    outcome: adjustmentOutcome,
+    flowId: adjustmentFlowId,
+    orderId: adjustmentOrderId,
+  });
+  const applying = applyingOrder === undefined ? undefined : adjustmentFlowId;
   const receiptHref = (cancel: CancelOutcome) =>
     `${localeHref(locale, storePaths.orderStatus(receipt.groupId))}?cancel=${cancel}`;
   // Once every order on it is cancelled, the receipt no longer thanks anyone
@@ -409,6 +433,36 @@ async function ReceiptView({
         </Alert>
       )}
 
+      {/* An accepted adjustment is applied by a flow: the receipt follows it
+          and re-reads once it ends, so it never shows the proposal it just
+          answered (ADR 0073, ADR 0092 §4). */}
+      {applying === undefined ? undefined : (
+        <Card>
+          <OrderStatusFlow
+            flowId={applying}
+            capability={receipt.cancelNonce}
+            statusHref={`/api/realtime/flow/${encodeURIComponent(
+              applying,
+            )}?capability=${encodeURIComponent(receipt.cancelNonce)}`}
+            locale={locale}
+            labels={{
+              pending: t('storefront.order.adjustment.status.accepted'),
+              failed: t('storefront.order.adjustment.status.failed'),
+              retry: t('storefront.order.retry'),
+            }}
+            settle={settleAdjustment}
+            settledHref={localeHref(
+              locale,
+              storePaths.orderStatus(receipt.groupId),
+            )}
+            failedHref={localeHref(
+              locale,
+              storePaths.orderStatus(receipt.groupId),
+            )}
+          />
+        </Card>
+      )}
+
       {cancelling === undefined ? undefined : (
         <Card>
           <OrderStatusFlow
@@ -446,6 +500,9 @@ async function ReceiptView({
             cancelWindow !== undefined &&
             order.cancelled !== true &&
             cancelling === undefined
+          }
+          applying={
+            applying !== undefined && order.orderId === applyingOrder?.orderId
           }
         />
       ))}
@@ -514,11 +571,14 @@ async function VendorOrderCard({
   order,
   details,
   cancellable,
+  applying,
 }: {
   readonly locale: Locale;
   readonly order: ReceiptOrder;
   readonly details: ReceiptDetails | undefined;
   readonly cancellable: boolean;
+  /** An accepted adjustment is being applied: nothing is left to answer. */
+  readonly applying: boolean;
 }) {
   const t = getServerTFor(locale, 'r10c');
   // Each line under the name it was sold as, read back with the receipt
@@ -579,7 +639,12 @@ async function VendorOrderCard({
             )}
           </Text>
         </Cluster>
-        <AdjustmentPanel locale={locale} order={order} names={names} />
+        <AdjustmentPanel
+          locale={locale}
+          order={order}
+          names={names}
+          applying={applying}
+        />
         {payment === undefined ? undefined : (
           <LinkPayment
             locale={locale}

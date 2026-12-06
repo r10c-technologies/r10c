@@ -26,17 +26,26 @@ import {
   CheckoutGroupStoreTag,
   ProductOrderStoreTag,
 } from '../../ports/product-order-store';
-import { verifyReceiptCapability } from '../../values/cancel-capability';
+import {
+  AccessLinkHours,
+  verifyReceiptCapability,
+} from '../../values/cancel-capability';
 import {
   AdjustLinesPayload,
   type AdjustmentProblem,
+  CLOSING_ADJUSTMENT,
   priceAdjustment,
   REPLACEABLE_ADJUSTMENT,
 } from '../../values/order-adjustment';
 import type { OrderItem } from '../../values/order-item';
 import type { OrderScope } from '../../values/order-scope';
 import { statusesBefore } from '../../values/order-transition';
-import { groupForBuyer, orderInScope } from '../order-flows';
+import {
+  accessLinkOf,
+  groupForBuyer,
+  issueAccessLink,
+  orderInScope,
+} from '../order-flows';
 
 /** The flow an accepted adjustment runs (ADR 0092 §4). */
 export const ADJUSTMENT_RECIPE = 'adjustment';
@@ -63,7 +72,11 @@ export class AdjustMaxPercentTag extends Context.Service<
   binding: 'entity',
   placement: 'context-independent',
   labelKey: 'entity:product-order.useCases.adjustLines',
-  availableWhen: { member: 'status', in: statusesBefore('confirm-payment') },
+  // One adjustment applies per order: none is offered once one runs or ran.
+  availableWhen: [
+    { member: 'status', in: statusesBefore('confirm-payment') },
+    { member: 'adjustmentStatus', notIn: CLOSING_ADJUSTMENT },
+  ],
   payload: AdjustLinesPayload,
   form: 'order-adjustment',
   errors: [
@@ -133,17 +146,35 @@ const refusalOf = (order: ProductOrder, problem: AdjustmentProblem) => {
 };
 
 /**
- * The buyer learns of a proposal by mail, as of a return decision: a send that
- * fails is on the trace, and the proposal stands — the receipt shows it.
+ * The buyer learns of a proposal by mail, as of a return decision, with a
+ * fresh access link to the receipt they answer it from (ADR 0076 §6): only
+ * the latest link opens anything, so a retry replaces it. A send that fails
+ * is on the trace, and the proposal stands — the receipt shows it.
+ *
+ * ⚠️ **No contact, no link.** A link is drawn only for a mail there is
+ * someone to send to: drawing one replaces the link the buyer holds and
+ * stamps the send that rate-limits "find my order", for nothing, on a counter
+ * sale or a receipt whose contact was removed.
  */
 const tellBuyer = (order: ProductOrder) =>
   Effect.gen(function* () {
     // Placed into its group, so the group is there.
-    const group = (yield* (yield* CheckoutGroupStoreTag).get(
+    const current = (yield* (yield* CheckoutGroupStoreTag).get(
       order.groupId,
     )) as CheckoutGroup;
-    const mail = composeAdjustmentMail({ group, order });
-    if (mail === undefined) return;
+    if (current.contact.length === 0) return;
+    const issued = yield* issueAccessLink({ groupId: order.groupId });
+    const { group, token } = issued as {
+      readonly group: CheckoutGroup;
+      readonly token: string;
+    };
+    // There is a contact, so there is a mail.
+    const mail = composeAdjustmentMail({
+      group,
+      order,
+      link: yield* accessLinkOf(group, token),
+      linkHours: yield* AccessLinkHours,
+    }) as NonNullable<ReturnType<typeof composeAdjustmentMail>>;
     yield* (yield* BuyerNotifierTag)
       .send(mail)
       .pipe(
@@ -259,7 +290,12 @@ const proposedForBuyer = (
   Effect.gen(function* () {
     const order = yield* (yield* ProductOrderStoreTag).get(orderId);
     if (order === undefined) return yield* new CancelNotAuthorized();
-    yield* groupForBuyer(order.groupId, nonce, verifyReceiptCapability);
+    yield* groupForBuyer(
+      order.groupId,
+      nonce,
+      verifyReceiptCapability,
+      new Date(),
+    );
     if (
       order.status !== 'awaiting-payment' ||
       order.adjustmentStatus !== 'proposed' ||

@@ -7,7 +7,7 @@ import { SLICES } from '@r10c/slices';
 
 import { SERVICES_FOLDER, workspaceRoot } from './catalog';
 import { docsCopy, type SiteLocale } from './copy';
-import { lifecycleIndex, lifecyclePage,LIFECYCLES } from './lifecycles';
+import { lifecycleIndex, lifecyclePage, LIFECYCLES } from './lifecycles';
 import { code, href, link, page, section, table } from './markdown';
 
 export const FLOWS_FOLDER = 'flows';

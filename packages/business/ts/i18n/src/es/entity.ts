@@ -1002,6 +1002,7 @@ export const entity = {
   'return-request-line': {
     fields: {
       itemIndex: 'Línea del pedido',
+      name: 'Producto',
       quantity: 'Cantidad',
     },
   },

@@ -11,6 +11,7 @@ import {
   InvalidPaymentDetails,
   OrderNotAwaitingPayment,
 } from '../../failures/order-failures';
+import { PENDING_ADJUSTMENT } from '../../values/order-adjustment';
 import { statusesBefore } from '../../values/order-transition';
 import { EvidenceTypes } from '../../values/payment-evidence';
 import {
@@ -50,7 +51,11 @@ const awaitingOnly = (
   binding: 'entity',
   placement: 'context-independent',
   labelKey: 'entity:product-order.useCases.confirmPayment',
-  availableWhen: { member: 'status', in: statusesBefore('confirm-payment') },
+  // Refused while the buyer has not answered an adjustment (ADR 0092 §3).
+  availableWhen: [
+    { member: 'status', in: statusesBefore('confirm-payment') },
+    { member: 'adjustmentStatus', notIn: PENDING_ADJUSTMENT },
+  ],
   payload: PaymentConfirmationPayload,
   errors: [
     NotFound,

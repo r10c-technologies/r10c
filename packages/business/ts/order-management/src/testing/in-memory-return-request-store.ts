@@ -30,6 +30,7 @@ const copy = (request: ReturnRequest): ReturnRequest =>
     lines: request.lines.map(line =>
       Object.assign(new ReturnRequestLine(), {
         itemIndex: line.itemIndex,
+        name: line.name,
         quantity: line.quantity,
       }),
     ),

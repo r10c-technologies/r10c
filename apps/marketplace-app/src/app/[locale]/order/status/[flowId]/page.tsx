@@ -29,7 +29,8 @@ export async function generateMetadata({
 
 /**
  * Where a buyer waits on their checkout and reads its receipt. `searchParams`
- * carries what a cancel attempt, a receipt upload, a return request or a rating did,
+ * carries what a cancel attempt, a receipt upload, a return request, an
+ * adjustment's answer (and the flow applying it) or a rating did,
  * for exactly one navigation; the receipt
  * and the flow ticket are the page's only state, both `httpOnly` cookies.
  */
@@ -53,6 +54,10 @@ export default async function OrderStatusRoute({
   const rawRequest = query?.['returnRequest'];
   const rawAdjustment = query?.['adjustment'];
   const rawRating = query?.['rating'];
+  // The flow an accepted adjustment runs on: an id, which opens nothing
+  // without the receipt's own capability.
+  const rawAdjustmentFlow = query?.['flow'];
+  const rawAdjustmentOrder = query?.['order'];
 
   return (
     <OrderStatusPage
@@ -66,6 +71,16 @@ export default async function OrderStatusRoute({
       }
       adjustmentOutcome={
         isAdjustmentOutcome(rawAdjustment) ? rawAdjustment : undefined
+      }
+      adjustmentFlowId={
+        typeof rawAdjustmentFlow === 'string' && rawAdjustmentFlow !== ''
+          ? rawAdjustmentFlow
+          : undefined
+      }
+      adjustmentOrderId={
+        typeof rawAdjustmentOrder === 'string' && rawAdjustmentOrder !== ''
+          ? rawAdjustmentOrder
+          : undefined
       }
       ratingOutcome={isRatingOutcome(rawRating) ? rawRating : undefined}
     />

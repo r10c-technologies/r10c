@@ -110,9 +110,12 @@ it('applies an accepted adjustment once, and what follows payment reads the adju
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          // As the storefront answers: the receipt follows the flow by its
+          // own nonce, so the flow is told that nonce's digest.
           body: JSON.stringify({
             cancelNonce: checkout.capability.nonce,
             adjustmentId: proposal.data.adjustmentId,
+            capabilityDigest: checkout.capability.digest,
           }),
         },
       ).then(async res => ({
@@ -137,6 +140,14 @@ it('applies an accepted adjustment once, and what follows payment reads the adju
   expect((await settled(String(adjustmentFlow), { bearer })).state).toBe(
     'completed',
   );
+  // The buyer's receipt, holding no session, reads it too.
+  expect(
+    (
+      await settled(String(adjustmentFlow), {
+        capability: checkout.capability,
+      })
+    ).state,
+  ).toBe('completed');
 
   const orders = (await mongo('order')).collection('product-order');
   const after = present(

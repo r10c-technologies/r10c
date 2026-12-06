@@ -42,6 +42,7 @@ export const ProductReturnStatusTones = {
 @entity({
   domain: 'order-management',
   key: 'product-return',
+  labelMember: 'orderNumber',
   labelKey: 'entity:product-return.label',
   pluralKey: 'entity:product-return.plural',
   creatable: false,
