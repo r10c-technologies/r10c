@@ -371,12 +371,20 @@ export const entity: EsEntity = {
       setFiscalIdentity: 'Save fiscal details',
       setPaymentLinkAcceptance: 'Save payment links',
       setWhatsappNumber: 'Save WhatsApp',
+      onboard: 'Open a shop',
+      setEntitlements: 'Change modules',
+      suspend: 'Suspend',
+      reinstate: 'Reinstate',
+      reinstateConfirm:
+        'The shop sells again and its people can sign in again.',
+      inviteAdmin: 'Invite admin',
     },
     fields: {
       id: 'ID',
       name: 'Name',
       slug: 'Slug',
       status: 'Status',
+      statusReason: 'Reason',
       taxId: 'Tax ID (NIT)',
       legalName: 'Legal name',
       taxRegime: 'Tax regime',
@@ -485,6 +493,7 @@ export const entity: EsEntity = {
       acceptsLink: 'Takes payment links',
       whatsappNumber: 'WhatsApp',
       sampleStore: 'Sample store',
+      suspended: 'Suspended',
       taxId: 'Tax ID (NIT)',
       legalName: 'Legal name',
       taxRegime: 'Tax regime',
@@ -537,6 +546,7 @@ export const entity: EsEntity = {
       searchText: 'Search text',
       stockUnit: 'Base unit',
       availableHint: 'Availability hint',
+      vendorSuspended: 'Seller suspended',
       publishedAt: 'Published at',
       specificationId: 'Product version ID',
       specificationVersion: 'Product version',
@@ -1077,7 +1087,7 @@ export const entity: EsEntity = {
     label: 'Vendor payout',
     plural: 'Vendor payouts',
     useCases: {
-      disburse: 'Pay the vendor',
+      disburse: 'Record the transfer',
     },
     fields: {
       id: 'ID',
@@ -1085,6 +1095,20 @@ export const entity: EsEntity = {
       vendorId: 'Vendor',
       amount: 'Amount',
       currency: 'Currency',
+      status: 'Status',
+      transferReference: 'Transfer reference',
+      disbursedAt: 'Paid on',
+      nettedIntoRunId: 'Netted in run',
+    },
+    values: {
+      // A negative payout is the vendor's debt: carried and netted out of
+      // their next run (ADR 0058 §9), never paid.
+      status: {
+        pending: 'Owed',
+        disbursed: 'Paid',
+        carried: 'Carried',
+        netted: 'Netted',
+      },
     },
   },
   /**

@@ -18,6 +18,13 @@ export {
   requestOrganizationChoice,
   useOrganizationDialogs,
 } from './client/organization-dialogs';
+export { OnboardingPage } from './client/organizations/onboarding-page';
+export {
+  makeOrganizationCrud,
+  ONBOARDING_PATH,
+  ORGANIZATIONS_PATH,
+  ReadinessItem,
+} from './client/organizations/organization-crud';
 export { refreshSession } from './client/refresh-session';
 export { SignOutButton } from './client/sign-out-button';
 export { useAsyncResource } from './client/use-async-resource';

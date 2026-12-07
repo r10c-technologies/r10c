@@ -117,6 +117,18 @@ export const errors = {
   invalidTaxId: 'Ese NIT o CUI no es válido. Revisa los dígitos.',
   missingName: 'Escribe el nombre a quien emitimos la factura.',
   invalidTaxIdType: 'Elige a quién facturar.',
+  vendorSuspended:
+    'Uno de los vendedores de tu carrito no está vendiendo por ahora. Quítalo para continuar.',
+  slugTaken: 'Otra tienda ya usa ese identificador. Elige otro.',
+  invalidOnboarding:
+    'Revisa los datos: el nombre, el identificador, los módulos, el correo o el motivo no son válidos.',
+  unknownModule: 'Ese módulo no existe en la plataforma.',
+  organizationNotTransitionable:
+    'La tienda no está en un estado que permita ese cambio. Recarga para ver su estado actual.',
+  inviteeHoldsAnotherRole:
+    'Ese correo pertenece a una cuenta con otro rol. Cambia su rol en Usuarios antes de invitarla.',
+  organizationSuspended:
+    'Todas las tiendas de tu cuenta están suspendidas. Comunícate con el equipo de la plataforma.',
   invalidFiscalIdentity:
     'Revisa los datos fiscales: el NIT, la razón social, el régimen o el establecimiento no son válidos.',
   channelNotAtCounter:
@@ -147,6 +159,8 @@ export const errors = {
   // failure's own, permanent, and the gate reads the registry for it.
   mixedCurrencies:
     'Los montos de un mismo vendedor están en más de una moneda.',
+  payoutNotPending:
+    'Ese pago ya no está por pagar: ya se registró su transferencia o es una deuda que se descuenta del siguiente corte.',
   unavailable:
     'Un servicio no está disponible en este momento. Inténtalo de nuevo en un momento.',
   invalid: 'Hay datos que no son válidos. Revisa el formulario.',

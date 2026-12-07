@@ -56,6 +56,13 @@ export const kill = async (port: number, signal: NodeJS.Signals) => {
   return pid;
 };
 
+/** Where {@link restart} writes `entry`'s output when it listens on `port`. */
+export const logOf = (entry: string, port: number): string =>
+  path.join(
+    LOGS,
+    `${path.basename(path.dirname(path.dirname(entry)))}-${String(port)}.log`,
+  );
+
 /**
  * Starts `entry` (a path under the repository root) detached, and waits for
  * `port` to listen. `NODE_OPTIONS` is cleared: an Nx e2e run sets the
@@ -67,13 +74,7 @@ export const restart = async (
   env: Record<string, string> = {},
 ) => {
   mkdirSync(LOGS, { recursive: true });
-  const log = openSync(
-    path.join(
-      LOGS,
-      `${path.basename(path.dirname(path.dirname(entry)))}-${String(port)}.log`,
-    ),
-    'a',
-  );
+  const log = openSync(logOf(entry, port), 'a');
   const inherited = { ...process.env };
   delete inherited['NODE_OPTIONS'];
   const child = spawn(process.execPath, [path.join(ROOT, entry)], {

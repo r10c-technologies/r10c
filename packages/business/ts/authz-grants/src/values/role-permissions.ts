@@ -472,6 +472,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // could set their own commission to zero.
     `${SETTLEMENT_DOMAIN}:agreement:write`,
     `${SETTLEMENT_DOMAIN}:settlement-run:write`,
+    // Recording the transfer that paid a vendor (ADR 0058 §9): the operator
+    // moves the platform's money, and a vendor recording their own payout as
+    // paid would be a receipt written by the payee.
+    `${SETTLEMENT_DOMAIN}:vendor-payout:disburse`,
     // The operator's own sessions, for the same reason: this is not a capability
     // `*:*:*` should be the only thing granting, because the day somebody
     // narrows that wildcard nobody should discover it by being unable to sign
@@ -491,5 +495,16 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // naming the verb here is what keeps it reachable if the wildcard above is
     // ever narrowed.
     `${ORDER_DOMAIN}:product-order:cancel`,
+    // A shop's lifecycle (ADR 0097): opening one, the modules it has,
+    // suspending and reinstating it, and inviting its admins — the operator's
+    // alone, because each decides what a whole organization may do. Reading
+    // every organization belongs here too: a shop's `admin` reads its own
+    // settings through the verbs' own reads, never the list.
+    'party-management:organization:read',
+    'party-management:organization:onboard',
+    'party-management:organization:set-entitlements',
+    'party-management:organization:suspend',
+    'party-management:organization:reinstate',
+    'party-management:organization:invite-admin',
   ],
 };

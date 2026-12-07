@@ -12,6 +12,8 @@ import type { PublishedCatalog } from '../ports/published-catalog';
 export interface PublishedCatalogSubject {
   readonly catalog: PublishedCatalog;
   readonly isListed: (offeringId: string) => Promise<boolean>;
+  /** Whether a listed offering is marked suspended; `undefined` when unlisted. */
+  readonly isSuspended: (offeringId: string) => Promise<boolean | undefined>;
 }
 
 const at = (minute: number) =>
@@ -109,6 +111,44 @@ export const describePublishedCatalogContract = (
         'applied',
       );
       expect(await subject.isListed('o-2')).toBe(true);
+    });
+
+    it('writes the seller’s standing it is given, selling when given none', async () => {
+      const subject = await make();
+      await Effect.runPromise(
+        subject.catalog.apply(
+          CATALOG_PUBLISHED,
+          publication(at(1)),
+          undefined,
+          true,
+        ),
+      );
+      await apply(subject, CATALOG_PUBLISHED, at(1), 'o-2');
+
+      expect(await subject.isSuspended('o-1')).toBe(true);
+      expect(await subject.isSuspended('o-2')).toBe(false);
+    });
+
+    it('marks every offering of one seller, and only that seller’s (ADR 0097)', async () => {
+      const subject = await make();
+      await apply(subject, CATALOG_PUBLISHED, at(1), 'o-1');
+      await apply(subject, CATALOG_PUBLISHED, at(1), 'o-2');
+      await Effect.runPromise(
+        subject.catalog.apply(CATALOG_PUBLISHED, {
+          ...publication(at(1), 'o-3'),
+          vendorId: 'other',
+        }),
+      );
+
+      await Effect.runPromise(subject.catalog.markVendor('acme', true));
+      const suspended = await Promise.all(
+        ['o-1', 'o-2', 'o-3'].map(subject.isSuspended),
+      );
+      await Effect.runPromise(subject.catalog.markVendor('acme', false));
+
+      expect(suspended).toEqual([true, true, false]);
+      expect(await subject.isSuspended('o-1')).toBe(false);
+      expect(await subject.isSuspended('o-9')).toBeUndefined();
     });
   });
 };

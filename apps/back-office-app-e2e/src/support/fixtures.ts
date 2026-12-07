@@ -36,6 +36,7 @@ import {
   ProductReturn,
   ReturnRequest,
 } from '@r10c/business-ts-order-management';
+import { Organization } from '@r10c/business-ts-party-management';
 import {
   CatalogImport,
   ProductOffering,
@@ -384,6 +385,75 @@ const vendorPayouts = entityBackendHandlers(VendorPayout, {
 });
 
 /**
+ * Every shop, as the operator's Organizaciones screen reads it through the
+ * app's own `/api/organization` proxy (ADR 0097): one selling with its fiscal
+ * identity and its terms on file, one just opened, one suspended.
+ */
+export const ORGANIZATION_SEED = [
+  {
+    id: 'e2e-organization',
+    name: 'Ferretería El Martillo',
+    slug: 'e2e-organization',
+    status: 'active',
+    taxId: '10000003',
+    legalName: 'Ferretería El Martillo, S.A.',
+  },
+  {
+    id: 'org-new',
+    name: 'Tienda Nueva',
+    slug: 'tienda-nueva',
+    status: 'active',
+  },
+  {
+    id: 'org-paused',
+    name: 'Tienda Pausada',
+    slug: 'tienda-pausada',
+    status: 'suspended',
+    statusReason: 'Pago pendiente',
+  },
+];
+
+/** What each operator verb was sent, in order, keyed by its path. */
+export const organizationCalls: { path: string; body: unknown }[] = [];
+
+const organizations = entityBackendHandlers(Organization, {
+  baseUrl: `${APP_URL}/api/organization`,
+  seed: ORGANIZATION_SEED,
+});
+
+const shopHandlers = [
+  http.get(`${APP_URL}/api/organization/$metadata`, () =>
+    HttpResponse.json({
+      meta: { type: 'entityMetadata', entity: 'organization' },
+      data: {
+        actions: ['read'],
+        useCases: describeEntityUseCases(Organization),
+      },
+    }),
+  ),
+  http.post(`${APP_URL}/api/organization/onboard`, async ({ request }) => {
+    organizationCalls.push({ path: 'onboard', body: await request.json() });
+    return HttpResponse.json({
+      organizationId: 'org-new',
+      adminUserId: 'user-new',
+    });
+  }),
+  http.get(`${APP_URL}/api/organization/:id/entitlement`, ({ params }) =>
+    HttpResponse.json({ id: params['id'], domains: ['stock-management'] }),
+  ),
+  http.post(
+    `${APP_URL}/api/organization/:id/:verb`,
+    async ({ params, request }) => {
+      organizationCalls.push({
+        path: `${String(params['id'])}/${String(params['verb'])}`,
+        body: await request.json().catch(() => undefined),
+      });
+      return HttpResponse.json({});
+    },
+  ),
+];
+
+/**
  * What the next settlement run will pay the seeded vendor (#562), as the
  * same-origin proxy answers it: settlement-service's own fold, which the home's
  * balance tile shows and never sums itself (#563).
@@ -411,21 +481,49 @@ const balanceHandlers = [
  * Save, with no client-side flag anywhere. The other three are read-only because
  * a fold produces them and nobody authors them.
  */
-const settlementMetadataHandlers = (
-  [
-    ['agreement', ['read']],
-    ['commission-entry', ['read']],
-    ['settlement-run', ['read']],
-    ['vendor-payout', ['read']],
-  ] as const
-).map(([entity, actions]) =>
-  http.get(`${APP_URL}/api/settlement/${entity}/$metadata`, () =>
+/** Every transfer recorded against a payout in this run. */
+export const disbursements: { id: string; body: unknown }[] = [];
+
+const settlementMetadataHandlers = [
+  ...(
+    [
+      ['agreement', ['read']],
+      ['commission-entry', ['read']],
+      ['settlement-run', ['read']],
+    ] as const
+  ).map(([entity, actions]) =>
+    http.get(`${APP_URL}/api/settlement/${entity}/$metadata`, () =>
+      HttpResponse.json({
+        meta: { type: 'entityMetadata', entity },
+        data: { actions, useCases: [] },
+      }),
+    ),
+  ),
+  // A payout carries `disburse`, offered while it is owed (ADR 0058 §9).
+  http.get(`${APP_URL}/api/settlement/vendor-payout/$metadata`, () =>
     HttpResponse.json({
-      meta: { type: 'entityMetadata', entity },
-      data: { actions, useCases: [] },
+      meta: { type: 'entityMetadata', entity: 'vendor-payout' },
+      data: {
+        actions: ['read'],
+        useCases: describeEntityUseCases(VendorPayout),
+      },
     }),
   ),
-);
+  // Through the app's proxy to settlement-service, as the browser posts it.
+  http.post(
+    `${SETTLEMENT_SERVICE_URL}/vendor-payout/:id/disburse`,
+    async ({ params, request }) => {
+      disbursements.push({
+        id: String(params['id']),
+        body: await request.json(),
+      });
+      return HttpResponse.json({
+        meta: { type: 'vendorPayoutDisbursement' },
+        data: { status: 'disbursed', runPaid: false },
+      });
+    },
+  ),
+];
 
 /**
  * The channel screens' affordance document, served from the **app's own**
@@ -1902,6 +2000,8 @@ const base = defineEntifixE2eTest({
     ...customerImports.handlers,
     ...customerImportVerbHandlers,
     ...customerPriceImportVerbHandlers,
+    ...shopHandlers,
+    ...organizations.handlers,
     ...agreements.handlers,
     ...commissionEntries.handlers,
     ...settlementRuns.handlers,

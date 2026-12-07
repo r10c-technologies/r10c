@@ -77,6 +77,7 @@ export class PublishedOffering implements Entity {
   #amount = 0;
   #currency = '';
   #availableHint = false;
+  #vendorSuspended = false;
   #saleUnit: SaleUnit = DEFAULT_SALE_UNIT;
   #quantityStep = oneWholeUnit(DEFAULT_SALE_UNIT);
   #quantityMinimum = oneWholeUnit(DEFAULT_SALE_UNIT);
@@ -386,6 +387,24 @@ export class PublishedOffering implements Entity {
   }
   set availableHint(value: boolean) {
     this.#availableHint = value;
+  }
+
+  /**
+   * Whether the operator suspended its seller (ADR 0097). The projection keeps
+   * the record, for when the seller is reinstated, and the public read leaves
+   * it out for every caller. Written by the projectors, never published.
+   */
+  @accessor({
+    type: 'boolean',
+    labelKey: 'entity:published-offering.fields.vendorSuspended',
+    required: true,
+    filterable: true,
+  })
+  get vendorSuspended(): boolean {
+    return this.#vendorSuspended;
+  }
+  set vendorSuspended(value: boolean) {
+    this.#vendorSuspended = value;
   }
 
   /**

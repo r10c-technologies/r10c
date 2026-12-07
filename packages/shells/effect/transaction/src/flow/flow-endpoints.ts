@@ -24,6 +24,7 @@ import {
   BuyerNotLinked,
   VendorDoesNotShip,
   VendorDoesNotTakeLinks,
+  VendorSuspended,
 } from '@r10c/business-ts-flow-contracts';
 import { confirmedBySeller } from '@r10c/business-ts-sales-vocabulary';
 import {
@@ -99,7 +100,12 @@ interface FlowStart {
     entitlements: ReadonlyMap<string, readonly string[]>,
     sellers: Sellers,
     rules: TaxRules,
-  ) => VendorDoesNotShip | VendorDoesNotTakeLinks | Invalid | undefined;
+  ) =>
+    | VendorDoesNotShip
+    | VendorDoesNotTakeLinks
+    | VendorSuspended
+    | Invalid
+    | undefined;
 }
 
 /** An adjustment's lines, each with its gross and its treatment. */
@@ -196,6 +202,15 @@ export const FLOW_STARTS = {
     refusal: (input, entitlements, sellers) => {
       const buyerTax = buyerTaxOfStart(input);
       if (!buyerTax.ok) return buyerTax.refusal;
+      // A seller the operator suspended sells nothing, through any channel,
+      // by what the published vendor says (ADR 0097).
+      const suspended = vendorPartsOf(input)
+        .map(part => part['vendorId'])
+        .filter(isString)
+        .find(vendorId => sellers.get(vendorId)?.['suspended'] === true);
+      if (suspended !== undefined) {
+        return new VendorSuspended({ vendorId: suspended });
+      }
       // A seller paid by link must take links, by what the published vendor
       // says rather than the caller (ADR 0081 §1).
       const unlinked = vendorPartsOf(input).find(
@@ -353,6 +368,7 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
         StaleRevision,
         VendorDoesNotShip,
         VendorDoesNotTakeLinks,
+        VendorSuspended,
         // A storefront buyer whose token does not verify, or who asks for
         // credit at a vendor whose customer they are not (ADR 0093 §4).
         Unauthenticated,

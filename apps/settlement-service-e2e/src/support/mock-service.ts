@@ -95,6 +95,7 @@ export const SEEDED_OTHER_AGREEMENT_ID = `agreement-${E2E_OTHER_ORGANIZATION_ID}
 export const SEEDED_ENTRY_ID = 'commission-entry-1';
 export const SEEDED_REVERSAL_ID = 'commission-entry-3';
 export const SEEDED_PAYOUT_ID = 'vendor-payout-1';
+export const SEEDED_CARRIED_PAYOUT_ID = 'vendor-payout-3';
 export const SEEDED_RUN_ID = 'settlement-run-1';
 
 const SEED = {
@@ -153,6 +154,13 @@ const SEED = {
     },
   ],
   'settlement-run': [
+    // Owed nobody anything — its one payout carried — so paid as written.
+    {
+      id: 'settlement-run-0',
+      periodStart: new Date('2026-02-01T00:00:00.000Z'),
+      periodEnd: new Date('2026-02-28T23:59:59.000Z'),
+      status: 'paid',
+    },
     {
       id: SEEDED_RUN_ID,
       periodStart: new Date('2026-03-01T00:00:00.000Z'),
@@ -167,6 +175,7 @@ const SEED = {
       vendorId: E2E_ORGANIZATION_ID,
       amount: 2300,
       currency: 'GTQ',
+      status: 'pending',
     },
     {
       id: 'vendor-payout-2',
@@ -174,6 +183,18 @@ const SEED = {
       vendorId: E2E_OTHER_ORGANIZATION_ID,
       amount: 880,
       currency: 'GTQ',
+      status: 'pending',
+    },
+    // A claw-back the vendor owes (ADR 0058 §9), from an earlier run: never
+    // disbursed, and netted out of what their next run pays them. One payout
+    // per vendor per run is the store's unique index.
+    {
+      id: SEEDED_CARRIED_PAYOUT_ID,
+      runId: 'settlement-run-0',
+      vendorId: E2E_ORGANIZATION_ID,
+      amount: -150,
+      currency: 'GTQ',
+      status: 'carried',
     },
   ],
 };

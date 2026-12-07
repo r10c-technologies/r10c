@@ -29,6 +29,7 @@ import {
   isSignInAudience,
   OIDC_STATE_TTL_SECONDS,
   OidcProviderTag,
+  OrganizationSuspended,
   type Principal,
   ProviderEventVerifierTag,
   ProviderSessionIndexTag,
@@ -38,6 +39,7 @@ import {
   SESSION_IDLE_TTL_SECONDS,
   SessionExpired,
   SessionIdTag,
+  SessionScopeResolverTag,
   SessionUnresolved,
   type SignInAudience,
   SignInFailed,
@@ -117,6 +119,7 @@ const oidcCallback = defineEndpoint({
     InvalidRequest,
     InvalidState,
     AccountInactive,
+    OrganizationSuspended,
     SignInFailed,
     Unauthenticated,
     DuplicateKey,
@@ -407,6 +410,24 @@ export const authFlowEndpoints = [
           Effect.andThen(sessions.read(sessionId)),
           Effect.catchTag('NotFound', () => Effect.fail(new SessionExpired())),
         );
+      // The claims are re-signed, never re-resolved — but a session whose
+      // shop was suspended, or whose membership is gone, refreshes no more
+      // (ADR 0097). Ending its sessions is what a suspension asks first; this
+      // is what holds when that revocation failed or a session slipped past
+      // it, within one access token's lifetime.
+      if (record.activeOrganizationId !== undefined) {
+        const scopes = yield* SessionScopeResolverTag;
+        const live = yield* scopes.isMember(
+          String(record.userId),
+          record.activeOrganizationId,
+        );
+        if (!live) {
+          // The refusal is the guarantee, and every refresh makes it again;
+          // ending the record is tidying up, so its failure changes nothing.
+          yield* Effect.ignore(sessions.revoke(sessionId));
+          return yield* new SessionExpired();
+        }
+      }
       const accessToken = yield* tokens.sign(
         {
           userId: record.userId,

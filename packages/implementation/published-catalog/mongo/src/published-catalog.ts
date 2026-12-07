@@ -46,19 +46,26 @@ const recordOf = (
   publication: CatalogPublication,
   at: Date,
   vocabulary: CharacteristicVocabulary | undefined,
+  vendorSuspended: boolean,
 ) =>
   serializeEntity(
     PublishedOffering,
-    projectPublication(publication, at, vocabulary),
+    projectPublication(publication, at, vocabulary, vendorSuspended),
   );
 
-/** The stamp's unique index: one ordering document per offering. */
+/**
+ * The stamp's unique index — one ordering document per offering — and the
+ * projection's seller index, which every vendor announcement's mark walks.
+ */
 export const ensurePublishedCatalogIndexes = (db: Db) =>
   Effect.tryPromise({
     try: () =>
-      db
-        .collection(STAMP_COLLECTION)
-        .createIndex({ offeringId: 1 }, { unique: true }),
+      Promise.all([
+        db
+          .collection(STAMP_COLLECTION)
+          .createIndex({ offeringId: 1 }, { unique: true }),
+        db.collection(PROJECTION_COLLECTION).createIndex({ vendorId: 1 }),
+      ]),
     catch: () => new Unavailable({ dependency: 'mongo' }),
   });
 
@@ -87,7 +94,7 @@ export const MongoPublishedCatalogLayer = Layer.effect(
     yield* ensurePublishedCatalogIndexes(db);
 
     return {
-      apply: (eventName, publication, vocabulary) =>
+      apply: (eventName, publication, vocabulary, vendorSuspended = false) =>
         Effect.gen(function* () {
           const at = new Date(publication.publishedAt);
           const key = { offeringId: publication.offeringId };
@@ -111,10 +118,11 @@ export const MongoPublishedCatalogLayer = Layer.effect(
                   { upsert: true, session },
                 );
                 await (eventName === CATALOG_PUBLISHED
-                  ? records.replaceOne(key, recordOf(publication, at, vocabulary), {
-                      upsert: true,
-                      session,
-                    })
+                  ? records.replaceOne(
+                      key,
+                      recordOf(publication, at, vocabulary, vendorSuspended),
+                      { upsert: true, session },
+                    )
                   : records.deleteOne(key, { session }));
                 return 'applied' as const;
               },
@@ -126,6 +134,18 @@ export const MongoPublishedCatalogLayer = Layer.effect(
           // unit's own error channel.
           return (outcome as Extract<typeof outcome, { _tag: 'committed' }>)
             .value;
+        }),
+      markVendor: (vendorId, suspended) =>
+        Effect.tryPromise({
+          try: async () => {
+            await db.collection(PROJECTION_COLLECTION).updateMany(
+              // Only what differs: every boot re-announces every seller, and
+              // a standing unchanged writes nothing.
+              { vendorId, vendorSuspended: { $ne: suspended } },
+              { $set: { vendorSuspended: suspended } },
+            );
+          },
+          catch: () => new Unavailable({ dependency: 'mongo' }),
         }),
     };
   }),

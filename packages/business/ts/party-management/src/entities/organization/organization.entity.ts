@@ -1,4 +1,4 @@
-import type { Entity, EntityId } from '@entifix/core';
+import type { Entity, EntityId, EnumTone } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
 import { type TaxRegime, TaxRegimes } from '@r10c/business-ts-tax-policy';
 
@@ -14,6 +14,13 @@ export const OrganizationStatus = {
 
 export type OrganizationStatus =
   (typeof OrganizationStatus)[keyof typeof OrganizationStatus];
+
+/** A suspended shop reads as a warning, an archived one as gone. */
+export const OrganizationStatusTones = {
+  active: 'success',
+  suspended: 'warning',
+  archived: 'danger',
+} as const satisfies Readonly<Record<OrganizationStatus, EnumTone>>;
 
 /**
  * A `Party` that is a company — and **the tenant**: the unit that per-tenant
@@ -42,6 +49,7 @@ export class Organization implements Entity {
   #name: string;
   #slug: string;
   #status: OrganizationStatus = OrganizationStatus.Active;
+  #statusReason = '';
   #taxId = '';
   #legalName = '';
   #taxRegime: TaxRegime = 'general';
@@ -100,6 +108,7 @@ export class Organization implements Entity {
     type: 'enum',
     labelKey: 'entity:organization.fields.status',
     enumValues: Object.values(OrganizationStatus),
+    enumTones: OrganizationStatusTones,
     enumLabelKey: 'entity:organization.values.status',
     sortable: true,
     filterable: true,
@@ -109,6 +118,26 @@ export class Organization implements Entity {
   }
   set status(value: OrganizationStatus) {
     this.#status = value;
+  }
+
+  /**
+   * Why the operator last moved `status` — what `suspend` was told, shown to
+   * the operator beside the badge and cleared by `reinstate` (ADR 0097).
+   *
+   * ⚠️ **Server-owned, and writable anyway**, for the reason `CLAUDE.md`
+   * records: only the lifecycle verbs write it, so no form offers it.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:organization.fields.statusReason',
+    filterable: false,
+    sortable: false,
+  })
+  get statusReason(): string {
+    return this.#statusReason;
+  }
+  set statusReason(value: string) {
+    this.#statusReason = value;
   }
 
   /**

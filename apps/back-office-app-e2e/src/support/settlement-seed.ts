@@ -58,5 +58,16 @@ export const vendorPayoutSeed = [
     vendorId: 'e2e-organization',
     amount: 2300,
     currency: 'GTQ',
+    status: 'pending',
+  },
+  // A claw-back (ADR 0058 §9): owed by another vendor, carried into their
+  // next run, and never offered to disburse. One payout per vendor per run.
+  {
+    id: 'vendor-payout-2',
+    runId: 'settlement-run-1',
+    vendorId: 'org-new',
+    amount: -500,
+    currency: 'GTQ',
+    status: 'carried',
   },
 ];

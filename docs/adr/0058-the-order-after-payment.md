@@ -14,6 +14,7 @@
 - Revised: 2026-11-16 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — §2: an `awaiting-payment` order is withdrawn by one conditional write with no refund; §5: the buyer's capability also authorizes attaching payment evidence, for the receipt's read lifetime
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — §5: the capability reads the receipt until the group's own `receiptEndsAt` (`order.receiptDays`) and cancels only until `cancelWindowEndsAt`; the receipt cookie lives until `receiptEndsAt`, so `RECEIPT_TTL_SECONDS` and its two-numbers warning are gone (#579)
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — §9: a return is not a cancellation: it reverses its own share from `order.returned`, and `payment.refunded` says its `refundCause` (#808)
+- Revised: 2026-12-06 by the commit that built the claw-back — §9: a payout of nothing or less is written `carried`, the vendor's next run nets it in and marks it `netted`, the balance predicts it, and an operator's `disburse` records the transfer that pays a `pending` one
 
 ## Context
 
@@ -253,6 +254,20 @@ on file, rather than a deletion that leaves a total nothing explains.
 A run may therefore produce a **negative** `VendorPayout`, which is a claw-back
 against the next period. Allowed, not clamped: clamping it at zero would silently
 forgive the money and make the ledger disagree with itself.
+
+> **2026-12-06 — the claw-back, built.** A payout carries a `status`. A run
+> writes one above zero `pending` and one of nothing or less `carried`; the
+> vendor's next run adds every carried payout in the same currency into its own
+> and marks them `netted`, naming the run, in the same unit — so a debt is
+> taken out of what the platform would otherwise pay, once. `GET
+/api/vendor-balance` nets them the same way, so it still predicts the next
+> payout exactly — and with no unsettled lines it predicts nothing, because a
+> run pays only a vendor it has lines for: a debt waits, carried, for the
+> vendor's next sale. Paying a payout is an operator's `disburse` verb recording
+> the bank transfer's reference — one conditional write on `pending`, claimed
+> on the request's `Idempotency-Key` — and a run with nothing left `pending`
+> is `paid`, as is one written with nothing owed. A carried payout is never
+> disbursed.
 
 Its inputs are `order.cancelled` and `payment.refunded`, joined on the order id
 the way ADR 0057's fold already joins two messages.

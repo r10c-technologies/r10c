@@ -88,13 +88,27 @@ describe('the marketplace shell', () => {
 });
 
 describe('the two projections', () => {
-  it('applies a publication and an announcement off the bus', async () => {
-    const bus = makeRecordingEventBus();
+  /**
+   * Both projections' doubles, recording every write in order. `standings`
+   * is what the vendor projection answers each time it is asked, in turn —
+   * the last one repeating.
+   */
+  const doubles = (standings: readonly boolean[] = [false]) => {
     const applied: unknown[] = [];
+    let asked = 0;
     const catalog = {
-      apply: (name: string, publication: unknown, vocabulary: unknown) =>
+      apply: (
+        name: string,
+        publication: unknown,
+        vocabulary: unknown,
+        vendorSuspended: unknown,
+      ) =>
         Effect.sync(() => {
-          applied.push([name, publication, vocabulary]);
+          applied.push([name, publication, vocabulary, vendorSuspended]);
+        }),
+      markVendor: (vendorId: string, suspended: boolean) =>
+        Effect.sync(() => {
+          applied.push(['mark', vendorId, suspended]);
         }),
     } as unknown as PublishedCatalog;
     const vendors = {
@@ -102,7 +116,17 @@ describe('the two projections', () => {
         Effect.sync(() => {
           applied.push(announcement);
         }),
+      suspended: () =>
+        Effect.sync(
+          () => standings[Math.min(asked++, standings.length - 1)] ?? false,
+        ),
     } as unknown as PublishedVendors;
+    return { applied, catalog, vendors };
+  };
+
+  it('applies a publication and an announcement off the bus', async () => {
+    const bus = makeRecordingEventBus();
+    const { applied, catalog, vendors } = doubles();
     const publication: CatalogPublication = {
       offeringId: 'offering-1',
       vendorId: 'org-1',
@@ -143,6 +167,7 @@ describe('the two projections', () => {
       acceptsLink: false,
       whatsappNumber: '',
       sampleStore: false,
+      suspended: false,
       fiscal: {
         taxId: '10000003',
         legalName: 'Demo Vendor, S.A.',
@@ -189,8 +214,57 @@ describe('the two projections', () => {
             },
           ],
         ]),
+        // The seller's standing, as the vendor projection holds it.
+        false,
       ],
       expect.objectContaining({ organizationId: 'org-1' }),
+      // Every offering of the seller, marked as the projection now holds it.
+      ['mark', 'org-1', false],
+    ]);
+  });
+
+  it('marks the seller when a suspension lands between its read and its write (ADR 0097)', async () => {
+    const bus = makeRecordingEventBus();
+    const { applied, catalog, vendors } = doubles([false, true]);
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* startProjecting;
+        yield* Effect.suspend(() =>
+          bus.deliver(
+            catalogPublishedEvent(
+              {
+                offeringId: 'offering-2',
+                vendorId: 'org-1',
+                name: 'A mug',
+                amount: 100,
+                currency: 'GTQ',
+                availableHint: true,
+                publishedAt: '2026-09-07T10:00:00.000Z',
+                specificationId: 'spec-1',
+                specificationVersion: 1,
+                saleUnit: 'UN',
+                quantityStep: 1,
+                quantityMinimum: 1,
+                pricePer: 1,
+              },
+              'marketplace-admin',
+            ),
+          ),
+        );
+      }).pipe(
+        Effect.provideService(EventBusTag, bus),
+        Effect.provideService(PublishedCatalogTag, catalog),
+        Effect.provideService(PublishedVendorsTag, vendors),
+        Effect.provideService(EntityRepositoryFactoryTag, {
+          for: () => Effect.succeed(makeInMemoryEntityRepository([])),
+        }),
+      ),
+    );
+
+    expect(applied).toEqual([
+      ['catalog.published', expect.anything(), expect.anything(), false],
+      ['mark', 'org-1', true],
     ]);
   });
 });

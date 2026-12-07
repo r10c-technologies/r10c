@@ -3,6 +3,7 @@ import {
   type SessionScopeResolver,
   SessionScopeResolverTag,
 } from '@r10c/business-ts-authn';
+import { CLOSED_ORGANIZATION_STATUSES } from '@r10c/business-ts-party-contracts';
 import type { PartyRoleName } from '@r10c/business-ts-party-management';
 import { isPartyRoleName } from '@r10c/business-ts-party-management';
 import { Effect, Layer } from 'effect';
@@ -142,6 +143,31 @@ const scopeIn = async (
 };
 
 /**
+ * A party's memberships in organizations that are not suspended (ADR 0097),
+ * and whether it holds any membership at all. A suspended shop is skipped
+ * everywhere a session's scope is chosen: at sign-in, at a switch and in the
+ * switcher's list.
+ */
+const liveMemberships = async (db: Db, partyId: unknown) => {
+  const rows = await db.collection('membership').find({ partyId }).toArray();
+  if (rows.length === 0) return { rows, held: false };
+  const suspended = await db
+    .collection('organization')
+    .find({
+      id: { $in: rows.map(row => row['organizationId']) },
+      // An archived shop is as closed as a suspended one: the storefront hides
+      // both (ADR 0097), so neither opens a session either.
+      status: { $in: CLOSED_ORGANIZATION_STATUSES },
+    })
+    .toArray();
+  const out = new Set(suspended.map(organization => organization['id']));
+  return {
+    rows: rows.filter(row => !out.has(row['organizationId'])),
+    held: true,
+  };
+};
+
+/**
  * The indexes that make a buyer's first sign-in safe to race (ADR 0093): one
  * party per user, and one record per role row. With them, two tabs signing in
  * at once upsert the same derived ids and the server retries the loser onto
@@ -153,6 +179,16 @@ export const ensurePartyIndexes = (db: Db): Effect.Effect<void> =>
       .collection('individual')
       .createIndex({ userId: 1 }, { unique: true, sparse: true });
     await db.collection('party-role').createIndex({ id: 1 }, { unique: true });
+    // Two onboardings racing for one slug leave one shop (ADR 0097): the read
+    // before the write is the polite answer, this index is the decision.
+    await db
+      .collection('organization')
+      .createIndex({ slug: 1 }, { unique: true, sparse: true });
+    // Every refresh asks `isMember` (ADR 0097 §2): two point reads it serves.
+    await db
+      .collection('membership')
+      .createIndex({ partyId: 1, organizationId: 1 });
+    await db.collection('organization').createIndex({ id: 1 });
   });
 
 export const makeMongoSessionScopeResolver = (
@@ -170,15 +206,16 @@ export const makeMongoSessionScopeResolver = (
       // under is what decides which of a party's roles it opens as (#76). The
       // two lookups used to happen independently and never meet, which is how
       // "widest role anywhere" became the rule by default.
-      const memberships = db.collection('membership');
+      const { rows, held } = await liveMemberships(db, party['id']);
       const preferred =
-        (await memberships.findOne({
-          partyId: party['id'],
-          isDefault: true,
-        })) ??
+        rows.find(row => row['isDefault'] === true) ??
         // A membership exists but none is flagged default — take any rather
         // than stranding the member with no tenant scope at all.
-        (await memberships.findOne({ partyId: party['id'] }));
+        rows[0];
+      if (held && preferred === undefined) {
+        const scope = await scopeIn(db, party, undefined);
+        return { ...scope, suspended: true as const };
+      }
 
       return scopeIn(db, party, preferred?.['organizationId']);
     }),
@@ -189,12 +226,27 @@ export const makeMongoSessionScopeResolver = (
       if (party === null) return undefined;
       // The membership is the authority, never the id the caller sent: no row,
       // no scope, whatever organization was named.
+      const { rows } = await liveMemberships(db, party['id']);
+      return rows.some(row => row['organizationId'] === organizationId)
+        ? scopeIn(db, party, organizationId)
+        : undefined;
+    }),
+
+  // Three point reads, and no scope built: a refresh asks only whether the
+  // session's shop still holds this user (ADR 0097 §2).
+  isMember: (userId: string, organizationId: string) =>
+    Effect.promise(async () => {
+      const party = await db.collection('individual').findOne({ userId });
+      if (party === null) return false;
       const membership = await db
         .collection('membership')
         .findOne({ partyId: party['id'], organizationId });
-      return membership === null
-        ? undefined
-        : scopeIn(db, party, organizationId);
+      if (membership === null) return false;
+      const closed = await db.collection('organization').findOne({
+        id: organizationId,
+        status: { $in: CLOSED_ORGANIZATION_STATUSES },
+      });
+      return closed === null;
     }),
 
   forBuyer: (userId: string, fullName: string) =>
@@ -241,10 +293,7 @@ export const makeMongoSessionScopeResolver = (
     Effect.promise(async () => {
       const party = await db.collection('individual').findOne({ userId });
       if (party === null) return [];
-      const rows = await db
-        .collection('membership')
-        .find({ partyId: party['id'] })
-        .toArray();
+      const { rows } = await liveMemberships(db, party['id']);
       const choices = await Promise.all(
         rows
           .map(row => ({

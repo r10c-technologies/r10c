@@ -6,6 +6,7 @@ import {
   characteristicTermIdsOf,
   PublishedCatalogTag,
 } from '@r10c/business-ts-marketplace-catalog';
+import { PublishedVendorsTag } from '@r10c/business-ts-marketplace-vendor';
 import { Effect } from 'effect';
 
 /**
@@ -38,6 +39,7 @@ export const startProjecting = Effect.gen(function* () {
   const bus = yield* EventBusTag;
   const catalog = yield* PublishedCatalogTag;
   const factory = yield* EntityRepositoryFactoryTag;
+  const vendors = yield* PublishedVendorsTag;
 
   yield* bus.subscribe(catalogSubscription, event =>
     Effect.gen(function* () {
@@ -45,7 +47,21 @@ export const startProjecting = Effect.gen(function* () {
       const vocabulary = yield* characteristicVocabularyFor(
         characteristicTermIdsOf(publication),
       ).pipe(Effect.provideService(EntityRepositoryFactoryTag, factory));
-      return yield* catalog.apply(event.name, publication, vocabulary);
+      // The seller's standing is the vendor projection's, read before the
+      // write and again after it: a suspension the vendor side marked in
+      // between found no record to mark, so this side marks it (ADR 0097).
+      const before = yield* vendors.suspended(publication.vendorId);
+      const outcome = yield* catalog.apply(
+        event.name,
+        publication,
+        vocabulary,
+        before,
+      );
+      const after = yield* vendors.suspended(publication.vendorId);
+      if (after !== before) {
+        yield* catalog.markVendor(publication.vendorId, after);
+      }
+      return outcome;
     }),
   );
 });

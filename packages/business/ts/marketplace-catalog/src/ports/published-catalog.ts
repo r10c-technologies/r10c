@@ -20,7 +20,19 @@ export interface PublishedCatalog {
     publication: CatalogPublication,
     /** The terms its characteristics name, which decide its facets. */
     vocabulary?: CharacteristicVocabulary,
+    /** Whether its seller is suspended, as the vendor projection says now. */
+    vendorSuspended?: boolean,
   ) => Effect.Effect<'applied' | 'stale', StoreFailure>;
+  /**
+   * Marks every offering of one seller suspended or selling (ADR 0097): the
+   * vendor projection's word, carried onto the records the public read
+   * filters. Idempotent, and ordered by nothing — the shell calls it with
+   * what the vendor projection holds after each write to either side.
+   */
+  readonly markVendor: (
+    vendorId: string,
+    suspended: boolean,
+  ) => Effect.Effect<void, StoreFailure>;
 }
 
 export class PublishedCatalogTag extends Context.Service<

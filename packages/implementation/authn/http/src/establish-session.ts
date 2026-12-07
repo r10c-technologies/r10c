@@ -10,6 +10,7 @@ import {
   DEFAULT_SESSION_LIFETIME,
   NotificationKind,
   NotificationPortTag,
+  OrganizationSuspended,
   type Principal,
   type SessionScope,
   SessionScopeResolverTag,
@@ -59,7 +60,7 @@ export const establishSession = (
   audience: SignInAudience,
 ): Effect.Effect<
   AuthResult,
-  never,
+  OrganizationSuspended,
   | AccessTokenLifetimeTag
   | AccountRepositoryTag
   | SessionScopeResolverTag
@@ -128,6 +129,7 @@ export const establishSession = (
       ? scopes.forBuyer(userId, displayNameOf(subject))
       : scopes.forUser(userId);
     const scope = yield* resolving;
+    if (scope.suspended === true) return yield* new OrganizationSuspended();
     const {
       organizationId: activeOrganizationId,
       partyRole,
@@ -136,31 +138,37 @@ export const establishSession = (
     } = scope;
     const roles: readonly string[] = asBuyer ? [BUYER_ROLE] : subject.roles;
 
-    const sessionId = yield* sessions.create(
-      {
-        ...subject,
-        roles,
-        activeOrganizationId,
-        partyRole,
-        partyId,
-        entitlements,
-        device,
-      },
-      DEFAULT_SESSION_LIFETIME,
-    );
-    const accessToken = yield* tokens.sign(
-      {
-        userId: subject.userId,
-        subject: subject.subject,
-        sessionId,
-        roles,
-        activeOrganizationId,
-        partyRole,
-        partyId,
-        entitlements,
-      },
-      lifetime.seconds,
-    );
+    // A suspended shop is the one refusal the caller answers, decided before
+    // any session is written; a store or signer failing is a defect.
+    const sessionId = yield* sessions
+      .create(
+        {
+          ...subject,
+          roles,
+          activeOrganizationId,
+          partyRole,
+          partyId,
+          entitlements,
+          device,
+        },
+        DEFAULT_SESSION_LIFETIME,
+      )
+      .pipe(Effect.orDie);
+    const accessToken = yield* tokens
+      .sign(
+        {
+          userId: subject.userId,
+          subject: subject.subject,
+          sessionId,
+          roles,
+          activeOrganizationId,
+          partyRole,
+          partyId,
+          entitlements,
+        },
+        lifetime.seconds,
+      )
+      .pipe(Effect.orDie);
 
     return {
       accessToken,
@@ -176,4 +184,4 @@ export const establishSession = (
         sessionId,
       },
     };
-  }).pipe(Effect.orDie);
+  });

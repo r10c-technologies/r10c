@@ -36,6 +36,18 @@ export class AccountInactive extends Failure.unauthenticated<AccountInactive>()(
 ) {}
 
 /**
+ * A back-office sign-in by someone every one of whose shops is suspended
+ * (ADR 0097). Forbidden rather than unauthenticated: who they are is proven,
+ * and it is the shop, not the person, that may not open a session.
+ */
+export class OrganizationSuspended extends Failure.forbidden<OrganizationSuspended>()(
+  'OrganizationSuspended',
+  'organizationSuspended',
+  {},
+  { message: () => 'every organization this account belongs to is suspended' },
+) {}
+
+/**
  * A refresh against a session that was revoked, went idle past its window or
  * reached its ceiling — where the short token lifetime becomes revocation.
  */

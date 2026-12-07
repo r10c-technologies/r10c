@@ -75,6 +75,7 @@ export const settlementSlice: SliceDeclaration = {
     'GET /api/settlement-run/$metadata',
     'GET /api/vendor-payout',
     'GET /api/vendor-payout/:id',
+    'POST /api/vendor-payout/:id/disburse',
     'GET /api/vendor-payout/$metadata',
     'GET /api/vendor-balance',
   ],

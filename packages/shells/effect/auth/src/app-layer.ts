@@ -36,6 +36,7 @@ import {
   makeMongoUserDeviceRepository,
   MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
+  MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
 } from '@r10c/implementation-auth-mongo';
@@ -282,6 +283,8 @@ export const authComposition =
           MongoOrganizationFiscalIdentityLayer,
           MongoOrganizationPaymentLinkAcceptanceLayer,
           MongoOrganizationWhatsappNumberLayer,
+          // The operator's side of a shop (ADR 0097).
+          MongoOrganizationLifecycleLayer,
           NotificationLayer,
           // The provider ports over Zitadel, the published key set and the
           // development mailbox: what the `authn/http` routes need from here.

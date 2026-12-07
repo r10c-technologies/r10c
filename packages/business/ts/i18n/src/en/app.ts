@@ -311,7 +311,7 @@ export const app: EsApp = {
           payout: {
             title: 'Paying a vendor',
             description:
-              'A run settles every unsettled entry into one payout per vendor. Paying that payout out is not built yet.',
+              'A run settles every unsettled entry into one payout per vendor, and the operator records the transfer that pays it.',
             steps: {
               run: 'The platform runs the settlement.',
               settled:
@@ -319,7 +319,7 @@ export const app: EsApp = {
               payout:
                 'Each vendor has a payout: the gross less the commission. It may be negative and carry into the next one.',
               disburse:
-                "Paying the payout into the vendor's account is planned and not built.",
+                'The operator records the transfer and its reference; the run is paid once nothing in it is owed. A negative payout is netted out of the next run.',
             },
           },
         },

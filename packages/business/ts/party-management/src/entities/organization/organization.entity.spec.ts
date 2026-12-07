@@ -24,6 +24,7 @@ describe('Organization', () => {
       name: 'Acme Supplies',
       slug: 'acme',
       status: 'active',
+      statusReason: '',
       taxId: '',
       legalName: '',
       taxRegime: 'general',
@@ -41,6 +42,7 @@ describe('Organization', () => {
         name: 'Globex',
         slug: 'globex',
         status: 'suspended',
+        statusReason: 'unpaid',
         whatsappNumber: '+50255551234',
         sampleStore: true,
       }),
@@ -50,6 +52,7 @@ describe('Organization', () => {
     expect(organization?.whatsappNumber).toBe('+50255551234');
     expect(organization?.sampleStore).toBe(true);
     expect(organization?.status).toBe(OrganizationStatus.Suspended);
+    expect(organization?.statusReason).toBe('unpaid');
   });
 
   it('defaults to active, so a freshly created tenant is usable', () => {
@@ -67,6 +70,7 @@ describe('Organization', () => {
       ['name', 'string'],
       ['slug', 'string'],
       ['status', 'enum'],
+      ['statusReason', 'string'],
       ['taxId', 'string'],
       ['legalName', 'string'],
       ['taxRegime', 'enum'],

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Agreement } from '../entities/agreement';
 import type {
+  PayoutDisbursement,
   SaleHalf,
   SaleJoin,
   SettlementLedger,
@@ -23,9 +24,14 @@ export interface LedgerView {
 
 /** One payout as the contract reads it back. */
 export interface PayoutView {
+  readonly id: string;
+  readonly runId: string;
   readonly vendorId: string;
   readonly amount: number;
   readonly currency: string;
+  readonly status: string;
+  readonly nettedIntoRunId?: string;
+  readonly transferReference?: string;
 }
 
 /**
@@ -37,6 +43,9 @@ export interface SettlementPorts {
   readonly join: SaleJoin;
   readonly runs: SettlementRunStore;
   readonly ledger: SettlementLedger;
+  readonly disbursement: PayoutDisbursement;
+  /** Each run's status, by id. */
+  readonly runStatuses: () => Effect.Effect<Readonly<Record<string, string>>>;
   readonly entries: () => Effect.Effect<readonly LedgerView[]>;
   readonly payouts: () => Effect.Effect<readonly PayoutView[]>;
 }
@@ -349,10 +358,11 @@ export const describeSettlementStoreContract = (
       );
       await run(ports.runs.settleOnce());
       // -0 and -6 for the counter cuts, +(200-24) for the storefront card sale.
-      expect((await run(ports.payouts())).at(-1)).toEqual({
+      expect((await run(ports.payouts())).at(-1)).toMatchObject({
         vendorId: 'v-1',
         amount: 170,
         currency: 'GTQ',
+        status: 'pending',
       });
     });
 
@@ -401,7 +411,11 @@ export const describeSettlementStoreContract = (
         currency: 'GTQ',
         unsettledEntries: 3,
       });
-      expect(paidOut).toEqual({ vendorId: 'v-1', amount: 76, currency: 'GTQ' });
+      expect(paidOut).toMatchObject({
+        vendorId: 'v-1',
+        amount: 76,
+        currency: 'GTQ',
+      });
       expect(await balanceOf('v-1')).toEqual({
         amount: 0,
         unsettledEntries: 0,
@@ -454,6 +468,110 @@ export const describeSettlementStoreContract = (
       expect(late).toEqual({ kind: 'voided' });
       expect(waiting).toEqual({ kind: 'waiting' });
       expect(await run(ports.entries())).toEqual([]);
+    });
+
+    it('carries a claw-back, balances it, and nets it into the next run (ADR 0058 §9)', async () => {
+      const ports = await make();
+      const balanceOf = (vendorId: string) =>
+        run(
+          vendorBalance({ partyRole: 'vendor', organizationId: vendorId }).pipe(
+            Effect.provideService(SettlementLedgerTag, ports.ledger),
+          ),
+        );
+      await contribute(ports, 'ord-1', sale);
+      await contribute(ports, 'ord-1', paid);
+      await run(ports.runs.settleOnce());
+      await contribute(ports, 'ord-1', cancelled);
+      await contribute(ports, 'ord-1', refunded);
+      await run(ports.runs.settleOnce());
+      const [owed, carried] = await run(ports.payouts());
+
+      expect(owed).toMatchObject({ amount: 88, status: 'pending' });
+      expect(carried).toMatchObject({ amount: -88, status: 'carried' });
+      // Nothing in that run is owed, so it is paid as it is written.
+      expect((await run(ports.runStatuses()))[String(carried?.runId)]).toBe(
+        'paid',
+      );
+      // Nothing unsettled: no run pays this vendor until they sell again, so
+      // the debt waits, carried, and the balance predicts nothing.
+      expect(await balanceOf('v-1')).toEqual({
+        amount: 0,
+        unsettledEntries: 0,
+      });
+
+      await contribute(ports, 'ord-2', saleOf('v-1', 200, 24));
+      await contribute(ports, 'ord-2', paidFor(200));
+      expect(await balanceOf('v-1')).toMatchObject({ amount: 88 });
+      const third = await run(ports.runs.settleOnce());
+      const [, netted, paidNext] = await run(ports.payouts());
+
+      expect(paidNext).toMatchObject({ amount: 88, status: 'pending' });
+      expect(netted).toMatchObject({
+        status: 'netted',
+        nettedIntoRunId: (third as { runId: string }).runId,
+      });
+      expect(await balanceOf('v-1')).toEqual({
+        amount: 0,
+        unsettledEntries: 0,
+      });
+    });
+
+    it('disburses an owed payout once, and pays the run when nothing in it is owed', async () => {
+      const ports = await make();
+      await contribute(ports, 'ord-1', sale);
+      await contribute(ports, 'ord-1', paid);
+      await contribute(ports, 'ord-2', saleOf('v-2', 50, 3));
+      await contribute(ports, 'ord-2', paidFor(50));
+      const settled = (await run(ports.runs.settleOnce())) as {
+        runId: string;
+      };
+      const [first, second] = await run(ports.payouts());
+      const disburse = (id: string) =>
+        Effect.runPromise(
+          Effect.result(
+            ports.disbursement.disburse(id, {
+              transferReference: `TRF-${id}`,
+              at: new Date('2026-03-02T10:00:00.000Z'),
+            }),
+          ),
+        );
+
+      const one = await disburse(String(first?.id));
+      const again = await disburse(String(first?.id));
+      const unknown = await disburse('nobody');
+      const statusesBetween = await run(ports.runStatuses());
+      const two = await disburse(String(second?.id));
+
+      expect(one).toMatchObject({ success: { runPaid: false } });
+      expect(again).toMatchObject({ failure: { _tag: 'PayoutNotPending' } });
+      expect(unknown).toMatchObject({ failure: { _tag: 'NotFound' } });
+      expect(statusesBetween[settled.runId]).toBe('calculated');
+      expect(two).toMatchObject({ success: { runPaid: true } });
+      expect((await run(ports.runStatuses()))[settled.runId]).toBe('paid');
+      expect((await run(ports.payouts()))[0]).toMatchObject({
+        status: 'disbursed',
+        transferReference: `TRF-${String(first?.id)}`,
+      });
+    });
+
+    it('never disburses a carried payout', async () => {
+      const ports = await make();
+      await contribute(ports, 'ord-1', saleOf('v-1', 100, 12, 'cod'));
+      await contribute(ports, 'ord-1', paidFor(100));
+      await run(ports.runs.settleOnce());
+      const [carried] = await run(ports.payouts());
+
+      expect(carried).toMatchObject({ amount: -12, status: 'carried' });
+      expect(
+        await Effect.runPromise(
+          Effect.result(
+            ports.disbursement.disburse(String(carried?.id), {
+              transferReference: 'TRF-1',
+              at: new Date(),
+            }),
+          ),
+        ),
+      ).toMatchObject({ failure: { _tag: 'PayoutNotPending' } });
     });
   });
 };

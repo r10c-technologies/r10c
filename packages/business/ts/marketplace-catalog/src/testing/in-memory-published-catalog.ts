@@ -10,11 +10,12 @@ import type { PublishedCatalogSubject } from './published-catalog.contract';
  */
 export const makeInMemoryPublishedCatalog = (): PublishedCatalogSubject => {
   const stamps = new Map<string, number>();
-  const listed = new Set<string>();
+  /** Each listed offering's seller and standing. */
+  const listed = new Map<string, { vendorId: string; suspended: boolean }>();
 
   return {
     catalog: {
-      apply: (eventName, publication) =>
+      apply: (eventName, publication, _vocabulary, vendorSuspended = false) =>
         Effect.sync(() => {
           const moment = new Date(publication.publishedAt).getTime();
           if (moment < (stamps.get(publication.offeringId) ?? 0)) {
@@ -22,13 +23,24 @@ export const makeInMemoryPublishedCatalog = (): PublishedCatalogSubject => {
           }
           stamps.set(publication.offeringId, moment);
           if (eventName === CATALOG_PUBLISHED) {
-            listed.add(publication.offeringId);
+            listed.set(publication.offeringId, {
+              vendorId: publication.vendorId,
+              suspended: vendorSuspended,
+            });
           } else {
             listed.delete(publication.offeringId);
           }
           return 'applied';
         }),
+      markVendor: (vendorId, suspended) =>
+        Effect.sync(() => {
+          for (const record of listed.values()) {
+            if (record.vendorId === vendorId) record.suspended = suspended;
+          }
+        }),
     },
     isListed: offeringId => Promise.resolve(listed.has(offeringId)),
+    isSuspended: offeringId =>
+      Promise.resolve(listed.get(offeringId)?.suspended),
   };
 };

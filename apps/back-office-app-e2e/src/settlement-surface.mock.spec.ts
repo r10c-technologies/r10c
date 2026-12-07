@@ -1,6 +1,6 @@
 import { seedSession } from '@entifix/testing-e2e/playwright';
 
-import { expect, record, test } from './support/fixtures';
+import { disbursements, expect, record, test } from './support/fixtures';
 
 /**
  * The settlement surface: a vendor's commercial terms, and what they are owed.
@@ -194,4 +194,49 @@ test('an operator reads the same items in the operator’s words', async ({
   await expect(
     page.getByRole('cell', { name: 'Cerámica Demo', exact: true }),
   ).toBeVisible();
+});
+
+test.describe('as the operator', () => {
+  test.beforeEach(async ({ context }) => {
+    await seedSession(context, {
+      roles: ['super-admin'],
+      partyRole: 'operator',
+    });
+  });
+
+  test('records the transfer that paid an owed payout (ADR 0058 §9)', async ({
+    page,
+  }) => {
+    await page.goto('/es/settlement/vendor-payout/vendor-payout-1');
+
+    await page
+      .getByRole('button', { name: 'Registrar la transferencia' })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('disbursement-amount')).toContainText(
+      '23.00',
+    );
+    await dialog.getByLabel('Referencia de la transferencia').fill('TRF-0042');
+    await dialog
+      .getByRole('button', { name: 'Registrar la transferencia' })
+      .click();
+
+    await expect
+      .poll(() => disbursements)
+      .toContainEqual({
+        id: 'vendor-payout-1',
+        body: { transferReference: 'TRF-0042' },
+      });
+  });
+
+  test('offers nothing to disburse on a carried claw-back', async ({
+    page,
+  }) => {
+    await page.goto('/es/settlement/vendor-payout/vendor-payout-2');
+
+    await expect(page.getByText('Arrastrado')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Registrar la transferencia' }),
+    ).toHaveCount(0);
+  });
 });

@@ -45,7 +45,11 @@ export const catalogSlugExists = memoizeSlugLookup(
       case 'seller':
         return runRead(
           PublishedVendor,
-          getVendor(slug.key).pipe(Effect.map(found => found !== undefined)),
+          // A suspended seller's page is missing, as its products are
+          // (ADR 0097): the projection keeps them for its reinstatement.
+          getVendor(slug.key).pipe(
+            Effect.map(found => found !== undefined && !found.suspended),
+          ),
           undefined,
         );
     }

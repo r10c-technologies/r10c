@@ -93,6 +93,9 @@ export const makeFakeZitadel = () => {
 
   const idFor = providerSubjectFor;
 
+  /** Every user an invitation code was asked for, in order (ADR 0097). */
+  const invited: string[] = [];
+
   const management: ZitadelManagement = {
     findUserByEmail: email =>
       Effect.sync(() => {
@@ -148,6 +151,12 @@ export const makeFakeZitadel = () => {
      * journeys assert a reconciliation nothing here performs.
      */
     searchEvents: () => Effect.succeed<readonly ZitadelEvent[]>([]),
+    // The instance mails the code itself; the fake only remembers who it was
+    // asked for, so a journey can say the shop's admin was invited.
+    createInviteCode: userId =>
+      Effect.sync(() => {
+        invited.push(userId);
+      }),
   };
 
   /**
@@ -218,5 +227,5 @@ export const makeFakeZitadel = () => {
       ),
   };
 
-  return { management, oidc, byId, idByEmail, unverified };
+  return { management, oidc, byId, idByEmail, unverified, invited };
 };

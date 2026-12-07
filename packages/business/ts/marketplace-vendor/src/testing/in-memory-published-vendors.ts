@@ -8,7 +8,10 @@ import type { PublishedVendorsSubject } from './published-vendors.contract';
  * vendor's announcement moment the way the Mongo projection does.
  */
 export const makeInMemoryPublishedVendors = (): PublishedVendorsSubject => {
-  const vendors = new Map<string, { name: string; moment: number }>();
+  const vendors = new Map<
+    string,
+    { name: string; moment: number; suspended: boolean }
+  >();
 
   return {
     vendors: {
@@ -20,9 +23,12 @@ export const makeInMemoryPublishedVendors = (): PublishedVendorsSubject => {
           vendors.set(announcement.organizationId, {
             name: announcement.displayName,
             moment,
+            suspended: announcement.suspended,
           });
           return 'applied';
         }),
+      suspended: vendorId =>
+        Effect.sync(() => vendors.get(vendorId)?.suspended === true),
     },
     displayNameOf: vendorId => Promise.resolve(vendors.get(vendorId)?.name),
   };

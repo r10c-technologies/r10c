@@ -24,6 +24,7 @@ describe('PublishedVendor', () => {
       acceptsLink: false,
       whatsappNumber: '',
       sampleStore: false,
+      suspended: false,
       taxId: '',
       legalName: '',
       taxRegime: '',
@@ -43,6 +44,7 @@ describe('PublishedVendor', () => {
         acceptsLink: true,
         whatsappNumber: '+50255551234',
         sampleStore: true,
+        suspended: true,
         taxId: '20000006',
         legalName: 'Terra Studio',
         taxRegime: 'small-taxpayer',
@@ -54,6 +56,7 @@ describe('PublishedVendor', () => {
     expect(vendor?.displayName).toBe('Terra Studio');
     expect(vendor?.whatsappNumber).toBe('+50255551234');
     expect(vendor?.sampleStore).toBe(true);
+    expect(vendor?.suspended).toBe(true);
     expect(vendor?.announcedAt.toISOString()).toBe('2026-10-23T11:00:00.000Z');
     expect(vendor?.acceptsCod).toBe(true);
     expect(vendor?.holdsStock).toBe(true);

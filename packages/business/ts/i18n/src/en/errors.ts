@@ -99,6 +99,18 @@ export const errors: EsErrors = {
   invalidTaxId: 'That NIT or CUI is not valid. Check the digits.',
   missingName: 'Write the name the invoice is issued to.',
   invalidTaxIdType: 'Choose whom to invoice.',
+  vendorSuspended:
+    'One of the sellers in your cart is not selling right now. Remove it to continue.',
+  slugTaken: 'Another shop already uses that identifier. Choose another.',
+  invalidOnboarding:
+    'Check the details: the name, identifier, modules, email or reason are not valid.',
+  unknownModule: 'That module does not exist on the platform.',
+  organizationNotTransitionable:
+    'The shop is not in a state that allows that change. Reload to see where it stands.',
+  inviteeHoldsAnotherRole:
+    'That email belongs to an account with another role. Change its role under Users before inviting it.',
+  organizationSuspended:
+    'Every shop on your account is suspended. Contact the platform team.',
   invalidFiscalIdentity:
     'Check the fiscal details: the NIT, legal name, regime or establishment is not valid.',
   channelNotAtCounter:
@@ -123,6 +135,8 @@ export const errors: EsErrors = {
   // The failures entifix and the fleet register (ADR 0064): a code is the
   // failure's own, permanent, and the gate reads the registry for it.
   mixedCurrencies: 'One vendor’s amounts are in more than one currency.',
+  payoutNotPending:
+    'That payout is no longer owed: its transfer was already recorded, or it is a debt netted out of the next run.',
   unavailable: 'A service is unavailable right now. Try again in a moment.',
   invalid: 'Some of the data is not valid. Check the form.',
   invalidEnvelope: 'The request body is not valid.',

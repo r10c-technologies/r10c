@@ -5,6 +5,7 @@ import { Context, type Effect, Schema } from 'effect';
 import type { Reservation } from '../entities/reservation';
 import type { StockItem } from '../entities/stock-item';
 import type { StockMovement } from '../entities/stock-movement';
+import type { StockDrift } from '../values/stock-drift';
 
 /**
  * A hold or a movement whose unit has been stated and checked. The ledger
@@ -164,6 +165,13 @@ export interface StockLedger {
    */
   readonly releaseExpired: () => Effect.Effect<ExpirySweep, StockStoreFailure>;
   /**
+   * Compare every item's counters with its own ledger, in every
+   * organization's store (ADR 0010): report-only. A counter is never
+   * corrected from here — a drift is a bug in some write, and rewriting the
+   * number would hide the evidence of which.
+   */
+  readonly reconcile: () => Effect.Effect<Reconciliation, StockStoreFailure>;
+  /**
    * One offering's item as it stands — its counters and what is free —
    * `undefined` before its first movement. A read and nothing more: what is
    * free here may already have moved by the time a caller acts on it, and only
@@ -184,6 +192,13 @@ export interface ExpirySweep {
     readonly reservationId: string;
     readonly failure: unknown;
   }>;
+}
+
+/** What one reconciliation pass found, over every organization's store. */
+export interface Reconciliation {
+  readonly drifts: ReadonlyArray<
+    StockDrift & { readonly organizationId: string }
+  >;
 }
 
 export class StockLedgerTag extends Context.Service<

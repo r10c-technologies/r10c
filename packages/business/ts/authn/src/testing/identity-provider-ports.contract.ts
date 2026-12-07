@@ -217,6 +217,21 @@ export const describeProviderDirectoryContract = (
       ).toBeUndefined();
       expect(directory.name).toEqual(expect.any(String));
     });
+
+    it('invites a human it created, as often as asked', async () => {
+      const directory = await make();
+      const created = await run(
+        directory.createHuman({
+          username: 'grace',
+          email: 'grace@example.com',
+          emailVerified: true,
+          givenName: 'Grace',
+          familyName: 'Hopper',
+        }),
+      );
+      expect(await run(directory.invite(created))).toBe('sent');
+      expect(await run(directory.invite(created))).toBe('sent');
+    });
   });
 };
 

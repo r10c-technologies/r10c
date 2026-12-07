@@ -4,6 +4,7 @@ import { ShutdownRegistryTag } from '@entifix/business';
 import { Unavailable } from '@entifix/core';
 import {
   type ExpirySweep,
+  type Reconciliation,
   type StockLedger,
   StockLedgerTag,
 } from '@r10c/business-ts-stock-management';
@@ -11,13 +12,16 @@ import {
   configurationRows,
   fleetConfigurationOf,
 } from '@r10c/shells-effect-service';
-import { Effect, Layer, Logger, References } from 'effect';
+import { Effect, Layer, Logger, Metric, Ref, References } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import {
   makeAppLayer,
+  reconcileStock,
+  startReconciliationSweep,
   startReservationSweep,
   stockComposition,
+  stockCounterDrift,
   sweepExpiredHolds,
 } from './index.js';
 
@@ -36,6 +40,7 @@ const CONFIGURATION = fleetConfigurationOf({
     dbPrefix: 'stock_',
   }),
   reservation: configurationRows({ ttlSeconds: 900, maxHoldSeconds: 259_200 }),
+  stock: configurationRows({ reconcileIntervalMs: 600_000 }),
   rabbitmq: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
   amqp: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
   outbox: configurationRows({ maxAttempts: 4 }),
@@ -176,6 +181,112 @@ describe('the reaper daemon', () => {
 
     expect(hooks.map(hook => [hook.name, hook.phase])).toEqual([
       ['reservation-sweep', 'flush'],
+    ]);
+  });
+});
+
+const logsOf = (logged: Logged[]) =>
+  Logger.layer([
+    Logger.make(({ logLevel, message, fiber }) => {
+      logged.push({
+        level: logLevel,
+        message,
+        annotations: { ...fiber.getRef(References.CurrentLogAnnotations) },
+      });
+    }),
+  ]);
+
+describe('reconciling the counters', () => {
+  const drift = {
+    organizationId: 'org-a',
+    offeringId: 'o-1',
+    expected: { onHand: 9, reserved: 1 },
+    actual: { onHand: 8, reserved: 1 },
+  };
+  const passes = async (
+    answers: ReadonlyArray<Effect.Effect<Reconciliation, Unavailable>>,
+  ) => {
+    const logged: Logged[] = [];
+    let call = 0;
+    const ledger = {
+      reconcile: () => answers[call++] as Effect.Effect<Reconciliation>,
+    } as unknown as StockLedger;
+    const gauge = await Effect.runPromise(
+      Effect.gen(function* () {
+        const seen = yield* Ref.make<ReadonlySet<string>>(new Set());
+        for (const _ of answers) yield* reconcileStock(seen);
+        return (yield* Metric.value(stockCounterDrift)).value;
+      }).pipe(
+        Effect.provideService(StockLedgerTag, ledger),
+        Effect.provide(logsOf(logged)),
+        Effect.provideService(References.MinimumLogLevel, 'All'),
+      ),
+    );
+    return { logged, gauge };
+  };
+
+  it('logs a drift only once a second pass finds it unchanged, and gauges it', async () => {
+    const { logged, gauge } = await passes([
+      Effect.succeed({ drifts: [drift] }),
+      Effect.succeed({ drifts: [drift] }),
+    ]);
+
+    expect(logged.map(entry => entry.level)).toEqual(['Warn']);
+    expect(logged[0]?.annotations).toEqual({
+      organizationId: 'org-a',
+      offeringId: 'o-1',
+      expectedOnHand: 9,
+      expectedReserved: 1,
+      actualOnHand: 8,
+      actualReserved: 1,
+    });
+    expect(gauge).toBe(1);
+  });
+
+  it('lets a drift that was gone on the next pass go, and gauges zero', async () => {
+    const { logged, gauge } = await passes([
+      Effect.succeed({ drifts: [drift] }),
+      Effect.succeed({ drifts: [] }),
+    ]);
+
+    expect(logged).toEqual([]);
+    expect(gauge).toBe(0);
+  });
+
+  it('logs a pass that could not run, and does not fail', async () => {
+    const { logged } = await passes([
+      Effect.fail(new Unavailable({ dependency: 'mongo' })),
+    ]);
+
+    expect(logged).toMatchObject([
+      { level: 'Error', annotations: { code: 'unavailable' } },
+    ]);
+  });
+
+  it('runs as a daemon that stops after the handlers', async () => {
+    const hooks: Array<{
+      name: string;
+      phase: string;
+      run: Effect.Effect<unknown>;
+    }> = [];
+
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* startReconciliationSweep(600_000);
+        for (const hook of hooks) yield* hook.run;
+      }).pipe(
+        Effect.provideService(StockLedgerTag, {} as StockLedger),
+        Effect.provideService(ShutdownRegistryTag, {
+          register: (hook: (typeof hooks)[number]) =>
+            Effect.sync(() => {
+              hooks.push(hook);
+            }),
+        } as never),
+      ),
+    );
+
+    expect(hooks.map(hook => [hook.name, hook.phase])).toEqual([
+      ['stock-reconciliation', 'flush'],
     ]);
   });
 });

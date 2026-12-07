@@ -8,10 +8,12 @@ import {
   type HoldOutcome,
   InsufficientStock,
   type InUnit,
+  type Reconciliation,
   type RestoreOutcome,
   type StockLedger,
   UnitMismatch,
 } from '../ports/stock-ledger';
+import { driftsOf, inOrganization } from '../values/stock-drift';
 
 /**
  * One offering's counters. `available` is stored and moved with the others,
@@ -28,6 +30,8 @@ interface Counter {
 
 interface Shelf {
   readonly counters: Map<string, Counter>;
+  /** Every movement recorded, as the ledger collection holds them. */
+  readonly movements: Array<{ offeringId: string; quantity: number }>;
   readonly holds: Map<string, { reservation: Reservation; status: string }>;
 }
 
@@ -43,7 +47,7 @@ export const makeInMemoryStockLedger = (): StockLedger => {
   const shelfOf = (organizationId: string) => {
     let shelf = shelves.get(organizationId);
     if (shelf === undefined) {
-      shelf = { counters: new Map(), holds: new Map() };
+      shelf = { counters: new Map(), holds: new Map(), movements: [] };
       shelves.set(organizationId, shelf);
     }
     return shelf;
@@ -82,8 +86,14 @@ export const makeInMemoryStockLedger = (): StockLedger => {
     const counter = shelf.counters.get(held.reservation.offeringId) as Counter;
     counter.reserved -= held.reservation.quantity;
     // A sale leaves the shelf and the hold at once, so what is free stays.
-    if (to === 'converted') counter.onHand -= held.reservation.quantity;
-    else counter.available += held.reservation.quantity;
+    if (to === 'converted') {
+      counter.onHand -= held.reservation.quantity;
+      // The sale's own movement, as the store appends it.
+      shelf.movements.push({
+        offeringId: held.reservation.offeringId,
+        quantity: -held.reservation.quantity,
+      });
+    } else counter.available += held.reservation.quantity;
     return 'transitioned' as const;
   };
 
@@ -105,6 +115,10 @@ export const makeInMemoryStockLedger = (): StockLedger => {
     const counter = counterFor(shelf, movement);
     counter.onHand += movement.quantity;
     counter.available += movement.quantity;
+    shelf.movements.push({
+      offeringId: movement.offeringId,
+      quantity: movement.quantity,
+    });
     return undefined;
   };
 
@@ -243,6 +257,32 @@ export const makeInMemoryStockLedger = (): StockLedger => {
           }
         }
         return { released, failed: [] };
+      }),
+    reconcile: () =>
+      Effect.sync(() => {
+        const drifts: Array<Reconciliation['drifts'][number]> = [];
+        shelves.forEach((shelf, organizationId) => {
+          const counters = Array.from(shelf.counters, ([offeringId, c]) => ({
+            offeringId,
+            onHand: c.onHand,
+            reserved: c.reserved,
+          }));
+          const held = Array.from(shelf.holds.values())
+            .filter(hold => hold.status === 'held')
+            .map(({ reservation }) => ({
+              offeringId: reservation.offeringId,
+              quantity: reservation.quantity,
+            }));
+          // Never any here, by construction: this ledger moves a counter
+          // only with its ledger. The fold is what the contract holds it to.
+          drifts.push(
+            ...inOrganization(
+              organizationId,
+              driftsOf(counters, shelf.movements, held),
+            ),
+          );
+        });
+        return { drifts };
       }),
     item: (organizationId, offeringId) =>
       Effect.sync(() => {

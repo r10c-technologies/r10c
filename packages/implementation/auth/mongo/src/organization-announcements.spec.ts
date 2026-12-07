@@ -83,6 +83,7 @@ describe('announcementOf', () => {
       acceptsLink: false,
       whatsappNumber: '',
       sampleStore: false,
+      suspended: false,
       fiscal: FISCAL,
     });
   });
@@ -263,6 +264,19 @@ describe('writeOrganization', () => {
       isStoreFault,
     );
   });
+
+  it('answers a duplicate on any key but the slug as the store failing', async () => {
+    const store = await storeWith();
+    store.fake.failOn(
+      'updateOne',
+      Object.assign(new Error('E11000'), {
+        code: 11000,
+        keyPattern: { id: 1 },
+      }),
+    );
+
+    await expect(write(store, SEED, FIRST)).rejects.toSatisfy(isStoreFault);
+  });
 });
 
 describe('rebuildOrganizationAnnouncements', () => {
@@ -390,7 +404,9 @@ describe('the fiscal identity', () => {
     const store = await storeWith();
     const run = (seed: Record<string, unknown>, now: Date) =>
       Effect.runPromise(
-        writeOrganization(store.client, store.db, BARE, 'auth', now, seed).pipe(
+        writeOrganization(store.client, store.db, BARE, 'auth', now, {
+          initial: seed,
+        }).pipe(
           Effect.provideService(EventBusTag, store.bus),
           Effect.provideService(OutboxMaxAttempts, 3),
         ),

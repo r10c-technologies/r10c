@@ -108,6 +108,18 @@ export const zitadelDirectory = (
     management.findUserByEmail(email).pipe(Effect.map(user => user?.userId)),
   createHuman: human =>
     management.createHuman({ ...human, passwordChangeRequired: false }),
+  // The instance's own template and hosted login: the mail links to the page
+  // where the invitee sets a password, which is Zitadel's to serve (ADR 0016).
+  // The human was just found or created, so the one refusal left is the
+  // instance declining to invite a user who already set their credentials:
+  // they can sign in, and there is nothing to send (ADR 0097).
+  invite: userId =>
+    management.createInviteCode(userId, { applicationName: 'r10c' }).pipe(
+      Effect.as('sent' as const),
+      Effect.catchTag('Declined', () =>
+        Effect.succeed('already-active' as const),
+      ),
+    ),
 });
 
 /**

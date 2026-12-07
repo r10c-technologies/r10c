@@ -1,6 +1,12 @@
 import type { Entity, EntityId } from '@entifix/core';
 import { accessor, entity } from '@entifix/core';
 
+import {
+  type VendorPayoutStatus,
+  VendorPayoutStatuses,
+  VendorPayoutStatusTones,
+} from '../../values/vendor-payout-status';
+
 /**
  * What one vendor is owed for one {@link SettlementRun}.
  *
@@ -42,6 +48,10 @@ export class VendorPayout implements Entity {
   #vendorId: string;
   #amount: number;
   #currency: string;
+  #status: VendorPayoutStatus = 'pending';
+  #transferReference = '';
+  #disbursedAt?: Date;
+  #nettedIntoRunId = '';
   // #endregion
 
   // #region constructors
@@ -129,6 +139,63 @@ export class VendorPayout implements Entity {
   }
   set currency(value: string) {
     this.#currency = value;
+  }
+
+  /**
+   * Server-owned, and writable on purpose: a `readonly` member is dropped
+   * from serialization both ways. Only a run and the `disburse` verb move it.
+   */
+  @accessor({
+    type: 'enum',
+    labelKey: 'entity:vendor-payout.fields.status',
+    enumValues: VendorPayoutStatuses,
+    enumTones: VendorPayoutStatusTones,
+    enumLabelKey: 'entity:vendor-payout.values.status',
+    required: true,
+    filterable: true,
+  })
+  get status(): VendorPayoutStatus {
+    return this.#status;
+  }
+  set status(value: VendorPayoutStatus) {
+    this.#status = value;
+  }
+
+  /** The bank's reference for the transfer that paid it, once disbursed. */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:vendor-payout.fields.transferReference',
+  })
+  get transferReference(): string {
+    return this.#transferReference;
+  }
+  set transferReference(value: string) {
+    this.#transferReference = value;
+  }
+
+  /** When the transfer was recorded. */
+  @accessor({
+    type: 'date',
+    labelKey: 'entity:vendor-payout.fields.disbursedAt',
+    sortable: true,
+  })
+  get disbursedAt(): Date | undefined {
+    return this.#disbursedAt;
+  }
+  set disbursedAt(value: Date | undefined) {
+    this.#disbursedAt = value;
+  }
+
+  /** The run a carried payout was netted into, once it was. */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:vendor-payout.fields.nettedIntoRunId',
+  })
+  get nettedIntoRunId(): string {
+    return this.#nettedIntoRunId;
+  }
+  set nettedIntoRunId(value: string) {
+    this.#nettedIntoRunId = value;
   }
   // #endregion
 }

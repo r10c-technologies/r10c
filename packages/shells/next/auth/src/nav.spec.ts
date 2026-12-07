@@ -22,6 +22,15 @@ describe('AUTH_NAV', () => {
     expect(users?.workspace).toBe('master:user-identity');
   });
 
+  it('guards the shops master by the organization read, an operator’s alone (ADR 0097)', () => {
+    const shops = AUTH_NAV.flatMap(section => section.items).find(
+      item => item.href === '/organizations',
+    );
+
+    expect(shops?.permission).toBe('party-management:organization:read');
+    expect(shops?.workspace).toBe('master:organization');
+  });
+
   it('gives no account destination a workspace address', () => {
     // Not an omission: `screenAddress` takes a `ScreenType`, and the account
     // section deliberately declares none (ADR 0033), so an address for it

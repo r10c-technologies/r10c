@@ -19,6 +19,9 @@ describe('VendorPayout', () => {
       vendorId: 'vendor-1',
       amount: 4200,
       currency: 'EUR',
+      status: 'pending',
+      transferReference: '',
+      nettedIntoRunId: '',
     });
   });
 
@@ -66,7 +69,17 @@ describe('VendorPayout', () => {
       column => column.name,
     );
 
-    expect(names).toEqual(['id', 'runId', 'vendorId', 'amount', 'currency']);
+    expect(names).toEqual([
+      'id',
+      'runId',
+      'vendorId',
+      'amount',
+      'currency',
+      'status',
+      'transferReference',
+      'disbursedAt',
+      'nettedIntoRunId',
+    ]);
     expect(names).not.toContain('periodStart');
   });
 
@@ -102,5 +115,21 @@ describe('VendorPayout', () => {
         currencyMember: 'currency',
       });
     }
+  });
+
+  it('holds where it is in its life, written by a run or a disbursement', () => {
+    const payout = new VendorPayout();
+    const at = new Date('2026-03-02T10:00:00.000Z');
+    payout.status = 'disbursed';
+    payout.transferReference = 'TRF-1';
+    payout.disbursedAt = at;
+    payout.nettedIntoRunId = 'run-9';
+
+    expect([
+      payout.status,
+      payout.transferReference,
+      payout.disbursedAt,
+      payout.nettedIntoRunId,
+    ]).toEqual(['disbursed', 'TRF-1', at, 'run-9']);
   });
 });

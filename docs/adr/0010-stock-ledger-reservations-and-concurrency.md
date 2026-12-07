@@ -37,6 +37,7 @@
 - Revised: 2026-11-16 by [ADR 0081](0081-an-order-waits-for-a-payment-the-seller-confirms-and-a-receipt-is-a-file.md) — a hold's expiry may be stated per hold by the coordinator, bounded by stock-service's `maxHoldSeconds`
 - Revised: 2026-11-21 by [ADR 0082](0082-an-offering-is-sold-in-a-unit-with-a-step.md) — proposed: a quantity is an integer in its unit's scale, the counters' conditional write also matches the unit, and a presentation reserves on its base offering
 - Revised: 2026-11-24 — the MVP-1 audit re-run (#646) found the `LockService` this record pointed at gone from entifix. Even the coarse operations a lock was meant for claim their own record with a conditional write (ADR 0057 §9).
+- Revised: 2026-12-06 — the reconciliation job is built, report-only: a sweep every `stock.reconcileIntervalMs` compares each item's `onHand` with the sum of its movements and `reserved` with its live holds, logs a drift the next pass confirms, and gauges it as `stock_counter_drift`. It corrects nothing, because a drift is the evidence of the write that caused it.
 
 ## Trigger
 
@@ -91,9 +92,10 @@ only the conversion writes the `−quantity` sale movement and decrements
 interval and releases what expired. The checkout that exercises all three is
 [ADR 0052](0052-the-checkout-saga.md)'s saga.
 
-**Still unbuilt:** the reconciliation job below — the pass that replays the
-ledger and compares it against the `StockItem` fold. That is the one thing this
-record calls "not optional" which nothing implements.
+**Built on 2026-12-06:** the reconciliation job below — the pass that replays
+the ledger and compares it against the `StockItem` fold. It reports and never
+corrects: a counter rewritten from the ledger would hide which write drifted
+it.
 
 Two things this record could not name when it was written, now settled:
 
@@ -240,11 +242,12 @@ nothing here — a natural place to wrongly conclude the architecture is to blam
 
 - **`onHand` is derived and must be reconcilable.** The ledger is the truth; the
   materialized total is a cache. A reconciliation job that replays movements and
-  compares is not optional. ⚠️ **It is still not written**, which makes this the
-  one open item on this record — and the seed is the reason it matters more than
-  it reads: the seed writes the ledger rather than the fold precisely so a total
-  with no movements behind it never exists, and nothing checks that property
-  afterwards.
+  compares is not optional. **Built (2026-12-06)** — and the seed is the reason
+  it matters more than it reads: the seed writes the ledger rather than the fold
+  precisely so a total with no movements behind it never exists, and the sweep
+  is what checks that property afterwards. It is report-only and confirms a
+  drift on two passes running, because its reads are unclaimed and a hold taken
+  between them shows for one pass.
 - **Reservations need a reaper**, and a crashed service leaves stock held until
   the TTL expires. TTL length is a direct trade between overselling risk and
   temporary under-availability. **Built (#227)** — it sweeps every tenant

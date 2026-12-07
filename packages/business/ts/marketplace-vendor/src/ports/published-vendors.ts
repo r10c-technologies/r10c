@@ -12,6 +12,14 @@ export interface PublishedVendors {
   readonly apply: (
     announcement: OrganizationAnnouncement,
   ) => Effect.Effect<'applied' | 'stale', StoreFailure>;
+  /**
+   * Whether the projection holds the seller suspended (ADR 0097) — what the
+   * published catalog's records are marked with. A seller nobody announced is
+   * not suspended.
+   */
+  readonly suspended: (
+    vendorId: string,
+  ) => Effect.Effect<boolean, StoreFailure>;
 }
 
 export class PublishedVendorsTag extends Context.Service<

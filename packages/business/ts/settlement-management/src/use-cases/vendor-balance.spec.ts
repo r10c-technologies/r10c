@@ -1,11 +1,17 @@
 import { Effect, Exit } from 'effect';
 import { describe, expect, it } from 'vitest';
 
-import { SettlementLedgerTag } from '../ports/settlement-ports.js';
+import {
+  type CarriedPayout,
+  SettlementLedgerTag,
+} from '../ports/settlement-ports.js';
 import type { PayoutEntry } from '../values/commission.js';
 import { EMPTY_BALANCE, vendorBalance } from './vendor-balance.js';
 
-const over = (lines: readonly PayoutEntry[]) => {
+const over = (
+  lines: readonly PayoutEntry[],
+  carried: readonly CarriedPayout[] = [],
+) => {
   const asked: string[] = [];
   const ledger = {
     unsettledFor: (vendorId: string) =>
@@ -13,6 +19,7 @@ const over = (lines: readonly PayoutEntry[]) => {
         asked.push(vendorId);
         return lines;
       }),
+    carriedFor: () => Effect.succeed(carried),
   };
   const run = (reader: { partyRole?: string; organizationId?: string }) =>
     Effect.runPromiseExit(
@@ -70,5 +77,22 @@ describe('vendorBalance', () => {
 
     expect(Exit.isFailure(exit)).toBe(true);
     expect(JSON.stringify(exit)).toContain('MixedCurrencies');
+  });
+
+  it('nets a carried debt into the next run, and predicts none without lines (ADR 0058 §9)', async () => {
+    const debt = [{ id: 'p-1', amount: -30, currency: 'GTQ' }];
+
+    // No lines, no run payout: the debt stays carried, so nothing is owed yet.
+    expect(await over([], debt).run(vendor)).toEqual(
+      Exit.succeed({ amount: 0, unsettledEntries: 0 }),
+    );
+    expect(
+      await over(
+        [{ saleAmount: 100, commissionAmount: 10, currency: 'GTQ' }],
+        debt,
+      ).run(vendor),
+    ).toEqual(
+      Exit.succeed({ amount: 60, currency: 'GTQ', unsettledEntries: 1 }),
+    );
   });
 });

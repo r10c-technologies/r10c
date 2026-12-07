@@ -12,7 +12,7 @@ describe('the lifecycles (#688)', () => {
     }
   });
 
-  it('shows the unbuilt payout as planned, and every other step as built', () => {
+  it('shows every step as built, now the payout is recorded', () => {
     const planned = LIFECYCLES.flatMap(lifecycle =>
       lifecycle.steps
         .map(step => resolveStep(lifecycle.id, step))
@@ -22,13 +22,7 @@ describe('the lifecycles (#688)', () => {
             resolved.capability.status !== 'implemented',
         ),
     );
-    expect(planned).toEqual([
-      expect.objectContaining({
-        capability: expect.objectContaining({
-          id: 'settlement-management:vendor-payout:disburse',
-        }),
-      }),
-    ]);
+    expect(planned).toEqual([]);
   });
 
   it.each(SITE_LOCALES)('writes a page per lifecycle in %s', locale => {
@@ -38,10 +32,6 @@ describe('the lifecycles (#688)', () => {
         page.markdown.split('\n').filter(row => row.startsWith('| ')),
       ).toHaveLength(lifecycle.steps.length + 2);
     }
-    const payout = LIFECYCLES.find(lifecycle => lifecycle.id === 'payout');
-    expect(
-      lifecyclePage(locale, payout ?? LIFECYCLES[0], []).markdown,
-    ).toContain('**');
   });
 
   it.each([

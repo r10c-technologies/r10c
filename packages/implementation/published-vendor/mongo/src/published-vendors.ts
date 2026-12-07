@@ -56,6 +56,7 @@ const applyAnnouncement = (db: Db, announcement: OrganizationAnnouncement) =>
       vendor.acceptsLink = announcement.acceptsLink;
       vendor.whatsappNumber = announcement.whatsappNumber;
       vendor.sampleStore = announcement.sampleStore;
+      vendor.suspended = announcement.suspended;
       vendor.taxId = announcement.fiscal.taxId;
       vendor.legalName = announcement.fiscal.legalName;
       vendor.taxRegime = announcement.fiscal.taxRegime;
@@ -85,6 +86,18 @@ export const MongoPublishedVendorsLayer = Layer.effect(
     yield* ensureVendorIndexes(db);
     return {
       apply: announcement => applyAnnouncement(db, announcement),
+      suspended: vendorId =>
+        Effect.tryPromise({
+          try: async () =>
+            (
+              (await db
+                .collection(VENDOR_COLLECTION)
+                .findOne({ vendorId }, { projection: { suspended: 1 } })) as {
+                suspended?: unknown;
+              } | null
+            )?.suspended === true,
+          catch: () => new Unavailable({ dependency: 'mongo' }),
+        }),
     };
   }),
 );

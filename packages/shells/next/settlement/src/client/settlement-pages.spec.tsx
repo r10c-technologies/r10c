@@ -107,6 +107,7 @@ const adapters = (): SettlementAdapters => ({
   commissionEntryRest: Context.make(EntityRepositoryTag, repositories.entry),
   settlementRunRest: Context.make(EntityRepositoryTag, repositories.run),
   vendorPayoutRest: Context.make(EntityRepositoryTag, repositories.payout),
+  vendorPayoutUseCases: real.vendorPayoutUseCases,
   metadata: real.metadata,
   vendorBalance: real.vendorBalance,
 });

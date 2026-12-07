@@ -99,3 +99,24 @@ describe('the scripted provider beyond the contract', () => {
     ).toEqual({ subject: 'sub-1' });
   });
 });
+
+describe('the in-memory provider directory', () => {
+  it('sends no invitation to a human who already set their credentials', async () => {
+    const directory = makeInMemoryProviderDirectory();
+    const created = await Effect.runPromise(
+      directory.createHuman({
+        username: 'ada',
+        email: 'ada@example.com',
+        emailVerified: true,
+        givenName: 'Ada',
+        familyName: 'Lovelace',
+      }),
+    );
+    directory.activate(created);
+
+    expect(await Effect.runPromise(directory.invite(created))).toBe(
+      'already-active',
+    );
+    expect(directory.invited).toEqual([]);
+  });
+});

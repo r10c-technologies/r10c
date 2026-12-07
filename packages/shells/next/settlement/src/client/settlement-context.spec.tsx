@@ -27,6 +27,7 @@ const adapters: SettlementAdapters = {
   commissionEntryRest: repository(),
   settlementRunRest: repository(),
   vendorPayoutRest: repository(),
+  vendorPayoutUseCases: real.vendorPayoutUseCases,
   metadata: real.metadata,
   vendorBalance: real.vendorBalance,
 };

@@ -7,9 +7,9 @@ import { bearerFor, operatorBearerFor, signTokenFor } from '../support/tokens';
  * `GET /api/vendor-balance` — what the next run will pay the caller (#562).
  *
  * The seed holds two unsettled lines for the vendor: a sale of 2 500 at a cut
- * of 200, and its mirror. The gross less the cut of each cancels, so the
- * balance is zero over two lines — in GTQ, because there are lines to state a
- * currency for. Nobody but that vendor reads anything.
+ * of 200, and its mirror. The gross less the cut of each cancels, and an
+ * earlier run's claw-back of 150 is netted in (ADR 0058 §9), so the balance
+ * is −150 over two lines. Nobody but that vendor reads anything.
  */
 const service = defineServiceE2e({
   liveUrlEnvVar: 'SETTLEMENT_SERVICE_URL',
@@ -27,7 +27,7 @@ describe('the vendor balance', () => {
 
     expect(res.status).toBe(200);
     expect(res.data).toEqual({
-      amount: 0,
+      amount: -150,
       currency: 'GTQ',
       unsettledEntries: 2,
     });

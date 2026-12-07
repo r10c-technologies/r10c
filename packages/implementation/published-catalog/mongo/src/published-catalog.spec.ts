@@ -87,9 +87,17 @@ const world = (seed: Seed = {}) => {
         });
       }).pipe(Effect.provide(layer)),
     );
+  const markVendor = (vendorId: string, suspended: boolean) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const catalog = yield* PublishedCatalogTag;
+        return yield* catalog.markVendor(vendorId, suspended);
+      }).pipe(Effect.provide(layer)),
+    );
   return {
     fake,
     apply,
+    markVendor,
     get record() {
       return fake.read(PROJECTION_COLLECTION)[0];
     },
@@ -133,6 +141,14 @@ describePublishedCatalogContract('the Mongo projection', async () => {
         fake
           .read(PROJECTION_COLLECTION)
           .some(record => record['offeringId'] === offeringId),
+      ),
+    isSuspended: offeringId =>
+      Promise.resolve(
+        fake
+          .read(PROJECTION_COLLECTION)
+          .find(record => record['offeringId'] === offeringId)?.[
+          'vendorSuspended'
+        ] as boolean | undefined,
       ),
   };
 });
@@ -200,6 +216,13 @@ describe('applying a publication', () => {
     p.fake.failOn('findOne', new Error('replica set unreachable'));
 
     await expect(p.apply(CATALOG_PUBLISHED)).rejects.toThrow();
+  });
+
+  it('reports a driver failure marking a seller', async () => {
+    const p = world();
+    p.fake.failOn('updateMany', new Error('replica set unreachable'));
+
+    await expect(p.markVendor('vendor-1', true)).rejects.toThrow();
   });
 
   it('fails to build when the stamp index cannot be ensured', async () => {

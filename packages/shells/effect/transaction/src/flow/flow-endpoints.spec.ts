@@ -18,6 +18,7 @@ const sellerWith = (entitlements: readonly string[]) => ({
   // Not an entitlement: a published fact a seller authors (ADR 0081 §1),
   // marked here by a pseudo-entitlement so a case can name it.
   acceptsLink: entitlements.includes('link'),
+  suspended: entitlements.includes('suspended'),
   taxId: '10000003',
   legalName: 'Demo Vendor, S.A.',
   taxRegime: 'general',
@@ -280,6 +281,15 @@ describe('the flow start routes', () => {
     expect(
       steps?.find(step => step.ref === 'order.await-payment@1')?.parameters,
     ).toMatchObject({ paymentWindowMs: DIALS.paymentWindowMs });
+  });
+
+  it('refuses a seller the operator suspended, before anything is composed (ADR 0097)', async () => {
+    const { flows, run } = world({ 'v-1': [...PROVISIONED, 'suspended'] });
+
+    expect(await run(checkout, basket)).toMatchObject({
+      failure: { _tag: 'VendorSuspended', vendorId: 'v-1' },
+    });
+    expect(flows.started).toEqual([]);
   });
 
   it('refuses a link to a seller who takes none, before anything is composed', async () => {

@@ -9,6 +9,7 @@ import {
   BuildEntityRestOptions,
   ConfigurationClientRestClient,
   makeEntityMetadataSource,
+  makeEntityRestUseCaseRunner,
 } from '@entifix/rest';
 import {
   Agreement,
@@ -76,6 +77,10 @@ const agreementRest = createRestRepositoryContext(Agreement);
 const commissionEntryRest = createRestRepositoryContext(CommissionEntry);
 const settlementRunRest = createRestRepositoryContext(SettlementRun);
 const vendorPayoutRest = createRestRepositoryContext(VendorPayout);
+const vendorPayoutUseCases = makeEntityRestUseCaseRunner(
+  VendorPayout,
+  SETTLEMENT_SERVICE,
+);
 
 /**
  * Where each screen reads this caller's affordances (ADR 0026).
@@ -125,6 +130,7 @@ export function createClientAdapters(): SettlementAdapters {
     commissionEntryRest,
     settlementRunRest,
     vendorPayoutRest,
+    vendorPayoutUseCases,
     metadata,
     vendorBalance: () => readVendorBalance(),
   };

@@ -2,6 +2,7 @@ import { defineServiceE2e } from '@entifix/testing-e2e/service';
 
 import {
   SEEDED_AGREEMENT_ID,
+  SEEDED_CARRIED_PAYOUT_ID,
   SEEDED_ENTRY_ID,
   SEEDED_OTHER_AGREEMENT_ID,
   SEEDED_PAYOUT_ID,
@@ -91,8 +92,8 @@ describe('reading as a vendor', () => {
       entries.data.data.items.map((row: { vendorId: string }) => row.vendorId),
     ).toEqual([E2E_ORGANIZATION_ID, E2E_ORGANIZATION_ID]);
     expect(
-      payouts.data.data.items.map((row: { id: string }) => row.id),
-    ).toEqual([SEEDED_PAYOUT_ID]);
+      payouts.data.data.items.map((row: { id: string }) => row.id).sort(),
+    ).toEqual([SEEDED_PAYOUT_ID, SEEDED_CARRIED_PAYOUT_ID]);
   });
 
   it('shows a claw-back beside the sale it reverses', async () => {

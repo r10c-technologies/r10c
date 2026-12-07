@@ -76,6 +76,13 @@ export interface OrganizationAnnouncement {
    */
   readonly sampleStore: boolean;
   /**
+   * Whether the operator suspended the seller (ADR 0097). Public, because the
+   * storefront stops showing what a suspended seller sells; never the whole
+   * check, because the coordinator refuses a suspended seller's segment from
+   * this same record and sign-in refuses its members from the store itself.
+   */
+  readonly suspended: boolean;
+  /**
    * The seller's fiscal identity, which the checkout copies onto every order
    * it writes for this seller (ADR 0078 §6). **Required**: an order placed
    * without it is a fact that cannot be recovered later, so an announcement
@@ -165,6 +172,7 @@ export const OrganizationAnnouncementSchema = openStruct({
   acceptsLink: Schema.optional(Schema.Boolean),
   whatsappNumber: Schema.optional(Schema.String),
   sampleStore: Schema.optional(Schema.Boolean),
+  suspended: Schema.optional(Schema.Boolean),
   fiscal: SellerFiscalIdentitySchema,
 });
 
@@ -199,6 +207,7 @@ export const readOrganizationAnnouncement = (
       acceptsLink,
       whatsappNumber,
       sampleStore,
+      suspended,
       fiscal,
     }) => ({
       organizationId,
@@ -209,6 +218,7 @@ export const readOrganizationAnnouncement = (
       acceptsLink: acceptsLink === true,
       whatsappNumber: whatsappNumber ?? '',
       sampleStore: sampleStore === true,
+      suspended: suspended === true,
       fiscal: {
         taxId: fiscal.taxId,
         legalName: fiscal.legalName,

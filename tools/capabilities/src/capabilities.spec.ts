@@ -318,14 +318,12 @@ describe('The demo scripts (ADR 0095)', () => {
       );
     });
     it('a use case not implemented, or not this vertical’s', () => {
+      // The register's own entry, held back to planned: none is, today.
+      const heldBack = CAPABILITIES.map(c =>
+        c.id === step.capability ? { ...c, status: 'planned' as const } : c,
+      );
       expect(
-        problems([
-          {
-            ...step,
-            capability: 'settlement-management:vendor-payout:disburse',
-            screen: 'operation:vendor-payout',
-          },
-        ]),
+        demoScriptProblems({ hardware: [step] }, heldBack, world).join('\n'),
       ).toContain('is planned');
       expect(
         problems([

@@ -347,6 +347,22 @@ export const describeStockLedgerContract = (
       expect(stillHeld).toBe('transitioned');
     });
 
+    it('reconciles every counter to its own ledger, through holds, sales and resizes', async () => {
+      const ledger = await make();
+      const before = await run(ledger.reconcile());
+      await run(ledger.record('org-a', movement('m-1', 10)));
+      await run(ledger.record('org-a', movement('m-2', -2, 'adjustment')));
+      await run(ledger.take('org-a', hold('r-1', 3), undefined));
+      await run(ledger.take('org-a', hold('r-2', 1), undefined));
+      await run(ledger.take('org-a', hold('r-3', 2), undefined));
+      await run(ledger.end('org-a', 'r-1', 'converted'));
+      await run(ledger.end('org-a', 'r-2', 'released'));
+      await run(ledger.record('org-b', movement('m-1', 4)));
+
+      expect(before).toEqual({ drifts: [] });
+      expect(await run(ledger.reconcile())).toEqual({ drifts: [] });
+    });
+
     it('reads an item as it stands, and nothing before its first movement', async () => {
       const ledger = await make();
       const before = await run(ledger.item('org-a', 'o-1'));

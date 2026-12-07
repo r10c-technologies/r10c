@@ -4,6 +4,7 @@
 - Date: 2026-09-02
 - Area: frontend
 - Read when: a nav item should disappear for an unprovisioned organization — `entitled: true` opts in, and the skip is keyed on `activeOrganizationId`, never on an empty list
+- Revised: 2026-12-06 by [ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md) — changing an organization's entitlements revokes its members' sessions, so the claim never outlives the change by more than a sign-in.
 - Amends: [ADR 0002](0002-authorization-roles-and-abac.md) (its nav consequence
   named an endpoint this record deletes) and
   [ADR 0007](0007-access-model-planes-roles-entitlements.md) (its "nav filtering

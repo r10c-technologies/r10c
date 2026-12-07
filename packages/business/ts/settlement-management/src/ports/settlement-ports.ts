@@ -1,8 +1,11 @@
-import type { StoreFailure, StoreFault } from '@entifix/core';
+import type { NotFound, StoreFailure, StoreFault } from '@entifix/core';
 import { Context, type Effect } from 'effect';
 
 import type { Agreement } from '../entities/agreement';
-import type { MixedCurrencies } from '../failures/settlement-failures';
+import type {
+  MixedCurrencies,
+  PayoutNotPending,
+} from '../failures/settlement-failures';
 import type { PayoutEntry, VendorCommission } from '../values/commission';
 
 /**
@@ -124,7 +127,47 @@ export interface SettlementLedger {
   readonly unsettledFor: (
     vendorId: string,
   ) => Effect.Effect<readonly PayoutEntry[], StoreFault>;
+  /**
+   * The vendor's carried payouts no run has netted yet (ADR 0058 §9): debts
+   * the next run takes out of what it pays them.
+   */
+  readonly carriedFor: (
+    vendorId: string,
+  ) => Effect.Effect<readonly CarriedPayout[], StoreFault>;
 }
+
+/** A carried payout as a run nets it: what it owes, and in what. */
+export interface CarriedPayout {
+  readonly id: string;
+  readonly amount: number;
+  readonly currency: string;
+}
+
+/**
+ * Recording the transfer that paid a payout: one conditional write on
+ * `pending`, so two operators recording one transfer leave exactly one
+ * winner. The run moves to `paid` in the same unit once none of its payouts
+ * is still owed.
+ */
+export interface PayoutDisbursement {
+  readonly disburse: (
+    payoutId: string,
+    transfer: {
+      readonly transferReference: string;
+      readonly at: Date;
+      /** The request's `Idempotency-Key`: a retry answers the first outcome. */
+      readonly commandId?: string;
+    },
+  ) => Effect.Effect<
+    { readonly runPaid: boolean },
+    NotFound | PayoutNotPending | StoreFailure
+  >;
+}
+
+export class PayoutDisbursementTag extends Context.Service<
+  PayoutDisbursementTag,
+  PayoutDisbursement
+>()('PayoutDisbursementTag') {}
 
 export class SettlementLedgerTag extends Context.Service<
   SettlementLedgerTag,

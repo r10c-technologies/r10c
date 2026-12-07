@@ -24,6 +24,7 @@ const NAMED: OrganizationAnnouncement = {
   acceptsLink: false,
   whatsappNumber: '+50255550100',
   sampleStore: true,
+  suspended: false,
   fiscal: {
     taxId: '10000003',
     legalName: 'Demo Vendor, S.A.',
@@ -53,7 +54,7 @@ const projection = async () => {
     Effect.runPromise(vendors.apply(announcement));
   const names = () =>
     fake.read(VENDOR_COLLECTION).map(vendor => vendor['displayName']);
-  return { fake, apply, names };
+  return { fake, apply, names, vendors };
 };
 
 describePublishedVendorsContract('the Mongo projection', async () => {
@@ -96,6 +97,7 @@ describe('applying an announcement', () => {
         acceptsLink: false,
         whatsappNumber: '+50255550100',
         sampleStore: true,
+        suspended: false,
         holdsStock: true,
         taxId: '10000003',
         legalName: 'Demo Vendor, S.A.',
@@ -154,6 +156,15 @@ describe('applying an announcement', () => {
     fake.failWith(new Error('down'));
 
     await expect(apply(NAMED)).rejects.toSatisfy(isStoreFault);
+  });
+
+  it('fails as a store fault when the standing cannot be read', async () => {
+    const { fake, vendors } = await projection();
+    fake.failWith(new Error('down'));
+
+    await expect(
+      Effect.runPromise(vendors.suspended('org-1')),
+    ).rejects.toSatisfy(isStoreFault);
   });
 
   it('fails as a store fault when the index cannot be built', async () => {

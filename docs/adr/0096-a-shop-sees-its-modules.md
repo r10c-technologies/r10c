@@ -4,6 +4,7 @@
 - Date: 2026-12-06
 - Area: frontend
 - Read when: adding a module, or showing a shop its modules — read live, never from the token
+- Revised: 2026-12-06 by [ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md) — an operator sets a shop's modules with `set-entitlements` rather than through the seed, and its members' sessions end so the next carries them.
 
 ## Context
 
@@ -65,7 +66,8 @@ never `entitled` (ADR 0037): a shop has to see what it lacks.
 
 ADR 0078 §4's per-organization activation record belongs to a module that
 consumes events. None exists yet, so the screen shows no activation date, and
-no write is offered: provisioning stays an operator act through the seed.
+no write is offered to the shop: provisioning is the operator's, through
+`set-entitlements` (ADR 0097).
 
 ## Consequences
 
