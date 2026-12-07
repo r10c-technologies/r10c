@@ -114,11 +114,38 @@ export const r10c = {
   auth: {
     nav: {
       organization: 'Mi organización',
+      organizations: 'Organizaciones',
       identity: 'Identidad',
       users: 'Usuarios',
       accountSection: 'Cuenta',
       reports: 'Consultas',
       modules: 'Módulos',
+    },
+    shops: {
+      onboard: 'Abrir tienda',
+      onboardTitle: 'Abrir una tienda',
+      onboardHint:
+        'La tienda nace activa, con los módulos que elijas, y su primer administrador recibe una invitación por correo. Aparece en la tienda en línea cuando su administrador declara sus datos fiscales.',
+      name: 'Nombre de la tienda',
+      slug: 'Identificador',
+      modules: 'Módulos',
+      adminName: 'Nombre del administrador',
+      onboardSubmit: 'Abrir tienda',
+      cancel: 'Cancelar',
+      modulesLoading: 'Leyendo los módulos de la tienda…',
+      modulesUnreadable:
+        'No se pudieron leer los módulos de la tienda, así que no se pueden cambiar ahora. Cierra esto e inténtalo de nuevo.',
+      entitlementsHint:
+        'Las personas de la tienda cierran sesión, y la siguiente sesión trae los módulos elegidos aquí.',
+      suspendHint:
+        'La tienda deja de vender: sus productos salen de la tienda en línea, se rechazan sus ventas y sus personas no pueden iniciar sesión.',
+      inviteHint:
+        'Un administrador más, o el mismo de nuevo: invitar otra vez la misma dirección reenvía la invitación.',
+      readiness: 'Lista para vender',
+      fiscalIdentity: 'Datos fiscales',
+      agreement: 'Acuerdo de comisión',
+      done: '{{label}}: listo',
+      pending: '{{label}}: pendiente',
     },
     modules: {
       overline: 'Organización',
@@ -959,6 +986,10 @@ export const r10c = {
     },
   },
   settlement: {
+    disbursement: {
+      // El dinero se mueve en el banco; esto es el registro de que se movió.
+      hint: 'Registra la transferencia que pagó este importe:',
+    },
     nav: {
       // El mismo nombre de grupo en las dos gradas: un acuerdo se redacta
       // (Definiciones) y el resto lo produce un proceso (Operaciones). El

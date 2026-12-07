@@ -60,6 +60,12 @@ export interface SessionScope {
   readonly partyRole: string;
   readonly partyId?: string;
   readonly entitlements: readonly string[];
+  /**
+   * Every organization the person is a member of is suspended (ADR 0097): the
+   * back office has nowhere to open them, so the sign-in is refused rather
+   * than opened with no organization, which would read as a buyer's session.
+   */
+  readonly suspended?: true;
 }
 
 /**
@@ -96,6 +102,15 @@ export interface SessionScopeResolver {
     userId: string,
     organizationId: string,
   ) => Effect.Effect<SessionScope | undefined>;
+  /**
+   * Whether the user still holds a membership in an open organization —
+   * what a refresh asks of a session it re-signs (ADR 0097 §2), without
+   * resolving the claims again.
+   */
+  readonly isMember: (
+    userId: string,
+    organizationId: string,
+  ) => Effect.Effect<boolean>;
   /**
    * What a storefront session opens as (ADR 0093): the user's own party and a
    * platform-wide `customer` role, both written on first sight, and **no

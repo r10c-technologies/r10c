@@ -23,7 +23,12 @@ export interface PartyWorld {
     organizationId: string;
     domains: readonly string[];
   }>;
-  readonly organizations: ReadonlyArray<{ id: string; name: string }>;
+  readonly organizations: ReadonlyArray<{
+    id: string;
+    name: string;
+    /** `suspended` or `archived` is no scope (ADR 0097); the rest is. */
+    status?: string;
+  }>;
 }
 
 const EMPTY: PartyWorld = {
@@ -45,7 +50,9 @@ const EMPTY: PartyWorld = {
  * - that organization's entitlements, and none without an organization;
  * - in a named organization, the same scope as if it were the default — and
  *   nothing at all where the user is no member;
- * - the memberships to choose from, default first, each with its name.
+ * - the memberships to choose from, default first, each with its name;
+ * - none of it in a suspended organization, and `suspended` when every
+ *   membership the user holds is in one (ADR 0097).
  *
  * `make(world)` returns a resolver reading `world`.
  */
@@ -223,6 +230,78 @@ export const describeSessionScopeResolverContract = (
       expect(await Effect.runPromise(resolver.membershipsOf('u-2'))).toEqual(
         [],
       );
+    });
+
+    describe('a suspended shop (ADR 0097)', () => {
+      const world = (statusOf: Record<string, string>): PartyWorld => ({
+        ...EMPTY,
+        individuals: [{ id: 'p-1', userId: 'u-1' }],
+        memberships: [
+          { partyId: 'p-1', organizationId: 'org-a', isDefault: true },
+          { partyId: 'p-1', organizationId: 'org-b' },
+        ],
+        organizations: Object.entries(statusOf).map(([id, status]) => ({
+          id,
+          name: id,
+          status,
+        })),
+      });
+
+      it('opens in the other shop when the default one is suspended', async () => {
+        const resolver = await make(
+          world({ 'org-a': 'suspended', 'org-b': 'active' }),
+        );
+        const scope = await Effect.runPromise(resolver.forUser('u-1'));
+        expect(scope.organizationId).toBe('org-b');
+        expect(scope.suspended).toBeUndefined();
+      });
+
+      it('says so when every shop the user belongs to is suspended', async () => {
+        const resolver = await make(
+          world({ 'org-a': 'suspended', 'org-b': 'suspended' }),
+        );
+        const scope = await Effect.runPromise(resolver.forUser('u-1'));
+        expect(scope.suspended).toBe(true);
+        expect(scope.organizationId).toBeUndefined();
+      });
+
+      it('switches into no suspended shop, and lists none', async () => {
+        const resolver = await make(
+          world({ 'org-a': 'active', 'org-b': 'suspended' }),
+        );
+        expect(
+          await Effect.runPromise(resolver.forMembership('u-1', 'org-b')),
+        ).toBeUndefined();
+        expect(
+          (await Effect.runPromise(resolver.membershipsOf('u-1'))).map(
+            choice => choice.organizationId,
+          ),
+        ).toEqual(['org-a']);
+      });
+
+      it('answers whether a user is still a member of an open shop', async () => {
+        const resolver = await make(
+          world({ 'org-a': 'active', 'org-b': 'suspended' }),
+        );
+        const member = (userId: string, organizationId: string) =>
+          Effect.runPromise(resolver.isMember(userId, organizationId));
+        expect(await member('u-1', 'org-a')).toBe(true);
+        expect(await member('u-1', 'org-b')).toBe(false);
+        expect(await member('u-1', 'org-c')).toBe(false);
+        expect(await member('u-nobody', 'org-a')).toBe(false);
+      });
+
+      it('treats an archived shop as closed too', async () => {
+        const resolver = await make(
+          world({ 'org-a': 'archived', 'org-b': 'active' }),
+        );
+        expect(
+          (await Effect.runPromise(resolver.forUser('u-1'))).organizationId,
+        ).toBe('org-b');
+        expect(
+          await Effect.runPromise(resolver.forMembership('u-1', 'org-a')),
+        ).toBeUndefined();
+      });
     });
   });
 };

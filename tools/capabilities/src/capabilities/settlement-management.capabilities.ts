@@ -70,15 +70,15 @@ export const settlementManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
-  // Paying a payout out to the vendor's account: nothing computes it into a
-  // money movement yet, so nothing resolves (ADR 0080 §5).
+  // Recording the transfer that paid a payout (ADR 0058 §9): the money moves
+  // at the bank, and this is the platform's record that it did.
   {
     id: `${SETTLEMENT}:vendor-payout:disburse`,
     oda: 'TMFC039',
     entities: [`${SETTLEMENT}:vendor-payout`],
     permissions: [`${SETTLEMENT}:vendor-payout:disburse`],
     screens: ['operation:vendor-payout'],
-    status: 'planned',
+    status: 'implemented',
     verticals: 'all',
   },
 ];

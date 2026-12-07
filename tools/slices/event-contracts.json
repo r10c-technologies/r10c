@@ -2608,7 +2608,7 @@
       "name": "organization.announced",
       "versioned": true,
       "audience": "none",
-      "fingerprint": "053b8f7c0c576ebb",
+      "fingerprint": "3c0cb2ac68ca13ba",
       "schema": {
         "dialect": "draft-2020-12",
         "schema": {
@@ -2664,6 +2664,16 @@
               ]
             },
             "sampleStore": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "suspended": {
               "anyOf": [
                 {
                   "type": "boolean"

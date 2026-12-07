@@ -313,7 +313,7 @@ describe('SessionScopeResolverLayer', () => {
 });
 
 describe('ensurePartyIndexes', () => {
-  it('makes a party unique per user and a role row unique per id', async () => {
+  it('makes a party unique per user, a role row per id and a slug per shop, and indexes the refresh check', async () => {
     await Effect.runPromise(ensurePartyIndexes(fakeDb({})));
     expect(indexes).toEqual([
       {
@@ -322,6 +322,17 @@ describe('ensurePartyIndexes', () => {
         options: { unique: true, sparse: true },
       },
       { collection: 'party-role', keys: { id: 1 }, options: { unique: true } },
+      {
+        collection: 'organization',
+        keys: { slug: 1 },
+        options: { unique: true, sparse: true },
+      },
+      {
+        collection: 'membership',
+        keys: { partyId: 1, organizationId: 1 },
+        options: undefined,
+      },
+      { collection: 'organization', keys: { id: 1 }, options: undefined },
     ]);
   });
 

@@ -403,6 +403,67 @@ describe('recording and restoring', () => {
   });
 });
 
+describe('reconciling counters with the ledger', () => {
+  it('reports each organization’s drifted item, and corrects nothing', async () => {
+    const drifted = makeFakeMongoDb({
+      // Ten received, one sold: nine on hand, one held — but the counter says 8.
+      [STOCK_ITEM_COLLECTION]: [item('o-1', 8, 1), item('o-2', 3)],
+      [MOVEMENT_COLLECTION]: [
+        { id: 'm-1', offeringId: 'o-1', unit: 'UN', quantity: 10 },
+        { id: 'm-2', offeringId: 'o-1', unit: 'UN', quantity: -1 },
+        { id: 'm-3', offeringId: 'o-2', unit: 'UN', quantity: 3 },
+      ],
+      [RESERVATION_COLLECTION]: [
+        {
+          id: 'r-1',
+          offeringId: 'o-1',
+          unit: 'UN',
+          quantity: 1,
+          status: 'held',
+        },
+        {
+          id: 'r-2',
+          offeringId: 'o-1',
+          unit: 'UN',
+          quantity: 4,
+          status: 'released',
+        },
+      ],
+    });
+    const clean = makeFakeMongoDb({
+      [STOCK_ITEM_COLLECTION]: [item('o-1', 2)],
+      [MOVEMENT_COLLECTION]: [
+        { id: 'm-1', offeringId: 'o-1', unit: 'UN', quantity: 2 },
+      ],
+    });
+    const { run } = world({ a: drifted, b: clean });
+
+    const found = await run(ledger => ledger.reconcile());
+
+    expect(found).toEqual({
+      drifts: [
+        {
+          organizationId: 'a',
+          offeringId: 'o-1',
+          expected: { onHand: 9, reserved: 1 },
+          actual: expect.objectContaining({ onHand: 8, reserved: 1 }),
+        },
+      ],
+    });
+    expect(drifted.read(STOCK_ITEM_COLLECTION)[0]).toMatchObject({ onHand: 8 });
+  });
+
+  it('fails as the store when a read fails', async () => {
+    const failing = makeFakeMongoDb();
+    failing.failOn('find', new Error('network down'));
+    const { run } = world({ a: failing });
+
+    const failure = await run(ledger => Effect.flip(ledger.reconcile()));
+
+    expect(isStoreFault(failure)).toBe(true);
+  });
+});
+
 describe('releasing expired holds', () => {
   const past = new Date(Date.now() - 60_000);
   const future = new Date(Date.now() + 60_000);

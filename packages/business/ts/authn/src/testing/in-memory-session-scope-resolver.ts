@@ -1,3 +1,4 @@
+import { isClosedOrganization } from '@r10c/business-ts-party-contracts';
 import { Effect } from 'effect';
 
 import {
@@ -36,8 +37,15 @@ export const makeInMemorySessionScopeResolver = (
   const roles = [...world.roles];
   const partyOf = (userId: string) =>
     individuals.find(one => one.userId === userId);
+  const suspended = new Set(
+    world.organizations
+      .filter(one => isClosedOrganization(one.status))
+      .map(one => one.id),
+  );
+  const heldBy = (partyId: string) =>
+    world.memberships.filter(one => one.partyId === partyId);
   const membershipsOf = (partyId: string) =>
-    [...world.memberships.filter(one => one.partyId === partyId)].sort(
+    [...heldBy(partyId).filter(one => !suspended.has(one.organizationId))].sort(
       (left, right) =>
         Number(right.isDefault === true) - Number(left.isDefault === true),
     );
@@ -69,7 +77,11 @@ export const makeInMemorySessionScopeResolver = (
         if (party === undefined) {
           return { partyRole: 'customer', entitlements: [] };
         }
-        return scopeIn(party.id, membershipsOf(party.id)[0]?.organizationId);
+        const live = membershipsOf(party.id)[0]?.organizationId;
+        if (live === undefined && heldBy(party.id).length > 0) {
+          return { ...scopeIn(party.id, undefined), suspended: true };
+        }
+        return scopeIn(party.id, live);
       }),
     forMembership: (userId, organizationId) =>
       Effect.sync(() => {
@@ -80,6 +92,16 @@ export const makeInMemorySessionScopeResolver = (
         )
           ? scopeIn(party.id, organizationId)
           : undefined;
+      }),
+    isMember: (userId, organizationId) =>
+      Effect.sync(() => {
+        const party = partyOf(userId);
+        return (
+          party !== undefined &&
+          membershipsOf(party.id).some(
+            one => one.organizationId === organizationId,
+          )
+        );
       }),
     forBuyer: userId =>
       Effect.sync(() => {

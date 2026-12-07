@@ -213,7 +213,8 @@ record about a vendor, the same character as `Entitlement` and nothing like a
 public catalog ([ADR 0022](../adr/0022-v1-marketplace-module-boundaries.md) §8).
 
 It serves the vendor's terms and their statement: `GET|POST|PUT /api/agreement`,
-read-only `commission-entry`, `settlement-run` and `vendor-payout`, and `GET
+read-only `commission-entry` and `settlement-run`, `vendor-payout` with its
+`disburse` verb, and `GET
 /api/vendor-balance` — what the next run will pay the caller, `payoutFor` over
 their unsettled lines, so it cannot disagree with the payout it predicts.
 
@@ -247,7 +248,17 @@ would leave a pair that does not cancel. The reversing rows carry negative
 amounts and no `runId`, so the next sweep picks them up like any unsettled line
 and a run may legitimately produce a **negative** `VendorPayout` — a claw-back
 against the vendor's next period, allowed rather than clamped
-([ADR 0058](../adr/0058-the-order-after-payment.md) §9).
+([ADR 0058](../adr/0058-the-order-after-payment.md) §9). It is written
+`carried`, and the vendor's next run nets it into their payout and marks it
+`netted`; `GET /api/vendor-balance` nets it the same way.
+
+⚠️ **Paying a payout is a record, not a transfer.** `POST
+/api/vendor-payout/:id/disburse` is the operator's record of the bank transfer
+that paid a `pending` payout — its reference, claimed on `Idempotency-Key` and
+one conditional write on the status, so a second recording is refused
+`payoutNotPending` — and the run is `paid` once nothing in it is owed. Granted
+to `super-admin` alone, by name: a vendor recording their own payout as paid
+would be a receipt written by the payee.
 
 ⚠️ **One join per vendor order** ([ADR 0069](../adr/0069-a-checkout-group-of-per-vendor-orders.md)).
 A capture contributes each of its allocations to its own order's join, a partial
@@ -371,7 +382,9 @@ hold was already gone.** They are compensations the checkout flow dispatches,
 delivery is at-least-once, and a compensation that errors on its second delivery
 strands a flow that had in fact been fully reversed; the body says which
 happened. A sweep releases what expired, walking every `stock_<organizationId>`
-database on an interval.
+database on an interval. A second compares every item's counters with its own ledger every
+`stock.reconcileIntervalMs`, logs a drift the next pass confirms and gauges it
+as `stock_counter_drift`, and corrects nothing (ADR 0010).
 
 ⁷ **order-service, bound.** It owns the `order` store — **platform** plane and
 single, one named database, which is the opposite of stock's per-request tenant

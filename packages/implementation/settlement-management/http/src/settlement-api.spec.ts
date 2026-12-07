@@ -1,5 +1,7 @@
 import { type RequestPrincipal, RequestPrincipalTag } from '@entifix/business';
+import { IdempotencyKeyTag } from '@entifix/business';
 import {
+  PayoutDisbursementTag,
   SettlementLedgerTag,
   SettlementRunStoreTag,
 } from '@r10c/business-ts-settlement-management';
@@ -50,6 +52,45 @@ describe('the settlement declarations', () => {
   });
 });
 
+describe('recording a payout’s transfer', () => {
+  const [disburse] = vendorPayoutApi.options.useCases;
+  const recorded: unknown[] = [];
+  const answer = (withKey: boolean) => {
+    const handled = disburse.handler({
+      params: { id: 'p-1' },
+      payload: { transferReference: 'TRF-1' },
+    } as never) as Effect.Effect<unknown, unknown, never>;
+    return Effect.runPromise(
+      handled.pipe(
+        Effect.provideService(PayoutDisbursementTag, {
+          disburse: (payoutId, transfer) =>
+            Effect.sync(() => {
+              recorded.push({ payoutId, commandId: transfer.commandId });
+              return { runPaid: false };
+            }),
+        }),
+        withKey
+          ? Effect.provideService(IdempotencyKeyTag, 'key-1')
+          : (effect: Effect.Effect<unknown, unknown, never>) => effect,
+      ),
+    );
+  };
+
+  it('is the payout’s own verb, claimed on the request’s key in the store', async () => {
+    expect(disburse.useCase.key).toBe('disburse');
+    expect(disburse.idempotent).toBe('unit');
+    expect(await answer(true)).toEqual({
+      meta: { type: 'vendorPayoutDisbursement' },
+      data: { status: 'disbursed', runPaid: false },
+    });
+    await answer(false);
+    expect(recorded).toEqual([
+      { payoutId: 'p-1', commandId: 'key-1' },
+      { payoutId: 'p-1', commandId: undefined },
+    ]);
+  });
+});
+
 describe('the vendor balance', () => {
   const askedBy = (principal: Partial<RequestPrincipal>) =>
     Effect.runPromise(
@@ -59,6 +100,7 @@ describe('the vendor balance', () => {
             Effect.succeed([
               { saleAmount: 100, commissionAmount: 10, currency: 'GTQ' },
             ]),
+          carriedFor: () => Effect.succeed([]),
         }),
         Effect.provideService(RequestPrincipalTag, {
           subject: 'u-1',

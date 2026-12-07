@@ -54,7 +54,8 @@
     "@entifix/core": "catalog:",
     "@swc/helpers": "0.5.23",
     "effect": "4.0.7",
-    "@r10c/business-ts-authz-grants": "workspace:*"
+    "@r10c/business-ts-authz-grants": "workspace:*",
+    "@r10c/business-ts-party-contracts": "workspace:*"
   },
   "peerDependencies": {
     "vitest": "5.0.5"

@@ -204,6 +204,18 @@ export const tokenFor = async (
   );
 
 /** A vendor member's bearer, scoped to their own organization. */
+/** The lab's operator (`super-admin`), as settlement's narrowing reads one. */
+export const operatorBearer = async () =>
+  `Bearer ${await tokenFor({
+    userId: 'user-1',
+    roles: ['super-admin'],
+    partyRole: 'operator',
+  })}`;
+
+/** A page's rows, whichever shape the read answered in. */
+export const itemsOf = <A>(page: { items?: A[] } | A[]): A[] =>
+  Array.isArray(page) ? page : (page.items ?? []);
+
 export const vendorBearer = async (organizationId: string, ttlSeconds = 900) =>
   `Bearer ${await tokenFor(
     {

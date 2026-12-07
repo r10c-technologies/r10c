@@ -1,5 +1,9 @@
 import type { EntityRepositoryTag } from '@entifix/business';
-import type { EntityMetadataSource, EntityWriter } from '@entifix/core';
+import type {
+  EntityMetadataSource,
+  EntityUseCaseRunner,
+  EntityWriter,
+} from '@entifix/core';
 import type { VendorBalance } from '@r10c/business-ts-settlement-management';
 import type { Context } from 'effect/Context';
 
@@ -9,6 +13,8 @@ export interface SettlementAdapters {
   commissionEntryRest: Context<EntityRepositoryTag>;
   settlementRunRest: Context<EntityRepositoryTag>;
   vendorPayoutRest: Context<EntityRepositoryTag>;
+  /** A payout's verbs: `disburse`, the operator's record of the transfer. */
+  vendorPayoutUseCases: EntityUseCaseRunner;
   /** The served affordance document, through the host's same-origin proxy. */
   metadata: EntityMetadataSource;
   /**

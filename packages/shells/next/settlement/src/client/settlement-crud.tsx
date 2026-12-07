@@ -17,6 +17,7 @@ import {
 } from '../settlement-surfaces';
 import { AGREEMENT_COLUMNS } from './agreement-columns';
 import { AgreementSingleViewClientPage } from './agreement-single-view';
+import { DISBURSEMENT_FORM, DisbursementForm } from './payout-forms';
 import { useSettlementAdapters } from './settlement-context';
 import { useSettlementListView } from './settlement-reader';
 
@@ -26,6 +27,7 @@ import { useSettlementListView } from './settlement-reader';
  * ⚠️ **None of them declares a read-only flag, and none should.** No role holds
  * a write on a commission entry, a run or a payout — a fold produces all three
  * and nobody authors them — so the served descriptor withholds Save on its own.
+ * A payout's one verb, `disburse`, is offered the same way.
  * Read-only is a fact the server states, never one a screen sets
  * ([ADR 0033](../../../../../docs/adr/0033-the-screen-taxonomy.md)).
  */
@@ -64,6 +66,10 @@ export const vendorPayoutCrud: EntityCrud<VendorPayout> = makeEntityCrud(
     repository: 'vendorPayoutRest',
     hiddenFields: ['id'],
     metadata: 'metadata',
+    // `disburse`, offered by the served descriptor to whoever is granted it
+    // while the payout is owed (ADR 0058 §9).
+    useCases: 'vendorPayoutUseCases',
+    verbForms: { [DISBURSEMENT_FORM]: DisbursementForm },
     useListView: () => useSettlementListView(VENDOR_PAYOUT_SURFACE.entityKey),
   },
 );

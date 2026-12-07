@@ -14,6 +14,7 @@ const announcement = (
   displayName: string,
   minute: number,
   organizationId = 'acme',
+  suspended = false,
 ): OrganizationAnnouncement => ({
   organizationId,
   displayName,
@@ -23,6 +24,7 @@ const announcement = (
   acceptsLink: false,
   whatsappNumber: '+50255550000',
   sampleStore: false,
+  suspended,
   fiscal: {
     taxId: '10000003',
     legalName: 'Demo Vendor, S.A.',
@@ -84,6 +86,20 @@ export const describePublishedVendorsContract = (
       );
       expect(await subject.displayNameOf('globex')).toBe('Globex');
       expect(await subject.displayNameOf('initech')).toBeUndefined();
+    });
+
+    it('holds the newest standing, and nobody unknown suspended (ADR 0097)', async () => {
+      const subject = await make();
+      const suspended = (vendorId: string) =>
+        Effect.runPromise(subject.vendors.suspended(vendorId));
+      await apply(subject, announcement('Acme', 1, 'acme', true));
+      const whileSuspended = await suspended('acme');
+      await apply(subject, announcement('Acme', 2, 'acme', false));
+      await apply(subject, announcement('Acme', 1, 'acme', true));
+
+      expect(whileSuspended).toBe(true);
+      expect(await suspended('acme')).toBe(false);
+      expect(await suspended('initech')).toBe(false);
     });
   });
 };

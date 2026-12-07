@@ -327,7 +327,7 @@ export const app = {
           payout: {
             title: 'Pago a un vendedor',
             description:
-              'Un corte liquida todos los apuntes pendientes en un pago por vendedor. Entregar ese pago todavía no está construido.',
+              'Un corte liquida todos los apuntes pendientes en un pago por vendedor, y el operador registra la transferencia que lo paga.',
             steps: {
               run: 'La plataforma corre el corte de liquidación.',
               settled:
@@ -335,7 +335,7 @@ export const app = {
               payout:
                 'Cada vendedor tiene su pago: lo bruto menos la comisión. Puede ser negativo y descontarse del siguiente.',
               disburse:
-                'Entregar el pago a la cuenta del vendedor está planificado y no construido.',
+                'El operador registra la transferencia con su referencia; el corte queda pagado cuando no le queda nada por pagar. Un pago negativo se descuenta del siguiente corte.',
             },
           },
         },

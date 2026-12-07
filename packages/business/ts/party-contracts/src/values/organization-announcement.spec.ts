@@ -19,6 +19,7 @@ const ANNOUNCEMENT: OrganizationAnnouncement = {
   acceptsLink: true,
   whatsappNumber: '+50255551234',
   sampleStore: true,
+  suspended: false,
   fiscal: {
     taxId: '12345679',
     legalName: 'Demo Vendor, S.A.',
@@ -102,6 +103,16 @@ describe('readOrganizationAnnouncement', () => {
     expect(
       await Effect.runPromise(readOrganizationAnnouncement(unsaid)),
     ).toEqual({ ...ANNOUNCEMENT, sampleStore: false });
+  });
+
+  it('reads an announcement that does not say it is suspended as selling', async () => {
+    const { suspended: _none, ...unsaid } = {
+      ...ANNOUNCEMENT,
+      suspended: true,
+    };
+    expect(
+      await Effect.runPromise(readOrganizationAnnouncement(unsaid)),
+    ).toEqual({ ...ANNOUNCEMENT, suspended: false });
   });
 
   it.each([null, 'text', 7])('rejects %s, which is not an object', value => {

@@ -1,22 +1,47 @@
-import { type EntityApiContext, RequestPrincipalTag } from '@entifix/business';
-import { NotFound } from '@entifix/core';
+import {
+  type EntityApiContext,
+  RequestPrincipalTag,
+  SessionStoreTag,
+} from '@entifix/business';
+import { NotFound, Unavailable } from '@entifix/core';
 import { OrganizationEntitlementTag } from '@r10c/business-ts-access-management';
+import {
+  AccountRepositoryTag,
+  ProviderDirectoryTag,
+  ProviderUnavailable,
+} from '@r10c/business-ts-authn';
+import {
+  makeInMemoryAccountRepository,
+  makeInMemoryProviderDirectory,
+} from '@r10c/business-ts-authn/testing';
 import {
   type FiscalIdentity,
   InvalidFiscalIdentity,
+  InviteeHoldsAnotherRole,
   OrganizationFiscalIdentityTag,
+  OrganizationLifecycleTag,
   OrganizationPaymentLinkAcceptanceTag,
   OrganizationWhatsappNumberTag,
+  type ShopAdmin,
 } from '@r10c/business-ts-party-management';
-import { Effect, Exit } from 'effect';
+import { Effect, Exit, Layer } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { organizationApi, organizationEndpoints } from './organization-api.js';
 
-const [setFiscalIdentity, setPaymentLinkAcceptance, setWhatsappNumber] =
-  organizationApi.options.useCases;
+const [
+  setFiscalIdentity,
+  setPaymentLinkAcceptance,
+  setWhatsappNumber,
+  onboard,
+  setEntitlements,
+  suspend,
+  reinstate,
+  inviteAdmin,
+] = organizationApi.options.useCases;
 const [
   readEntitlement,
+  readShopEntitlement,
   readFiscalIdentity,
   readPaymentLinkAcceptance,
   readWhatsappNumber,
@@ -267,6 +292,204 @@ describe('GET entitlement (ADR 0096)', () => {
   it('answers NotFound to a session acting for no organization', async () => {
     expect(await read(undefined)).toEqual(
       Exit.fail(new NotFound({ entity: 'organization' })),
+    );
+  });
+});
+
+describe('the operator’s verbs (ADR 0097)', () => {
+  const world = (
+    options: { readonly inviteFails?: boolean; readonly staff?: string } = {},
+  ) => {
+    const accounts = makeInMemoryAccountRepository();
+    const directory = makeInMemoryProviderDirectory();
+    const admins: { organizationId: string; admin: ShopAdmin }[] = [];
+    const revoked: string[] = [];
+    const lifecycle = {
+      slugFree: () => Effect.succeed(true),
+      standing: () => Effect.succeed('active' as const),
+      onboard: (onboarding: { organizationId: string; admin: ShopAdmin }) =>
+        Effect.sync(() => {
+          admins.push(onboarding);
+        }),
+      setDomains: () => Effect.succeed(['user-x']),
+      transition: () => Effect.succeed(['user-x']),
+      addAdmin: (organizationId: string, admin: ShopAdmin) =>
+        Effect.sync(() => {
+          admins.push({ organizationId, admin });
+          return 'added' as const;
+        }),
+    };
+    const layer = Layer.mergeAll(
+      Layer.succeed(AccountRepositoryTag, accounts),
+      Layer.succeed(
+        ProviderDirectoryTag,
+        options.inviteFails === true
+          ? {
+              ...directory,
+              invite: () =>
+                Effect.fail(new Unavailable({ dependency: 'zitadel' })),
+            }
+          : directory,
+      ),
+      Layer.succeed(OrganizationLifecycleTag, lifecycle as never),
+      Layer.succeed(SessionStoreTag, {
+        revokeAllForUser: (userId: string) =>
+          Effect.sync(() => {
+            revoked.push(userId);
+          }),
+      } as never),
+    );
+    const run = (effect: Effect.Effect<unknown, unknown, unknown>) =>
+      Effect.runPromiseExit(Effect.provide(effect, layer) as never);
+    const seedStaff = (role: string, displayName: string | null = 'Staff') =>
+      Effect.runPromise(
+        accounts.createAccount({
+          displayName: displayName ?? undefined,
+          identifiers: [{ type: 'email', value: 'ana@example.com' }],
+          role: role as never,
+        }),
+      );
+    return { accounts, directory, admins, revoked, run, seedStaff };
+  };
+
+  const operator = {
+    principal: { roles: ['super-admin'] },
+  } as unknown as EntityApiContext;
+
+  const ONBOARDING = {
+    name: 'El Clavo',
+    slug: 'el-clavo',
+    domains: ['stock-management'],
+    adminEmail: ' Ana@Example.com ',
+    adminDisplayName: 'Ana López',
+  };
+
+  it('opens a shop, registers its admin and mails the invitation', async () => {
+    const { run, admins, directory, accounts } = world();
+    const exit = await run(onboard.handler({ payload: ONBOARDING }, operator));
+    expect(Exit.isSuccess(exit)).toBe(true);
+    const [opened] = admins;
+    expect(opened?.admin.fullName).toBe('Ana López');
+    const account = await Effect.runPromise(
+      accounts.findByIdentifier('ana@example.com'),
+    );
+    expect(account?.role).toBe('admin');
+    expect(directory.invited).toHaveLength(1);
+    expect(exit).toEqual(
+      Exit.succeed(expect.objectContaining({ invitation: 'sent' })),
+    );
+  });
+
+  it('sends nothing to an admin who can already sign in, and still opens the shop', async () => {
+    const { run, admins, directory, seedStaff } = world();
+    await seedStaff('admin');
+    // The provider's first human here; it already set its credentials.
+    directory.activate('provider-1');
+
+    const exit = await run(onboard.handler({ payload: ONBOARDING }, operator));
+
+    expect(exit).toEqual(
+      Exit.succeed(expect.objectContaining({ invitation: 'already-active' })),
+    );
+    expect(admins).toHaveLength(1);
+    expect(directory.invited).toEqual([]);
+  });
+
+  it('adopts an admin who already has an account', async () => {
+    const { run, admins, seedStaff } = world();
+    const existing = await seedStaff('admin');
+    await run(onboard.handler({ payload: ONBOARDING }, operator));
+    expect(admins[0]?.admin).toEqual({
+      userId: String(existing.id),
+      fullName: 'Staff',
+    });
+  });
+
+  it('names an adopted admin with no display name by the one asked for', async () => {
+    const { run, admins, seedStaff } = world();
+    await seedStaff('admin', null);
+    await run(onboard.handler({ payload: ONBOARDING }, operator));
+    expect(admins[0]?.admin.fullName).toBe('Ana López');
+  });
+
+  it('refuses an address that belongs to someone with another role', async () => {
+    const { run, seedStaff } = world();
+    await seedStaff('user');
+    expect(
+      await run(onboard.handler({ payload: ONBOARDING }, operator)),
+    ).toEqual(Exit.fail(new InviteeHoldsAnotherRole({ role: 'user' })));
+  });
+
+  it('reports an invitation the provider would not send', async () => {
+    const { run } = world({ inviteFails: true });
+    expect(
+      await run(onboard.handler({ payload: ONBOARDING }, operator)),
+    ).toEqual(Exit.fail(new ProviderUnavailable()));
+  });
+
+  it('invites another admin into an existing shop', async () => {
+    const { run, admins, directory } = world();
+    const exit = await run(
+      inviteAdmin.handler(
+        {
+          params: { id: 'org-1' },
+          payload: { email: 'ana@example.com', displayName: 'Ana' },
+        },
+        { principal: undefined } as unknown as EntityApiContext,
+      ),
+    );
+    expect(exit).toEqual(Exit.fail(expect.anything()));
+    const granted = await run(
+      inviteAdmin.handler(
+        {
+          params: { id: 'org-1' },
+          payload: { email: 'ana@example.com', displayName: 'Ana' },
+        },
+        operator,
+      ),
+    );
+    expect(Exit.isSuccess(granted)).toBe(true);
+    expect(admins).toEqual([
+      expect.objectContaining({ organizationId: 'org-1' }),
+    ]);
+    expect(directory.invited).toHaveLength(1);
+  });
+
+  it('changes modules, suspends and reinstates, signing the members out', async () => {
+    const { run, revoked } = world();
+    const at = { params: { id: 'org-1' } };
+    expect(
+      Exit.isSuccess(
+        await run(
+          setEntitlements.handler({
+            ...at,
+            payload: { domains: ['stock-management'] },
+          }),
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      Exit.isSuccess(
+        await run(suspend.handler({ ...at, payload: { reason: 'unpaid' } })),
+      ),
+    ).toBe(true);
+    expect(Exit.isSuccess(await run(reinstate.handler({ ...at })))).toBe(true);
+    expect(revoked).toEqual(['user-x', 'user-x', 'user-x']);
+  });
+});
+
+describe('GET organization/:id/entitlement', () => {
+  it('answers any shop’s modules to the operator', async () => {
+    expect(
+      await Effect.runPromiseExit(
+        readShopEntitlement.handler({ params: { id: 'org-9' } } as never).pipe(
+          Effect.provideService(OrganizationEntitlementTag, {
+            domainsOf: () => Effect.succeed(['stock-management']),
+          } as never),
+        ) as Effect.Effect<unknown, unknown>,
+      ),
+    ).toEqual(
+      Exit.succeed({ organizationId: 'org-9', domains: ['stock-management'] }),
     );
   });
 });

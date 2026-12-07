@@ -1,10 +1,18 @@
 import { permissionForEntity } from '@entifix/authz';
-import { defineEntityApi, RequestPrincipalTag } from '@entifix/business';
+import {
+  defineEntityApi,
+  type EntityApiRequest,
+  IdempotencyKeyTag,
+  RequestPrincipalTag,
+  verbEndpoint,
+} from '@entifix/business';
 import { defineEndpoint, entityKey, implement, JsonBody } from '@entifix/core';
 import { InvalidBody } from '@r10c/business-ts-common';
 import {
   Agreement,
   CommissionEntry,
+  type DisbursementPayload,
+  DisburseVendorPayoutUC,
   MixedCurrencies,
   settlementNarrowing,
   SettlementRun,
@@ -13,7 +21,7 @@ import {
   vendorBalance,
   VendorPayout,
 } from '@r10c/business-ts-settlement-management';
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 
 /**
  * A vendor's terms. Writing one is granted to **no** role: an `admin` who
@@ -50,7 +58,13 @@ export const commissionEntryApi = defineEntityApi(
   },
 );
 
-/** What each vendor is owed per run — the gross less the cut, possibly negative. */
+/**
+ * What each vendor is owed per run — the gross less the cut, possibly
+ * negative — and `POST /api/vendor-payout/:id/disburse`, the operator's record
+ * of the transfer that paid one (ADR 0058 §9). Claimed on the request's
+ * `Idempotency-Key` in the store's unit, so a retried click records one
+ * transfer and answers the first outcome.
+ */
 export const vendorPayoutApi = defineEntityApi(
   VendorPayout,
   entityKey(VendorPayout, 'vendor-payout'),
@@ -58,6 +72,26 @@ export const vendorPayoutApi = defineEntityApi(
     verbs: ['list', 'get'],
     guard: { kind: 'permission' },
     narrowing: settlementNarrowing<VendorPayout>(),
+    useCases: [
+      verbEndpoint(DisburseVendorPayoutUC, {
+        idempotent: 'unit',
+        handler: (request: EntityApiRequest) =>
+          Effect.gen(function* () {
+            const commandId = Option.getOrUndefined(
+              yield* Effect.serviceOption(IdempotencyKeyTag),
+            );
+            return {
+              meta: { type: 'vendorPayoutDisbursement' },
+              data: yield* DisburseVendorPayoutUC.run({
+                payoutId: request.params?.id as string,
+                payload: request.payload as DisbursementPayload,
+                at: new Date(),
+                ...(commandId === undefined ? {} : { commandId }),
+              }),
+            };
+          }),
+      }),
+    ],
   },
 );
 

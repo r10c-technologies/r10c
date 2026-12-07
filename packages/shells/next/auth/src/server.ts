@@ -13,6 +13,10 @@ export type { Principal } from './principal-types';
 export { AccountPage } from './server/account-page';
 export { ModulesPage } from './server/modules-page';
 export { OrganizationPage } from './server/organization-page';
+export {
+  organizationListRoute,
+  organizationProxyRoute,
+} from './server/organization-proxy';
 export { authorizationHeader, loadPrincipal } from './server/principal';
 export { allowedRedirectOrigins, safeRedirect } from './server/redirect';
 export {

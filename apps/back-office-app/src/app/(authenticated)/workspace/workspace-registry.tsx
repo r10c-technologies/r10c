@@ -44,6 +44,7 @@ import {
 import { STOCK_CRUDS } from '@r10c/shells-next-stock';
 import { ConfigurationListClientPage } from '@r10c/shells-next-system-management';
 
+import { organizationCrud } from '../../../lib/organization-crud';
 import {
   productWorkspaceCrud,
   ProductWorkspaceListPage,
@@ -204,6 +205,9 @@ const masterScreens = (partyRole: string | undefined): EntityTabScreens => {
     ...CATALOG_CRUDS,
     ...SALES_CRUDS,
     ...SETTLEMENT_MASTER_CRUDS,
+    // Every shop, the operator's (ADR 0097): an order, a ledger line and a
+    // session all name the organization they were written for.
+    organizationCrud,
   ]);
   return {
     lists: {

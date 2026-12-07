@@ -74,6 +74,16 @@ export const authSlice: SliceDeclaration = {
     'POST /api/organization/:id/set-payment-link-acceptance',
     'GET /api/organization/:id/whatsapp-number',
     'POST /api/organization/:id/set-whatsapp-number',
+    // The operator's side of a shop (ADR 0097): every organization listed and
+    // read, a shop opened, and its lifecycle verbs.
+    'GET /api/organization',
+    'GET /api/organization/:id',
+    'GET /api/organization/:id/entitlement',
+    'POST /api/organization/onboard',
+    'POST /api/organization/:id/set-entitlements',
+    'POST /api/organization/:id/suspend',
+    'POST /api/organization/:id/reinstate',
+    'POST /api/organization/:id/invite-admin',
   ],
   dependantAPIs: [
     'GET /api/config/:service',

@@ -38,6 +38,22 @@ export class VendorDoesNotTakeLinks extends Failure.declined<VendorDoesNotTakeLi
   },
 ) {}
 
+/** The code a checkout from a suspended seller answers. */
+export const VENDOR_SUSPENDED = 'vendorSuspended';
+
+/**
+ * A basket naming a seller the operator suspended (ADR 0097). Refused at the
+ * start, by the coordinator, from the published vendor it verified: the
+ * storefront stops showing a suspended seller, but a basket built before the
+ * suspension, or a till left open, still names it.
+ */
+export class VendorSuspended extends Failure.declined<VendorSuspended>()(
+  'VendorSuspended',
+  VENDOR_SUSPENDED,
+  { vendorId: Schema.String },
+  { message: ({ vendorId }) => `vendor ${vendorId} is suspended` },
+) {}
+
 /** The code a buyer asking for credit they do not hold answers. */
 export const BUYER_NOT_LINKED = 'buyerNotLinked';
 

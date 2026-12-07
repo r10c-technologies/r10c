@@ -217,3 +217,35 @@ groups:
         labels: { severity: warn }
         annotations:
           summary: A subscription waits on an open breaker; its queue is growing.
+      - uid: r10c-stock-drift
+        title: A stock counter drifted from its ledger
+        condition: C
+        for: 0s
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max(stock_counter_drift_ratio) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              reducer: last
+              expression: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warn }
+        annotations:
+          summary: An item's on-hand or reserved counter disagrees with its own ledger on two passes running; stock-service logs which.

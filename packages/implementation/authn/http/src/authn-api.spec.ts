@@ -242,6 +242,11 @@ const world = (
           userId,
           organizationId,
         ),
+      isMember: (userId, organizationId) =>
+        makeInMemorySessionScopeResolver(parties).isMember(
+          userId,
+          organizationId,
+        ),
       membershipsOf: userId =>
         makeInMemorySessionScopeResolver(parties).membershipsOf(userId),
     }),
@@ -393,6 +398,25 @@ describe('the sign-in flow', () => {
         failure(await run(oidcStart.handler({ payload }) as never)),
       ).toMatchObject({ code: 'invalidRequest' });
     }
+  });
+
+  it('refuses a back-office sign-in when every shop of the member is suspended (ADR 0097)', async () => {
+    const { signIn, setParties } = world();
+    const first = success(await signIn('code-ada')) as {
+      principal: { userId: string };
+    };
+    setParties({
+      individuals: [{ id: 'p-1', userId: first.principal.userId }],
+      memberships: [
+        { partyId: 'p-1', organizationId: 'org-a', isDefault: true },
+      ],
+      roles: [],
+      entitlements: [],
+      organizations: [{ id: 'org-a', name: 'A', status: 'suspended' }],
+    });
+    expect(failure(await signIn('code-ada'))).toMatchObject({
+      code: 'organizationSuspended',
+    });
   });
 
   it('opens a shop sign-in as a buyer: own party, no organization, the default role (ADR 0093)', async () => {
@@ -625,6 +649,36 @@ describe('a live session', () => {
     });
     expect(gone).toMatchObject({ code: 'sessionExpired' });
     expect(unnamed).toMatchObject({ code: 'invalidRequest' });
+  });
+
+  it('refreshes no more once its shop is suspended, and is ended', async () => {
+    const { run, signIn, setParties, sessions } = world();
+    const first = success(await signIn('code-ada')) as {
+      principal: { userId: string };
+    };
+    const shop = (status: string) => ({
+      individuals: [{ id: 'p-1', userId: first.principal.userId }],
+      memberships: [
+        { partyId: 'p-1', organizationId: 'org-a', isDefault: true },
+      ],
+      roles: [{ partyId: 'p-1', role: 'vendor', organizationId: 'org-a' }],
+      entitlements: [{ organizationId: 'org-a', domains: ['catalog'] }],
+      organizations: [{ id: 'org-a', name: 'A', status }],
+    });
+    setParties(shop('active'));
+    const { sessionId } = success(await signIn('code-ada')) as {
+      sessionId: string;
+    };
+    expect(
+      success(await run(refresh.handler({ payload: { sessionId } }))),
+    ).toMatchObject({ accessToken: `token-${sessionId}` });
+
+    setParties(shop('suspended'));
+
+    expect(
+      failure(await run(refresh.handler({ payload: { sessionId } }))),
+    ).toMatchObject({ code: 'sessionExpired' });
+    expect(sessions.records.has(sessionId)).toBe(false);
   });
 
   it('resolves to its principal, and refuses an unknown one', async () => {

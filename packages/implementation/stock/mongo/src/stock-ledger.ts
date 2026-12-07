@@ -30,10 +30,13 @@ import {
 } from '@entifix/transactions';
 import type { SaleUnit } from '@r10c/business-ts-sales-vocabulary';
 import {
+  driftsOf,
   type ExpirySweep,
   type HoldOutcome,
+  inOrganization,
   InsufficientStock,
   type InUnit,
+  type Reconciliation,
   Reservation,
   type RestoreOutcome,
   StockItem,
@@ -764,6 +767,81 @@ export const MongoStockLedgerLayer = Layer.effect(
             }
           }
           return { released, failed } as ExpirySweep;
+        }),
+
+      // Report-only (ADR 0010): each organization's counters against its own
+      // ledger, totalled per offering in Mongo — the ledger is append-only, so
+      // it is never read whole — and folded by `driftsOf`. Unclaimed reads, so
+      // a write landing between them can show as a drift for one pass; the
+      // shell confirms a drift only when the next pass finds it too.
+      reconcile: () =>
+        Effect.gen(function* () {
+          const drifts: Array<Reconciliation['drifts'][number]> = [];
+          for (const {
+            handle: db,
+            organizationId,
+          } of yield* directory.list()) {
+            const totals = (collection: string, match: object) =>
+              Effect.tryPromise({
+                try: async () =>
+                  (
+                    await db
+                      .collection(collection)
+                      .aggregate([
+                        { $match: match },
+                        {
+                          $group: {
+                            _id: '$offeringId',
+                            quantity: { $sum: '$quantity' },
+                          },
+                        },
+                      ])
+                      .toArray()
+                  ).map(row => ({
+                    offeringId: String(row['_id']),
+                    quantity: Number(row['quantity']),
+                  })),
+                catch: storeUnavailable,
+              });
+            const { counters, movements, held } = yield* Effect.all(
+              {
+                counters: Effect.tryPromise({
+                  try: () =>
+                    db
+                      .collection(STOCK_ITEM_COLLECTION)
+                      .find(
+                        {},
+                        {
+                          projection: {
+                            _id: 0,
+                            offeringId: 1,
+                            onHand: 1,
+                            reserved: 1,
+                          },
+                        },
+                      )
+                      .toArray() as unknown as Promise<
+                      Array<{
+                        offeringId: string;
+                        onHand: number;
+                        reserved: number;
+                      }>
+                    >,
+                  catch: storeUnavailable,
+                }),
+                movements: totals(MOVEMENT_COLLECTION, {}),
+                held: totals(RESERVATION_COLLECTION, { status: 'held' }),
+              },
+              { concurrency: 'unbounded' },
+            );
+            drifts.push(
+              ...inOrganization(
+                organizationId,
+                driftsOf(counters, movements, held),
+              ),
+            );
+          }
+          return { drifts };
         }),
 
       item: (organizationId, offeringId) =>

@@ -47,6 +47,7 @@ export {
   makeMongoUserDeviceRepository,
   MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
+  MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
   OUTBOX_COLLECTION,

@@ -1973,6 +1973,15 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'maxHoldSeconds',
     value: '259200',
   },
+  // How often stock-service compares every item's counters with its own
+  // ledger (ADR 0010). Report-only; a drift is confirmed on the next pass, so
+  // one is noticed within two intervals.
+  {
+    service: 'stock-service',
+    group_name: 'stock',
+    key: 'reconcileIntervalMs',
+    value: '600000',
+  },
   {
     service: 'stock-service',
     group_name: 'logging',

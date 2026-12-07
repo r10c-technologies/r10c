@@ -18,6 +18,9 @@
     },
     {
       "path": "../order-contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../authz-grants/tsconfig.lib.json"
     }
   ],
   "exclude": [

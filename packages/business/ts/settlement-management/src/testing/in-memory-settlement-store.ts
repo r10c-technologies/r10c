@@ -1,7 +1,9 @@
+import { NotFound } from '@entifix/core';
 import { collectedByVendor } from '@r10c/business-ts-sales-vocabulary';
 import { Effect } from 'effect';
 
 import type { Agreement } from '../entities/agreement';
+import { PayoutNotPending } from '../failures/settlement-failures';
 import type { FoldOutcome, SaleHalf } from '../ports/settlement-ports';
 import {
   type CollectedBy,
@@ -10,6 +12,12 @@ import {
   reversalOf,
   type VendorCommission,
 } from '../values/commission';
+import { netCarried } from '../values/payout-netting';
+import {
+  payoutStatusFor,
+  runStatusFor,
+  type VendorPayoutStatus,
+} from '../values/vendor-payout-status';
 import type { PayoutView, SettlementPorts } from './settlement-store.contract';
 
 interface Join {
@@ -52,7 +60,22 @@ export const makeInMemorySettlementStore = (
   const joins = new Map<string, Join>();
   const claims = new Set<string>();
   const ledger: Line[] = [];
-  const payouts: PayoutView[] = [];
+  /** Payouts as written, mutable where a run or a disbursement moves them. */
+  const payouts: Array<{
+    id: string;
+    runId: string;
+    vendorId: string;
+    amount: number;
+    currency: string;
+    status: VendorPayoutStatus;
+    nettedIntoRunId?: string;
+    transferReference?: string;
+  }> = [];
+  const runStatuses: Record<string, string> = {};
+  const carriedFor = (vendorId: string) =>
+    payouts
+      .filter(p => p.vendorId === vendorId && p.status === 'carried')
+      .map(({ id, amount, currency }) => ({ id, amount, currency }));
 
   const linesFor = (
     orderId: string,
@@ -214,8 +237,33 @@ export const makeInMemorySettlementStore = (
             line => line.vendorId === vendorId && line.runId === undefined,
           ),
         ),
+      carriedFor: vendorId => Effect.sync(() => carriedFor(vendorId)),
     },
-    payouts: () => Effect.sync(() => payouts.slice()),
+    payouts: () =>
+      Effect.sync(() => payouts.map(payout => ({ ...payout }) as PayoutView)),
+    runStatuses: () => Effect.sync(() => ({ ...runStatuses })),
+    disbursement: {
+      disburse: (payoutId, { transferReference }) =>
+        Effect.gen(function* () {
+          const payout = payouts.find(p => p.id === payoutId);
+          if (payout === undefined) {
+            return yield* Effect.fail(
+              new NotFound({ entity: 'vendor-payout' }),
+            );
+          }
+          if (payout.status !== 'pending') {
+            return yield* Effect.fail(new PayoutNotPending({ payoutId }));
+          }
+          payout.status = 'disbursed';
+          payout.transferReference = transferReference;
+          const runPaid =
+            runStatusFor(
+              payouts.filter(p => p.runId === payout.runId).map(p => p.status),
+            ) === 'paid';
+          if (runPaid) runStatuses[payout.runId] = 'paid';
+          return { runPaid };
+        }),
+    },
     runs: {
       settleOnce: () =>
         Effect.gen(function* () {
@@ -235,8 +283,25 @@ export const makeInMemorySettlementStore = (
             );
             // Never undefined: the vendor was listed from these lines.
             const owed = yield* payoutFor(vendorId, [first as Line, ...rest]);
-            payouts.push({ vendorId, ...owed });
+            const { amount, netted } = netCarried(owed, carriedFor(vendorId));
+            for (const payout of payouts) {
+              if (netted.includes(payout.id)) {
+                payout.status = 'netted';
+                payout.nettedIntoRunId = runId;
+              }
+            }
+            payouts.push({
+              id: globalThis.crypto.randomUUID(),
+              runId,
+              vendorId,
+              amount,
+              currency: owed.currency,
+              status: payoutStatusFor(amount),
+            });
           }
+          runStatuses[runId] = runStatusFor(
+            payouts.filter(p => p.runId === runId).map(p => p.status),
+          );
           return {
             kind: 'calculated',
             runId,

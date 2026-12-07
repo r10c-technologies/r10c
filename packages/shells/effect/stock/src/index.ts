@@ -10,6 +10,11 @@ export {
   type StockShellOptions,
 } from './app-layer.js';
 export { endpoints, policy } from './endpoints.js';
+export { stockCounterDrift } from './reconciliation-metrics.js';
+export {
+  reconcileStock,
+  startReconciliationSweep,
+} from './reconciliation-sweep.js';
 export {
   startReservationSweep,
   sweepExpiredHolds,

@@ -11,6 +11,7 @@
 - Revised: 2026-11-16 by [ADR 0078](0078-a-new-module-joins-through-complete-events-and-starts-from-a-snapshot.md) — the rejected widening of `payment.captured` is scoped to its premise: a capture may carry what the checkout flow states into it, and the join stays as built
 - Revised: 2026-11-21 by [ADR 0082](0082-an-offering-is-sold-in-a-unit-with-a-step.md) — proposed: the subtotal §6 rounds on is the sum of the lines' stored totals, never price times quantity
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — a return's share is reversed on `order.returned` alone, once per return and telescoped onto the returns before it; a `return` refund is no longer folded into the cancellation's join (#808)
+- Revised: 2026-12-06 by [ADR 0058](0058-the-order-after-payment.md) — a payout has a status: a run nets the vendor's carried claw-backs into the next payout, and an operator's `disburse` records the transfer that pays one (§9)
 
 ## Context
 

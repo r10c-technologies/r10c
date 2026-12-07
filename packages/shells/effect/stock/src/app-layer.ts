@@ -19,6 +19,7 @@ import {
 import { SEEDED_VENDORS, type SeededVendor } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
 
+import { startReconciliationSweep } from './reconciliation-sweep.js';
 import { startReservationSweep } from './reservation-sweep.js';
 
 const SERVICE_NAME = 'stock-service';
@@ -84,6 +85,10 @@ export const stockComposition =
       const reservationMaxHoldSeconds = yield* store
         .in('reservation')
         .getNumber('maxHoldSeconds');
+      // How often the counters are reconciled with the ledger (ADR 0010).
+      const reconcileIntervalMs = yield* store
+        .in('stock')
+        .getNumber('reconcileIntervalMs');
 
       const connections = Layer.mergeAll(
         yield* fleetTenantMongoLayer(configuration, ['stock']),
@@ -137,6 +142,8 @@ export const stockComposition =
       return Layer.provideMerge(
         Layer.mergeAll(
           Layer.effectDiscard(startReservationSweep),
+          // Report-only: a drift is logged and gauged, never corrected.
+          Layer.effectDiscard(startReconciliationSweep(reconcileIntervalMs)),
           Layer.effectDiscard(
             startTenantOutboxRelay({ onOutcome: logMechanismOutcome }),
           ),

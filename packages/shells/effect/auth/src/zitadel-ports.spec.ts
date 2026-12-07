@@ -1,7 +1,7 @@
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 
 import { ConfigurationRepositoryTag } from '@entifix/business';
-import { ConfigurationClientInMemory } from '@entifix/core';
+import { ConfigurationClientInMemory, Declined } from '@entifix/core';
 import {
   makeZitadelActions,
   makeZitadelOidc,
@@ -122,8 +122,23 @@ const managementOver = (): ZitadelManagement => {
         users.set(human.email, `zitadel-${String(users.size + 1)}`);
         return users.get(human.email) as string;
       }),
+    createInviteCode: (userId: string) =>
+      [...users.values()].includes(userId)
+        ? Effect.void
+        : Effect.fail(new Error(`no user ${userId}`)),
   } as unknown as ZitadelManagement;
 };
+
+it('answers already-active for a human the instance declines to invite', async () => {
+  const directory = zitadelDirectory({
+    createInviteCode: () =>
+      Effect.fail(new Declined({ reason: 'User already initialized' })),
+  } as unknown as ZitadelManagement);
+
+  expect(await Effect.runPromise(directory.invite('zitadel-1'))).toBe(
+    'already-active',
+  );
+});
 
 describeProviderDirectoryContract('the Zitadel directory binding', () =>
   zitadelDirectory(managementOver()),

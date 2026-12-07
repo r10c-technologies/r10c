@@ -15,6 +15,14 @@ detrás de cada paso.
 
 ## 1. Dejar la tienda lista
 
+- La plataforma abre la tienda: la da de alta con sus módulos e invita a su
+  primer administrador :use-case[party-management:organization:onboard],
+  :use-case[party-management:organization:invite-admin]. Cambia los módulos
+  contratados :use-case[party-management:organization:set-entitlements], y
+  puede suspender la tienda y reactivarla
+  :use-case[party-management:organization:suspend],
+  :use-case[party-management:organization:reinstate]. Una tienda suspendida
+  no se ve en la tienda en línea, no vende y sus miembros no entran.
 - Ver qué módulos tiene contratados la tienda, y si cada uno está
   funcionando: :use-case[access-management:entitlement:read].
 - Registrar los datos fiscales de la tienda
@@ -92,8 +100,9 @@ detrás de cada paso.
 
 - Los términos :use-case[settlement-management:agreement:read], los apuntes
   :use-case[settlement-management:commission-entry:read] y el pago de cada corte
-  :use-case[settlement-management:vendor-payout:read]. Entregar ese pago está
-  planificado :use-case[settlement-management:vendor-payout:disburse].
+  :use-case[settlement-management:vendor-payout:read]. La plataforma registra
+  la transferencia que lo paga
+  :use-case[settlement-management:vendor-payout:disburse].
 - Ver los cortes en los que se liquidó cada apunte
   :use-case[settlement-management:settlement-run:read].
 

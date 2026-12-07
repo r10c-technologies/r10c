@@ -405,12 +405,20 @@ export const entity = {
       setFiscalIdentity: 'Guardar datos fiscales',
       setPaymentLinkAcceptance: 'Guardar enlaces de pago',
       setWhatsappNumber: 'Guardar WhatsApp',
+      onboard: 'Abrir tienda',
+      setEntitlements: 'Cambiar módulos',
+      suspend: 'Suspender',
+      reinstate: 'Reactivar',
+      reinstateConfirm:
+        'La tienda vuelve a vender y sus personas pueden iniciar sesión otra vez.',
+      inviteAdmin: 'Invitar administrador',
     },
     fields: {
       id: 'ID',
       name: 'Nombre',
       slug: 'Identificador',
       status: 'Estado',
+      statusReason: 'Motivo',
       taxId: 'NIT',
       legalName: 'Razón social',
       taxRegime: 'Régimen tributario',
@@ -519,6 +527,7 @@ export const entity = {
       acceptsLink: 'Acepta links de pago',
       whatsappNumber: 'WhatsApp',
       sampleStore: 'Tienda de muestra',
+      suspended: 'Suspendido',
       taxId: 'NIT',
       legalName: 'Razón social',
       taxRegime: 'Régimen tributario',
@@ -571,6 +580,7 @@ export const entity = {
       searchText: 'Texto de búsqueda',
       stockUnit: 'Unidad base',
       availableHint: 'Disponibilidad estimada',
+      vendorSuspended: 'Vendedor suspendido',
       publishedAt: 'Publicada el',
       specificationId: 'ID de la versión del producto',
       specificationVersion: 'Versión del producto',
@@ -1123,7 +1133,7 @@ export const entity = {
     label: 'Pago a vendedor',
     plural: 'Pagos a vendedores',
     useCases: {
-      disburse: 'Pagar al vendedor',
+      disburse: 'Registrar la transferencia',
     },
     fields: {
       id: 'ID',
@@ -1131,6 +1141,20 @@ export const entity = {
       vendorId: 'Vendedor',
       amount: 'Importe',
       currency: 'Moneda',
+      status: 'Estado',
+      transferReference: 'Referencia de la transferencia',
+      disbursedAt: 'Pagado el',
+      nettedIntoRunId: 'Descontado en el corte',
+    },
+    values: {
+      // Un pago negativo es una deuda del vendedor: se arrastra y se descuenta
+      // del siguiente corte (ADR 0058 §9), nunca se paga.
+      status: {
+        pending: 'Por pagar',
+        disbursed: 'Pagado',
+        carried: 'Arrastrado',
+        netted: 'Descontado',
+      },
     },
   },
   /**

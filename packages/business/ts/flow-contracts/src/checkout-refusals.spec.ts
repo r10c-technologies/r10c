@@ -5,8 +5,10 @@ import {
   BuyerNotLinked,
   VENDOR_DOES_NOT_SHIP,
   VENDOR_DOES_NOT_TAKE_LINKS,
+  VENDOR_SUSPENDED,
   VendorDoesNotShip,
   VendorDoesNotTakeLinks,
+  VendorSuspended,
 } from './checkout-refusals.js';
 
 describe('VendorDoesNotShip', () => {
@@ -34,5 +36,13 @@ describe('BuyerNotLinked', () => {
     expect(refusal.message).toBe(
       'this buyer is not a customer of "v-1" with an account',
     );
+  });
+});
+
+describe('VendorSuspended', () => {
+  it('names the vendor under its catalog code', () => {
+    const refusal = new VendorSuspended({ vendorId: 'v-1' });
+    expect(refusal.code).toBe(VENDOR_SUSPENDED);
+    expect(refusal.message).toBe('vendor v-1 is suspended');
   });
 });

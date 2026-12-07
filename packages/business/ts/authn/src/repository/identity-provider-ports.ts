@@ -141,7 +141,22 @@ export interface ProviderDirectory {
   readonly createHuman: (
     human: ProviderHuman,
   ) => Effect.Effect<string, ProviderCallFailure>;
+  /**
+   * Ask the provider to mail the human an invitation to set their own
+   * credentials (ADR 0097). The provider sends it and keeps the code: r10c
+   * never sees one, so it cannot leak one either. Calling it again sends a
+   * fresh invitation, which is how an operator repairs one that never landed.
+   * A human who already set their credentials needs none, and the provider
+   * refuses to send one: that answers `already-active` rather than failing,
+   * since a shop given to someone who can already sign in is not a fault.
+   */
+  readonly invite: (
+    userId: string,
+  ) => Effect.Effect<Invitation, ProviderCallFailure>;
 }
+
+/** What asking for an invitation came to (ADR 0097). */
+export type Invitation = 'sent' | 'already-active';
 
 export class ProviderDirectoryTag extends Context.Service<
   ProviderDirectoryTag,

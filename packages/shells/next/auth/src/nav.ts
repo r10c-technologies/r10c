@@ -6,7 +6,10 @@ import {
 import { ACCOUNT_DESTINATIONS } from '@entifix/next-shell/server';
 import { Entitlement } from '@r10c/business-ts-access-management';
 import { UserIdentity } from '@r10c/business-ts-authn';
-import { SET_FISCAL_IDENTITY } from '@r10c/business-ts-party-management';
+import {
+  Organization,
+  SET_FISCAL_IDENTITY,
+} from '@r10c/business-ts-party-management';
 
 /** Presentation only, and this shell's to choose — the account list has none. */
 const ACCOUNT_ICONS: Record<string, string> = {
@@ -47,6 +50,16 @@ export const AUTH_NAV: GuardedNavSection[] = [
         // opened a form for a record with no id.
         workspace: screenAddress({ type: 'master', key: 'user-identity' }),
         permission: permissionForEntity(UserIdentity, 'read'),
+      },
+      {
+        // Every shop, for the operator who opens and suspends them
+        // (ADR 0097): Definiciones, because every order, ledger line and
+        // session names the organization it was written for.
+        label: 'r10c:auth.nav.organizations',
+        href: '/organizations',
+        icon: '▦',
+        workspace: screenAddress({ type: 'master', key: 'organization' }),
+        permission: permissionForEntity(Organization, 'read'),
       },
       {
         // The organization's own fiscal identity (ADR 0078 §6): its own

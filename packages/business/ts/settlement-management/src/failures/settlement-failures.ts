@@ -20,3 +20,16 @@ export class MixedCurrencies extends Failure.invalid<MixedCurrencies>()(
       `vendor ${vendorId} has amounts in ${currencies.join(' and ')} together`,
   },
 ) {}
+
+/**
+ * A payout that is not owed — already disbursed, or a carried debt the
+ * platform never pays out. Its own refusal rather than a stale write: two
+ * operators recording one transfer leave exactly one winner, and the second is
+ * told why.
+ */
+export class PayoutNotPending extends Failure.conflict<PayoutNotPending>()(
+  'PayoutNotPending',
+  'payoutNotPending',
+  { payoutId: Schema.String },
+  { message: ({ payoutId }) => `payout ${payoutId} is not owed` },
+) {}

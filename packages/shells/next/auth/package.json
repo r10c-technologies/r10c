@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@entifix/authz": "catalog:",
+    "@entifix/business": "catalog:",
     "@entifix/core": "catalog:",
     "@entifix/i18n": "catalog:",
     "@entifix/next-i18n": "catalog:",
@@ -61,6 +62,7 @@
     "@r10c/business-ts-authn": "workspace:*",
     "@r10c/business-ts-authz-grants": "workspace:*",
     "@r10c/business-ts-party-management": "workspace:*",
-    "@r10c/business-ts-tax-policy": "workspace:*"
+    "@r10c/business-ts-tax-policy": "workspace:*",
+    "effect": "4.0.7"
   }
 }

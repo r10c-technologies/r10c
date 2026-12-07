@@ -54,6 +54,7 @@ import {
   membershipSeedData,
   MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
+  MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
   policy,
@@ -248,6 +249,8 @@ const withAccounts = Layer.provideMerge(
     MongoOrganizationFiscalIdentityLayer,
     MongoOrganizationPaymentLinkAcceptanceLayer,
     MongoOrganizationWhatsappNumberLayer,
+    // An operator's onboarding and a shop's lifecycle (ADR 0097).
+    MongoOrganizationLifecycleLayer,
     // What the generic user and identifier reads open their repository from.
     MongoRepositoryFactoryLayer,
     // The host's own bindings for the authn routes — the provider ports over

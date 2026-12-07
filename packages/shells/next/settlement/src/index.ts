@@ -1,5 +1,6 @@
 export * from './client/adapters/create-client-adapters';
 export * from './client/agreement-form';
+export { useAgreementOnFile } from './client/agreement-on-file';
 export * from './client/agreement-single-view';
 export * from './client/balance-tile';
 export * from './client/channel-rate-editor';

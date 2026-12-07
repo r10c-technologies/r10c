@@ -14,6 +14,9 @@
 - Revised: 2026-11-16 by [ADR 0070](0070-fulfilment-and-cash-on-delivery.md) —
   a fourth tenant store (`fulfilment`) means four tenant databases per
   organization.
+- Revised: 2026-12-06 by [ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md) —
+  provisioning is a use case: an operator onboards a shop, its modules and its
+  first admin in one unit of the `auth` store, and suspends or reinstates one.
 
 ## Context
 
@@ -124,13 +127,16 @@ developer is working on.
 - **Offboarding is a deletion of one database**, which makes data-deletion
   requests tractable and makes accidental deletion catastrophic. Both follow from
   the same property.
-- **Provisioning is not yet a use-case.** The demo organization is seeded; a real
-  onboarding flow is a follow-up.
+- **Provisioning is an operator's use case**
+  ([ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md)). The demo
+  organizations are still seeded; a real shop is onboarded. Tenant databases
+  need no provisioning step: each store ensures its indexes on first use.
 
 ## Follow-ups (deliberately out of scope)
 
 - The tenant migration runner and its resumability.
-- Organization onboarding and offboarding flows, including data export.
+- Organization offboarding, including data export (onboarding and suspension
+  are ADR 0097).
 - Postgres schema provisioning
   ([ADR 0013](0013-tenant-storage-on-postgres.md)).
 - Per-tenant backup scheduling and restore tooling.

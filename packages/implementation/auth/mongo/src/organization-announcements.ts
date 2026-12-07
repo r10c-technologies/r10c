@@ -1,7 +1,13 @@
-import { type EntifixFailure, NotFound, Unavailable } from '@entifix/core';
+import {
+  type Contention,
+  type EntifixFailure,
+  NotFound,
+  Unavailable,
+} from '@entifix/core';
 import { MongoClientTag, MongoDatabaseTag } from '@entifix/mongo';
 import {
   drainOutboxNow,
+  duplicatedKeyOf,
   makeMongoOutbox,
   makeMongoUnitsOfWork,
   mongoUnitFault,
@@ -14,6 +20,7 @@ import {
   OutboxMaxAttempts,
 } from '@entifix/transactions';
 import {
+  isClosedOrganization,
   organizationAnnouncedEvent,
   type OrganizationAnnouncement,
   type SellerFiscalIdentity,
@@ -21,12 +28,15 @@ import {
 import {
   type FiscalIdentity,
   OrganizationFiscalIdentityTag,
+  OrganizationNotTransitionable,
   OrganizationPaymentLinkAcceptanceTag,
+  OrganizationStatus,
   OrganizationWhatsappNumberTag,
+  SlugTaken,
 } from '@r10c/business-ts-party-management';
 import { isTaxRegime } from '@r10c/business-ts-tax-policy';
 import { Effect, Layer } from 'effect';
-import type { Db, Document, MongoClient } from 'mongodb';
+import type { ClientSession, Db, Document, MongoClient } from 'mongodb';
 
 /** Where an organization lives — its entity key, as every collection name is. */
 export const ORGANIZATION_COLLECTION = 'organization';
@@ -90,6 +100,9 @@ export const announcementOf = (
       typeof row['whatsappNumber'] === 'string' ? row['whatsappNumber'] : '',
     // Written by the lab's seed only, at creation (#676).
     sampleStore: row['sampleStore'] === true,
+    // The operator's lifecycle state (ADR 0097): archived is not sold from
+    // either.
+    suspended: isClosedOrganization(row['status']),
     fiscal,
   };
 };
@@ -124,6 +137,55 @@ const holds = (stored: Document, row: Readonly<Record<string, unknown>>) =>
   Object.entries(row).every(([key, value]) => stored[key] === value);
 
 /**
+ * What one write to an organization does beyond setting `row`, all inside the
+ * same unit as the record and its announcement (ADR 0097).
+ */
+/**
+ * A stored organization's lifecycle status; a record written before there was
+ * one, or holding none the enum knows, is `active` (ADR 0097).
+ */
+export const standingOf = (
+  stored: Readonly<Record<string, unknown>>,
+): OrganizationStatus =>
+  (Object.values(OrganizationStatus) as unknown[]).includes(stored['status'])
+    ? (stored['status'] as OrganizationStatus)
+    : OrganizationStatus.Active;
+
+export interface OrganizationWriteExtra {
+  /**
+   * Members written only when the organization does not exist yet — what a
+   * seed proposes and the organization itself then owns. The fiscal identity
+   * is seeded this way, so a boot never overwrites what an `admin` stated
+   * through `set-fiscal-identity`.
+   */
+  readonly initial?: Readonly<Record<string, unknown>>;
+  /**
+   * The modules the organization has from now on, replacing its entitlement
+   * in this unit so the announcement states the commerce facts they imply.
+   */
+  readonly domains?: readonly string[];
+  /**
+   * `absent`: an onboarding — refused with {@link SlugTaken} when another
+   * organization carries the slug. Otherwise the statuses the stored
+   * organization must be in, refused with
+   * {@link OrganizationNotTransitionable} naming `transition`.
+   */
+  readonly expect?:
+    | 'absent'
+    | { readonly status: OrganizationStatus; readonly transition: string };
+  /** Further `auth` rows written in the same unit: a shop's admin. */
+  readonly alongside?: (handle: {
+    readonly db: Db;
+    readonly session: ClientSession;
+  }) => Effect.Effect<void, Contention | Unavailable>;
+  /**
+   * `false` writes only what `alongside` writes, under `expect`'s check: a
+   * membership added says nothing new in public, so it moves no stamp.
+   */
+  readonly touch?: boolean;
+}
+
+/**
  * Writes one organization **and its announcement in the same transaction**
  * (ADR 0028's outbox, ADR 0061's announcement), or does nothing when the stored
  * row already says what `row` says.
@@ -132,11 +194,12 @@ const holds = (stored: Document, row: Readonly<Record<string, unknown>>) =>
  * a stamp moved on each one would re-announce every organization at a new
  * moment on every restart — a rename-shaped message for something nobody
  * renamed. A row is stamped `now` only when this write is what changed it, and
- * that stamp is the one the rebuild walk re-states later.
+ * that stamp is the one the rebuild walk re-states later. A write that states
+ * modules, checks a status or writes beside the record is never unchanged.
  *
- * It is the one path that writes an organization today. The first rename or
- * provisioning route (ADR 0011) is this function's second caller, not a second
- * implementation of it.
+ * It is the one path that writes an organization: the seed, the
+ * organization's own verbs and the operator's lifecycle verbs (ADR 0097) are
+ * all its callers.
  */
 export const writeOrganization = (
   client: MongoClient,
@@ -144,21 +207,18 @@ export const writeOrganization = (
   row: Readonly<Record<string, unknown>>,
   source: string,
   now: Date,
-  /**
-   * Members written only when the organization does not exist yet — what a
-   * seed proposes and the organization itself then owns. The fiscal identity
-   * is seeded this way, so a boot never overwrites what an `admin` stated
-   * through `set-fiscal-identity`.
-   */
-  initial: Readonly<Record<string, unknown>> = {},
+  extra: OrganizationWriteExtra = {},
 ): Effect.Effect<
   'written' | 'unchanged',
-  EntifixFailure,
+  NotFound | OrganizationNotTransitionable | SlugTaken | EntifixFailure,
   EventBusTag | OutboxMaxAttempts
 > =>
   Effect.gen(function* () {
     const bus = yield* EventBusTag;
     const maxAttempts = yield* OutboxMaxAttempts;
+    const { initial = {}, domains, expect, alongside, touch = true } = extra;
+    const forced =
+      domains !== undefined || expect !== undefined || alongside !== undefined;
 
     const outcome = yield* makeMongoUnitsOfWork(client)
       .forDatabase(db)
@@ -171,7 +231,28 @@ export const writeOrganization = (
               try: () => organizations.findOne({ id: row['id'] }, { session }),
               catch: mongoUnitFault,
             });
+            // `absent` needs no read: the unique index on `slug` refuses the
+            // write below, inside this unit, so two onboardings racing for one
+            // slug leave one shop.
+            if (expect !== undefined && expect !== 'absent') {
+              if (stored === null) {
+                return yield* Effect.fail(
+                  new NotFound({ entity: 'organization' }),
+                );
+              }
+              const standing = standingOf(stored);
+              if (standing !== expect.status) {
+                return yield* Effect.fail(
+                  new OrganizationNotTransitionable({
+                    organizationId: String(row['id']),
+                    standing,
+                    transition: expect.transition,
+                  }),
+                );
+              }
+            }
             if (
+              !forced &&
               stored !== null &&
               holds(stored, row) &&
               announcementOf(stored) !== undefined
@@ -179,11 +260,31 @@ export const writeOrganization = (
               return yield* Effect.fail(new Unchanged());
             }
 
+            const entitlements = handle.collection(ENTITLEMENT_COLLECTION);
+            if (domains !== undefined) {
+              yield* Effect.tryPromise({
+                try: () =>
+                  entitlements.updateOne(
+                    { organizationId: row['id'] },
+                    {
+                      $set: { domains: [...domains] },
+                      $setOnInsert: { id: `entitlement-${String(row['id'])}` },
+                    },
+                    { upsert: true, session },
+                  ),
+                catch: mongoUnitFault,
+              });
+            }
+            if (alongside !== undefined)
+              yield* alongside({ db: handle, session });
+            if (!touch) return;
+
             const entitlement = yield* Effect.tryPromise({
               try: () =>
-                handle
-                  .collection(ENTITLEMENT_COLLECTION)
-                  .findOne({ organizationId: row['id'] }, { session }),
+                entitlements.findOne(
+                  { organizationId: row['id'] },
+                  { session },
+                ),
               catch: mongoUnitFault,
             });
             // Strictly after the last stamp: the stamp is the announcement's
@@ -206,7 +307,13 @@ export const writeOrganization = (
                   { $set: written },
                   { upsert: true, session },
                 ),
-              catch: mongoUnitFault,
+              // The unique index on `slug` is what decides two onboardings
+              // racing for one: the read above is only the polite answer.
+              // Any other key is not the operator's to fix, and is the store's.
+              catch: error =>
+                duplicatedKeyOf(error) === 'slug'
+                  ? new SlugTaken({ slug: String(row['slug']) })
+                  : mongoUnitFault(error),
             });
             // Announced from the whole record, not from the members this write
             // set: a write of the fiscal identity alone still re-states the
@@ -228,9 +335,12 @@ export const writeOrganization = (
           ),
         },
       );
-    return outcome._tag === 'committed'
-      ? ('written' as const)
-      : ('unchanged' as const);
+    if (outcome._tag === 'aborted') {
+      return outcome.reason instanceof Unchanged
+        ? ('unchanged' as const)
+        : yield* Effect.fail(outcome.reason);
+    }
+    return 'written' as const;
   });
 
 /** Seeds the organizations through {@link writeOrganization}, one at a time. */
@@ -246,7 +356,9 @@ export const seedOrganizations = (seeds: ReadonlyArray<OrganizationSeed>) =>
     const db = yield* MongoDatabaseTag;
     const source = yield* EventSourceTag;
     for (const { row, initial } of seeds) {
-      yield* writeOrganization(client, db, row, source, new Date(), initial);
+      yield* writeOrganization(client, db, row, source, new Date(), {
+        initial,
+      });
     }
   });
 

@@ -157,6 +157,7 @@ describe('provisionProviderHuman', () => {
           created.push(human);
           return 'provider-new';
         }),
+      invite: () => Effect.succeed('sent' as const),
     };
     return { subject, created };
   };
@@ -216,6 +217,7 @@ describe('provisionProviderHuman', () => {
             findUserIdByEmail: () =>
               Effect.fail(new Unavailable({ dependency: 'zitadel' })),
             createHuman: () => Effect.die('unused'),
+            invite: () => Effect.die('unused'),
           },
           { userId: 'u-1', email: 'ada@example.com' },
         ),

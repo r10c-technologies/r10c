@@ -1480,6 +1480,9 @@ describe('The dashboard charts the metrics the fleet declares', () => {
       'status',
       'flow-status-store.js',
     ),
+    // The first metric r10c declares itself: the stock slice's reconciliation
+    // gauge (ADR 0010), beside the sweep that sets it.
+    'packages/shells/effect/stock/src/reconciliation-metrics.ts',
   ];
 
   /** The provisioning directory whose contents a mount must never replace. */
@@ -1592,7 +1595,7 @@ describe('The dashboard charts the metrics the fleet declares', () => {
     // Pinned as a count rather than a Set size,
     // so the doc-comment over-match the DECLARATION regex is written to avoid
     // cannot hide behind dedup.
-    expect(declared()).toHaveLength(17);
+    expect(declared()).toHaveLength(18);
     expect(new Set(queried()).size).toBeGreaterThanOrEqual(8);
   });
 
@@ -1728,7 +1731,7 @@ describe('The dashboard charts the metrics the fleet declares', () => {
       ].map(match => match[1]),
     );
 
-    expect(exprs).toHaveLength(6);
+    expect(exprs).toHaveLength(7);
     expect(named.length).toBeGreaterThanOrEqual(6);
     expect(
       [...new Set(named)].filter(name => !known.has(name)),

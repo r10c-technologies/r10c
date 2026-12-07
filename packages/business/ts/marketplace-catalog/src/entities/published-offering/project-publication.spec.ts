@@ -38,7 +38,14 @@ describe('projectPublication', () => {
       ...copied,
       id: 'o-1',
       publishedAt: AT,
+      vendorSuspended: false,
     });
+  });
+
+  it('carries the seller’s standing it is given (ADR 0097)', () => {
+    expect(
+      projectPublication(PUBLICATION, AT, undefined, true).vendorSuspended,
+    ).toBe(true);
   });
 
   it('copies a presentation’s base, factor and the base’s unit', () => {
@@ -137,15 +144,37 @@ describe('characteristics on the projection (ADR 0014)', () => {
   const WITH: CatalogPublication = {
     ...PUBLICATION,
     characteristics: [
-      { code: 'rosca', label: 'Rosca', value: 'm8', valueType: 'enum', termId: 'term-thread' },
-      { code: 'rosca2', label: 'Rosca 2', value: 'M8', valueType: 'enum', termId: 'term-thread' },
-      { code: 'calibre', label: 'Calibre', value: '12 AWG', valueType: 'string' },
+      {
+        code: 'rosca',
+        label: 'Rosca',
+        value: 'm8',
+        valueType: 'enum',
+        termId: 'term-thread',
+      },
+      {
+        code: 'rosca2',
+        label: 'Rosca 2',
+        value: 'M8',
+        valueType: 'enum',
+        termId: 'term-thread',
+      },
+      {
+        code: 'calibre',
+        label: 'Calibre',
+        value: '12 AWG',
+        valueType: 'string',
+      },
     ],
   };
   const VOCABULARY = new Map([
     [
       'term-thread',
-      { id: 'term-thread', code: 'threadDesignation', valueType: 'enum' as const, values: ['M6', 'M8'] },
+      {
+        id: 'term-thread',
+        code: 'threadDesignation',
+        valueType: 'enum' as const,
+        values: ['M6', 'M8'],
+      },
     ],
   ]);
   const plain = (rows: readonly object[] | undefined) =>
@@ -161,9 +190,26 @@ describe('characteristics on the projection (ADR 0014)', () => {
     const projected = projectPublication(WITH, AT, VOCABULARY);
 
     expect(plain(projected.characteristics)).toEqual([
-      { code: 'rosca', label: 'Rosca', value: 'M8', valueType: 'enum', termCode: 'threadDesignation' },
-      { code: 'rosca2', label: 'Rosca 2', value: 'M8', valueType: 'enum', termCode: 'threadDesignation' },
-      { code: 'calibre', label: 'Calibre', value: '12 AWG', valueType: 'string' },
+      {
+        code: 'rosca',
+        label: 'Rosca',
+        value: 'M8',
+        valueType: 'enum',
+        termCode: 'threadDesignation',
+      },
+      {
+        code: 'rosca2',
+        label: 'Rosca 2',
+        value: 'M8',
+        valueType: 'enum',
+        termCode: 'threadDesignation',
+      },
+      {
+        code: 'calibre',
+        label: 'Calibre',
+        value: '12 AWG',
+        valueType: 'string',
+      },
     ]);
     expect(projected.characteristicTokens).toEqual(['threadDesignation:M8']);
     expect(projected.searchText).toContain('m8');

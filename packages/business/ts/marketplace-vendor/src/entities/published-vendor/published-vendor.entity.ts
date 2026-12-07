@@ -38,6 +38,7 @@ export class PublishedVendor implements Entity {
   #acceptsLink = false;
   #whatsappNumber = '';
   #sampleStore = false;
+  #suspended = false;
   #taxId = '';
   #legalName = '';
   #taxRegime = '';
@@ -207,6 +208,24 @@ export class PublishedVendor implements Entity {
   }
   set sampleStore(value: boolean) {
     this.#sampleStore = value;
+  }
+
+  /**
+   * Whether the operator suspended the seller (ADR 0097). Filterable, because
+   * the storefront's reads leave out what a suspended seller sells and the
+   * coordinator refuses its segment, both by asking this projection.
+   */
+  @accessor({
+    type: 'boolean',
+    labelKey: 'entity:published-vendor.fields.suspended',
+    filterable: true,
+    sortable: false,
+  })
+  get suspended(): boolean {
+    return this.#suspended;
+  }
+  set suspended(value: boolean) {
+    this.#suspended = value;
   }
   /**
    * The seller's NIT, as announced — what the checkout copies onto every order

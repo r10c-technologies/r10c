@@ -2,6 +2,8 @@ import { isStoreFault, serializeEntity } from '@entifix/core';
 import { makeFakeMongoDb } from '@entifix/testing-unit/drivers';
 import {
   Agreement,
+  type PayoutDisbursement,
+  PayoutDisbursementTag,
   type SaleHalf,
   type SaleJoin,
   SaleJoinTag,
@@ -37,6 +39,7 @@ const world = (seed: Record<string, Record<string, unknown>[]> = {}) => {
       join: SaleJoin;
       runs: SettlementRunStore;
       ledger: SettlementLedger;
+      disbursement: PayoutDisbursement;
     }) => Effect.Effect<A, E>,
   ) =>
     cell.run(
@@ -45,6 +48,7 @@ const world = (seed: Record<string, Record<string, unknown>[]> = {}) => {
           join: yield* SaleJoinTag,
           runs: yield* SettlementRunStoreTag,
           ledger: yield* SettlementLedgerTag,
+          disbursement: yield* PayoutDisbursementTag,
         });
       }),
     );
@@ -107,10 +111,23 @@ describeSettlementStoreContract('the Mongo store', async () => {
     payouts: () =>
       Effect.sync(() =>
         subject.fake.read(VENDOR_PAYOUT_COLLECTION).map(payout => ({
+          id: payout['id'] as string,
+          runId: payout['runId'] as string,
           vendorId: payout['vendorId'] as string,
           amount: payout['amount'] as number,
           currency: payout['currency'] as string,
+          status: payout['status'] as string,
+          nettedIntoRunId: payout['nettedIntoRunId'] as string,
+          transferReference: payout['transferReference'] as string,
         })),
+      ),
+    runStatuses: () =>
+      Effect.sync(() =>
+        Object.fromEntries(
+          subject.fake
+            .read(SETTLEMENT_RUN_COLLECTION)
+            .map(run => [run['id'] as string, run['status'] as string]),
+        ),
       ),
   };
 });
@@ -335,5 +352,82 @@ describe('MongoSettlementStoreLayer', () => {
     );
 
     expect(isStoreFault(error)).toBe(true);
+  });
+});
+
+describe('recording a transfer', () => {
+  it('answers a retry on the same key with the first outcome, and writes once', async () => {
+    const { fake, run, contribute } = world({
+      [AGREEMENT_COLLECTION]: CONTRACT_AGREEMENTS.map(agreement => ({
+        ...serializeEntity(Agreement, agreement),
+        id: agreement.id,
+      })),
+    });
+    await contribute('ord-1', {
+      commissions: [
+        {
+          vendorId: 'v-1',
+          saleAmount: 100,
+          commissionAmount: 10,
+          currency: 'GTQ',
+        },
+      ],
+      unpriced: [],
+      paymentMethod: 'card',
+    });
+    await contribute('ord-1', { ...captured, captured: 100 });
+    await run(({ runs }) => runs.settleOnce());
+    const [payout] = fake.read(VENDOR_PAYOUT_COLLECTION);
+    const transfer = {
+      transferReference: 'TRF-1',
+      at: new Date('2026-10-27T00:00:00.000Z'),
+      commandId: 'key-1',
+    };
+
+    const first = await run(({ disbursement }) =>
+      disbursement.disburse(String(payout?.['id']), transfer),
+    );
+    const retried = await run(({ disbursement }) =>
+      disbursement.disburse(String(payout?.['id']), transfer),
+    );
+
+    expect([first, retried]).toEqual([{ runPaid: true }, { runPaid: true }]);
+    expect(fake.read(VENDOR_PAYOUT_COLLECTION)[0]).toMatchObject({
+      status: 'disbursed',
+      transferReference: 'TRF-1',
+    });
+  });
+
+  it('reads a vendor’s carried payouts, and nobody else’s', async () => {
+    const { run } = world({
+      [VENDOR_PAYOUT_COLLECTION]: [
+        {
+          id: 'p-1',
+          vendorId: 'v-1',
+          amount: -5,
+          currency: 'GTQ',
+          status: 'carried',
+        },
+        {
+          id: 'p-2',
+          vendorId: 'v-1',
+          amount: 9,
+          currency: 'GTQ',
+          status: 'pending',
+        },
+        {
+          id: 'p-3',
+          vendorId: 'v-2',
+          amount: -1,
+          currency: 'GTQ',
+          status: 'carried',
+        },
+      ],
+    });
+
+    // The fake keeps every member; the driver honours the projection.
+    expect(await run(({ ledger }) => ledger.carriedFor('v-1'))).toMatchObject([
+      { id: 'p-1', amount: -5, currency: 'GTQ' },
+    ]);
   });
 });

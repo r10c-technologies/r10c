@@ -116,9 +116,20 @@ export const makeInMemoryProviderEvents = (
  * A {@link ProviderDirectory} held in memory, for the specs of whatever
  * provisions an account. It runs `describeProviderDirectoryContract`.
  */
-export const makeInMemoryProviderDirectory = (): ProviderDirectory => {
+export const makeInMemoryProviderDirectory = (): ProviderDirectory & {
+  /** Every user id an invitation was sent to, in order. */
+  readonly invited: readonly string[];
+  /** Mark a human as having set their credentials: no invitation follows. */
+  readonly activate: (userId: string) => void;
+} => {
   const humans = new Map<string, string>();
+  const invited: string[] = [];
+  const active = new Set<string>();
   return {
+    invited,
+    activate: userId => {
+      active.add(userId);
+    },
     name: 'in-memory',
     findUserIdByEmail: email => Effect.sync(() => humans.get(email)),
     createHuman: human =>
@@ -126,6 +137,12 @@ export const makeInMemoryProviderDirectory = (): ProviderDirectory => {
         const id = `provider-${String(humans.size + 1)}`;
         humans.set(human.email, id);
         return id;
+      }),
+    invite: userId =>
+      Effect.sync(() => {
+        if (active.has(userId)) return 'already-active' as const;
+        invited.push(userId);
+        return 'sent' as const;
       }),
   };
 };

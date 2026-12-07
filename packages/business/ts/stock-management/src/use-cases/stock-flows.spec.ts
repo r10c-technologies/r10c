@@ -27,6 +27,7 @@ const ledger: StockLedger = {
   record: (_org, movement) => Effect.succeed(movement),
   restore: (_org, movement) => Effect.succeed({ _tag: 'restored', movement }),
   releaseExpired: () => Effect.succeed({ released: 0, failed: [] }),
+  reconcile: () => Effect.succeed({ items: 0, drifts: [] }),
   item: () => Effect.succeed(undefined),
 };
 

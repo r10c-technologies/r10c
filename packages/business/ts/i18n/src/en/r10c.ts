@@ -109,11 +109,38 @@ export const r10c: EsR10c = {
   auth: {
     nav: {
       organization: 'My organization',
+      organizations: 'Organizations',
       identity: 'Identity',
       users: 'Users',
       accountSection: 'Account',
       reports: 'Reports',
       modules: 'Modules',
+    },
+    shops: {
+      onboard: 'Open a shop',
+      onboardTitle: 'Open a shop',
+      onboardHint:
+        'The shop starts active, with the modules you choose, and its first admin is mailed an invitation. It appears on the storefront once its admin states its fiscal details.',
+      name: 'Shop name',
+      slug: 'Identifier',
+      modules: 'Modules',
+      adminName: 'Admin’s name',
+      onboardSubmit: 'Open shop',
+      cancel: 'Cancel',
+      modulesLoading: 'Reading the shop’s modules…',
+      modulesUnreadable:
+        'The shop’s modules could not be read, so none can be changed now. Close this and try again.',
+      entitlementsHint:
+        'The shop’s people are signed out, and their next session carries the modules chosen here.',
+      suspendHint:
+        'The shop stops selling: its products leave the storefront, its checkouts are refused and its people cannot sign in.',
+      inviteHint:
+        'Another admin, or the same one again: inviting the same address re-sends the invitation.',
+      readiness: 'Ready to sell',
+      fiscalIdentity: 'Fiscal details',
+      agreement: 'Commission agreement',
+      done: '{{label}}: done',
+      pending: '{{label}}: pending',
     },
     modules: {
       overline: 'Organization',
@@ -918,6 +945,9 @@ export const r10c: EsR10c = {
     },
   },
   settlement: {
+    disbursement: {
+      hint: 'Record the transfer that paid this amount:',
+    },
     nav: {
       settlement: 'Settlement',
       agreements: 'Agreements',

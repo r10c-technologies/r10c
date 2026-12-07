@@ -1,6 +1,7 @@
 import {
   deserializeSingleEntity,
   envelopeEntityName,
+  NotFound,
   serializeEntity,
   Unavailable,
 } from '@entifix/core';
@@ -12,14 +13,20 @@ import {
 import { collectedByVendor } from '@r10c/business-ts-sales-vocabulary';
 import {
   Agreement,
+  type CarriedPayout,
   type CollectedBy,
   CommissionEntry,
   type CommissionEntryKind,
   type FoldOutcome,
+  netCarried,
+  PayoutDisbursementTag,
   payoutFor,
+  PayoutNotPending,
+  payoutStatusFor,
   returnReversalOf,
   reversalOf,
   type RunOutcome,
+  runStatusFor,
   SaleJoinTag,
   SettlementLedgerTag,
   SettlementRun,
@@ -27,7 +34,7 @@ import {
   type VendorCommission,
   VendorPayout,
 } from '@r10c/business-ts-settlement-management';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Option } from 'effect';
 import type { ClientSession, Db } from 'mongodb';
 
 export const AGREEMENT_COLLECTION = envelopeEntityName(Agreement);
@@ -36,6 +43,22 @@ export const SETTLEMENT_RUN_COLLECTION = envelopeEntityName(SettlementRun);
 export const VENDOR_PAYOUT_COLLECTION = envelopeEntityName(VendorPayout);
 /** One join record per order: both halves of the sale and of its reversal. */
 export const PENDING_SALE_COLLECTION = 'settlement_pending_sale';
+
+/**
+ * A vendor's carried payouts: what a run nets into its own (in its unit) and
+ * what the balance nets the same way, so the two cannot read differently.
+ */
+const carriedOf = (db: Db, vendorId: string, session?: ClientSession) =>
+  db
+    .collection<CarriedPayout>(VENDOR_PAYOUT_COLLECTION)
+    .find(
+      { vendorId, status: 'carried' },
+      {
+        ...(session === undefined ? {} : { session }),
+        projection: { _id: 0, id: 1, amount: 1, currency: 1 },
+      },
+    )
+    .toArray();
 
 interface PendingSale {
   readonly orderId: string;
@@ -100,6 +123,12 @@ export const ensureSettlementIndexes = (db: Db) =>
           { vendorId: 1, runId: 1 },
           { unique: true, name: 'vendor_run_1' },
         );
+      await db
+        .collection(VENDOR_PAYOUT_COLLECTION)
+        .createIndex({ vendorId: 1, status: 1 }, { name: 'vendor_status_1' });
+      await db
+        .collection(VENDOR_PAYOUT_COLLECTION)
+        .createIndex({ runId: 1, status: 1 }, { name: 'run_status_1' });
       await db
         .collection(SETTLEMENT_RUN_COLLECTION)
         .createIndex({ periodStart: 1, periodEnd: 1 }, { name: 'period_1' });
@@ -411,7 +440,7 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
       Effect.gen(function* () {
         const runId = globalThis.crypto.randomUUID();
         const entries = db.collection<LedgerLine>(COMMISSION_ENTRY_COLLECTION);
-        const runDocument = (status: 'calculated' | 'cancelled') => {
+        const runDocument = (status: 'calculated' | 'paid' | 'cancelled') => {
           const run = new SettlementRun(periodStart, periodEnd);
           run.id = runId;
           run.status = status;
@@ -458,11 +487,34 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
         const payouts: Record<string, unknown>[] = [];
         for (const [vendorId, lines] of groups) {
           // Never empty: a vendor is grouped only by pushing a row onto it.
-          const { amount, currency } = yield* payoutFor(
+          const owed = yield* payoutFor(
             vendorId,
             lines as [LedgerLine, ...LedgerLine[]],
           );
-          const payout = new VendorPayout(runId, vendorId, amount, currency);
+          // Earlier claw-backs come out of this run's payout (ADR 0058 §9),
+          // marked netted into it in this unit, so none is netted twice.
+          const carried = yield* inUnitPromise(() =>
+            carriedOf(db, vendorId, session),
+          );
+          const { amount, netted } = netCarried(owed, carried);
+          if (netted.length > 0) {
+            yield* inUnitPromise(() =>
+              db
+                .collection(VENDOR_PAYOUT_COLLECTION)
+                .updateMany(
+                  { id: { $in: [...netted] }, status: 'carried' },
+                  { $set: { status: 'netted', nettedIntoRunId: runId } },
+                  { session },
+                ),
+            );
+          }
+          const payout = new VendorPayout(
+            runId,
+            vendorId,
+            amount,
+            owed.currency,
+          );
+          payout.status = payoutStatusFor(amount);
           payout.id = globalThis.crypto.randomUUID();
           payouts.push({
             ...serializeEntity(VendorPayout, payout),
@@ -474,10 +526,15 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
             .collection(VENDOR_PAYOUT_COLLECTION)
             .insertMany(payouts, { session }),
         );
+        // A run that owes nobody anything — every payout carried — is paid as
+        // it is written: nothing in it is waiting for a transfer.
+        const status = runStatusFor(
+          payouts.map(payout => payout['status'] as string | undefined),
+        );
         yield* inUnitPromise(() =>
           db
             .collection(SETTLEMENT_RUN_COLLECTION)
-            .insertOne(runDocument('calculated'), { session }),
+            .insertOne(runDocument(status), { session }),
         );
         return {
           kind: 'calculated',
@@ -487,6 +544,53 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
           payouts: payouts.length,
           entries: rows.length,
         } as const;
+      });
+
+    const disburse = (
+      session: ClientSession,
+      payoutId: string,
+      transferReference: string,
+      at: Date,
+    ) =>
+      Effect.gen(function* () {
+        const payouts = db.collection(VENDOR_PAYOUT_COLLECTION);
+        const moved = yield* inUnitPromise(() =>
+          payouts.findOneAndUpdate(
+            { id: payoutId, status: 'pending' },
+            {
+              $set: { status: 'disbursed', transferReference, disbursedAt: at },
+            },
+            { session, projection: { _id: 0, runId: 1 } },
+          ),
+        );
+        if (moved === null) {
+          const exists = yield* inUnitPromise(() =>
+            payouts.countDocuments({ id: payoutId }, { session, limit: 1 }),
+          );
+          return yield* Effect.fail(
+            exists === 0
+              ? new NotFound({ entity: 'vendor-payout' })
+              : new PayoutNotPending({ payoutId }),
+          );
+        }
+        const runId = String(moved['runId']);
+        const owed = yield* inUnitPromise(() =>
+          payouts.countDocuments(
+            { runId, status: 'pending' },
+            { session, limit: 1 },
+          ),
+        );
+        if (owed > 0) return { runPaid: false };
+        yield* inUnitPromise(() =>
+          db
+            .collection(SETTLEMENT_RUN_COLLECTION)
+            .updateOne(
+              { id: runId, status: 'calculated' },
+              { $set: { status: 'paid' } },
+              { session },
+            ),
+        );
+        return { runPaid: true };
       });
 
     return Layer.mergeAll(
@@ -512,6 +616,32 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
               )
               .toArray(),
           ),
+        carriedFor: vendorId => promise(() => carriedOf(db, vendorId)),
+      }),
+      // Recording a transfer (ADR 0058 §9): one conditional write on
+      // `pending`, and the run paid in the same unit once nothing in it is
+      // owed. Claimed on the request's key, so a retry answers the first.
+      Layer.succeed(PayoutDisbursementTag, {
+        disburse: (payoutId, { transferReference, at, commandId }) =>
+          Effect.gen(function* () {
+            const outcome = yield* units.run(
+              unit =>
+                disburse(unit.handle.session, payoutId, transferReference, at),
+              {
+                ...(commandId === undefined
+                  ? {}
+                  : { claim: { kind: 'command' as const, commandId } }),
+                replay: value => value,
+              },
+            );
+            if (outcome._tag === 'committed') return outcome.value;
+            if (outcome._tag === 'aborted')
+              return yield* Effect.fail(outcome.reason);
+            // A retry of a recorded transfer: what the first one answered.
+            return Option.getOrUndefined(outcome.replay) as {
+              readonly runPaid: boolean;
+            };
+          }),
       }),
       Layer.succeed(SaleJoinTag, {
         agreementsFor,
