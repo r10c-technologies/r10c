@@ -7,6 +7,7 @@ import {
   useCase,
 } from '@entifix/core';
 import { MODULES } from '@r10c/business-ts-authz-grants';
+import { isEmailAddress } from '@r10c/utils-ts-type';
 import { Effect, Schema } from 'effect';
 
 import { Organization } from '../../entities/organization';
@@ -22,6 +23,7 @@ import {
   OrganizationLifecycleTag,
   type ShopAdmin,
 } from '../../ports/organization-lifecycle';
+import { ORGANIZATION_TRANSITIONS } from '../../values/organization-transitions';
 
 /** Lowercase words joined by single hyphens, as a shop is spelled aloud. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -99,7 +101,7 @@ export interface Invitee {
 }
 
 const checkedAddress = (email: string) =>
-  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  isEmailAddress(email)
     ? Effect.succeed(email.trim().toLowerCase())
     : Effect.fail(new InvalidOnboarding({ field: 'adminEmail' }));
 
@@ -248,7 +250,10 @@ export class SetEntitlementsUC {
   placement: 'context-independent',
   labelKey: 'entity:organization.useCases.suspend',
   payload: SuspensionPayload,
-  availableWhen: { member: 'status', in: ['active'] },
+  availableWhen: {
+    member: 'status',
+    in: [ORGANIZATION_TRANSITIONS.suspend.from],
+  },
   form: 'organization-suspension',
   errors: [
     NotFound,
@@ -274,7 +279,7 @@ export class SuspendOrganizationUC {
         reason,
       );
       yield* revokeMembers(members);
-      return { status: 'suspended' as const };
+      return { status: ORGANIZATION_TRANSITIONS.suspend.to };
     });
   }
 }
@@ -291,7 +296,10 @@ export class SuspendOrganizationUC {
   binding: 'entity',
   placement: 'context-independent',
   labelKey: 'entity:organization.useCases.reinstate',
-  availableWhen: { member: 'status', in: ['suspended'] },
+  availableWhen: {
+    member: 'status',
+    in: [ORGANIZATION_TRANSITIONS.reinstate.from],
+  },
   confirm: {
     tone: 'neutral',
     messageKey: 'entity:organization.useCases.reinstateConfirm',
@@ -308,7 +316,7 @@ export class ReinstateOrganizationUC {
         '',
       );
       yield* revokeMembers(members);
-      return { status: 'active' as const };
+      return { status: ORGANIZATION_TRANSITIONS.reinstate.to };
     });
   }
 }

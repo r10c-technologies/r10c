@@ -1,4 +1,5 @@
 import { Failure, type FieldProblem, Invalid, openStruct } from '@entifix/core';
+import { isEmailAddress } from '@r10c/utils-ts-type';
 import { Effect, Schema } from 'effect';
 
 import {
@@ -71,8 +72,6 @@ const COUNTRY_CODE = '502';
 const NATIONAL_DIGITS = 8;
 /** Separators a person types inside a number: spaces, dashes, dots, brackets. */
 const SEPARATORS = /[\s\-.()]/g;
-/** One `@`, something either side, a dot in the domain. Deliverability is the mail's to prove. */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * The eight national digits of a Guatemalan phone, or `undefined`. Accepts
@@ -124,7 +123,7 @@ export const contactProblems = (value: unknown, at = ''): FieldProblem[] => {
           ),
         ]
       : []),
-    ...(typeof email === 'string' && EMAIL.test(email.trim())
+    ...(typeof email === 'string' && isEmailAddress(email)
       ? []
       : [problem(`${at}/email`, EMAIL_NOT_VALID, 'the email is not valid')]),
     ...destinationProblems(record['destination'], `${at}/destination`),

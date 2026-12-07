@@ -21,8 +21,8 @@ import {
   makeInMemorySessionScopeResolver,
 } from '../../testing/index.js';
 import { SESSION_IDLE_TTL_SECONDS } from '../../values/index.js';
+import { providerSessionOf } from './reopen-session.js';
 import {
-  providerSessionOf,
   SWITCH_ORGANIZATION,
   SwitchOrganizationInputTag,
   SwitchOrganizationUC,
@@ -207,6 +207,36 @@ describe('SwitchOrganizationUC', () => {
       outcome._tag === 'Failure' ? outcome.failure : undefined,
     ).toBeInstanceOf(NotAMember);
     expect([...sessions.records.keys()]).toEqual(['s-old']);
+  });
+
+  it('refuses a switch from inside a crossing, which ends by its own verb', async () => {
+    const sessions = makeSessions(new Date(Date.now() + HOUR).toISOString());
+    const old = sessions.records.get('s-old') as SessionRecord;
+    sessions.records.set('s-old', {
+      ...old,
+      attributes: { acting: { id: 'c-1', mode: 'read', endsAt: 1 } },
+    });
+
+    const outcome = await Effect.runPromise(
+      SwitchOrganizationUC.run().pipe(
+        Effect.provideService(SwitchOrganizationInputTag, {
+          userId: 'u-1',
+          sessionId: 's-old',
+          organizationId: 'org-b',
+        }),
+        Effect.provideService(SessionStoreTag, sessions.store),
+        Effect.provideService(SessionScopeResolverTag, resolver),
+        Effect.provideService(IdTokenStoreTag, makeInMemoryIdTokenStore()),
+        Effect.provideService(
+          ProviderSessionIndexTag,
+          makeInMemoryProviderSessionIndex(),
+        ),
+        Effect.flip,
+      ),
+    );
+
+    expect(outcome._tag).toBe('LeaveCrossingFirst');
+    expect(sessions.records.has('s-old')).toBe(true);
   });
 
   it('is unbound, needs no confirmation, and derives its permission', () => {

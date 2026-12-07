@@ -443,6 +443,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // `UserDevice` through a guarded route, so the write grant is gone rather
     // than left behind to look like it still authorizes something.
     `${AUTHN_DOMAIN}:user-device:read`,
+    // Who from the platform went into this shop, why and for how long — the
+    // shop's own access log (ADR 0012). authn-service narrows the read to the
+    // session's active organization, so an admin sees their own shop's
+    // crossings and nobody else's.
+    `${AUTHN_DOMAIN}:crossing:read`,
   ],
   // The developer tier: everything, including future tooling not yet modelled.
   'super-admin': [
@@ -506,5 +511,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'party-management:organization:suspend',
     'party-management:organization:reinstate',
     'party-management:organization:invite-admin',
+    // Going into one shop to help, and coming back (ADR 0012): a **read**
+    // crossing, which the fleet policy refuses every write but leaving, and
+    // the record of every crossing ever opened. ⚠️ `crossing:act` — the
+    // crossing that may write — is deliberately named on no role: only the
+    // wildcard above reaches it, so narrowing that wildcard takes it away
+    // first, and no rung below can ever be given it by an edit to one line.
+    `${AUTHN_DOMAIN}:crossing:open`,
+    `${AUTHN_DOMAIN}:crossing:end`,
+    `${AUTHN_DOMAIN}:crossing:read`,
   ],
 };

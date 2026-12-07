@@ -364,7 +364,41 @@ export const entity: EsEntity = {
       lastSeenAt: 'Last seen',
     },
   },
+  crossing: {
+    label: 'Platform access',
+    plural: 'Platform accesses',
+    useCases: {
+      open: 'View as this shop',
+      act: 'Act as this shop',
+      end: 'Leave the shop',
+    },
+    fields: {
+      id: 'ID',
+      operatorUserId: 'Platform user',
+      operatorName: 'Platform person',
+      organizationId: 'Shop',
+      reason: 'Reason',
+      mode: 'Scope',
+      status: 'Status',
+      startedAt: 'Started',
+      endsAt: 'Ends',
+      endedAt: 'Ended',
+      endedBy: 'Ended by',
+    },
+    values: {
+      mode: { read: 'Read only', act: 'Can write' },
+      status: { open: 'Open', ended: 'Ended' },
+      endedBy: {
+        operator: 'The platform person',
+        expiry: 'Expiry',
+        suspension: 'Shop suspension',
+      },
+    },
+  },
   organization: {
+    form: {
+      editTitle: 'Edit organization',
+    },
     label: 'Organization',
     plural: 'Organizations',
     useCases: {

@@ -18,6 +18,9 @@
       "path": "../../packages/shells/next/i18n-catalog"
     },
     {
+      "path": "../edge"
+    },
+    {
       "path": "../../packages/business/ts/tax-policy"
     },
     {

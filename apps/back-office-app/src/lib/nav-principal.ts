@@ -1,4 +1,4 @@
-import { ACCESS_COOKIE } from '@entifix/core';
+import { ACCESS_COOKIE, type ActingMark, actingMarkOf } from '@entifix/core';
 import { unverifiedClaims } from '@entifix/jwt';
 import { cookies } from 'next/headers';
 
@@ -27,6 +27,11 @@ export interface NavPrincipal {
    * vendedores", and decides no access at all (#559).
    */
   readonly partyRole?: string;
+  /**
+   * The operator's crossing this session is (ADR 0012), for the banner that
+   * says so on every page. Display only, like everything here.
+   */
+  readonly acting?: ActingMark;
 }
 
 /**
@@ -50,12 +55,14 @@ export async function navPrincipal(): Promise<NavPrincipal> {
   const organizationId = claims?.activeOrganizationId;
   const entitlements = claims?.entitlements;
   const partyRole = claims?.partyRole;
+  const acting = actingMarkOf(claims?.acting);
 
   return {
     roles: Array.isArray(claims?.roles) ? claims.roles : [],
     ...(typeof organizationId === 'string' ? { organizationId } : {}),
     entitlements: Array.isArray(entitlements) ? entitlements : [],
     ...(typeof partyRole === 'string' ? { partyRole } : {}),
+    ...(acting === undefined ? {} : { acting }),
   };
 }
 

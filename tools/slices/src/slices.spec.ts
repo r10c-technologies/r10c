@@ -2,7 +2,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { type Permission, permissionMatches } from '@entifix/authz';
-import { MODULES, ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
+import {
+  MODULES,
+  ROLE_PERMISSIONS,
+  WILDCARD_ONLY_PERMISSIONS,
+} from '@r10c/business-ts-authz-grants';
 import { describe, expect, it } from 'vitest';
 
 import { FLEET, matchesPattern } from './fleet.js';
@@ -469,7 +473,9 @@ describe('ADR 0026 — declared use cases, their grants and their implementation
   ): Map<string, string[]> => {
     const text = [
       'role-permissions.ts',
-      ...(withCrossings ? ['service-crossing-permissions.ts'] : []),
+      ...(withCrossings
+        ? ['service-crossing-permissions.ts', 'wildcard-only-permissions.ts']
+        : []),
     ]
       .map(name =>
         readFileSync(
@@ -535,6 +541,19 @@ describe('ADR 0026 — declared use cases, their grants and their implementation
           'super-admin can reach it, ' +
           'and super-admin only because *:*:* covers everything.',
       ).toBe(true);
+    }
+  });
+
+  it('names on no role a verb it keeps for the wildcard alone', () => {
+    const named = new Set<string>(
+      Object.values(ROLE_PERMISSIONS).flatMap(grants => [...grants]),
+    );
+    for (const permission of Object.keys(WILDCARD_ONLY_PERMISSIONS)) {
+      expect(
+        named.has(permission),
+        `${permission} is kept for super-admin's wildcard, and a role names ` +
+          'it too: either the role should not hold it, or the line goes.',
+      ).toBe(false);
     }
   });
 

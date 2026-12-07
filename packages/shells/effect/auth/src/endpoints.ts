@@ -1,6 +1,7 @@
 import { endpointGroup, entityApi } from '@entifix/service-shell';
 import {
   authFlowEndpoints,
+  crossingApi,
   entityIdentifierApi,
   organizationApi,
   organizationEndpoints,
@@ -34,6 +35,7 @@ export const endpoints = [
   entityApi(userDeviceApi),
   endpointGroup('user-sessions', ...userSessionEndpoints),
   entityApi(organizationApi),
+  entityApi(crossingApi),
   endpointGroup('organization-fiscal', ...organizationEndpoints),
 ] as const;
 

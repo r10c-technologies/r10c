@@ -56,6 +56,7 @@ export const errors: EsErrors = {
   selectionTooLarge:
     'That selection is too large to act on at once. Narrow the filter or select fewer rows, and try again.',
   invalidQuery: 'The query is not valid.',
+  rateLimited: 'Too many attempts in a row. Wait a minute and try again.',
   notFound: 'The record was not found.',
   alreadyRetired: 'It was already retired.',
   // The one genuinely illegal move in an offering's lifecycle: taking down
@@ -109,6 +110,18 @@ export const errors: EsErrors = {
     'The shop is not in a state that allows that change. Reload to see where it stands.',
   inviteeHoldsAnotherRole:
     'That email belongs to an account with another role. Change its role under Users before inviting it.',
+  invalidCrossing:
+    'Check the access: the shop, the reason and the minutes are required.',
+  crossingAlreadyOpen:
+    'An access is already open from this session. Reload the page.',
+  crossingTooLong:
+    'An access to a shop lasts at most as long as the platform allows.',
+  crossingShopClosed:
+    'That shop is suspended or archived: it cannot be entered.',
+  crossingNotFromOperator:
+    'Only the platform team, from its own session, may enter a shop.',
+  notCrossing: 'This session is not inside a shop.',
+  leaveCrossingFirst: 'Leave the shop you are acting in first.',
   organizationSuspended:
     'Every shop on your account is suspended. Contact the platform team.',
   invalidFiscalIdentity:

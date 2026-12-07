@@ -6,6 +6,7 @@ import type {
   OrganizationNotTransitionable,
   SlugTaken,
 } from '../failures/organization-failures';
+import type { OrganizationTransition } from '../values/organization-transitions';
 
 /** The person a shop is run by, once their account exists (ADR 0097). */
 export interface ShopAdmin {
@@ -22,9 +23,6 @@ export interface Onboarding {
   readonly domains: readonly string[];
   readonly admin: ShopAdmin;
 }
-
-/** A lifecycle move, named as the verb that asks for it. */
-export type OrganizationTransition = 'suspend' | 'reinstate';
 
 /**
  * The user ids of everyone holding a membership in an organization: whose

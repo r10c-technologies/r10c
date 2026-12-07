@@ -32,6 +32,8 @@ export const errors = {
   notAMember: 'No perteneces a esa organización.',
   invalidRequest: 'La solicitud no es válida.',
   invalidBody: 'El cuerpo de la solicitud no es válido.',
+  rateLimited:
+    'Demasiados intentos seguidos. Espera un minuto e inténtalo de nuevo.',
   selectionTooLarge:
     'Esa selección es demasiado grande para actuar sobre ella de una vez. Acota el filtro o selecciona menos filas, e inténtalo de nuevo.',
   paymentDeclined: 'No se pudo procesar el pago. Intenta con otro método.',
@@ -127,6 +129,18 @@ export const errors = {
     'La tienda no está en un estado que permita ese cambio. Recarga para ver su estado actual.',
   inviteeHoldsAnotherRole:
     'Ese correo pertenece a una cuenta con otro rol. Cambia su rol en Usuarios antes de invitarla.',
+  invalidCrossing:
+    'Revisa el acceso: la tienda, el motivo y los minutos son obligatorios.',
+  crossingAlreadyOpen:
+    'Ya hay un acceso abierto desde esta sesión. Recarga la página.',
+  crossingTooLong:
+    'Un acceso a una tienda dura como máximo el tiempo que permite la plataforma.',
+  crossingShopClosed:
+    'Esa tienda está suspendida o archivada: no se puede entrar a ella.',
+  crossingNotFromOperator:
+    'Solo el equipo de la plataforma, desde su propia sesión, puede entrar a una tienda.',
+  notCrossing: 'Esta sesión no está dentro de una tienda.',
+  leaveCrossingFirst: 'Sal primero de la tienda en la que estás actuando.',
   organizationSuspended:
     'Todas las tiendas de tu cuenta están suspendidas. Comunícate con el equipo de la plataforma.',
   invalidFiscalIdentity:

@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoTenantRepositoryFactoryLayer } from '@entifix/mongo';
@@ -24,8 +20,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import {
   endpoints,
@@ -82,7 +78,7 @@ const CONFIGURATION = {
  * resolver, the entity deserialization and the query translation all run their
  * real code. That is what makes a green `mock` run mean something.
  *
- * ⚠️ **`makeStaticPolicyDecision` is the real grant table, never a stub.** It is
+ * ⚠️ **`makeFleetPolicyDecision` is the real grant table, never a stub.** It is
  * what `requirePermission` consults, so replacing it would make every
  * authorization assertion in this suite vacuous.
  */
@@ -98,10 +94,7 @@ const MockAppLayer = (() => {
         audience: AUTH_TOKEN_AUDIENCE,
       }),
     ),
-    Layer.succeed(
-      PolicyDecisionTag,
-      makeStaticPolicyDecision(ROLE_PERMISSIONS),
-    ),
+    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
     // A generic create or update of a revisioned record is idempotent at the edge.
     Layer.succeed(

@@ -23,8 +23,9 @@ crosses from the platform plane into a tenant's storage.
 [0009](adr/0009-catalog-authoring-and-publication.md) (catalog publication) and
 [0010](adr/0010-stock-ledger-reservations-and-concurrency.md) (the stock ledger)
 are **Accepted** and built: the publisher, the projection and the checkout all
-run. Still **Proposed**, and worth reading before designing in those areas:
-[0012](adr/0012-operator-cross-tenant-access.md) (operator cross-tenant access),
+run. [0012](adr/0012-operator-cross-tenant-access.md) (operator cross-tenant
+access) is **Accepted** and built. Still **Proposed**, and worth reading before
+designing in those areas:
 [0013](adr/0013-tenant-storage-on-postgres.md) (tenant storage on Postgres) and
 [0014](adr/0014-entity-specifications-and-the-characteristic-dictionary.md)
 (vendor-authored specifications), and
@@ -566,8 +567,9 @@ Four more, decided in [ADR 0022](adr/0022-v1-marketplace-module-boundaries.md)
 and named here so their absence reads as a decision:
 
 - **Operator moderation of catalogs.** Publication is vendor-initiated and
-  unmoderated. ADR 0012's `Crossing` is not built, which keeps the `auth` store
-  at three bound domains instead of four.
+  unmoderated. ADR 0012's `Crossing` is built for support — an operator reads,
+  or with a second grant acts, inside one shop for a recorded reason — and is
+  an `authn` entity, so the `auth` store stays at three bound domains.
 - **A server-side cart.** It stays a cookie, so the storefront's first response is
   correct with no round trip and the fleet keeps zero anonymous write surfaces.
   The price is multi-device carts and abandoned-cart recovery.

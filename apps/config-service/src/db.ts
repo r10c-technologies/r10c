@@ -508,6 +508,21 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'sweepIntervalMs',
     value: '180000',
   },
+  // An operator's crossing into one shop (ADR 0012): at most an hour, so a
+  // support look ends by itself, and closed records stamped every minute, so
+  // a shop's access log never shows somebody inside who left.
+  {
+    service: 'auth-service',
+    group_name: 'crossing',
+    key: 'maxMinutes',
+    value: '60',
+  },
+  {
+    service: 'auth-service',
+    group_name: 'crossing',
+    key: 'sweepIntervalMs',
+    value: '60000',
+  },
   // How long an access token lives (ADR 0004). Short on purpose — it bounds how
   // long a revoked session keeps working, since verification never consults the
   // store — and a dial rather than a constant so a live pass can shorten it and

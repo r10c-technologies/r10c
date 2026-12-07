@@ -51,4 +51,44 @@ export const authnCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  // An operator's crossing into one shop (ADR 0012): opened from the shop's
+  // record, ended from the banner every page shows while it lasts.
+  {
+    id: 'authn:crossing:open',
+    oda: 'TMFC020',
+    entities: ['authn:crossing', 'party-management:organization'],
+    permissions: ['authn:crossing:open'],
+    screens: ['master:organization'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: 'authn:crossing:act',
+    oda: 'TMFC020',
+    entities: ['authn:crossing', 'party-management:organization'],
+    permissions: ['authn:crossing:act'],
+    screens: ['master:organization'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  // The shop's own log of who from the platform went in, why and for how
+  // long — narrowed to the shop's admin's own organization.
+  {
+    id: 'authn:crossing:read',
+    oda: 'TMFC020',
+    entities: ['authn:crossing'],
+    permissions: ['authn:crossing:read'],
+    screens: ['operation:crossing'],
+    status: 'implemented',
+    verticals: 'all',
+  },
+  {
+    id: 'authn:crossing:end',
+    oda: 'TMFC020',
+    entities: ['authn:crossing'],
+    permissions: ['authn:crossing:end'],
+    screens: [],
+    status: 'implemented',
+    verticals: 'all',
+  },
 ];

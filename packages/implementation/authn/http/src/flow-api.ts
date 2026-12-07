@@ -30,24 +30,26 @@ import {
   OIDC_STATE_TTL_SECONDS,
   OidcProviderTag,
   OrganizationSuspended,
-  type Principal,
   ProviderEventVerifierTag,
   ProviderSessionIndexTag,
   PublicKeySetTag,
   resolveSessionUCFactory,
   resolveSignIn,
+  secondsUntil,
   SESSION_IDLE_TTL_SECONDS,
   SessionExpired,
   SessionIdTag,
-  SessionScopeResolverTag,
   SessionUnresolved,
   type SignInAudience,
   SignInFailed,
+  stillScoped,
+  toPrincipal,
 } from '@r10c/business-ts-authn';
 import { Effect, Schema } from 'effect';
 
 import { establishSession } from './establish-session.js';
 import { asString, bodyOf, readDevice } from './request-body.js';
+import { claimsOf } from './session-answer.js';
 
 /** Namespace for the pending-authorization tokens; see {@link oidcStart}. */
 const OIDC_STATE_PURPOSE = 'oidc-state';
@@ -416,11 +418,7 @@ export const authFlowEndpoints = [
       // is what holds when that revocation failed or a session slipped past
       // it, within one access token's lifetime.
       if (record.activeOrganizationId !== undefined) {
-        const scopes = yield* SessionScopeResolverTag;
-        const live = yield* scopes.isMember(
-          String(record.userId),
-          record.activeOrganizationId,
-        );
+        const live = yield* stillScoped(record, record.activeOrganizationId);
         if (!live) {
           // The refusal is the guarantee, and every refresh makes it again;
           // ending the record is tidying up, so its failure changes nothing.
@@ -429,38 +427,15 @@ export const authFlowEndpoints = [
         }
       }
       const accessToken = yield* tokens.sign(
-        {
-          userId: record.userId,
-          subject: record.subject,
-          sessionId,
-          roles: record.roles,
-          activeOrganizationId: record.activeOrganizationId,
-          partyRole: record.partyRole,
-          partyId: record.partyId,
-          entitlements: record.entitlements,
-        },
+        claimsOf(record),
         lifetime.seconds,
       );
       return {
         accessToken,
         expiresIn: lifetime.seconds,
-        sessionExpiresIn: Math.max(
-          0,
-          Math.floor(
-            (Date.parse(record.absoluteExpiresAt) - Date.now()) / 1000,
-          ),
-        ),
+        sessionExpiresIn: secondsUntil(record.absoluteExpiresAt, 0),
         sessionExpiresAt: record.absoluteExpiresAt,
-        principal: {
-          userId: record.userId,
-          subject: record.subject,
-          sessionId,
-          roles: record.roles,
-          organizationId: record.activeOrganizationId,
-          partyRole: record.partyRole,
-          partyId: record.partyId,
-          attributes: record.attributes,
-        } satisfies Principal,
+        principal: toPrincipal(record),
       };
     }),
   ),

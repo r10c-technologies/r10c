@@ -84,6 +84,15 @@ export const authSlice: SliceDeclaration = {
     'POST /api/organization/:id/suspend',
     'POST /api/organization/:id/reinstate',
     'POST /api/organization/:id/invite-admin',
+    // An operator's crossing into one shop (ADR 0012): opened read-only or
+    // to act, ended by its operator, and read narrowed — every crossing to
+    // the operator, a shop's own to its admin.
+    'GET /api/crossing',
+    'GET /api/crossing/$metadata',
+    'GET /api/crossing/:id',
+    'POST /api/crossing/open',
+    'POST /api/crossing/act',
+    'POST /api/crossing/end',
   ],
   dependantAPIs: [
     'GET /api/config/:service',

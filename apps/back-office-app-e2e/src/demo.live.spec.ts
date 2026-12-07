@@ -14,9 +14,10 @@ import {
 
 /**
  * The demo script's back-office steps, walked against a staged lab
- * (ADR 0095 §5). Each vertical's store admin signs in, and every step the
- * script gives them is opened at the moment `demo:stage` left for it, with
- * the affordance the presenter clicks asserted on screen.
+ * (ADR 0095 §5). The platform's operator signs in for the operator's steps,
+ * then each vertical's store admin for theirs, and every step is opened at
+ * the moment `demo:stage` left for it, with the affordance the presenter
+ * clicks asserted on screen.
  *
  * ⚠️ **It walks; it does not click through.** A step's write is proven by the
  * stage, which makes it through the same routes; here the walk proves that a
@@ -119,13 +120,56 @@ const STEP_ACTIONS: Readonly<Record<string, Action>> = {
       .click();
     await button(page, 'Definir precios');
   },
+  'see-who-went-in': page => screen(page, 'crossings'),
   'take-back-at-the-counter': async (page, vendor) => {
     await openOrder(page, `${vendor.slug}-delivered`);
     await button(page, 'Registrar devolución');
   },
 };
 
+/** The lab's operator (#839): the platform's own steps open the demo. */
+const OPERATOR = 'ada@example.com';
+
+/** What the operator finds at each operator step. */
+const OPERATOR_ACTIONS: Readonly<Record<string, Action>> = {
+  'open-a-shop': async page => {
+    await screen(page, 'organizations');
+    await expect(
+      page.getByRole('link', { name: 'Abrir tienda', exact: true }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+  },
+  'go-into-a-shop': async (page, vendor) => {
+    await page.goto(`/es/organizations/${vendor.organizationId}`);
+    await expect(
+      page.getByRole('heading', { name: 'Entrar a esta tienda' }),
+    ).toBeVisible({ timeout: 20_000 });
+  },
+};
+
 test.afterAll(closeStage);
+
+for (const vendor of SEEDED_VENDORS) {
+  const steps = DEMO_SCRIPTS[vendor.vertical].filter(
+    (step: DemoStep) => step.persona === 'operator',
+  );
+  if (steps.length === 0) continue;
+
+  test.describe(`${vendor.vertical}, as ${OPERATOR}`, () => {
+    test.beforeEach(async ({ context }) => {
+      await seedSession(context, { identifier: OPERATOR });
+    });
+
+    for (const step of steps)
+      test(step.key, async ({ page }) => {
+        const action = OPERATOR_ACTIONS[step.key];
+        expect(
+          action,
+          `no walk for the scripted step '${step.key}'`,
+        ).toBeDefined();
+        await (action as Action)(page, vendor);
+      });
+  });
+}
 
 for (const vendor of SEEDED_VENDORS) {
   const steps = DEMO_SCRIPTS[vendor.vertical].filter(

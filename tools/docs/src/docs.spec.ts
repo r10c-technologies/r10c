@@ -21,6 +21,8 @@ import {
   HEARTBEAT_S,
   ORIGINS,
   publicHost,
+  RATE_LIMITED,
+  rateLimitsOf,
   REALTIME,
   renderEdge,
   toYaml,
@@ -1876,12 +1878,46 @@ const edgeProblems = (input: {
     else if (asTree(stream?.['route'])['timeout'] !== '0s')
       problems.push(`${where}: the stream route times out`);
 
-    for (const format of valuesOf(listener, 'inline_string'))
+    for (const format of valuesOf(listener, 'log_format').flatMap(log =>
+      valuesOf(log, 'inline_string'),
+    ))
       if (
         !String(format).includes('%REQ_WITHOUT_QUERY(:PATH)%') ||
         String(format).includes('%REQ(:PATH)%')
       )
         problems.push(`${where}: an access log writes the query string`);
+
+    // Every limit the table gives this origin is a route of its own, ahead
+    // of the catch-all, metering the method and path it names (#837).
+    const app = ORIGINS.find(known => known.origin === Number(origin));
+    const nextAt = routes.indexOf(next ?? {});
+    for (const limit of app === undefined ? [] : rateLimitsOf(app)) {
+      const at = routes.findIndex(
+        route =>
+          asTree(asTree(route['match'])['safe_regex'])['regex'] ===
+            limit.path &&
+          valuesOf(route['match'] ?? {}, 'exact').includes(limit.method),
+      );
+      const bucket = valuesOf(routes[at] ?? {}, 'max_tokens')[0];
+      if (at === -1 || at > nextAt || Number(bucket) !== limit.perMinute)
+        problems.push(
+          `${where}: ${limit.method} ${limit.path} is not metered at ${String(limit.perMinute)}/min`,
+        );
+    }
+
+    // A metered request answers the fleet's problem body. Matched on the
+    // status, since the rate-limit filter replies before it sets `RL`.
+    const mappers = valuesOf(listener, 'mappers').flatMap(asList).map(asTree);
+    const rl = mappers.find(mapper =>
+      valuesOf(mapper['filter'] ?? {}, 'default_value').some(
+        status => Number(status) === RATE_LIMITED.status,
+      ),
+    );
+    if (
+      valuesOf(rl?.['body_format_override'] ?? {}, 'content_type')[0] !==
+      RATE_LIMITED.contentType
+    )
+      problems.push(`${where}: a rate-limited answer is not problem+json`);
   }
 
   for (const key of ['idle_timeout', 'stream_idle_timeout'])
@@ -1968,6 +2004,65 @@ const gatewayProblems = (input: {
       problems.push(`HTTPRoute ${name}: the stream rule times out`);
   }
 
+  // The same limits per client address (#837), whose 429 is problem+json,
+  // on a proxy that keeps the client's address through GKE's balancer.
+  const policies = kind('BackendTrafficPolicy');
+  for (const origin of ORIGINS) {
+    const limits = rateLimitsOf(origin);
+    if (limits.length === 0) continue;
+    const policy = policies.find(candidate =>
+      valuesOf(candidate['spec'] ?? {}, 'targetRefs')
+        .flatMap(asList)
+        .some(
+          ref =>
+            asTree(ref)['kind'] === 'HTTPRoute' &&
+            asTree(ref)['name'] === origin.app,
+        ),
+    );
+    const rules = valuesOf(policy ?? {}, 'rules')
+      .flatMap(asList)
+      .map(asTree);
+    for (const limit of limits) {
+      const rule = rules.find(candidate =>
+        asList(candidate['clientSelectors']).some(selector => {
+          const tree = asTree(selector);
+          return (
+            asTree(tree['path'])['value'] === limit.path &&
+            valuesOf(tree['methods'] ?? [], 'value').includes(limit.method) &&
+            asTree(tree['sourceCIDR'])['type'] === 'Distinct'
+          );
+        }),
+      );
+      if (asTree(rule?.['limit'])['requests'] !== limit.perMinute)
+        problems.push(
+          `HTTPRoute ${origin.app}: ${limit.method} ${limit.path} is not metered per client at ${String(limit.perMinute)}/min`,
+        );
+    }
+    if (valuesOf(policy ?? {}, 'contentType')[0] !== RATE_LIMITED.contentType)
+      problems.push(
+        `HTTPRoute ${origin.app}: a rate-limited answer is not problem+json`,
+      );
+  }
+  const proxies = kind('EnvoyProxy');
+  const referenced = kind('Gateway').every(gateway =>
+    proxies.some(
+      proxy =>
+        asTree(proxy['metadata'])['name'] ===
+        asTree(
+          asTree(asTree(gateway['spec'])['infrastructure'])['parametersRef'],
+        )['name'],
+    ),
+  );
+  if (
+    !referenced ||
+    !proxies.every(
+      proxy => valuesOf(proxy, 'externalTrafficPolicy')[0] === 'Local',
+    )
+  )
+    problems.push(
+      'the gateway proxy does not keep the client address (externalTrafficPolicy: Local)',
+    );
+
   for (const key of ['idleTimeout', 'connectionIdleTimeout'])
     for (const value of valuesOf(documents as unknown as Yaml, key))
       if (!(seconds(value) > 2 * input.heartbeat))
@@ -1990,10 +2085,16 @@ describe('The edge owns the origins, and every hop holds a quiet stream', () => 
     const statics = asTree(asTree(config)['static_resources']);
     expect(asList(statics['listeners'])).toHaveLength(2);
     expect(asList(statics['clusters'])).toHaveLength(3);
-    // GatewayClass, Gateway, one route per origin plus identity and the
-    // redirect, the issuer and its certificate, and the two traffic policies.
+    // GatewayClass, its EnvoyProxy and the Gateway, one route per origin plus
+    // identity and the redirect, the issuer and its certificate, the two
+    // traffic policies and one limits policy per origin that meters any.
     expect(Object.values(manifests).flat()).toHaveLength(
-      2 + ORIGINS.length + 2 + 2 + 2,
+      3 +
+        ORIGINS.length +
+        2 +
+        2 +
+        2 +
+        ORIGINS.filter(origin => rateLimitsOf(origin).length > 0).length,
     );
   });
 
@@ -2167,6 +2268,68 @@ describe('The edge owns the origins, and every hop holds a quiet stream', () => 
       source['inline_string'] = '%REQ(:PATH)%\n';
       expect(check(planted)).toEqual([
         'listener 3000: an access log writes the query string',
+      ]);
+    });
+
+    it('a limit that is not metered, or a 429 that is not problem+json', () => {
+      const planted = clone(config);
+      const limited = routesOf(planted).find(
+        route => route['name'] === 'limit-oidc-start',
+      );
+      if (!limited) throw new Error('no limit to plant against');
+      // Its bucket gone: the route still matches, and meters nothing.
+      delete limited['typed_per_filter_config'];
+      const listener = listenerOf(planted, 1);
+      const mapper = valuesOf(listener, 'body_format_override')[0] as Record<
+        string,
+        Yaml
+      >;
+      mapper['content_type'] = 'text/plain';
+      expect(check(planted)).toEqual([
+        'listener 3001: GET ^/api/auth/oidc/start$ is not metered at 30/min',
+        'listener 3001: a rate-limited answer is not problem+json',
+      ]);
+    });
+
+    it('a 429 mapper keyed on the RL flag, which fires too late to match', () => {
+      const planted = clone(config);
+      const listener = listenerOf(planted, 1);
+      const mapper = valuesOf(listener, 'mappers')
+        .flatMap(asList)
+        .map(asTree)[0];
+      if (!mapper) throw new Error('no mapper to plant against');
+      mapper['filter'] = { response_flag_filter: { flags: ['RL'] } };
+      expect(check(planted)).toEqual([
+        'listener 3001: a rate-limited answer is not problem+json',
+      ]);
+    });
+
+    it('a cluster limit that is not metered per client, or a proxy that loses the address', () => {
+      const planted = clone(manifests) as Record<
+        string,
+        Record<string, Yaml>[]
+      >;
+      const policy = (planted['traffic-policies.yaml'] ?? []).find(
+        doc => asTree(doc['metadata'])['name'] === 'back-office-app-limits',
+      );
+      const selector = valuesOf(policy ?? {}, 'sourceCIDR')[0] as Record<
+        string,
+        Yaml
+      >;
+      selector['type'] = 'Exact';
+      const proxy = (planted['gateway.yaml'] ?? []).find(
+        doc => doc['kind'] === 'EnvoyProxy',
+      );
+      const service = valuesOf(proxy ?? {}, 'envoyService')[0] as Record<
+        string,
+        Yaml
+      >;
+      service['externalTrafficPolicy'] = 'Cluster';
+      expect(
+        gatewayProblems({ manifests: planted, heartbeat: HEARTBEAT_S }),
+      ).toEqual([
+        'HTTPRoute back-office-app: GET ^/api/auth/oidc/start$ is not metered per client at 30/min',
+        'the gateway proxy does not keep the client address (externalTrafficPolicy: Local)',
       ]);
     });
 

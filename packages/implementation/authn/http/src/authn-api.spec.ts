@@ -16,6 +16,7 @@ import { Declined, NotFound, Unavailable } from '@entifix/core';
 import {
   AccessTokenLifetimeTag,
   AccountRepositoryTag,
+  CrossingStoreTag,
   DevMailboxTag,
   IdentityProviderTag,
   IdTokenStoreTag,
@@ -33,7 +34,9 @@ import {
   UserDeviceRepositoryTag,
 } from '@r10c/business-ts-authn';
 import {
+  crossingOpening,
   makeInMemoryAccountRepository,
+  makeInMemoryCrossingStore,
   makeInMemoryIdTokenStore,
   makeInMemoryNotificationPort,
   makeInMemoryProviderDirectory,
@@ -213,6 +216,9 @@ const world = (
       'logout-empty': {},
     },
   });
+  const crossings = makeInMemoryCrossingStore({
+    shops: [{ id: 'org-x', status: 'active', domains: ['catalog'] }],
+  });
   const layer = Layer.mergeAll(
     Layer.succeed(SessionStoreTag, sessions.store),
     Layer.succeed(OneTimeTokenStoreTag, makeOneTimeTokens()),
@@ -252,6 +258,7 @@ const world = (
     }),
     Layer.succeed(IdTokenStoreTag, makeInMemoryIdTokenStore()),
     Layer.succeed(ProviderSessionIndexTag, makeInMemoryProviderSessionIndex()),
+    Layer.succeed(CrossingStoreTag, crossings.store),
     Layer.succeed(
       OidcProviderTag,
       options.provider === undefined ? scripted : options.provider(scripted),
@@ -293,7 +300,16 @@ const world = (
       oidcCallback.handler({ payload: { code, state, ...extra } }) as never,
     );
   };
-  return { run, signIn, sessions, accounts, notices, events, setParties };
+  return {
+    run,
+    signIn,
+    sessions,
+    accounts,
+    notices,
+    events,
+    setParties,
+    crossings,
+  };
 };
 
 const as =
@@ -679,6 +695,40 @@ describe('a live session', () => {
       failure(await run(refresh.handler({ payload: { sessionId } }))),
     ).toMatchObject({ code: 'sessionExpired' });
     expect(sessions.records.has(sessionId)).toBe(false);
+  });
+
+  it('refreshes a crossing while it is open, and no more once it ended (ADR 0012)', async () => {
+    const { run, sessions, crossings } = world();
+    const TEN_YEARS = 10 * 365 * 24 * 60;
+    await Effect.runPromise(
+      crossings.store.record(crossingOpening('c-1', 'org-x', TEN_YEARS)),
+    );
+    const sessionId = await Effect.runPromise(
+      sessions.store.create(
+        {
+          userId: 'u-ada',
+          subject: 'u-ada',
+          roles: ['super-admin'],
+          attributes: {
+            acting: { id: 'c-1', mode: 'read', endsAt: 4_000_000_000 },
+          },
+          activeOrganizationId: 'org-x',
+          partyRole: 'operator',
+          entitlements: ['catalog'],
+        },
+        { idleTtlSeconds: 3600, absoluteTtlSeconds: 3600 },
+      ),
+    );
+
+    expect(
+      success(await run(refresh.handler({ payload: { sessionId } }))),
+    ).toMatchObject({ accessToken: `token-${sessionId}` });
+
+    await Effect.runPromise(crossings.store.end('c-1', 'operator', new Date()));
+
+    expect(
+      failure(await run(refresh.handler({ payload: { sessionId } }))),
+    ).toMatchObject({ code: 'sessionExpired' });
   });
 
   it('resolves to its principal, and refuses an unknown one', async () => {

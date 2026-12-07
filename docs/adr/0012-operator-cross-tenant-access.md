@@ -1,9 +1,9 @@
 # 12. Operator cross-tenant access is an audited crossing, never a bypass
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-01
 - Area: auth
-- Read when: designing any operator cross-tenant read — a _discretionary_ crossing needing a human's permission, a time box and a `Crossing` record, which is not ADR 0023's determined one. Unbuilt
+- Read when: an operator reads or acts on a shop's data — two permissions, a time box and a `Crossing` written before the session; not ADR 0023's crossing
 - Amended by: [ADR 0020](0020-stores-and-slices.md) — "cross-tenant reporting is
   a projection, not a crossing" becomes checkable: a reporting **Store**
   declaring `truth: projection-of:<store>` is by construction not a crossing.
@@ -11,6 +11,13 @@
   distinguishes this **discretionary** operator crossing from the **determined**
   service crossing. Trigger checked and **not** fired: ADR 0022 keeps publication
   vendor-initiated and unmoderated, so no operator screen reads tenant data yet.
+- Revised: 2026-12-07 — trigger fired by [ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md):
+  an operator opens and suspends shops and had no audited way into one.
+  Accepted, and corrected to what was built — see **As built** below: the
+  permissions are `authn:crossing:{open,act,end,read}`, read-only and writing
+  are two grants, the record is written before the session rather than in its
+  transaction, expiry is a sign-out, and a suspension ends every crossing into
+  the shop. Two follow-ups below are built and struck.
 
 ## Trigger
 
@@ -112,8 +119,59 @@ tenant.
 - **Nothing in the resolver changes**, so this ADR adds no risk to the isolation
   property it depends on.
 
+## As built (2026-12-07, #838)
+
+The decision above holds; these are the facts it did not have.
+
+- **The domain is `authn`, and the permissions are derived.**
+  `platform:organization:act-as` was a placeholder. A crossing mints a session,
+  which is `authn`'s, and a `business:domain` package may not import another
+  domain's, so `Crossing` is an `authn` entity in the `auth` store and its
+  permissions come from `@entity({ domain, key })`: `authn:crossing:open`,
+  `:act`, `:end` and `:read`.
+- **Read-only and writing are two grants**, which was a follow-up. `open` is
+  read-only and named on `super-admin`. `act` may write as the shop and is
+  named on **no** role — reached only through `super-admin`'s `*:*:*`, and
+  listed in `WILDCARD_ONLY_PERMISSIONS` so that "granted to nobody" is a
+  reviewed line rather than a forgotten grant. `@r10c/slices` fails a role
+  that names it.
+- **The mark is entifix's `acting` claim** ([entifix ADR 0039](https://github.com/r10c-technologies/entifix/blob/v0.24.2/docs/adr/0039-an-acting-session-is-marked-and-the-host-decides-what-it-means.md)),
+  `{ id, mode, endsAt }`, carried from the token to `RequestPrincipal.acting`
+  and `PolicySubject.acting`; every guarded request is annotated `acting.id`
+  in its span and log lines. It is not called `crossing` because entifix's
+  `CrossingGuard` is ADR 0023's. What the mark means is r10c's:
+  `makeFleetPolicyDecision` allows a `read` crossing only `read` and leaving
+  (`authn:crossing:end`), an `act` crossing the grant table, and refuses an
+  unknown mode. **Fail-closed**: a `POST` that only reads — `open-receipt`,
+  a search — is refused inside a read-only crossing too.
+- **The record is written first, then the session**, not in one transaction:
+  the record is Mongo (`auth`) and the session Redis (`session`). A mint that
+  fails after the record leaves an **over-record** — a crossing that names no
+  session — which is the safe direction; the reverse would be an unrecorded
+  access. **The record is also the claim**: unique on the operator session it
+  was opened from, so opens racing from one session leave one crossing and
+  one live session, the rest refused.
+- **Expiry is a sign-out.** The session's ceiling is the crossing's end, at
+  most `crossing.maxMinutes` (60, a config row) and never past the operator's
+  own session. The session store cannot rewrite a session, so the operator's
+  own scope is not restored on expiry; they sign in again, one click while the
+  provider's session lives. A sweep every `crossing.sweepIntervalMs` stamps
+  the record `endedBy: 'expiry'`, so the log never shows somebody inside who
+  left. **Salir** (`end`) does restore it: a new session in the operator's
+  own scope, its ceiling the one they had before going in.
+- **A refresh re-checks the crossing**, not a membership — an operator holds
+  none in the shop: open, unexpired, and into a shop still open, or the
+  session ends.
+- **A suspension ends every crossing into the shop** (`endedBy:
+'suspension'`) and revokes their sessions; a closed shop cannot be entered.
+  Inside a crossing, switching organization is refused — leave first.
+- **The shop sees it.** Accesos de la plataforma lists crossings narrowed to
+  the reader: every one to the operator in their own scope, a shop's own to
+  its admin (`authn:crossing:read`). One screen, two audiences, the narrowing
+  in auth-service (ADR 0053).
+
 ## Follow-ups (deliberately out of scope)
 
-- Vendor-visible access logs.
+- ~~Vendor-visible access logs.~~ Built (above).
 - Just-in-time approval for a crossing (a second operator authorizes).
-- Read-only crossings as a distinct, lower-privilege grant.
+- ~~Read-only crossings as a distinct, lower-privilege grant.~~ Built (above).

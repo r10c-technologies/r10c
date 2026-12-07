@@ -1,3 +1,4 @@
+import { ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
 import {
   barrelReaches,
   declaredEntityResources,
@@ -13,6 +14,7 @@ import {
   demoScriptProblems,
   type DemoStep,
   MOMENTS,
+  PERSONAS,
 } from './demo-scripts.js';
 import { DOMAINS } from './domains.js';
 import { CAPABILITIES } from './registry.js';
@@ -278,6 +280,12 @@ describe('Each check can fail (planted)', () => {
 describe('The demo scripts (ADR 0095)', () => {
   it('cite only implemented use cases, on their own screens, granted to whoever clicks', () => {
     expect(demoScriptProblems(DEMO_SCRIPTS, CAPABILITIES, world)).toEqual([]);
+  });
+
+  it('name each persona by a role the grant table holds', () => {
+    expect(
+      Object.values(PERSONAS).filter(role => !(role in ROLE_PERMISSIONS)),
+    ).toEqual([]);
   });
 
   it('script every vertical, and stage every moment they start from', () => {

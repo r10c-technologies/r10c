@@ -10,7 +10,11 @@ import {
   useTabEntityNav,
   wizardTabKind,
 } from '@entifix/next-shell';
-import { UserDetailPage, UsersPage } from '@r10c/shells-next-auth';
+import {
+  crossingCrud,
+  UserDetailPage,
+  UsersPage,
+} from '@r10c/shells-next-auth';
 import { FULFILMENT_CRUDS } from '@r10c/shells-next-fulfilment';
 import {
   CATALOG_IMPORT_LIST_SURFACE,
@@ -319,6 +323,9 @@ export const workspaceRegistryFor = (partyRole: string | undefined) =>
           ...ORDER_CRUDS,
           ...FULFILMENT_CRUDS,
           ...SETTLEMENT_OPERATION_CRUDS,
+          // Every operator crossing into a shop (ADR 0012), produced by
+          // its verbs and authored by nobody.
+          crossingCrud,
         ]),
       ),
     )

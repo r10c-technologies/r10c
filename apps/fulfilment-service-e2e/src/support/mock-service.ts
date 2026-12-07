@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import {
   IdempotencyStoreTag,
   TenantDirectoryTag,
@@ -39,8 +35,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { FlowStarterTag } from '@r10c/business-ts-flow-contracts';
 import {
@@ -83,7 +79,7 @@ export const bus = makeRecordingEventBus();
  * literal. The routes, the tenant resolver, the conditional moves and the
  * outbox all run their real code.
  *
- * ⚠️ **`makeStaticPolicyDecision` is the real grant table, never a stub**, so
+ * ⚠️ **`makeFleetPolicyDecision` is the real grant table, never a stub**, so
  * the vendor verbs are refused to a role without them for the real reason.
  */
 const MockAppLayer = (() => {
@@ -98,10 +94,7 @@ const MockAppLayer = (() => {
         audience: AUTH_TOKEN_AUDIENCE,
       }),
     ),
-    Layer.succeed(
-      PolicyDecisionTag,
-      makeStaticPolicyDecision(ROLE_PERMISSIONS),
-    ),
+    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
     fakeConfigurationLayer(CONFIGURATION),
     Layer.succeed(LoadedConfigurationTag, CONFIGURATION),

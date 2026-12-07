@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoRepositoryFactoryLayer } from '@entifix/mongo';
@@ -32,8 +28,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { MongoSettlementStoreLayer } from '@r10c/implementation-settlement-mongo';
 import {
@@ -208,7 +204,7 @@ const SEED = {
  * the scope predicate and the agreement validator. That is what makes a green
  * `mock` run mean something.
  *
- * ⚠️ **`makeStaticPolicyDecision` is the real grant table, never a stub.** It is
+ * ⚠️ **`makeFleetPolicyDecision` is the real grant table, never a stub.** It is
  * what the permission guard consults, so replacing it would make every
  * authorization assertion here vacuous — including the two that matter most,
  * that **no role** holds `settlement-management:agreement:write` or
@@ -225,7 +221,7 @@ const connections = Layer.mergeAll(
       audience: AUTH_TOKEN_AUDIENCE,
     }),
   ),
-  Layer.succeed(PolicyDecisionTag, makeStaticPolicyDecision(ROLE_PERMISSIONS)),
+  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
   Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
   // A generic create or update of a revisioned record is idempotent at the edge.
   Layer.succeed(

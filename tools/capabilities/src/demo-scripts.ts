@@ -5,12 +5,14 @@ import type { World } from './resolve.js';
 import type { Capability, CapabilityId, Vertical } from './types.js';
 
 /**
- * Who clicks a step: Katherine at the storefront, or the store's own admin
- * (Alan, Margaret or Hedy) in the back office (ADR 0095 §2).
+ * Who clicks a step: Katherine at the storefront, the store's own admin
+ * (Alan, Margaret or Hedy) in the back office (ADR 0095 §2), or Ada, the
+ * platform's operator, who opens shops and goes into one to help (#839).
  */
 export const PERSONAS = {
   buyer: BUYER_ROLE,
   vendor: 'admin',
+  operator: 'super-admin',
 } as const;
 export type Persona = keyof typeof PERSONAS;
 
@@ -57,7 +59,31 @@ export interface DemoStep {
  * through, so the two cannot disagree and neither can drift from the code.
  */
 export const DEMO_SCRIPTS: Readonly<Record<Vertical, readonly DemoStep[]>> = {
+  // The platform opens the demo (#839): Ada onboards a shop, then goes into
+  // the hardware store, read-only, to help Alan — who sees the visit in the
+  // shop’s own access log. Shown once, on the first vertical.
   hardware: [
+    {
+      key: 'open-a-shop',
+      persona: 'operator',
+      capability: 'party-management:organization:onboard',
+      screen: 'master:organization',
+      moment: 'live',
+    },
+    {
+      key: 'go-into-a-shop',
+      persona: 'operator',
+      capability: 'authn:crossing:open',
+      screen: 'master:organization',
+      moment: 'live',
+    },
+    {
+      key: 'see-who-went-in',
+      persona: 'vendor',
+      capability: 'authn:crossing:read',
+      screen: 'operation:crossing',
+      moment: 'live',
+    },
     {
       key: 'buy-by-the-metre',
       persona: 'buyer',

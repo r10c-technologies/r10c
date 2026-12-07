@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import {
   IdempotencyStoreTag,
   TenantDirectoryTag,
@@ -39,8 +35,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { MongoStockLedgerLayer } from '@r10c/implementation-stock-mongo';
 import {
@@ -90,7 +86,7 @@ const CONFIGURATION = {
  * the unique index all run their real code. That is what makes a green `mock`
  * run mean something.
  *
- * ⚠️ **`makeStaticPolicyDecision` is the real grant table, never a stub.** It
+ * ⚠️ **`makeFleetPolicyDecision` is the real grant table, never a stub.** It
  * is what `requirePermission` consults, so replacing it would make every
  * authorization assertion in this suite vacuous — including the one that
  * matters most here, that no role holds `stock-management:reservation:write`.
@@ -107,10 +103,7 @@ const MockAppLayer = (() => {
         audience: AUTH_TOKEN_AUDIENCE,
       }),
     ),
-    Layer.succeed(
-      PolicyDecisionTag,
-      makeStaticPolicyDecision(ROLE_PERMISSIONS),
-    ),
+    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
     fakeConfigurationLayer(CONFIGURATION),
     Layer.succeed(LoadedConfigurationTag, CONFIGURATION),

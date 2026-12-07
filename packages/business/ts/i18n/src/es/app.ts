@@ -475,6 +475,7 @@ export const app = {
       personas: {
         buyer: 'Katherine, compradora',
         vendor: 'El administrador de la tienda',
+        operator: 'Ada, operadora de la plataforma',
       },
       moments: {
         live: 'Nada preparado: se hace en vivo',
@@ -492,6 +493,11 @@ export const app = {
         rated: 'El martillo, calificado por quienes lo recibieron',
       },
       steps: {
+        'open-a-shop': 'Ada abre una tienda e invita a su administrador',
+        'go-into-a-shop':
+          'Ada entra a la ferretería, solo lectura, para ayudar a Alan',
+        'see-who-went-in':
+          'Alan ve en el registro de la tienda quién de la plataforma entró, y por qué',
         'buy-by-the-metre':
           'Katherine compra cable por metro y paga contra entrega',
         'buy-by-the-yard': 'Katherine compra cuerina por yarda',

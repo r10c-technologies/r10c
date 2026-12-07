@@ -14,6 +14,9 @@ import {
   type Origin,
   ORIGINS,
   publicHost,
+  RATE_LIMITED,
+  rateLimitedBody,
+  rateLimitsOf,
   REALTIME,
   upstreamOf,
 } from './routes.js';
@@ -46,12 +49,36 @@ const gatewayClass: Yaml = {
   spec: { controllerName: 'gateway.envoyproxy.io/gatewayclass-controller' },
 };
 
+/**
+ * The edge's own proxy (#837): `externalTrafficPolicy: Local`, so GKE's L4
+ * balancer keeps the client's address rather than a node's, and a per-client
+ * rate limit meters clients rather than nodes.
+ */
+const envoyProxy: Yaml = {
+  apiVersion: ENVOY_GATEWAY,
+  kind: 'EnvoyProxy',
+  metadata: { name: GATEWAY, namespace: FLEET_NAMESPACE },
+  spec: {
+    provider: {
+      type: 'Kubernetes',
+      kubernetes: { envoyService: { externalTrafficPolicy: 'Local' } },
+    },
+  },
+};
+
 const gateway: Yaml = {
   apiVersion: GATEWAY_API,
   kind: 'Gateway',
   metadata: { name: GATEWAY, namespace: FLEET_NAMESPACE },
   spec: {
     gatewayClassName: GATEWAY,
+    infrastructure: {
+      parametersRef: {
+        group: 'gateway.envoyproxy.io',
+        kind: 'EnvoyProxy',
+        name: GATEWAY,
+      },
+    },
     // The reserved address the domain's records point at, so a down and an
     // up never move the edge to a new one (ADR 0083 §5).
     addresses: [{ type: 'IPAddress', value: ADDRESS_PLACEHOLDER }],
@@ -223,6 +250,10 @@ const clientTrafficPolicy: Yaml = {
   },
 };
 
+const UPSTREAM_TIMEOUT: Yaml = {
+  http: { connectionIdleTimeout: seconds(IDLE_TIMEOUT_S) },
+};
+
 /** The upstream side: a held connection to a backend outlives the heartbeat. */
 const backendTrafficPolicy: Yaml = {
   apiVersion: ENVOY_GATEWAY,
@@ -232,11 +263,67 @@ const backendTrafficPolicy: Yaml = {
     targetRefs: [
       { group: 'gateway.networking.k8s.io', kind: 'Gateway', name: GATEWAY },
     ],
-    timeout: {
-      http: { connectionIdleTimeout: seconds(IDLE_TIMEOUT_S) },
-    },
+    timeout: UPSTREAM_TIMEOUT,
   },
 };
+
+/**
+ * One origin's metered routes (#837), the same table the local Envoy renders:
+ * a local bucket per client address (`Distinct` over every address) per
+ * limit, and the fleet's problem body for the `429` it answers.
+ *
+ * ⚠️ A policy on a route replaces the Gateway's for that route rather than
+ * merging with it, so it restates the upstream idle timeout.
+ */
+const rateLimitPolicy = (origin: Origin): Yaml => ({
+  apiVersion: ENVOY_GATEWAY,
+  kind: 'BackendTrafficPolicy',
+  metadata: { name: `${origin.app}-limits`, namespace: FLEET_NAMESPACE },
+  spec: {
+    targetRefs: [
+      {
+        group: 'gateway.networking.k8s.io',
+        kind: 'HTTPRoute',
+        name: origin.app,
+      },
+    ],
+    timeout: UPSTREAM_TIMEOUT,
+    rateLimit: {
+      type: 'Local',
+      local: {
+        rules: rateLimitsOf(origin).map(limit => ({
+          clientSelectors: [
+            {
+              path: { type: 'RegularExpression', value: limit.path },
+              methods: [{ value: limit.method }],
+              sourceCIDR: { type: 'Distinct', value: '0.0.0.0/0' },
+            },
+          ],
+          limit: { requests: limit.perMinute, unit: 'Minute' },
+        })),
+      },
+    },
+    responseOverride: [
+      {
+        match: {
+          statusCodes: [{ type: 'Value', value: RATE_LIMITED.status }],
+        },
+        response: {
+          contentType: RATE_LIMITED.contentType,
+          header: {
+            set: [
+              {
+                name: 'retry-after',
+                value: String(RATE_LIMITED.retryAfter),
+              },
+            ],
+          },
+          body: { type: 'Inline', inline: rateLimitedBody() },
+        },
+      },
+    ],
+  },
+});
 
 /** File name under `infra/cluster/edge/` → its documents. */
 /**
@@ -254,8 +341,14 @@ export const gatewayKustomization = (): Yaml => ({
 export const gatewayManifests = (): Readonly<
   Record<string, readonly Yaml[]>
 > => ({
-  'gateway.yaml': [gatewayClass, gateway],
+  'gateway.yaml': [gatewayClass, envoyProxy, gateway],
   'httproutes.yaml': [...ORIGINS.map(httpRoute), identityRoute, httpsRedirect],
   'tls.yaml': [issuer, certificate],
-  'traffic-policies.yaml': [clientTrafficPolicy, backendTrafficPolicy],
+  'traffic-policies.yaml': [
+    clientTrafficPolicy,
+    backendTrafficPolicy,
+    ...ORIGINS.filter(origin => rateLimitsOf(origin).length > 0).map(
+      rateLimitPolicy,
+    ),
+  ],
 });

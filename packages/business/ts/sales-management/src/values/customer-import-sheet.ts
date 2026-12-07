@@ -11,6 +11,7 @@ import {
   type SheetRow,
 } from '@entifix/core';
 import { buyerTaxOf, normalizeTaxId } from '@r10c/business-ts-tax-policy';
+import { isEmailAddress } from '@r10c/utils-ts-type';
 import { Schema } from 'effect';
 
 import {
@@ -209,9 +210,6 @@ const readRow = (
   };
 };
 
-/** An address with one `@`, something before it and a dotted domain after. */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /** The longest text a name, a phone or an address may be. */
 const MAX_TEXT = 200;
 
@@ -247,7 +245,7 @@ export const customerRowRefusal = (
       : at('invalidTaxId', 'taxId');
   if (row.phone !== undefined && row.phone.trim().length > MAX_TEXT)
     return at(CUSTOMER_IMPORT_CELL_INVALID, 'phone');
-  if (row.email !== undefined && !EMAIL.test(row.email.trim()))
+  if (row.email !== undefined && !isEmailAddress(row.email))
     return at(CUSTOMER_IMPORT_CELL_INVALID, 'email');
   const statesMoney =
     row.creditLimit !== undefined || row.openingBalance !== undefined;

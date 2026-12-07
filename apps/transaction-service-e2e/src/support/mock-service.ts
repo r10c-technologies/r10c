@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import { ServiceCrossingTokenTag } from '@entifix/service-shell';
@@ -23,8 +19,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { flowCatalog } from '@r10c/shells-effect-flow-catalog';
 import {
@@ -92,7 +88,7 @@ export const DELIVERY_DIALS = {
  * The `mock` composition root: the real routes, guards and grant table over
  * the engine's fake and stated vendor facts.
  *
- * ⚠️ **`makeStaticPolicyDecision` is the real grant table, never a stub.**
+ * ⚠️ **`makeFleetPolicyDecision` is the real grant table, never a stub.**
  */
 const MockAppLayer = Layer.mergeAll(
   Layer.succeed(FlowEngineTag, engine),
@@ -139,7 +135,7 @@ const MockAppLayer = Layer.mergeAll(
   Layer.succeed(BuyerTermsTag, {
     termsOf: () => Effect.succeed(undefined),
   }),
-  Layer.succeed(PolicyDecisionTag, makeStaticPolicyDecision(ROLE_PERMISSIONS)),
+  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
   Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
   fakeConfigurationLayer(CONFIGURATION),
   Layer.succeed(LoadedConfigurationTag, CONFIGURATION),

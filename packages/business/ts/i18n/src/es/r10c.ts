@@ -120,6 +120,19 @@ export const r10c = {
       accountSection: 'Cuenta',
       reports: 'Consultas',
       modules: 'Módulos',
+      operations: 'Operaciones',
+      crossings: 'Accesos de la plataforma',
+    },
+    crossing: {
+      title: 'Entrar a esta tienda',
+      hint: 'Queda registrado quién entró, cuándo y por qué, y la tienda lo ve en sus Accesos de la plataforma.',
+      minutes: 'Minutos',
+      write: 'Con escritura (puede cambiar sus registros)',
+      actingRead:
+        'Estás viendo {{organization}} en solo lectura hasta las {{endsAt}}.',
+      actingWrite:
+        'Estás actuando como {{organization}}, con escritura, hasta las {{endsAt}}.',
+      leave: 'Salir de la tienda',
     },
     shops: {
       onboard: 'Abrir tienda',

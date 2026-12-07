@@ -6,7 +6,8 @@ import type { Principal } from '../values';
 import type { AccountRepository } from './account.repository';
 import type { IdentityProvider } from './identity-provider.repository';
 
-const toPrincipal = (record: SessionRecord): Principal => ({
+/** The principal a stored session stands for. */
+export const toPrincipal = (record: SessionRecord): Principal => ({
   userId: record.userId,
   subject: record.subject,
   sessionId: record.sessionId,

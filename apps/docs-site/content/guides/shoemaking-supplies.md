@@ -23,6 +23,13 @@ detrás de cada paso.
   :use-case[party-management:organization:suspend],
   :use-case[party-management:organization:reinstate]. Una tienda suspendida
   no se ve en la tienda en línea, no vende y sus miembros no entran.
+- Para ayudar, la plataforma puede entrar a la tienda por un tiempo
+  limitado y con un motivo: en solo lectura
+  :use-case[authn:crossing:open], o con escritura
+  :use-case[authn:crossing:act]. Cada entrada queda registrada, y el
+  administrador de la tienda ve quién entró, cuándo y por qué en sus Accesos
+  de la plataforma :use-case[authn:crossing:read]. Suspender la tienda
+  termina las entradas abiertas.
 - Ver qué módulos tiene contratados la tienda, y si cada uno está
   funcionando: :use-case[access-management:entitlement:read].
 - Registrar los datos fiscales de la tienda

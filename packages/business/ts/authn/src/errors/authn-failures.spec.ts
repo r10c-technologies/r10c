@@ -3,13 +3,20 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AccountInactive,
+  CrossingAlreadyOpen,
+  CrossingNotFromOperator,
+  CrossingShopClosed,
+  CrossingTooLong,
   EmailRequired,
   IdentifierInUse,
   IdentifierRequired,
   InvalidCredentials,
+  InvalidCrossing,
   InvalidRequest,
   InvalidState,
+  LeaveCrossingFirst,
   NotAMember,
+  NotCrossing,
   NothingToUpdate,
   OrganizationSuspended,
   ProviderUnavailable,
@@ -93,6 +100,48 @@ describe('the authn refusals', () => {
       'identifier already in use',
       'sign-in could not be resolved',
       'the identity provider could not be provisioned',
+    ]);
+  });
+});
+
+describe('the crossing refusals', () => {
+  it('carry their codes, categories and messages', () => {
+    const refusals = [
+      new InvalidCrossing({ field: 'reason' }),
+      new CrossingTooLong({ maxMinutes: 60 }),
+      new CrossingShopClosed(),
+      new CrossingNotFromOperator(),
+      new NotCrossing(),
+      new CrossingAlreadyOpen(),
+      new LeaveCrossingFirst(),
+    ];
+
+    expect(
+      refusals.map(refusal => [
+        refusal.code,
+        refusal.category,
+        refusal.message,
+      ]),
+    ).toEqual([
+      ['invalidCrossing', 'invalid', "the crossing's reason is not valid"],
+      ['crossingTooLong', 'invalid', 'a crossing lasts at most 60 minutes'],
+      ['crossingShopClosed', 'forbidden', 'that shop is suspended or archived'],
+      [
+        'crossingNotFromOperator',
+        'forbidden',
+        'a crossing starts from an operator session of its own',
+      ],
+      ['notCrossing', 'conflict', 'this session is not an open crossing'],
+      [
+        'crossingAlreadyOpen',
+        'conflict',
+        'a crossing is already open from this session',
+      ],
+      [
+        'leaveCrossingFirst',
+        'conflict',
+        'end the crossing before switching organization',
+      ],
     ]);
   });
 });

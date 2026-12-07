@@ -252,14 +252,12 @@ export async function OfferingListing({
         .map(brand => ({ id: String(brand.id), name: brand.name })),
       ...(vendorId === undefined
         ? {
-            // A suspended seller sells nothing here, so it is no choice either
-            // (ADR 0097).
-            seller: vendors
-              .filter(vendor => !vendor.suspended)
-              .map(vendor => ({
-                id: vendor.vendorId,
-                name: vendor.displayName,
-              })),
+            // A suspended seller is no choice: marketplace-service serves
+            // none (ADR 0097).
+            seller: vendors.map(vendor => ({
+              id: vendor.vendorId,
+              name: vendor.displayName,
+            })),
           }
         : {}),
     },

@@ -41,6 +41,34 @@ export const AGREEMENT_COLLECTION = envelopeEntityName(Agreement);
 export const COMMISSION_ENTRY_COLLECTION = envelopeEntityName(CommissionEntry);
 export const SETTLEMENT_RUN_COLLECTION = envelopeEntityName(SettlementRun);
 export const VENDOR_PAYOUT_COLLECTION = envelopeEntityName(VendorPayout);
+/**
+ * Every listed vendor's carried payouts, in one read: a run nets each
+ * vendor's own, and one query per vendor made a run's cost grow with the
+ * number of sellers it paid.
+ */
+const carriedByVendor = (
+  db: Db,
+  vendorIds: readonly string[],
+  session: ClientSession,
+) =>
+  db
+    .collection<CarriedPayout & { vendorId: string }>(VENDOR_PAYOUT_COLLECTION)
+    .find(
+      { vendorId: { $in: [...vendorIds] }, status: 'carried' },
+      {
+        session,
+        projection: { _id: 0, id: 1, amount: 1, currency: 1, vendorId: 1 },
+      },
+    )
+    .toArray()
+    .then(rows => {
+      const byVendor = new Map<string, CarriedPayout[]>();
+      for (const { vendorId, ...payout } of rows) {
+        byVendor.set(vendorId, [...(byVendor.get(vendorId) ?? []), payout]);
+      }
+      return byVendor;
+    });
+
 /** One join record per order: both halves of the sale and of its reversal. */
 export const PENDING_SALE_COLLECTION = 'settlement_pending_sale';
 
@@ -48,15 +76,12 @@ export const PENDING_SALE_COLLECTION = 'settlement_pending_sale';
  * A vendor's carried payouts: what a run nets into its own (in its unit) and
  * what the balance nets the same way, so the two cannot read differently.
  */
-const carriedOf = (db: Db, vendorId: string, session?: ClientSession) =>
+const carriedOf = (db: Db, vendorId: string) =>
   db
     .collection<CarriedPayout>(VENDOR_PAYOUT_COLLECTION)
     .find(
       { vendorId, status: 'carried' },
-      {
-        ...(session === undefined ? {} : { session }),
-        projection: { _id: 0, id: 1, amount: 1, currency: 1 },
-      },
+      { projection: { _id: 0, id: 1, amount: 1, currency: 1 } },
     )
     .toArray();
 
@@ -485,29 +510,28 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
         const groups: Array<readonly [string, LedgerLine[]]> = [];
         byVendor.forEach((lines, vendorId) => groups.push([vendorId, lines]));
         const payouts: Record<string, unknown>[] = [];
+        // Earlier claw-backs come out of this run's payouts (ADR 0058 §9),
+        // read for every vendor at once and marked netted into it in this
+        // unit, so none is netted twice.
+        const carried = yield* inUnitPromise(() =>
+          carriedByVendor(
+            db,
+            groups.map(([vendorId]) => vendorId),
+            session,
+          ),
+        );
+        const nettedIds: string[] = [];
         for (const [vendorId, lines] of groups) {
           // Never empty: a vendor is grouped only by pushing a row onto it.
           const owed = yield* payoutFor(
             vendorId,
             lines as [LedgerLine, ...LedgerLine[]],
           );
-          // Earlier claw-backs come out of this run's payout (ADR 0058 §9),
-          // marked netted into it in this unit, so none is netted twice.
-          const carried = yield* inUnitPromise(() =>
-            carriedOf(db, vendorId, session),
+          const { amount, netted } = netCarried(
+            owed,
+            carried.get(vendorId) ?? [],
           );
-          const { amount, netted } = netCarried(owed, carried);
-          if (netted.length > 0) {
-            yield* inUnitPromise(() =>
-              db
-                .collection(VENDOR_PAYOUT_COLLECTION)
-                .updateMany(
-                  { id: { $in: [...netted] }, status: 'carried' },
-                  { $set: { status: 'netted', nettedIntoRunId: runId } },
-                  { session },
-                ),
-            );
-          }
+          nettedIds.push(...netted);
           const payout = new VendorPayout(
             runId,
             vendorId,
@@ -520,6 +544,17 @@ export const MongoSettlementStoreLayer = Layer.unwrap(
             ...serializeEntity(VendorPayout, payout),
             id: payout.id,
           });
+        }
+        if (nettedIds.length > 0) {
+          yield* inUnitPromise(() =>
+            db
+              .collection(VENDOR_PAYOUT_COLLECTION)
+              .updateMany(
+                { id: { $in: nettedIds }, status: 'carried' },
+                { $set: { status: 'netted', nettedIntoRunId: runId } },
+                { session },
+              ),
+          );
         }
         yield* inUnitPromise(() =>
           db

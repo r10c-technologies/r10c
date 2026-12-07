@@ -8,6 +8,7 @@ import { DEFAULT_ROLE, Roles } from '@r10c/business-ts-authz-grants';
 import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { Crossing } from './crossing/crossing.entity.js';
 import {
   EntityIdentifier,
   IdentifierType,
@@ -231,5 +232,63 @@ describe('UserDevice', () => {
     expect(permissionForEntity(UserDevice, 'read')).toBe(
       'authn:user-device:read',
     );
+  });
+});
+
+describe('Crossing', () => {
+  it('round-trips every accessor through its setter', () => {
+    const crossing = new Crossing('u-ada', 'org-1');
+    const at = new Date('2026-12-07T12:00:00.000Z');
+    crossing.id = 'c-1';
+    crossing.operatorUserId = 'u-grace';
+    crossing.operatorName = 'Grace Hopper';
+    crossing.organizationId = 'org-2';
+    crossing.reason = 'an import';
+    crossing.mode = 'act';
+    crossing.status = 'ended';
+    crossing.startedAt = at;
+    crossing.endsAt = at;
+    crossing.endedAt = at;
+    crossing.endedBy = 'expiry';
+
+    expect([
+      crossing.id,
+      crossing.operatorUserId,
+      crossing.operatorName,
+      crossing.organizationId,
+      crossing.reason,
+      crossing.mode,
+      crossing.status,
+      crossing.endedBy,
+    ]).toEqual([
+      'c-1',
+      'u-grace',
+      'Grace Hopper',
+      'org-2',
+      'an import',
+      'act',
+      'ended',
+      'expiry',
+    ]);
+    expect([crossing.startedAt, crossing.endsAt, crossing.endedAt]).toEqual([
+      at,
+      at,
+      at,
+    ]);
+  });
+
+  it('starts open, in read mode, and is never created by a save', () => {
+    const crossing = new Crossing();
+
+    expect([crossing.status, crossing.mode, crossing.operatorUserId]).toEqual([
+      'open',
+      'read',
+      '',
+    ]);
+    expect(permissionForEntity(Crossing, 'read')).toBe('authn:crossing:read');
+    expect(
+      describeEntityColumns(Crossing).find(column => column.name === 'status')
+        ?.filterable,
+    ).toBe(true);
   });
 });

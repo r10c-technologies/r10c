@@ -45,7 +45,7 @@ export function StoreHeader({
           Visible only while focused. */}
       <a
         href="#content"
-        className="sr-only focus-ring focus:not-sr-only focus:absolute focus:top-s focus:left-s focus:z-overlay focus:rounded-md focus:bg-surface-elevated focus:px-s focus:py-2xs focus:text-content"
+        className="focus:z-overlay sr-only focus-ring focus:not-sr-only focus:absolute focus:top-s focus:left-s focus:rounded-md focus:bg-surface-elevated focus:px-s focus:py-2xs focus:text-content"
       >
         {t('storefront.nav.skipToContent')}
       </a>

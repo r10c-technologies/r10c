@@ -2,6 +2,7 @@ import { type Permission, permissionMatches } from '@entifix/authz';
 import {
   ROLE_PERMISSIONS,
   SERVICE_CROSSING_PERMISSIONS,
+  WILDCARD_ONLY_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { FLOW_RECIPES } from '@r10c/shells-effect-flow-catalog';
 import { AUTH_NAV } from '@r10c/shells-next-auth/server';
@@ -88,7 +89,10 @@ export const realWorld = ({
     recipes: new Set(Object.keys(FLOW_RECIPES)),
     filterable: (resource, member) =>
       filterable.get(resource)?.has(member) ?? false,
+    // A verb kept for the wildcard alone is granted, deliberately, to nobody
+    // by name (`WILDCARD_ONLY_PERMISSIONS`, ADR 0012).
     granted: permission =>
+      Object.hasOwn(WILDCARD_ONLY_PERMISSIONS, permission) ||
       held.some(grant => permissionMatches(grant, permission as Permission)),
     crossing: new Set<string>(SERVICE_CROSSING_PERMISSIONS),
     screens: new Set([

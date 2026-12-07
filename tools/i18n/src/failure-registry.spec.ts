@@ -1,4 +1,5 @@
 import { Failure } from '@entifix/core';
+import { RATE_LIMITED } from '@r10c/edge';
 import { R10C_RESOURCES as resources } from '@r10c/i18n-catalog';
 import { describe, expect, it } from 'vitest';
 
@@ -81,5 +82,11 @@ describe('Every catalog key has something behind it', () => {
     expect(orphanKeys({ ...catalogs.es, notAFailure: 'x' }, known)).toEqual([
       'notAFailure',
     ]);
+  });
+});
+
+describe('The edge’s refusal is a code the catalogs know', () => {
+  it('answers a metered request with a registered failure’s code (#837)', () => {
+    expect(registeredCodes()).toContain(RATE_LIMITED.code);
   });
 });
