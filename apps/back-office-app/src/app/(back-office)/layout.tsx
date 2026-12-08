@@ -33,7 +33,5 @@ export default async function BackOfficeLayout({
     redirect('/home');
   }
 
-  return (
-    <BackOfficeChrome label={principal.subject}>{children}</BackOfficeChrome>
-  );
+  return <BackOfficeChrome>{children}</BackOfficeChrome>;
 }

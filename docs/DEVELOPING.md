@@ -1482,6 +1482,26 @@ it ran beside a `dev` fleet it left every service of that fleet down, and the
 walk signed in against no auth-service (`?error=providerUnavailable`). Playwright alone
 reuses the servers `dev` started.
 
+**The backup recordings** (#708) are the same walks, filmed. `DEMO_RECORD=1`
+turns every walked step into a 1280×720 video, one folder per step, under
+`dist/demo-recordings/<app>/` (`withDemoRecording` in
+`@r10c/capabilities/demo-recording`). A presenter whose network fails plays
+the step instead of clicking it, so record after a stage, on the machine that
+presents. A walk opens each step's screen at its staged moment and clicks
+nothing through, so a recording shows where the presenter would click, not the
+click. Each run replaces its app's folder, so record both walks last:
+
+```sh
+DEMO_RECORD=1 E2E_PROFILE=live pnpm exec playwright test -c apps/back-office-app-e2e/playwright.config.ts demo.live crossing.live
+DEMO_RECORD=1 E2E_PROFILE=live pnpm exec playwright test -c apps/marketplace-app-e2e/playwright.config.ts demo.live
+```
+
+⚠️ **The demo needs no network if it runs on the lab.** The whole fleet, the
+identity provider, the mailbox and the sample media are local; only the
+cloud environment is reached over the internet. The fallback order is: the
+cloud fleet, then the laptop's lab (reset and staged the day before — a stage
+takes about twelve minutes, so never on the day), then the recordings.
+
 ## Flows, fragments and the checks that hold them
 
 A step a flow takes is a **fragment**, declared by the domain that owns it in

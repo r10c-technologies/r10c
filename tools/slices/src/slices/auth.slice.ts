@@ -102,6 +102,7 @@ export const authSlice: SliceDeclaration = {
     'POST /api/membership/:id/assign-roles',
     'GET /api/member-grants',
     'GET /api/auth/permissions',
+    'GET /api/auth/profile',
     // An operator's crossing into one shop (ADR 0012): opened read-only or
     // to act, ended by its operator, and read narrowed — every crossing to
     // the operator, a shop's own to its admin.

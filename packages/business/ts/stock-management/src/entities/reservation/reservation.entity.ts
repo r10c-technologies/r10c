@@ -41,6 +41,10 @@ import {
   key: 'reservation',
   labelKey: 'entity:reservation.label',
   pluralKey: 'entity:reservation.plural',
+  // Called by what it holds. Undeclared, the first text member named it, and
+  // that was `reference` — a checkout's `<group>:<line>`, shown raw as the
+  // record's title and crumb (MVP pre-flight, #697).
+  labelMember: 'offeringId',
   // A hold is taken by checkout's crossing per ADR 0023, never by a person.
   creatable: false,
 })

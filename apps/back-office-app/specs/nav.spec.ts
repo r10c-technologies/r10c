@@ -1,3 +1,6 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { r10cCatalogs } from '@r10c/business-ts-i18n';
 
 import {
@@ -5,6 +8,8 @@ import {
   itemsNamedLikeTheirSection,
   NAV,
   navBreadcrumbLabels,
+  sectionLanding,
+  sectionRoots,
   sidebarNav,
   visibleNav,
 } from '../src/lib/nav';
@@ -72,9 +77,9 @@ describe('visibleNav', () => {
     const staff = (grants: readonly string[]) =>
       labels(visibleNav(principal({ roles: ['staff'], grants })));
     expect(staff([])).not.toContain('r10c:marketplaceAdmin.nav.products');
-    expect(
-      staff(['product-configuration-management:*:read']),
-    ).toContain('r10c:marketplaceAdmin.nav.products');
+    expect(staff(['product-configuration-management:*:read'])).toContain(
+      'r10c:marketplaceAdmin.nav.products',
+    );
   });
 
   it('applies both ceilings, not whichever one passes', () => {
@@ -221,5 +226,35 @@ describe('copy by party role', () => {
     expect(navBreadcrumbLabels(translate, 'vendor')['vendor-payout']).toBe(
       'r10c:settlement.nav.payouts_vendor',
     );
+  });
+});
+
+/**
+ * Every crumb is a link, so every section root a crumb names needs a page
+ * (MVP pre-flight, #697: `/catalog`, `/settlement` and six more answered 404).
+ */
+describe('section crumbs', () => {
+  const app = join(import.meta.dirname, '../src/app');
+  const groups = readdirSync(app).filter(entry => entry.startsWith('('));
+  const hasPage = (root: string) =>
+    groups.some(group => existsSync(join(app, group, root, 'page.tsx')));
+
+  it('has a page behind every section root a crumb links to', () => {
+    expect(sectionRoots().filter(root => !hasPage(root))).toEqual([]);
+  });
+
+  it('names the roots nested items sit under, and no item of its own', () => {
+    expect(sectionRoots()).toContain('catalog');
+    expect(sectionRoots()).not.toContain('home');
+  });
+
+  it('lands on the first item under the section the caller may see', () => {
+    expect(sectionLanding(principal(), 'catalog')).toMatch(/^\/catalog\//);
+  });
+
+  it('lands on the dashboard when the caller sees nothing there', () => {
+    expect(
+      sectionLanding(principal({ roles: [], entitlements: [] }), 'settlement'),
+    ).toBe('/home');
   });
 });

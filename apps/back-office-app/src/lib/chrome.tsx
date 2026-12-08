@@ -38,14 +38,7 @@ import { accessTokenExpiresIn, navPrincipal } from './nav-principal';
  * this host now, so the menu links to paths on this origin instead of across to
  * an app on another port.
  */
-export async function BackOfficeChrome({
-  children,
-  label,
-}: {
-  children: ReactNode;
-  /** Shown in the account menu. The principal's subject where one is loaded. */
-  label?: string;
-}) {
+export async function BackOfficeChrome({ children }: { children: ReactNode }) {
   const principal = await navPrincipal();
   const tokenExpiresInSeconds = await accessTokenExpiresIn();
   const locale = await getRequestLocale();
@@ -93,7 +86,7 @@ export async function BackOfficeChrome({
               organizations to act for (#527). */}
           <OrganizationSwitcherButton />
           <AccountMenu
-            label={label ?? translateKey('r10c:auth.account.menu')}
+            label={translateKey('r10c:auth.account.menu')}
             items={accountPaths(locale)}
           />
         </>

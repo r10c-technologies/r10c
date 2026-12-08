@@ -400,6 +400,10 @@ export const entity = {
     },
   },
   crossing: {
+    form: {
+      editTitle: 'Acceso de la plataforma',
+      newTitle: 'Nuevo acceso de la plataforma',
+    },
     label: 'Acceso de la plataforma',
     plural: 'Accesos de la plataforma',
     useCases: {
@@ -504,6 +508,10 @@ export const entity = {
     },
   },
   membership: {
+    form: {
+      editTitle: 'Miembro del equipo',
+      newTitle: 'Nuevo miembro del equipo',
+    },
     label: 'Miembro del equipo',
     plural: 'Equipo',
     useCases: {
@@ -519,6 +527,10 @@ export const entity = {
     },
   },
   role: {
+    form: {
+      editTitle: 'Editar rol',
+      newTitle: 'Nuevo rol',
+    },
     label: 'Rol',
     plural: 'Roles',
     useCases: {
@@ -578,6 +590,10 @@ export const entity = {
     },
   },
   'offering-hold': {
+    form: {
+      editTitle: 'Retención',
+      newTitle: 'Retener una oferta',
+    },
     label: 'Retención',
     plural: 'Retenciones',
     fields: {

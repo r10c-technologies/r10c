@@ -17,6 +17,7 @@ import {
   SAMPLE_BRANDS,
   SAMPLE_CATEGORIES,
   sampleCategory,
+  sampleSkuOf,
   SEEDED_VENDORS,
 } from '@r10c/utils-ts-fleet';
 
@@ -27,6 +28,11 @@ export interface SeededOffering {
   readonly name: string;
   /** The specification's `code`, copied onto the snapshot as merchandising. */
   readonly code: string;
+  /**
+   * The vendor's own code (#780), which the product page states as its
+   * `sku` ahead of the specification's `code`.
+   */
+  readonly sku: string;
   /** The category's `code` — the slug `/c/<code>` carries. */
   readonly categoryCode: string;
   /** The category's Spanish name, the category page's heading on `/es`. */
@@ -54,6 +60,7 @@ const ALL_OFFERINGS: readonly SeededOffering[] = SEEDED_VENDORS.flatMap(
         offeringId: `${vendor.idPrefix}product-offering-${String(index + 1)}`,
         name: product.name,
         code: `P-${String(index + 1).padStart(4, '0')}`,
+        sku: sampleSkuOf(product),
         categoryCode: category.code,
         categoryName: category.name.es,
         categoryKey: product.category,

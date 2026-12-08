@@ -226,7 +226,15 @@ export function ProductCard({
           )}
         </Stack>
 
-        {chips === undefined ? null : <Cluster gap="3xs">{chips}</Cluster>}
+        {/*
+          A chip never runs wider than the card: two columns at 390px leave a
+          card about 170px wide, and a wider chip scrolled the whole page.
+        */}
+        {chips === undefined ? null : (
+          <Cluster gap="3xs" className="min-w-0 [&>*]:max-w-full">
+            {chips}
+          </Cluster>
+        )}
 
         {/*
           Stacked, not side by side. Beside the price, availability fit or

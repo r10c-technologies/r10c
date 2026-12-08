@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { isMockProfile } from '@entifix/testing-e2e';
 import { defineEntifixE2eConfig } from '@entifix/testing-e2e/playwright';
 import { workspaceRoot } from '@nx/devkit';
+import { withDemoRecording } from '@r10c/capabilities/demo-recording';
 
 const READY_PATH = '/api/health';
 
@@ -23,7 +24,7 @@ const mock = isMockProfile();
  * which base URL is used — lives in the shared preset. See
  * the `@entifix/testing-e2e` README.
  */
-export default defineEntifixE2eConfig({
+const config = defineEntifixE2eConfig({
   configFile: __filename,
   appDir: 'apps/back-office-app',
   port: 3001,
@@ -75,4 +76,10 @@ export default defineEntifixE2eConfig({
         : []),
     ],
   },
+});
+
+/** `DEMO_RECORD=1` films the demo walk (#708). */
+export default withDemoRecording(config, {
+  app: 'back-office-app',
+  workspaceRoot,
 });

@@ -142,7 +142,8 @@ export const r10c = {
       pickerHint:
         'Marca lo que puede hacer quien tenga este rol. Solo aparecen los módulos de tu tienda, y no puedes dar lo que tú no tienes.',
       granted: 'Lo que permite',
-      grantsNothing: 'Este rol todavía no permite nada. Usa «Definir permisos».',
+      grantsNothing:
+        'Este rol todavía no permite nada. Usa «Definir permisos».',
       everything: 'Todo el módulo',
       actions: {
         read: 'Ver',
@@ -237,13 +238,13 @@ export const r10c = {
     account: {
       overline: 'Cuenta',
       title: 'Mi cuenta',
-      subtitle: 'Tu identidad y tu acceso a la flota r10c.',
+      subtitle: 'Quién eres aquí, y lo que tu cuenta puede hacer.',
       menu: 'Cuenta',
       identifiers: 'Identificadores',
       noIdentifiers: 'Sin identificadores registrados.',
-      userId: 'ID de usuario',
-      subject: 'Sujeto',
-      session: 'Sesión',
+      name: 'Nombre',
+      email: 'Correo',
+      organization: 'Tienda',
       roles: 'Roles',
       none: 'Ninguno',
       failed: 'No pudimos cargar tu cuenta.',
@@ -400,7 +401,7 @@ export const r10c = {
         heading: 'Incluye',
         item: '{{quantity}} × {{name}}',
       },
-      variantCount: 'Disponible en {{count}} versiones',
+      variantCount: '{{count}} versiones',
       soldBy: 'Vendido por {{seller}}',
       rating: {
         short_one: '★ {{average}} ({{count}} valoración)',

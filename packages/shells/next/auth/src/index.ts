@@ -54,4 +54,4 @@ export { UsersPage } from './client/user-list-page';
 export { NewUserPage } from './client/user-new-page';
 export { UserSessionsPanel } from './client/user-sessions-panel';
 export { UserDetailPage } from './client/user-single-page';
-export type { Principal } from './principal-types';
+export type { Principal, Profile } from './principal-types';

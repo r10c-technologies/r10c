@@ -334,12 +334,17 @@ export function OrganizationSwitcherButton() {
 
   if (rows === undefined || rows === null || rows.length < 2) return null;
   const current = rows.find(row => row.current);
+  // Not on a phone: the header holds the search, this and the account menu
+  // in 390px, and with a shop's full name it pushed every page sideways (MVP
+  // pre-flight, #697). There the command palette's `switch-organization`
+  // opens the same dialog.
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
       onClick={chooseOrganization}
+      className="max-sm:hidden"
     >
       {t('auth.organizations.trigger', {
         name: current?.name ?? t('auth.organizations.unnamed'),

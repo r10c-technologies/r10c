@@ -70,7 +70,8 @@ const [
   refresh,
   resolveSession,
 ] = authFlowEndpoints;
-const [mySessions, myMemberships, myDevices, devOutbox] = sessionEndpoints;
+const [mySessions, myMemberships, myProfile, myDevices, devOutbox] =
+  sessionEndpoints;
 const [signOutSession] = userDeviceApi.options.useCases;
 const [userSessions] = userSessionEndpoints;
 const [updateAspects, revokeSessions, signOutOthers, switchOrganization] =
@@ -845,6 +846,39 @@ describe('switching organization', () => {
         current: true,
       },
     ]);
+  });
+
+  it('names the caller, their address and the shop the session acts for', async () => {
+    const { run, signIn, setParties } = world();
+    const signedIn = success(await signIn('code-ada')) as {
+      principal: { userId: string };
+    };
+    const userId = signedIn.principal.userId;
+    setParties(seat(userId));
+
+    expect(
+      success(
+        await run(
+          as({ userId, organizationId: 'org-b' })(
+            myProfile.handler({} as never),
+          ),
+        ),
+      ),
+    ).toEqual({
+      displayName: 'Ada Lovelace',
+      email: 'ada@example.com',
+      organizationName: 'Org B',
+    });
+  });
+
+  it('answers only what it knows of a caller with no account or shop', async () => {
+    const { run } = world();
+
+    expect(
+      success(
+        await run(as({ userId: 'u-none' })(myProfile.handler({} as never))),
+      ),
+    ).toEqual({});
   });
 
   it('answers a new session in the chosen organization, and ends the old one', async () => {

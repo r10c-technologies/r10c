@@ -17,3 +17,15 @@ export interface Principal {
   readonly organizationId?: string | null;
   readonly attributes: Readonly<Record<string, unknown>>;
 }
+
+/**
+ * The caller in words, as auth-service's `/api/auth/profile` answers: what an
+ * account page shows where the token holds only ids. Each member is absent
+ * when unknown.
+ */
+export interface Profile {
+  readonly displayName?: string;
+  readonly email?: string;
+  /** The shop the session acts for. */
+  readonly organizationName?: string;
+}

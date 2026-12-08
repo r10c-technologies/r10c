@@ -9,7 +9,7 @@
  * `@entifix/next-shell` splits its own `/server`.
  */
 export { AUTH_NAV } from './nav';
-export type { Principal } from './principal-types';
+export type { Principal, Profile } from './principal-types';
 export {
   membershipProxyRoute,
   roleListRoute,
@@ -50,6 +50,7 @@ export {
   userSessionListRoute,
 } from './server/routes';
 export { sessionPermissions } from './server/session-permissions';
+export { sessionProfile } from './server/session-profile';
 // People, as a source the command palette can search (ADR 0040). Contributed
 // beside `AUTH_NAV`, so a host that mounts this shell gains both together.
 export { AUTH_SEARCH_SOURCES } from './server/search-sources';

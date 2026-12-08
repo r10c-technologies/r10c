@@ -366,6 +366,10 @@ export const entity: EsEntity = {
     },
   },
   crossing: {
+    form: {
+      editTitle: 'Platform access',
+      newTitle: 'New platform access',
+    },
     label: 'Platform access',
     plural: 'Platform accesses',
     useCases: {
@@ -470,6 +474,10 @@ export const entity: EsEntity = {
     },
   },
   membership: {
+    form: {
+      editTitle: 'Team member',
+      newTitle: 'New team member',
+    },
     label: 'Team member',
     plural: 'Team',
     useCases: {
@@ -485,6 +493,10 @@ export const entity: EsEntity = {
     },
   },
   role: {
+    form: {
+      editTitle: 'Edit role',
+      newTitle: 'New role',
+    },
     label: 'Role',
     plural: 'Roles',
     useCases: {
@@ -544,6 +556,10 @@ export const entity: EsEntity = {
     },
   },
   'offering-hold': {
+    form: {
+      editTitle: 'Hold',
+      newTitle: 'Hold an offering',
+    },
     label: 'Hold',
     plural: 'Holds',
     fields: {
