@@ -38,9 +38,24 @@ const call = async (
   const text = await res.text();
   return {
     status: res.status,
-    body: (text === '' ? {} : JSON.parse(text)) as Record<string, any>,
+    body: (text === '' ? {} : JSON.parse(text)) as Answer,
   };
 };
+
+/** A specification as the service answers it: the members these tests read. */
+interface Specification {
+  readonly id: string;
+  readonly name: string;
+  readonly lifecycleStatus: string;
+  readonly contentHash?: string;
+  readonly [member: string]: unknown;
+}
+
+/** One record, a page of them, or a refusal: read as whichever was asked. */
+interface Answer {
+  readonly code?: string;
+  readonly data: Specification & { readonly items: readonly Specification[] };
+}
 
 const create = (name: string) =>
   call('POST', KEY, { meta: { type: 'entity', entity: KEY }, data: { name } });

@@ -215,6 +215,16 @@ const SCREENS = [
   },
 ] as const;
 
+type Page = import('@playwright/test').Page;
+type Ready = (typeof SCREENS)[number]['ready'];
+
+/** What a screen exists to show: one of its records, or a named element. */
+const readyOn = (page: Page, ready: Ready) => {
+  if ('record' in ready) return record(page, ready.record);
+  const { role, ...options } = ready;
+  return page.getByRole(role, options);
+};
+
 for (const palette of PALETTES) {
   test(`every screen type meets the gate in ${palette}`, async ({ page }) => {
     // About twenty seconds a screen, the keyboard walk being most of it.
@@ -228,12 +238,7 @@ for (const palette of PALETTES) {
         // A list waits on one of its records, in whichever layout it is in:
         // a wide list pivots to cards at the default viewport (entifix ADR
         // 0027), and the gate judges whichever one a user is shown.
-        if ('record' in ready) {
-          await expect(record(page, ready.record).first()).toBeVisible();
-        } else {
-          const { role, ...options } = ready;
-          await expect(page.getByRole(role, options).first()).toBeVisible();
-        }
+        await expect(readyOn(page, ready).first()).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute(
           'data-theme',
           palette,

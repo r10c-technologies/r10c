@@ -66,6 +66,12 @@ const stockOf = async (offeringId: string) => {
 const key = () => `"${randomBytes(16).toString('hex')}"`;
 
 /** The demo vendor's catalog, as the back office calls it. */
+/** What the service answers: a record's members, or a refusal's code. */
+interface Answer {
+  readonly code?: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
 const admin = async (
   method: 'GET' | 'POST' | 'PUT',
   path: string,
@@ -83,14 +89,14 @@ const admin = async (
   const text = await res.text();
   return {
     status: res.status,
-    body: (text === '' ? {} : JSON.parse(text)) as Record<string, any>,
+    body: (text === '' ? {} : JSON.parse(text)) as Answer,
   };
 };
 
 const offering = async (id: string) =>
   (await admin('GET', `product-offering/${id}`)).body['data'] as Record<
     string,
-    any
+    unknown
   >;
 
 // End to end includes the receipt mail, so it needs a mailbox to read.
@@ -537,7 +543,7 @@ it('sets a seeded price’s tiers by its verb, once per revision, and guards the
   );
   const read = (await admin('GET', `product-offering-price/${priceId}`)).body[
     'data'
-  ] as Record<string, any>;
+  ] as Record<string, unknown>;
   const tiers = [
     { from: 500, amount: 700 },
     { from: 1000, amount: 600 },
@@ -578,7 +584,7 @@ it('sets a seeded price’s tiers by its verb, once per revision, and guards the
 
   // A save carries the tiers across, and refuses a base lowered onto them.
   const current = (await admin('GET', `product-offering-price/${priceId}`))
-    .body['data'] as Record<string, any>;
+    .body['data'] as Record<string, unknown>;
   expect(current['tiers']).toEqual(tiers);
   const lowered = await admin('PUT', `product-offering-price/${priceId}`, {
     meta: { type: 'entity', entity: 'product-offering-price' },

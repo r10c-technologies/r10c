@@ -23,6 +23,12 @@ const TACO = offeringIdOf(HARDWARE, 'taco-fisher');
 const TACO_SKU = 'TACO-FISHER';
 const HAMMER = offeringIdOf(HARDWARE, 'martillo-16');
 
+/** What the service answers: a record's members, or a refusal's code. */
+interface Answer {
+  readonly code?: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
 const admin = async (
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
@@ -40,14 +46,14 @@ const admin = async (
   const text = await res.text();
   return {
     status: res.status,
-    body: (text === '' ? {} : JSON.parse(text)) as Record<string, any>,
+    body: (text === '' ? {} : JSON.parse(text)) as Answer,
   };
 };
 
 const offering = async (id: string) =>
   (await admin('GET', `product-offering/${id}`)).body['data'] as Record<
     string,
-    any
+    unknown
   >;
 
 const projected = async (offeringId: string) =>
@@ -93,7 +99,7 @@ const importRows = async (rows: readonly unknown[]) => {
     rows,
   });
   expect(answered.status).toBe(200);
-  return answered.body['data'] as Record<string, any>;
+  return answered.body['data'] as Record<string, unknown>;
 };
 
 it('carries a seeded SKU to the storefront and its search words', async () => {

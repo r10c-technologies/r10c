@@ -52,7 +52,7 @@ const importSheet = async (
   );
   return {
     status: res.status,
-    body: (await res.json()) as Record<string, any>,
+    body: (await res.json()) as Record<string, unknown>,
   };
 };
 
