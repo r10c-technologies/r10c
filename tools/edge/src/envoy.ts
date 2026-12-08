@@ -8,6 +8,10 @@ import {
   LOCAL_UPSTREAM_HOST,
   type Origin,
   ORIGINS,
+  RATE_LIMITED,
+  type RateLimit,
+  rateLimitedBody,
+  rateLimitsOf,
   REALTIME,
   upstreamOf,
 } from './routes.js';
@@ -63,6 +67,52 @@ const cluster = (name: string, port: number): Yaml => ({
   },
 });
 
+const LOCAL_RATELIMIT = 'envoy.filters.http.local_ratelimit';
+const LOCAL_RATELIMIT_TYPE = `${TYPE}.filters.http.local_ratelimit.v3.LocalRateLimit`;
+const ALWAYS = {
+  default_value: { numerator: 100, denominator: 'HUNDRED' },
+};
+
+/**
+ * A metered route (#837): Next's own route, ahead of the catch-all, carrying
+ * its bucket. One bucket per route per Envoy — locally every client shares
+ * Docker's NAT address, so it is one bucket for everyone (ADR 0058).
+ */
+const limitedRoute = (origin: Origin, limit: RateLimit): Yaml => ({
+  name: `limit-${limit.name}`,
+  match: {
+    safe_regex: { regex: limit.path },
+    headers: [{ name: ':method', string_match: { exact: limit.method } }],
+  },
+  route: {
+    cluster: nextCluster(origin),
+    timeout: '0s',
+    idle_timeout: seconds(IDLE_TIMEOUT_S),
+  },
+  typed_per_filter_config: {
+    [LOCAL_RATELIMIT]: {
+      '@type': LOCAL_RATELIMIT_TYPE,
+      stat_prefix: `limit_${limit.name.replaceAll('-', '_')}`,
+      token_bucket: {
+        max_tokens: limit.perMinute,
+        tokens_per_fill: limit.perMinute,
+        fill_interval: seconds(RATE_LIMITED.retryAfter),
+      },
+      filter_enabled: { runtime_key: 'limit_enabled', ...ALWAYS },
+      filter_enforced: { runtime_key: 'limit_enforced', ...ALWAYS },
+      response_headers_to_add: [
+        {
+          append_action: 'OVERWRITE_IF_EXISTS_OR_ADD',
+          header: {
+            key: 'retry-after',
+            value: String(RATE_LIMITED.retryAfter),
+          },
+        },
+      ],
+    },
+  },
+});
+
 /**
  * The routes of one origin, most specific first.
  *
@@ -88,6 +138,7 @@ const routes = (origin: Origin): Yaml => [
     match: { path_separated_prefix: REALTIME.prefix },
     route: { cluster: REALTIME_CLUSTER },
   },
+  ...rateLimitsOf(origin).map(limit => limitedRoute(origin, limit)),
   {
     name: 'next',
     match: { prefix: '/' },
@@ -145,7 +196,41 @@ const listener = (origin: Origin): Yaml => {
                   },
                 },
               ],
+              // A metered request is answered the fleet's problem body,
+              // never Envoy's plain-text one (#837). Matched on the status:
+              // the rate-limit filter replies before it sets its `RL` flag, so
+              // a flag filter never fires. A mapper sees local replies only,
+              // so Next's own 429s pass through untouched.
+              local_reply_config: {
+                mappers: [
+                  {
+                    filter: {
+                      status_code_filter: {
+                        comparison: {
+                          op: 'EQ',
+                          value: {
+                            default_value: RATE_LIMITED.status,
+                            runtime_key: 'edge.rate_limited_status',
+                          },
+                        },
+                      },
+                    },
+                    body_format_override: {
+                      text_format_source: { inline_string: rateLimitedBody() },
+                      content_type: RATE_LIMITED.contentType,
+                    },
+                  },
+                ],
+              },
               http_filters: [
+                // Inert without a bucket: only a metered route carries one.
+                {
+                  name: LOCAL_RATELIMIT,
+                  typed_config: {
+                    '@type': LOCAL_RATELIMIT_TYPE,
+                    stat_prefix: 'local_rate_limit',
+                  },
+                },
                 {
                   name: 'envoy.filters.http.router',
                   typed_config: {

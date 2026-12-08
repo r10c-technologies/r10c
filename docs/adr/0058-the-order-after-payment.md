@@ -15,6 +15,7 @@
 - Revised: 2026-11-18 by [ADR 0076](0076-delivery-destination-buyer-contact-and-the-way-back.md) — §5: the capability reads the receipt until the group's own `receiptEndsAt` (`order.receiptDays`) and cancels only until `cancelWindowEndsAt`; the receipt cookie lives until `receiptEndsAt`, so `RECEIPT_TTL_SECONDS` and its two-numbers warning are gone (#579)
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — §9: a return is not a cancellation: it reverses its own share from `order.returned`, and `payment.refunded` says its `refundCause` (#808)
 - Revised: 2026-12-06 by the commit that built the claw-back — §9: a payout of nothing or less is written `carried`, the vendor's next run nets it in and marks it `netted`, the balance predicts it, and an operator's `disburse` records the transfer that pays a `pending` one
+- Revised: 2026-12-07 by the commit that metered the public routes (#837) — Consequences: rate limiting is built at the edge, per client, and the lab's limits are one shared bucket
 
 ## Context
 
@@ -350,9 +351,19 @@ cancellation makes.
   defect #249 fixed on `ProductOrder.paidAt` — a member without a getter is
   invisible to every adapter — and it is named here rather than fixed, because it
   belongs to a record this change does not otherwise touch.
-- **Rate limiting is not built.** No route in this fleet has any; the nonce is
-  unguessable, and the worst a valid holder achieves is cancelling their own
-  order. Recorded rather than left to be discovered.
+- **Rate limiting is at the edge** (#837). The public routes an anonymous
+  caller can repeat — finding and redeeming an order, a receipt's own verbs,
+  the cart review and the sign-in start — are metered per client address by
+  the edge, from `RATE_LIMITS` in `tools/edge/src/routes.ts`, and a request
+  past its bucket is answered `429` with the fleet's problem body
+  (`rateLimited`) and a `retry-after` before it reaches Next. The nonce is
+  still unguessable, and the worst a valid holder achieves is still
+  cancelling their own order; the limit is what makes "one request at a
+  time" slow as well. Two costs, recorded rather than left to be found:
+  in the lab every client shares Docker's NAT address, so each limit is one
+  bucket for the whole machine, set well above what a Playwright suite
+  sends; and a server action answered `429` lands in the page's error
+  boundary rather than in its form.
 
 ## What this does not build
 

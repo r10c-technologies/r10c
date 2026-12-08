@@ -36,7 +36,24 @@ static_resources:
                           - name: envoy.formatter.req_without_query
                             typed_config:
                               '@type': type.googleapis.com/envoy.extensions.formatter.req_without_query.v3.ReqWithoutQuery
+                local_reply_config:
+                  mappers:
+                    - filter:
+                        status_code_filter:
+                          comparison:
+                            op: EQ
+                            value:
+                              default_value: 429
+                              runtime_key: edge.rate_limited_status
+                      body_format_override:
+                        text_format_source:
+                          inline_string: '{"type":"urn:entifix:failure:rateLimited","title":"RateLimited","status":429,"code":"rateLimited","category":"exhausted","detail":"too many requests from this client; wait and retry"}'
+                        content_type: 'application/problem+json'
                 http_filters:
+                  - name: envoy.filters.http.local_ratelimit
+                    typed_config:
+                      '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                      stat_prefix: local_rate_limit
                   - name: envoy.filters.http.router
                     typed_config:
                       '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
@@ -59,6 +76,146 @@ static_resources:
                             path_separated_prefix: /api/realtime
                           route:
                             cluster: realtime
+                        - name: limit-order-find
+                          match:
+                            safe_regex:
+                              regex: '^(/[a-z]{2})?/order/(find|access)$'
+                            headers:
+                              - name: ':method'
+                                string_match:
+                                  exact: POST
+                          route:
+                            cluster: next_3200
+                            timeout: '0s'
+                            idle_timeout: '45s'
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: limit_order_find
+                              token_bucket:
+                                max_tokens: 10
+                                tokens_per_fill: 10
+                                fill_interval: '60s'
+                              filter_enabled:
+                                runtime_key: limit_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: limit_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              response_headers_to_add:
+                                - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                  header:
+                                    key: retry-after
+                                    value: '60'
+                        - name: limit-order-status
+                          match:
+                            safe_regex:
+                              regex: '^(/[a-z]{2})?/order/status/[^/]+$'
+                            headers:
+                              - name: ':method'
+                                string_match:
+                                  exact: POST
+                          route:
+                            cluster: next_3200
+                            timeout: '0s'
+                            idle_timeout: '45s'
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: limit_order_status
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: '60s'
+                              filter_enabled:
+                                runtime_key: limit_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: limit_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              response_headers_to_add:
+                                - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                  header:
+                                    key: retry-after
+                                    value: '60'
+                        - name: limit-cart-review
+                          match:
+                            safe_regex:
+                              regex: '^(/[a-z]{2})?/cart/review$'
+                            headers:
+                              - name: ':method'
+                                string_match:
+                                  exact: POST
+                          route:
+                            cluster: next_3200
+                            timeout: '0s'
+                            idle_timeout: '45s'
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: limit_cart_review
+                              token_bucket:
+                                max_tokens: 20
+                                tokens_per_fill: 20
+                                fill_interval: '60s'
+                              filter_enabled:
+                                runtime_key: limit_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: limit_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              response_headers_to_add:
+                                - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                  header:
+                                    key: retry-after
+                                    value: '60'
+                        - name: limit-oidc-start
+                          match:
+                            safe_regex:
+                              regex: '^/api/auth/oidc/start$'
+                            headers:
+                              - name: ':method'
+                                string_match:
+                                  exact: GET
+                          route:
+                            cluster: next_3200
+                            timeout: '0s'
+                            idle_timeout: '45s'
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: limit_oidc_start
+                              token_bucket:
+                                max_tokens: 30
+                                tokens_per_fill: 30
+                                fill_interval: '60s'
+                              filter_enabled:
+                                runtime_key: limit_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: limit_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              response_headers_to_add:
+                                - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                  header:
+                                    key: retry-after
+                                    value: '60'
                         - name: next
                           match:
                             prefix: /
@@ -94,7 +251,24 @@ static_resources:
                           - name: envoy.formatter.req_without_query
                             typed_config:
                               '@type': type.googleapis.com/envoy.extensions.formatter.req_without_query.v3.ReqWithoutQuery
+                local_reply_config:
+                  mappers:
+                    - filter:
+                        status_code_filter:
+                          comparison:
+                            op: EQ
+                            value:
+                              default_value: 429
+                              runtime_key: edge.rate_limited_status
+                      body_format_override:
+                        text_format_source:
+                          inline_string: '{"type":"urn:entifix:failure:rateLimited","title":"RateLimited","status":429,"code":"rateLimited","category":"exhausted","detail":"too many requests from this client; wait and retry"}'
+                        content_type: 'application/problem+json'
                 http_filters:
+                  - name: envoy.filters.http.local_ratelimit
+                    typed_config:
+                      '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                      stat_prefix: local_rate_limit
                   - name: envoy.filters.http.router
                     typed_config:
                       '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
@@ -117,6 +291,41 @@ static_resources:
                             path_separated_prefix: /api/realtime
                           route:
                             cluster: realtime
+                        - name: limit-oidc-start
+                          match:
+                            safe_regex:
+                              regex: '^/api/auth/oidc/start$'
+                            headers:
+                              - name: ':method'
+                                string_match:
+                                  exact: GET
+                          route:
+                            cluster: next_3201
+                            timeout: '0s'
+                            idle_timeout: '45s'
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              '@type': type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: limit_oidc_start
+                              token_bucket:
+                                max_tokens: 30
+                                tokens_per_fill: 30
+                                fill_interval: '60s'
+                              filter_enabled:
+                                runtime_key: limit_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: limit_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              response_headers_to_add:
+                                - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                  header:
+                                    key: retry-after
+                                    value: '60'
                         - name: next
                           match:
                             prefix: /

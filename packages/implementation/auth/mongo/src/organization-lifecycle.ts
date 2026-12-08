@@ -11,6 +11,7 @@ import { buyerPartyIdOf } from '@r10c/business-ts-authn';
 import {
   type MemberUserIds,
   type Onboarding,
+  ORGANIZATION_TRANSITIONS,
   OrganizationLifecycleTag,
   OrganizationStatus,
   type OrganizationTransition,
@@ -84,7 +85,7 @@ export const shopAdminRows =
           },
           { upsert: true, session },
         );
-        await memberships.updateOne(
+        const membership = await memberships.updateOne(
           { partyId, organizationId },
           {
             $setOnInsert: {
@@ -95,6 +96,11 @@ export const shopAdminRows =
           },
           { upsert: true, session },
         );
+        // The upsert says whether they were a member already: no read
+        // beforehand, which another invitation could race.
+        return membership.upsertedCount === 1
+          ? ('added' as const)
+          : ('already-member' as const);
       },
       catch: mongoUnitFault,
     });
@@ -205,18 +211,12 @@ export const makeMongoOrganizationLifecycle = (
       write(
         {
           id: organizationId,
-          status:
-            transition === 'suspend'
-              ? OrganizationStatus.Suspended
-              : OrganizationStatus.Active,
+          status: ORGANIZATION_TRANSITIONS[transition].to,
           statusReason: reason,
         },
         {
           expect: {
-            status:
-              transition === 'suspend'
-                ? OrganizationStatus.Active
-                : OrganizationStatus.Suspended,
+            status: ORGANIZATION_TRANSITIONS[transition].from,
             transition,
           },
         },
@@ -224,7 +224,9 @@ export const makeMongoOrganizationLifecycle = (
 
     addAdmin: (organizationId: string, admin: ShopAdmin) =>
       Effect.gen(function* () {
-        const already = yield* memberUserIdsOf(db, organizationId);
+        // The last attempt's answer: a unit retried on contention runs its
+        // rows again, and only the one that committed counts.
+        let outcome: 'added' | 'already-member' = 'already-member';
         yield* write(
           { id: organizationId },
           {
@@ -232,13 +234,19 @@ export const makeMongoOrganizationLifecycle = (
               status: OrganizationStatus.Active,
               transition: 'invite-admin',
             },
-            alongside: shopAdminRows(organizationId, admin),
+            alongside: handle =>
+              shopAdminRows(
+                organizationId,
+                admin,
+              )(handle).pipe(
+                Effect.map(added => {
+                  outcome = added;
+                }),
+              ),
             touch: false,
           },
         );
-        return already.includes(admin.userId)
-          ? ('already-member' as const)
-          : ('added' as const);
+        return outcome;
       }),
   };
 };

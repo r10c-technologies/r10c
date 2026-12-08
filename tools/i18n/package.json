@@ -54,6 +54,7 @@
     "@r10c/business-ts-shipping-order-management": "workspace:*",
     "@r10c/business-ts-stock-management": "workspace:*",
     "@r10c/business-ts-tax-policy": "workspace:*",
+    "@r10c/edge": "workspace:*",
     "@r10c/i18n-catalog": "workspace:*",
     "@r10c/slices": "workspace:*"
   }

@@ -1,3 +1,6 @@
+import { PROBLEM_CONTENT_TYPE, problemOf } from '@entifix/core';
+import { RateLimited } from '@r10c/business-ts-common';
+
 /**
  * The edge's route table — the one source both the local Envoy config and the
  * cluster's Envoy Gateway manifests are rendered from
@@ -99,3 +102,79 @@ export const LOCAL_UPSTREAM_HOST = 'host.docker.internal';
 
 /** The container `serve.sh` runs, and `edge:free-ports` removes. */
 export const CONTAINER = 'r10c-edge';
+
+/**
+ * A public route the edge meters per client (#837): `perMinute` requests a
+ * minute from one address, then `429 rateLimited` until the bucket refills.
+ * `path` is a full-path regular expression (RE2), locale prefix included, so
+ * Envoy's `safe_regex` and Envoy Gateway's `RegularExpression` mean the same
+ * thing.
+ */
+export interface RateLimit {
+  readonly name: string;
+  /** The origins it applies on, by their app. */
+  readonly apps: readonly string[];
+  readonly method: 'GET' | 'POST';
+  readonly path: string;
+  readonly perMinute: number;
+}
+
+/** An optional `/<locale>` ahead of a storefront path. */
+const LOCALE = '(/[a-z]{2})?';
+
+/**
+ * The public routes that close ADR 0058's residual: what an anonymous caller
+ * can repeat to guess a capability, mail a stranger or start sign-ins. Each
+ * limit sits well above what a Playwright suite sends, because in the lab
+ * every client shares Docker's NAT address and so one bucket.
+ */
+export const RATE_LIMITS: readonly RateLimit[] = [
+  {
+    name: 'order-find',
+    apps: ['marketplace-app'],
+    method: 'POST',
+    path: `^${LOCALE}/order/(find|access)$`,
+    perMinute: 10,
+  },
+  {
+    name: 'order-status',
+    apps: ['marketplace-app'],
+    method: 'POST',
+    path: `^${LOCALE}/order/status/[^/]+$`,
+    perMinute: 60,
+  },
+  {
+    name: 'cart-review',
+    apps: ['marketplace-app'],
+    method: 'POST',
+    path: `^${LOCALE}/cart/review$`,
+    perMinute: 20,
+  },
+  {
+    name: 'oidc-start',
+    apps: ['marketplace-app', 'back-office-app'],
+    method: 'GET',
+    path: '^/api/auth/oidc/start$',
+    perMinute: 30,
+  },
+];
+
+/** The limits one origin meters. */
+export const rateLimitsOf = (origin: Origin): readonly RateLimit[] =>
+  RATE_LIMITS.filter(limit => limit.apps.includes(origin.app));
+
+/** The answer a metered request gets: the fleet's problem body. */
+export const RATE_LIMITED = {
+  status: 429,
+  code: new RateLimited().code,
+  contentType: PROBLEM_CONTENT_TYPE,
+  /** Seconds: one bucket's fill interval, the longest wait there can be. */
+  retryAfter: 60,
+} as const;
+
+/**
+ * The problem body, as the text both renderings serve: `problemOf` over the
+ * typed failure, so a browser decodes it as `rateLimited` and translates it.
+ */
+export const rateLimitedBody = (): string =>
+  JSON.stringify(problemOf(new RateLimited(), { status: RATE_LIMITED.status }));

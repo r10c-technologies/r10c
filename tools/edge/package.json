@@ -52,6 +52,8 @@
     }
   },
   "devDependencies": {
+    "@entifix/core": "catalog:",
+    "@r10c/business-ts-common": "workspace:*",
     "prettier": "3.10.1"
   }
 }

@@ -801,9 +801,11 @@ is the design's central claim.
 adapter — where the same idea is a schema on a shared pool rather than a separate
 database — satisfies the port without a call-site change
 ([ADR 0013](./adr/0013-tenant-storage-on-postgres.md), Proposed). An operator
-crossing into a tenant is an explicit, audited act-as-organization re-mint using
-this same mechanism, never an implicit resolver bypass
-([ADR 0012](./adr/0012-operator-cross-tenant-access.md), Proposed).
+crossing into a tenant is an explicit, audited re-mint using this same
+mechanism, never an implicit resolver bypass: a `Crossing` record is written,
+then a session for the shop whose token carries entifix's `acting` mark, which
+the fleet policy reads — a read-only crossing may only read
+([ADR 0012](./adr/0012-operator-cross-tenant-access.md)).
 
 ## App & port convention
 

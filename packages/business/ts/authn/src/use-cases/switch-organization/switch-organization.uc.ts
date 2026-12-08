@@ -1,16 +1,13 @@
 import { permissionForUseCase } from '@entifix/authz';
-import { type SessionRecord, SessionStoreTag } from '@entifix/business';
+import { SessionStoreTag } from '@entifix/business';
 import { type EntityId, useCase } from '@entifix/core';
 import { Context, Effect, Schema } from 'effect';
 
 import { UserIdentity } from '../../entities/user-identity';
-import { NotAMember } from '../../errors';
-import {
-  IdTokenStoreTag,
-  ProviderSessionIndexTag,
-  SessionScopeResolverTag,
-} from '../../repository';
-import { SESSION_IDLE_TTL_SECONDS } from '../../values';
+import { LeaveCrossingFirst, NotAMember } from '../../errors';
+import { SessionScopeResolverTag } from '../../repository';
+import { actingOf } from '../../values';
+import { remainingSecondsOf, reopenSession } from './reopen-session';
 
 /** Whose session to move, and where. */
 export interface SwitchOrganizationInput {
@@ -30,23 +27,6 @@ export class SwitchOrganizationInputTag extends Context.Service<
 export const SwitchOrganizationPayload = Schema.Struct({
   organizationId: Schema.String,
 });
-
-/**
- * The provider's session id an `id_token` names, read from its payload. The
- * token was verified when it was stored, at sign-in; this reads it back, it
- * does not trust it anew.
- */
-export const providerSessionOf = (idToken: string): string | undefined => {
-  try {
-    const segment = (idToken.split('.')[1] ?? '')
-      .replaceAll('-', '+')
-      .replaceAll('_', '/');
-    const payload = JSON.parse(atob(segment)) as { sid?: unknown };
-    return typeof payload.sid === 'string' ? payload.sid : undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 /**
  * Move the caller's session to another organization they are a member of.
@@ -76,7 +56,7 @@ export const providerSessionOf = (idToken: string): string | undefined => {
   labelKey: 'entity:user-identity.useCases.switchOrganization',
   keywordsKey: 'entity:user-identity.useCases.switchOrganizationKeywords',
   payload: SwitchOrganizationPayload,
-  errors: [NotAMember],
+  errors: [NotAMember, LeaveCrossingFirst],
 })
 export class SwitchOrganizationUC {
   static run() {
@@ -86,45 +66,25 @@ export class SwitchOrganizationUC {
       const scopes = yield* SessionScopeResolverTag;
       const sessions = yield* SessionStoreTag;
 
+      const current = yield* sessions.read(sessionId);
+      if (actingOf(current.attributes) !== undefined) {
+        return yield* new LeaveCrossingFirst();
+      }
       const scope = yield* scopes.forMembership(String(userId), organizationId);
       if (scope === undefined) return yield* new NotAMember();
 
-      const current: SessionRecord = yield* sessions.read(sessionId);
-      const remaining = Math.max(
-        1,
-        Math.floor((Date.parse(current.absoluteExpiresAt) - Date.now()) / 1000),
-      );
-      const next = yield* sessions.create(
+      return yield* reopenSession(
+        current,
         {
-          userId: current.userId,
-          subject: current.subject,
           roles: current.roles,
           attributes: current.attributes,
           activeOrganizationId: scope.organizationId,
           partyRole: scope.partyRole,
           partyId: scope.partyId,
           entitlements: scope.entitlements,
-          device: current.device,
         },
-        {
-          idleTtlSeconds: Math.min(SESSION_IDLE_TTL_SECONDS, remaining),
-          absoluteTtlSeconds: remaining,
-        },
+        remainingSecondsOf(current),
       );
-
-      const idTokens = yield* IdTokenStoreTag;
-      const idToken = yield* idTokens.take(sessionId);
-      if (idToken !== undefined) {
-        yield* idTokens.remember(next, idToken);
-        const providerSessionId = providerSessionOf(idToken);
-        if (providerSessionId !== undefined) {
-          const providerSessions = yield* ProviderSessionIndexTag;
-          yield* providerSessions.link(providerSessionId, next);
-        }
-      }
-
-      yield* sessions.revoke(sessionId);
-      return yield* sessions.read(next);
     });
   }
 }

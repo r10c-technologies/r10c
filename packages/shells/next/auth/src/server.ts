@@ -11,6 +11,7 @@
 export { AUTH_NAV } from './nav';
 export type { Principal } from './principal-types';
 export { AccountPage } from './server/account-page';
+export { crossingListRoute, crossingProxyRoute } from './server/crossing-proxy';
 export { ModulesPage } from './server/modules-page';
 export { OrganizationPage } from './server/organization-page';
 export {
@@ -21,6 +22,7 @@ export { authorizationHeader, loadPrincipal } from './server/principal';
 export { allowedRedirectOrigins, safeRedirect } from './server/redirect';
 export {
   createUserRoute,
+  crossingRoute,
   logoutRoute,
   membershipListRoute,
   oidcCallbackRoute,

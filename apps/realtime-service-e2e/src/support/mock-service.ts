@@ -1,4 +1,4 @@
-import { makeStaticPolicyDecision, PolicyDecisionTag } from '@entifix/authz';
+import { PolicyDecisionTag } from '@entifix/authz';
 import { TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
@@ -17,7 +17,7 @@ import {
   AUTH_TOKEN_AUDIENCE,
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
-import { ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
+import { makeFleetPolicyDecision } from '@r10c/business-ts-authz-grants';
 import { FlowStatusStoreTag } from '@r10c/business-ts-flow-contracts';
 import { makeInMemoryFlowStatusStore } from '@r10c/business-ts-flow-contracts/testing';
 import {
@@ -95,10 +95,7 @@ const MockAppLayer = Layer.provideMerge(
         audience: AUTH_TOKEN_AUDIENCE,
       }),
     ),
-    Layer.succeed(
-      PolicyDecisionTag,
-      makeStaticPolicyDecision(ROLE_PERMISSIONS),
-    ),
+    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     fakeConfigurationLayer(CONFIGURATION),
     Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
   ),

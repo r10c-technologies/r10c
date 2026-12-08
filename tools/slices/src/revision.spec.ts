@@ -67,6 +67,8 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   EntityIdentifier: 'written by sign-in',
   Individual: 'written by provisioning',
   Organization: 'written by provisioning',
+  // Opened and ended by its verbs, never saved (ADR 0012).
+  Crossing: 'an access record its verbs alone write',
   PartyRole: 'written by provisioning',
   Role: 'written by provisioning',
   Membership: 'written by provisioning',

@@ -20,6 +20,7 @@ import {
 import {
   AccessTokenLifetimeTag,
   AccountRepositoryTag,
+  CrossingMaxMinutesTag,
   IdentityProviderTag,
   isAccessTokenTtl,
   makeSessionIdentityProvider,
@@ -29,11 +30,13 @@ import {
   UserDeviceRepositoryTag,
 } from '@r10c/business-ts-authn';
 import {
+  ensureCrossingIndexes,
   ensurePartyIndexes,
   makeDevNotificationPort,
   makeMongoAccountRepository,
   makeMongoSessionScopeResolver,
   makeMongoUserDeviceRepository,
+  MongoCrossingStoreLayer,
   MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
   MongoOrganizationLifecycleLayer,
@@ -57,6 +60,10 @@ import {
 import { SEEDED_VENDORS, type SeededVendor } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
 
+import {
+  CrossingSweepIntervalMs,
+  startCrossingSweep,
+} from './crossing-sweep.js';
 import {
   LifecycleSweepIntervalMs,
   startLifecycleReconciler,
@@ -226,6 +233,14 @@ export const authComposition =
       const lifecycleSweepIntervalMs = yield* store
         .in('lifecycle')
         .getNumber('sweepIntervalMs');
+      // An operator's crossing (ADR 0012): how long one may last, and how
+      // often the ones past their end are closed. Config rows, `getNumber`.
+      const crossingMaxMinutes = yield* store
+        .in('crossing')
+        .getNumber('maxMinutes');
+      const crossingSweepIntervalMs = yield* store
+        .in('crossing')
+        .getNumber('sweepIntervalMs');
       const accessTokenTtlSeconds = yield* readAccessTokenTtl(
         yield* store.in('session').getNumber('accessTokenTtlSeconds'),
       );
@@ -259,6 +274,8 @@ export const authComposition =
         }),
         ZitadelActionsLayer({ signingKey: zitadelActionSigningKey }),
         Layer.succeed(LifecycleSweepIntervalMs, lifecycleSweepIntervalMs),
+        Layer.succeed(CrossingMaxMinutesTag, crossingMaxMinutes),
+        Layer.succeed(CrossingSweepIntervalMs, crossingSweepIntervalMs),
         // What every minted token's `exp` and every `expiresIn` are read from.
         Layer.succeed(AccessTokenLifetimeTag, {
           seconds: accessTokenTtlSeconds,
@@ -285,6 +302,8 @@ export const authComposition =
           MongoOrganizationWhatsappNumberLayer,
           // The operator's side of a shop (ADR 0097).
           MongoOrganizationLifecycleLayer,
+          // Where an operator's crossings are recorded (ADR 0012).
+          MongoCrossingStoreLayer,
           NotificationLayer,
           // The provider ports over Zitadel, the published key set and the
           // development mailbox: what the `authn/http` routes need from here.
@@ -321,6 +340,9 @@ export const authComposition =
       const seed = Layer.effectDiscard(
         Effect.flatMap(MongoDatabaseTag, ensureOutboxIndexes).pipe(
           Effect.andThen(Effect.flatMap(MongoDatabaseTag, ensurePartyIndexes)),
+          Effect.andThen(
+            Effect.flatMap(MongoDatabaseTag, ensureCrossingIndexes),
+          ),
           Effect.andThen(options.seed(SEEDED_VENDORS)),
           Effect.flatMap(reportSeedShortfalls),
           Effect.andThen(startOrganizationRebuild),
@@ -334,6 +356,8 @@ export const authComposition =
       // started after the seed so its first pass runs against a populated store
       // (#65). Discarded like the seed: it provides nothing, it starts something.
       const reconciler = Layer.effectDiscard(startLifecycleReconciler);
+      // Crossings past their end are stamped closed (ADR 0012).
+      const crossingSweep = Layer.effectDiscard(startCrossingSweep);
       // The slow half of the outbox: what was written but not yet on the bus is
       // swept every interval, and once more at shutdown.
       const relay = Layer.effectDiscard(
@@ -341,7 +365,7 @@ export const authComposition =
       );
 
       return Layer.provideMerge(
-        Layer.mergeAll(seed, reconciler, relay),
+        Layer.mergeAll(seed, reconciler, crossingSweep, relay),
         withProbes,
       );
     });

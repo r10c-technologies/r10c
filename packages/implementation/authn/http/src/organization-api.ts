@@ -13,6 +13,7 @@ import {
 } from '@r10c/business-ts-access-management';
 import {
   AccountRepositoryTag,
+  endCrossingsInto,
   ProviderDirectoryTag,
   ProviderUnavailable,
   provisionProviderHuman,
@@ -186,7 +187,9 @@ const setEntitlements = verbEndpoint(SetEntitlementsUC, {
 
 /**
  * `POST /api/organization/:id/suspend` — the shop stops selling and its
- * members are signed out; the reason stays on the record.
+ * members are signed out; the reason stays on the record. Every operator
+ * crossing open into it ends too (ADR 0012): a shop that may not open a
+ * session of its own keeps nobody else's open either.
  */
 const suspend = verbEndpoint(SuspendOrganizationUC, {
   guard: { kind: 'permission' },
@@ -194,7 +197,11 @@ const suspend = verbEndpoint(SuspendOrganizationUC, {
     SuspendOrganizationUC.run({
       organizationId: String(request.params?.id),
       payload: request.payload as SuspensionPayload,
-    }),
+    }).pipe(
+      Effect.tap(() =>
+        endCrossingsInto(String(request.params?.id), 'suspension'),
+      ),
+    ),
 });
 
 /** `POST /api/organization/:id/reinstate` — a suspended shop sells again. */

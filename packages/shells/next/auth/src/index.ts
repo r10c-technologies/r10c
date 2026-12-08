@@ -10,6 +10,13 @@ export { SecurityView } from './client/account-security-view';
 export { SessionsPage } from './client/account-sessions-page';
 export { type SessionRow, SessionsView } from './client/account-sessions-view';
 export { AccountView } from './client/account-view';
+export { ActingBanner } from './client/crossings/acting-banner';
+export {
+  crossingCrud,
+  CrossingListPage,
+  CROSSINGS_PATH,
+  CrossingSingleViewPage,
+} from './client/crossings/crossing-crud';
 export {
   CHOOSE_ORGANIZATION_EVENT,
   type MembershipRow,

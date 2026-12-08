@@ -8,6 +8,18 @@ metadata:
 spec:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
 ---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: r10c-edge
+  namespace: r10c
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        externalTrafficPolicy: Local
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -15,6 +27,11 @@ metadata:
   namespace: r10c
 spec:
   gatewayClassName: r10c-edge
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: r10c-edge
   addresses:
     - type: IPAddress
       value: '192.0.2.1'

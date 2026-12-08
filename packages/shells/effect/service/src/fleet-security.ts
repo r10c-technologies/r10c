@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { ConfigurationRepositoryTag, TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import {
@@ -15,8 +11,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { Effect, Layer } from 'effect';
 
@@ -62,10 +58,7 @@ export const fleetPolicyLayer = ({ plain, store }: FleetConfiguration) =>
   Layer.mergeAll(
     Layer.succeed(ConfigurationRepositoryTag, store),
     Layer.succeed(LoadedConfigurationTag, plain),
-    Layer.succeed(
-      PolicyDecisionTag,
-      makeStaticPolicyDecision(ROLE_PERMISSIONS),
-    ),
+    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
   );
 

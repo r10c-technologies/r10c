@@ -1,9 +1,5 @@
 import { AmqpEventBusLayer } from '@entifix/amqp/transactions';
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoTenantRepositoryFactoryLayer } from '@entifix/mongo';
@@ -34,8 +30,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import {
   MongoOfferingCatalogLayer,
@@ -99,10 +95,7 @@ const MockAppLayer = (() => {
     // The real policy, not a fake: the grant table is what `requirePermission`
     // consults, so stubbing it here would make every authorization assertion
     // in this suite meaningless.
-    Layer.succeed(
-      PolicyDecisionTag,
-      makeStaticPolicyDecision(ROLE_PERMISSIONS),
-    ),
+    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
     // A generic create or update of a revisioned record is idempotent at the edge.
     Layer.succeed(

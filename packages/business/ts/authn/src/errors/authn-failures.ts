@@ -191,3 +191,78 @@ export class ProviderUnavailable extends Failure.conflict<ProviderUnavailable>()
   {},
   { message: () => 'the identity provider could not be provisioned' },
 ) {}
+
+/**
+ * A crossing request the operator can correct: no reason given, or a length
+ * that is not a positive whole number of minutes (ADR 0012).
+ */
+export class InvalidCrossing extends Failure.invalid<InvalidCrossing>()(
+  'InvalidCrossing',
+  'invalidCrossing',
+  { field: Schema.String },
+  { message: ({ field }) => `the crossing's ${field} is not valid` },
+) {}
+
+/** A crossing asked for longer than the platform allows (`auth.crossingMaxMinutes`). */
+export class CrossingTooLong extends Failure.invalid<CrossingTooLong>()(
+  'CrossingTooLong',
+  'crossingTooLong',
+  { maxMinutes: Schema.Number },
+  {
+    message: ({ maxMinutes }) =>
+      `a crossing lasts at most ${maxMinutes} minutes`,
+  },
+) {}
+
+/**
+ * A second crossing opened from the same operator session (ADR 0012). The
+ * record is the claim — one crossing per session, held by a unique index —
+ * so two opens racing leave exactly one crossing and one live session.
+ */
+export class CrossingAlreadyOpen extends Failure.conflict<CrossingAlreadyOpen>()(
+  'CrossingAlreadyOpen',
+  'crossingAlreadyOpen',
+  {},
+  { message: () => 'a crossing is already open from this session' },
+) {}
+
+/**
+ * A crossing into a shop that is suspended or archived (ADR 0097): there is
+ * nothing to support in a shop that may not open a session of its own.
+ */
+export class CrossingShopClosed extends Failure.forbidden<CrossingShopClosed>()(
+  'CrossingShopClosed',
+  'crossingShopClosed',
+  {},
+  { message: () => 'that shop is suspended or archived' },
+) {}
+
+/**
+ * A crossing opened from a session that is already one, or by somebody who
+ * is not platform staff: a crossing starts from the operator's own scope.
+ */
+export class CrossingNotFromOperator extends Failure.forbidden<CrossingNotFromOperator>()(
+  'CrossingNotFromOperator',
+  'crossingNotFromOperator',
+  {},
+  { message: () => 'a crossing starts from an operator session of its own' },
+) {}
+
+/** `end` from a session that is not a crossing, or one already ended. */
+export class NotCrossing extends Failure.conflict<NotCrossing>()(
+  'NotCrossing',
+  'notCrossing',
+  {},
+  { message: () => 'this session is not an open crossing' },
+) {}
+
+/**
+ * A switch of organization from inside a crossing (ADR 0012): the crossing is
+ * ended by its own verb, which stamps it, never left behind by a switch.
+ */
+export class LeaveCrossingFirst extends Failure.conflict<LeaveCrossingFirst>()(
+  'LeaveCrossingFirst',
+  'leaveCrossingFirst',
+  {},
+  { message: () => 'end the crossing before switching organization' },
+) {}

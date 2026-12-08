@@ -16,7 +16,8 @@ export interface SellerFound {
 
 /**
  * The seller a vendor id names, as plain data, or `undefined` for one nobody
- * announced or the operator suspended. A failed read reads as `undefined` too; the proxy has already
+ * announced or the operator suspended — marketplace-service serves no
+ * suspended seller (ADR 0097). A failed read reads as `undefined` too; the proxy has already
  * answered `404` for a seller it knows is missing, and let an outage through.
  */
 export async function findSeller(
@@ -26,8 +27,7 @@ export async function findSeller(
   cacheLife(CATALOG_CACHE);
 
   const vendor = await runRead(PublishedVendor, getVendor(vendorId), undefined);
-  // A suspended seller reads as missing (ADR 0097).
-  if (vendor === undefined || vendor.suspended) return undefined;
+  if (vendor === undefined) return undefined;
   return {
     vendorId: vendor.vendorId,
     name: vendor.displayName,

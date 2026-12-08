@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
 import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoRepositoryFactoryLayer } from '@entifix/mongo';
@@ -36,8 +32,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import {
   AccessLinkHours,
@@ -135,7 +131,7 @@ const E2E_RECEIPT_DAYS = 30;
  * the order write and its outbox entry in one transaction, and the command
  * claim inside it. That is what makes a green `mock` run mean something.
  *
- * ⚠️ **`makeStaticPolicyDecision` is the real grant table, never a stub.** It is
+ * ⚠️ **`makeFleetPolicyDecision` is the real grant table, never a stub.** It is
  * what `requirePermission` consults, so replacing it would make every
  * authorization assertion here vacuous — including the one that matters most,
  * that **no role** holds `order-management:product-order:write`.
@@ -151,7 +147,7 @@ const connections = Layer.mergeAll(
       audience: AUTH_TOKEN_AUDIENCE,
     }),
   ),
-  Layer.succeed(PolicyDecisionTag, makeStaticPolicyDecision(ROLE_PERMISSIONS)),
+  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
   Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
   fakeConfigurationLayer(CONFIGURATION),
   Layer.succeed(LoadedConfigurationTag, CONFIGURATION),

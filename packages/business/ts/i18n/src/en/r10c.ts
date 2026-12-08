@@ -115,6 +115,19 @@ export const r10c: EsR10c = {
       accountSection: 'Account',
       reports: 'Reports',
       modules: 'Modules',
+      operations: 'Operations',
+      crossings: 'Platform accesses',
+    },
+    crossing: {
+      title: 'Enter this shop',
+      hint: 'Who entered, when and why is recorded, and the shop sees it in its Platform accesses.',
+      minutes: 'Minutes',
+      write: 'Can write (may change its records)',
+      actingRead:
+        'You are viewing {{organization}} read-only until {{endsAt}}.',
+      actingWrite:
+        'You are acting as {{organization}}, able to write, until {{endsAt}}.',
+      leave: 'Leave the shop',
     },
     shops: {
       onboard: 'Open a shop',

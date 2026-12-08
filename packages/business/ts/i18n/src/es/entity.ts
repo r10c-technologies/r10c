@@ -398,7 +398,41 @@ export const entity = {
       lastSeenAt: 'Última vez',
     },
   },
+  crossing: {
+    label: 'Acceso de la plataforma',
+    plural: 'Accesos de la plataforma',
+    useCases: {
+      open: 'Ver como esta tienda',
+      act: 'Actuar como esta tienda',
+      end: 'Salir de la tienda',
+    },
+    fields: {
+      id: 'ID',
+      operatorUserId: 'Usuario de la plataforma',
+      operatorName: 'Persona de la plataforma',
+      organizationId: 'Tienda',
+      reason: 'Motivo',
+      mode: 'Alcance',
+      status: 'Estado',
+      startedAt: 'Inicio',
+      endsAt: 'Termina',
+      endedAt: 'Terminó',
+      endedBy: 'Terminado por',
+    },
+    values: {
+      mode: { read: 'Solo lectura', act: 'Con escritura' },
+      status: { open: 'Abierto', ended: 'Terminado' },
+      endedBy: {
+        operator: 'La persona de la plataforma',
+        expiry: 'Vencimiento',
+        suspension: 'Suspensión de la tienda',
+      },
+    },
+  },
   organization: {
+    form: {
+      editTitle: 'Editar organización',
+    },
     label: 'Organización',
     plural: 'Organizaciones',
     useCases: {

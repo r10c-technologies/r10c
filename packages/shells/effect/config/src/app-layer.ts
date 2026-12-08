@@ -1,9 +1,5 @@
 import { PgClient } from '@effect/sql-pg';
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import {
   ConfigurationRepositoryTag,
   IdempotencyStoreTag,
@@ -23,8 +19,8 @@ import {
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { ConfigurationLookupTag } from '@r10c/business-ts-configuration';
 import { ConfigurationStoreLocationTag } from '@r10c/implementation-configuration-http';
@@ -250,10 +246,7 @@ export const authLayer = Layer.unwrap(
       ),
       // Static role→permission table today; swapping in an attribute-aware
       // engine is a change of this line alone.
-      Layer.succeed(
-        PolicyDecisionTag,
-        makeStaticPolicyDecision(ROLE_PERMISSIONS),
-      ),
+      Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
       Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
       Layer.succeed(ConfigurationRepositoryTag, store),
       // Observability, read from the very rows this service serves to everyone

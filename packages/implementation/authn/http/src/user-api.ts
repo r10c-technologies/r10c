@@ -5,7 +5,6 @@ import {
   type EntityApiRequest,
   RequestPrincipalTag,
   SessionStoreTag,
-  TokenServiceTag,
   verbEndpoint,
 } from '@entifix/business';
 import {
@@ -19,14 +18,12 @@ import {
   StaleRevision,
 } from '@entifix/core';
 import {
-  AccessTokenLifetimeTag,
   AccountRepositoryTag,
   EmailRequired,
   EntityIdentifier,
   IdentifierInUse,
   IdentifierRequired,
   type IdentifierType,
-  type Principal,
   ProviderDirectoryTag,
   ProviderUnavailable,
   provisionProviderHuman,
@@ -52,13 +49,11 @@ import {
 import { isRole, type Role } from '@r10c/business-ts-authz-grants';
 import { Effect, Schema } from 'effect';
 
-import { asString, bodyOf } from './request-body.js';
+import { asString, bodyOf, principalOf } from './request-body.js';
+import { sessionAnswer } from './session-answer.js';
 import { listSessions } from './session-api.js';
 
 /** The caller a session-guarded verb runs for; the guard always provides one. */
-const principalOf = (context: EntityApiContext) =>
-  context.principal as NonNullable<EntityApiContext['principal']>;
-
 /** A requested role, refused when it is not one of the ladder's. */
 const roleOf = (value: unknown) =>
   value === undefined
@@ -244,44 +239,7 @@ const switchOrganization = verbEndpoint(SwitchOrganizationUC, {
             asString(bodyOf(request.payload)['organizationId']) ?? '',
         }),
       );
-      const tokens = yield* TokenServiceTag;
-      const lifetime = yield* AccessTokenLifetimeTag;
-      const accessToken = yield* tokens
-        .sign(
-          {
-            userId: record.userId,
-            subject: record.subject,
-            sessionId: record.sessionId,
-            roles: record.roles,
-            activeOrganizationId: record.activeOrganizationId,
-            partyRole: record.partyRole,
-            partyId: record.partyId,
-            entitlements: record.entitlements,
-          },
-          lifetime.seconds,
-        )
-        .pipe(Effect.orDie);
-      return {
-        accessToken,
-        sessionId: record.sessionId,
-        expiresIn: lifetime.seconds,
-        sessionExpiresIn: Math.max(
-          0,
-          Math.floor(
-            (Date.parse(record.absoluteExpiresAt) - Date.now()) / 1000,
-          ),
-        ),
-        principal: {
-          userId: record.userId,
-          subject: record.subject,
-          sessionId: record.sessionId,
-          roles: record.roles,
-          organizationId: record.activeOrganizationId,
-          partyRole: record.partyRole,
-          partyId: record.partyId,
-          attributes: record.attributes,
-        } satisfies Principal,
-      };
+      return yield* sessionAnswer(record);
     }),
 });
 

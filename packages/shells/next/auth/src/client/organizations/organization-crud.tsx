@@ -13,6 +13,7 @@ import {
 import { Organization } from '@r10c/business-ts-party-management';
 import type { ReactNode } from 'react';
 
+import { CrossingEntryRegion } from '../crossings/crossing-entry';
 import { useOrganizationAdapters } from './organization-adapters';
 import {
   ADMIN_INVITATION_FORM,
@@ -152,6 +153,16 @@ export const makeOrganizationCrud = (
         record={record}
         extra={readinessExtra?.(String(record.id))}
       />,
+      // The operator's way into the shop (ADR 0012). A closed shop is
+      // refused by auth-service; the form is not offered for one at all.
+      ...(record.status === 'active'
+        ? [
+            <CrossingEntryRegion
+              key="crossing"
+              organizationId={String(record.id)}
+            />,
+          ]
+        : []),
     ],
     toolbar,
   });

@@ -24,7 +24,10 @@ export interface World {
   ) => boolean;
   /** The keys of `FLOW_RECIPES`. */
   readonly recipes: ReadonlySet<string>;
-  /** Is the permission granted to some role through `ROLE_PERMISSIONS`, wildcards included? */
+  /**
+   * Is the permission granted to some role through `ROLE_PERMISSIONS`,
+   * wildcards included, or kept for the wildcard by `WILDCARD_ONLY_PERMISSIONS`?
+   */
   readonly granted: (permission: string) => boolean;
   /** `SERVICE_CROSSING_PERMISSIONS`. */
   readonly crossing: ReadonlySet<string>;

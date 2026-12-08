@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-06
 - Area: auth
+- Revised: 2026-12-07 by [ADR 0012](0012-operator-cross-tenant-access.md) — a suspension also ends every operator crossing into the shop and revokes those sessions.
 - Read when: opening a shop, changing its modules, or suspending one — three slices enforce a suspension
 
 ## Context

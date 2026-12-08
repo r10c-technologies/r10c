@@ -4,6 +4,7 @@
 - Date: 2026-08-01
 - Area: auth
 - Read when: granting a role or provisioning an organization — two ceilings, what a role may assign and what the organization was provisioned for
+- Revised: 2026-12-07 by [ADR 0012](0012-operator-cross-tenant-access.md) — a grant may be kept for `super-admin`'s wildcard alone, and is then listed in `WILDCARD_ONLY_PERMISSIONS` with its reason (`authn:crossing:act`).
 - Revised: 2026-10-23 — the ladder is r10c's own since entifix 0.6.0: `ROLE_LADDER` in `@r10c/business-ts-authz-grants`, built with entifix's `defineRoleLadder`.
 - Revised: 2026-08-12 by [ADR 0022](0022-v1-marketplace-module-boundaries.md) —
   the entitlement vocabulary is the set of **tenant-facing** domains;

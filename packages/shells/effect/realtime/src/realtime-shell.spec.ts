@@ -1,4 +1,4 @@
-import { makeStaticPolicyDecision, PolicyDecisionTag } from '@entifix/authz';
+import { PolicyDecisionTag } from '@entifix/authz';
 import {
   InvalidToken,
   type TokenClaims,
@@ -12,7 +12,7 @@ import {
 } from '@entifix/service-shell/testing';
 import { makeRecordingEventBus } from '@entifix/testing-unit';
 import { digestFlowCapability, EventBusTag } from '@entifix/transactions';
-import { ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
+import { makeFleetPolicyDecision } from '@r10c/business-ts-authz-grants';
 import {
   ENTITY_CHANGED,
   FlowStatusStoreTag,
@@ -352,10 +352,7 @@ describe('GET /api/realtime/stream', () => {
           push,
           Layer.succeed(EventBusTag, bus),
           Layer.succeed(TokenServiceTag, tokenService),
-          Layer.succeed(
-            PolicyDecisionTag,
-            makeStaticPolicyDecision(ROLE_PERMISSIONS),
-          ),
+          Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
         ),
       ) as never,
     });
@@ -596,10 +593,7 @@ describe('the flow-status projection and its reads', () => {
           Layer.succeed(FlowStatusStoreTag, store),
           Layer.succeed(EventBusTag, bus),
           Layer.succeed(TokenServiceTag, tokenService),
-          Layer.succeed(
-            PolicyDecisionTag,
-            makeStaticPolicyDecision(ROLE_PERMISSIONS),
-          ),
+          Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
         ),
       ) as never,
     });

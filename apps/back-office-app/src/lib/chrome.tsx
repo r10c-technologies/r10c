@@ -12,7 +12,10 @@ import {
 // From the server entry: this module calls them directly, and the client entry
 // would hand back a client reference rather than the function.
 import { accountPaths } from '@entifix/next-shell/server';
-import { OrganizationSwitcherButton } from '@r10c/shells-next-auth';
+import {
+  ActingBanner,
+  OrganizationSwitcherButton,
+} from '@r10c/shells-next-auth';
 import type { ReactNode } from 'react';
 
 import { BackOfficeCommandPalette } from './command-palette';
@@ -105,6 +108,16 @@ export async function BackOfficeChrome({
         token this page rendered with, and every later one from the token the
         refresh mints, because the lifetime is a configuration row (#492).
       */}
+      {/* An operator inside a shop sees so on every page, with the way out
+          (ADR 0012). */}
+      {principal.acting === undefined ||
+      principal.organizationId === undefined ? null : (
+        <ActingBanner
+          organizationId={principal.organizationId}
+          mode={principal.acting.mode}
+          endsAt={principal.acting.endsAt}
+        />
+      )}
       <SessionKeepalive
         {...(tokenExpiresInSeconds === undefined
           ? {}

@@ -12,6 +12,7 @@ export {
   entitlementSeedData,
   individualSeedData,
   membershipSeedData,
+  operatorPartyRoleSeedData,
   partyRoleSeedData,
 } from './identity/tenancy-seed-data';
 export {
@@ -34,6 +35,7 @@ export {
 /** The slice's composition, as the service mounts it, with its seed. */
 export const AppLayer = makeAppLayer({ seed: seedAuth });
 export {
+  CrossingMaxMinutesTag,
   IdTokenStoreTag,
   makeSessionIdentityProvider,
   ProviderSessionIndexTag,
@@ -45,6 +47,7 @@ export {
   makeMongoAccountRepository,
   makeMongoSessionScopeResolver,
   makeMongoUserDeviceRepository,
+  MongoCrossingStoreLayer,
   MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
   MongoOrganizationLifecycleLayer,

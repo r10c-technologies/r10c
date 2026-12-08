@@ -37,6 +37,18 @@ is not the origin + 200 or is missing from `ALL_PORTS`, an origin that does not
 route the realtime prefix, a stream route with a timeout, an idle timeout under
 twice the push heartbeat, or an access log that writes a query string.
 
+⚠️ **The edge meters the public routes an anonymous caller can repeat**
+(#837): `RATE_LIMITS` in the same table — order find and access, a
+receipt's verbs, the cart review, the sign-in start on both origins — is a
+bucket per client address, and a request past it is answered `429`
+`rateLimited` in the fleet's problem body, with `retry-after`, before Next
+sees it. Locally every client is Docker's NAT address, so a limit is one
+bucket for the whole machine; in a cluster the gateway's `EnvoyProxy` keeps
+`externalTrafficPolicy: Local` so the client's own address survives GKE's
+balancer. `@r10c/docs-check` fails a limit either rendering drops, a `429`
+that is not problem+json, or a proxy that loses the address
+([ADR 0058](../adr/0058-the-order-after-payment.md)).
+
 A `-service`'s `dev` also opens the Node inspector at its service port **+ 6000**
 (`3100` → `9100`, `3190` → `9190`), set as the `@nx/js:node` `port` option. The
 executor's default is `9229` for every process, so a fleet of three services left

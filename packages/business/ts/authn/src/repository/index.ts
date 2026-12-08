@@ -1,5 +1,6 @@
 export * from './access-token-lifetime';
 export * from './account.repository';
+export * from './crossing-store';
 export * from './identity-provider.repository';
 export * from './identity-provider-ports';
 export * from './notification.repository';

@@ -56,6 +56,7 @@
     "@r10c/business-ts-i18n": "workspace:*",
     "@r10c/business-ts-sales-vocabulary": "workspace:*",
     "@r10c/business-ts-tax-policy": "workspace:*",
+    "@r10c/utils-ts-type": "workspace:*",
     "@swc/helpers": "0.5.23",
     "effect": "4.0.7"
   },

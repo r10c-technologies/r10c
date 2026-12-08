@@ -7,11 +7,14 @@ import { NotFound, Unavailable } from '@entifix/core';
 import { OrganizationEntitlementTag } from '@r10c/business-ts-access-management';
 import {
   AccountRepositoryTag,
+  CrossingStoreTag,
   ProviderDirectoryTag,
   ProviderUnavailable,
 } from '@r10c/business-ts-authn';
 import {
+  crossingOpening,
   makeInMemoryAccountRepository,
+  makeInMemoryCrossingStore,
   makeInMemoryProviderDirectory,
 } from '@r10c/business-ts-authn/testing';
 import {
@@ -304,6 +307,9 @@ describe('the operator’s verbs (ADR 0097)', () => {
     const directory = makeInMemoryProviderDirectory();
     const admins: { organizationId: string; admin: ShopAdmin }[] = [];
     const revoked: string[] = [];
+    const crossings = makeInMemoryCrossingStore({
+      shops: [{ id: 'org-9', status: 'active', domains: ['catalog'] }],
+    });
     const lifecycle = {
       slugFree: () => Effect.succeed(true),
       standing: () => Effect.succeed('active' as const),
@@ -337,7 +343,12 @@ describe('the operator’s verbs (ADR 0097)', () => {
           Effect.sync(() => {
             revoked.push(userId);
           }),
+        revoke: (sessionId: string) =>
+          Effect.sync(() => {
+            revoked.push(sessionId);
+          }),
       } as never),
+      Layer.succeed(CrossingStoreTag, crossings.store),
     );
     const run = (effect: Effect.Effect<unknown, unknown, unknown>) =>
       Effect.runPromiseExit(Effect.provide(effect, layer) as never);
@@ -349,7 +360,15 @@ describe('the operator’s verbs (ADR 0097)', () => {
           role: role as never,
         }),
       );
-    return { accounts, directory, admins, revoked, run, seedStaff };
+    return {
+      accounts,
+      directory,
+      admins,
+      revoked,
+      run,
+      seedStaff,
+      crossings,
+    };
   };
 
   const operator = {
@@ -456,8 +475,13 @@ describe('the operator’s verbs (ADR 0097)', () => {
   });
 
   it('changes modules, suspends and reinstates, signing the members out', async () => {
-    const { run, revoked } = world();
-    const at = { params: { id: 'org-1' } };
+    const { run, revoked, crossings } = world();
+    const at = { params: { id: 'org-9' } };
+    // A crossing into the shop, its session attached: a suspension ends it.
+    await Effect.runPromise(
+      crossings.store.record(crossingOpening('c-1', 'org-9')),
+    );
+    await Effect.runPromise(crossings.store.attach('c-1', 's-crossing'));
     expect(
       Exit.isSuccess(
         await run(
@@ -474,7 +498,11 @@ describe('the operator’s verbs (ADR 0097)', () => {
       ),
     ).toBe(true);
     expect(Exit.isSuccess(await run(reinstate.handler({ ...at })))).toBe(true);
-    expect(revoked).toEqual(['user-x', 'user-x', 'user-x']);
+    expect(revoked).toEqual(['user-x', 'user-x', 's-crossing', 'user-x']);
+    expect(crossings.crossings.get('c-1')).toMatchObject({
+      status: 'ended',
+      endedBy: 'suspension',
+    });
   });
 });
 

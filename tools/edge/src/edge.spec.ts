@@ -1,3 +1,5 @@
+import { decodeProblem } from '@entifix/core';
+import { RateLimited } from '@r10c/business-ts-common';
 /**
  * The generator's own behaviour. What the rendered files must *say* — the port
  * convention, the stream timeout, the redaction — is asserted, with plants, by
@@ -7,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { envoyConfig, nextCluster, REALTIME_CLUSTER } from './envoy.js';
 import { gatewayManifests } from './gateway.js';
-import { ORIGINS, upstreamOf } from './routes.js';
+import { ORIGINS, RATE_LIMITS, rateLimitedBody, upstreamOf } from './routes.js';
 import { toYaml, toYamlStream } from './yaml.js';
 
 describe('toYaml', () => {
@@ -97,5 +99,65 @@ describe('the route table', () => {
       'office.r10c.invalid',
       'id.r10c.invalid',
     ]);
+  });
+});
+
+describe('the rate limits', () => {
+  type Route = { name: string; match: Record<string, unknown> };
+  const routesOn = (index: number): Route[] =>
+    (
+      envoyConfig() as {
+        static_resources: {
+          listeners: {
+            filter_chains: {
+              filters: {
+                typed_config: {
+                  route_config: { virtual_hosts: { routes: Route[] }[] };
+                };
+              }[];
+            }[];
+          }[];
+        };
+      }
+    ).static_resources.listeners[index]?.filter_chains[0]?.filters[0]
+      ?.typed_config.route_config.virtual_hosts[0]?.routes ?? [];
+
+  it('meters each origin’s own limits, ahead of the catch-all', () => {
+    expect(routesOn(0).map(route => route.name)).toEqual([
+      'realtime-stream',
+      'realtime',
+      'limit-order-find',
+      'limit-order-status',
+      'limit-cart-review',
+      'limit-oidc-start',
+      'next',
+    ]);
+    expect(routesOn(1).map(route => route.name)).toEqual([
+      'realtime-stream',
+      'realtime',
+      'limit-oidc-start',
+      'next',
+    ]);
+  });
+
+  it('matches a storefront path with or without its locale, and nothing beside it', () => {
+    const find = RATE_LIMITS.find(limit => limit.name === 'order-find');
+    const pattern = new RegExp(find?.path ?? '$^');
+    expect(pattern.test('/order/find')).toBe(true);
+    expect(pattern.test('/en/order/access')).toBe(true);
+    expect(pattern.test('/en/order/find/sent')).toBe(false);
+  });
+
+  it('answers the fleet’s problem body, decodable as rateLimited', () => {
+    const body = JSON.parse(rateLimitedBody()) as unknown;
+    expect(body).toMatchObject({
+      status: 429,
+      code: 'rateLimited',
+      category: 'exhausted',
+    });
+    expect(decodeProblem(body)).toMatchObject({
+      _tag: new RateLimited()._tag,
+      code: 'rateLimited',
+    });
   });
 });

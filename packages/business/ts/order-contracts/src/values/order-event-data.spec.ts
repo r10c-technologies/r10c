@@ -2,10 +2,7 @@ import { Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { OrderEventSchema, OrderReturnedSchema } from './order-event.js';
-import {
-  orderEventDataOf,
-  orderReturnedDataOf,
-} from './order-event-data.js';
+import { orderEventDataOf, orderReturnedDataOf } from './order-event-data.js';
 
 const STORED = {
   _id: 'mongo-internal',

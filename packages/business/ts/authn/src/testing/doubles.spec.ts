@@ -2,6 +2,7 @@ import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { describeAccountRepositoryContract } from './account-repository.contract.js';
+import { describeCrossingStoreContract } from './crossing-store.contract.js';
 import {
   describeOidcProviderContract,
   describeProviderDirectoryContract,
@@ -13,6 +14,7 @@ import {
   makeInMemoryNotificationPort,
   makeInMemoryUserDeviceRepository,
 } from './in-memory-accounts.js';
+import { makeInMemoryCrossingStore } from './in-memory-crossing-store.js';
 import {
   makeInMemoryProviderDirectory,
   makeInMemoryProviderEvents,
@@ -50,6 +52,20 @@ describeSessionScopeResolverContract(
   'the in-memory resolver',
   makeInMemorySessionScopeResolver,
 );
+{
+  let current: ReturnType<typeof makeInMemoryCrossingStore> | undefined;
+  describeCrossingStoreContract(
+    'the in-memory crossings',
+    shops => {
+      current = makeInMemoryCrossingStore(shops);
+      return Promise.resolve(current.store);
+    },
+    organizationId => {
+      current?.close(organizationId);
+      return Promise.resolve();
+    },
+  );
+}
 describeIdTokenStoreContract(
   'the in-memory id tokens',
   makeInMemoryIdTokenStore,

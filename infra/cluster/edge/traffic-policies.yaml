@@ -34,3 +34,127 @@ spec:
   timeout:
     http:
       connectionIdleTimeout: '45s'
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: marketplace-app-limits
+  namespace: r10c
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: marketplace-app
+  timeout:
+    http:
+      connectionIdleTimeout: '45s'
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - clientSelectors:
+            - path:
+                type: RegularExpression
+                value: '^(/[a-z]{2})?/order/(find|access)$'
+              methods:
+                - value: POST
+              sourceCIDR:
+                type: Distinct
+                value: '0.0.0.0/0'
+          limit:
+            requests: 10
+            unit: Minute
+        - clientSelectors:
+            - path:
+                type: RegularExpression
+                value: '^(/[a-z]{2})?/order/status/[^/]+$'
+              methods:
+                - value: POST
+              sourceCIDR:
+                type: Distinct
+                value: '0.0.0.0/0'
+          limit:
+            requests: 60
+            unit: Minute
+        - clientSelectors:
+            - path:
+                type: RegularExpression
+                value: '^(/[a-z]{2})?/cart/review$'
+              methods:
+                - value: POST
+              sourceCIDR:
+                type: Distinct
+                value: '0.0.0.0/0'
+          limit:
+            requests: 20
+            unit: Minute
+        - clientSelectors:
+            - path:
+                type: RegularExpression
+                value: '^/api/auth/oidc/start$'
+              methods:
+                - value: GET
+              sourceCIDR:
+                type: Distinct
+                value: '0.0.0.0/0'
+          limit:
+            requests: 30
+            unit: Minute
+  responseOverride:
+    - match:
+        statusCodes:
+          - type: Value
+            value: 429
+      response:
+        contentType: 'application/problem+json'
+        header:
+          set:
+            - name: retry-after
+              value: '60'
+        body:
+          type: Inline
+          inline: '{"type":"urn:entifix:failure:rateLimited","title":"RateLimited","status":429,"code":"rateLimited","category":"exhausted","detail":"too many requests from this client; wait and retry"}'
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: back-office-app-limits
+  namespace: r10c
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: back-office-app
+  timeout:
+    http:
+      connectionIdleTimeout: '45s'
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - clientSelectors:
+            - path:
+                type: RegularExpression
+                value: '^/api/auth/oidc/start$'
+              methods:
+                - value: GET
+              sourceCIDR:
+                type: Distinct
+                value: '0.0.0.0/0'
+          limit:
+            requests: 30
+            unit: Minute
+  responseOverride:
+    - match:
+        statusCodes:
+          - type: Value
+            value: 429
+      response:
+        contentType: 'application/problem+json'
+        header:
+          set:
+            - name: retry-after
+              value: '60'
+        body:
+          type: Inline
+          inline: '{"type":"urn:entifix:failure:rateLimited","title":"RateLimited","status":429,"code":"rateLimited","category":"exhausted","detail":"too many requests from this client; wait and retry"}'

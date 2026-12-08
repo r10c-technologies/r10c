@@ -1,8 +1,4 @@
-import {
-  makeStaticPolicyDecision,
-  PolicyDecisionTag,
-  ServiceCrossingPolicyTag,
-} from '@entifix/authz';
+import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import {
   OneTimeTokenStoreTag,
   SessionStoreTag,
@@ -37,6 +33,7 @@ import {
 import { ZitadelActionsLayer, ZitadelManagementTag } from '@entifix/zitadel';
 import {
   AuthnHostLayer,
+  CrossingMaxMinutesTag,
   endpoints,
   entitlementSeedData,
   entityIdentifierSeedData,
@@ -52,11 +49,13 @@ import {
   makeRedisProviderSessionIndex,
   makeSessionIdentityProvider,
   membershipSeedData,
+  MongoCrossingStoreLayer,
   MongoOrganizationEntitlementLayer,
   MongoOrganizationFiscalIdentityLayer,
   MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
+  operatorPartyRoleSeedData,
   policy,
   ProviderSessionIndexTag,
   seedIdentityProvider,
@@ -74,8 +73,8 @@ import {
   UserDeviceRepositoryTag,
 } from '@r10c/business-ts-authn';
 import {
+  makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
-  ROLE_PERMISSIONS,
 } from '@r10c/business-ts-authz-grants';
 import { fleetToken } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
@@ -182,6 +181,9 @@ const base = Layer.mergeAll(
     // which is what makes her sessions carry no tenant scope.
     individual: individualSeedData,
     membership: membershipSeedData('e2e-organization'),
+    // Ada plays `operator` on the platform, as the fleet seed says: what an
+    // operator crossing starts from (ADR 0012).
+    'party-role': operatorPartyRoleSeedData,
     // What it is provisioned for: every module, as the fleet seed says.
     entitlement: entitlementSeedData('e2e-organization'),
     // The organization Alan acts for, so its fiscal identity can be set.
@@ -215,6 +217,8 @@ const base = Layer.mergeAll(
   ),
   // The value auth-service's `session.accessTokenTtlSeconds` row is seeded with.
   Layer.succeed(AccessTokenLifetimeTag, { seconds: ACCESS_TOKEN_TTL_SECONDS }),
+  // The value auth-service's `crossing.maxMinutes` row is seeded with.
+  Layer.succeed(CrossingMaxMinutesTag, 60),
   // One in-memory directory behind both halves; see `makeFakeZitadel`.
   // One fake behind both audiences: the directory is what the suite asserts.
   Layer.succeed(ZitadelOidcClientsTag, {
@@ -228,7 +232,7 @@ const base = Layer.mergeAll(
   ZitadelActionsLayer({ signingKey: MOCK_ACTION_SIGNING_KEY }),
   // The real grant table, not a fake — it is what `requirePermission` consults,
   // so stubbing it would make every authorization assertion here meaningless.
-  Layer.succeed(PolicyDecisionTag, makeStaticPolicyDecision(ROLE_PERMISSIONS)),
+  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
   Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
   // The fake ioredis honours set/get/expire/sadd/smembers/del/getdel — enough
   // for the session store, the pending-authorization tokens, the id-token store
@@ -251,6 +255,8 @@ const withAccounts = Layer.provideMerge(
     MongoOrganizationWhatsappNumberLayer,
     // An operator's onboarding and a shop's lifecycle (ADR 0097).
     MongoOrganizationLifecycleLayer,
+    // An operator's crossings into a shop (ADR 0012).
+    MongoCrossingStoreLayer,
     // What the generic user and identifier reads open their repository from.
     MongoRepositoryFactoryLayer,
     // The host's own bindings for the authn routes — the provider ports over

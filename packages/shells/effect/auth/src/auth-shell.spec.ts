@@ -59,6 +59,7 @@ const CONFIGURATION = fleetConfigurationOf({
     actionSigningKey: 'spec-signing-key',
   }),
   lifecycle: configurationRows({ sweepIntervalMs: 60_000 }),
+  crossing: configurationRows({ maxMinutes: 60, sweepIntervalMs: 60_000 }),
   session: configurationRows({ accessTokenTtlSeconds: 900 }),
 });
 

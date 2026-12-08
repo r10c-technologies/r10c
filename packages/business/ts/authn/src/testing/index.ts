@@ -4,8 +4,10 @@
  * Spec-only: it imports `vitest`.
  */
 export * from './account-repository.contract';
+export * from './crossing-store.contract';
 export * from './identity-provider-ports.contract';
 export * from './in-memory-accounts';
+export * from './in-memory-crossing-store';
 export * from './in-memory-provider';
 export * from './in-memory-session-scope-resolver';
 export * from './in-memory-session-stores';

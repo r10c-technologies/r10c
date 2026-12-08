@@ -458,6 +458,7 @@ export const app: EsApp = {
       personas: {
         buyer: 'Katherine, the buyer',
         vendor: 'The store’s admin',
+        operator: 'Ada, the platform’s operator',
       },
       moments: {
         live: 'Nothing staged: done live',
@@ -475,6 +476,11 @@ export const app: EsApp = {
         rated: 'The hammer, rated by those who received it',
       },
       steps: {
+        'open-a-shop': 'Ada opens a shop and invites its admin',
+        'go-into-a-shop':
+          'Ada goes into the hardware store, read-only, to help Alan',
+        'see-who-went-in':
+          'Alan sees in the shop’s log who from the platform went in, and why',
         'buy-by-the-metre':
           'Katherine buys cable by the metre and pays on delivery',
         'buy-by-the-yard': 'Katherine buys faux leather by the yard',

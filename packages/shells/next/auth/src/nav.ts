@@ -5,7 +5,7 @@ import {
 } from '@entifix/authz';
 import { ACCOUNT_DESTINATIONS } from '@entifix/next-shell/server';
 import { Entitlement } from '@r10c/business-ts-access-management';
-import { UserIdentity } from '@r10c/business-ts-authn';
+import { Crossing, UserIdentity } from '@r10c/business-ts-authn';
 import {
   Organization,
   SET_FISCAL_IDENTITY,
@@ -68,6 +68,22 @@ export const AUTH_NAV: GuardedNavSection[] = [
         href: '/account/organization',
         icon: '▣',
         permission: SET_FISCAL_IDENTITY,
+      },
+    ],
+  },
+  {
+    // Operaciones (ADR 0033): records the platform produces rather than
+    // anybody authors. Its one is every operator crossing (ADR 0012) — the
+    // operator reads them all, a shop's admin the ones into their shop.
+    title: 'r10c:auth.nav.operations',
+    type: 'operation',
+    items: [
+      {
+        label: 'r10c:auth.nav.crossings',
+        href: '/crossings',
+        icon: '⇄',
+        workspace: screenAddress({ type: 'operation', key: 'crossing' }),
+        permission: permissionForEntity(Crossing, 'read'),
       },
     ],
   },

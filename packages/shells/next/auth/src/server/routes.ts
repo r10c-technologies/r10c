@@ -308,22 +308,54 @@ export async function membershipListRoute() {
  * a successful one replaces them; there is no state in between.
  */
 export async function switchOrganizationRoute(request: Request) {
-  const res = await fetch(
-    `${AUTH_SERVICE_URL}/api/user-identity/switch-organization`,
-    {
-      method: 'POST',
-      headers: {
-        ...(await authorizationHeader()),
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(await request.json()),
-      cache: 'no-store',
-    },
+  return moveSession(
+    '/api/user-identity/switch-organization',
+    JSON.stringify(await request.json()),
   );
+}
+
+/**
+ * Run a verb that answers a new session in the sign-in's shape, and set the
+ * cookies from it — a switch, a crossing opened or left. A refused verb
+ * keeps the cookies the caller had, since the old session is revoked only
+ * once the new one exists.
+ */
+async function moveSession(path: string, body: string) {
+  const res = await fetch(`${AUTH_SERVICE_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      ...(await authorizationHeader()),
+      'content-type': 'application/json',
+    },
+    body,
+    cache: 'no-store',
+  });
   if (!res.ok) return forward(res);
-  const result = (await res.json()) as AuthResult;
-  await setSessionCookies(result);
+  await setSessionCookies((await res.json()) as AuthResult);
   return NextResponse.json({ ok: true });
+}
+
+/** The crossing verbs a browser may run (ADR 0012). */
+const CROSSING_VERBS = new Set(['open', 'act', 'end']);
+
+/**
+ * `POST /api/auth/crossing/:verb` — an operator goes into one shop, read-only
+ * (`open`) or to act (`act`), or leaves it (`end`) (ADR 0012). Each answers a
+ * new session in the sign-in's shape, so this sets the cookies from it exactly
+ * as a switch does; a refused verb keeps the cookies the caller had.
+ */
+export async function crossingRoute(
+  request: Request,
+  { params }: { params: Promise<{ verb: string }> },
+) {
+  const { verb } = await params;
+  if (!CROSSING_VERBS.has(verb)) {
+    return new NextResponse(null, { status: 404 });
+  }
+  return moveSession(
+    `/api/crossing/${verb}`,
+    verb === 'end' ? '{}' : JSON.stringify(await request.json()),
+  );
 }
 
 /**

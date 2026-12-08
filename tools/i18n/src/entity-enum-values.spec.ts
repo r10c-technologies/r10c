@@ -25,7 +25,6 @@ import { describeEntityColumns } from '@entifix/core';
 import { R10C_RESOURCES as resources } from '@r10c/i18n-catalog';
 import { describe, expect, it } from 'vitest';
 
-
 const BUSINESS = fileURLToPath(
   new URL('../../../packages/business/ts', import.meta.url),
 );
