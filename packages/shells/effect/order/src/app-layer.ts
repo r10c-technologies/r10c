@@ -155,6 +155,10 @@ export const orderComposition = (configuration: FleetConfiguration) =>
     const evidenceOrphanSweepMs = yield* store
       .in('order')
       .getNumber('evidenceOrphanSweepMs');
+    // How often ended receipts lose their buyer's contact (ADR 0076 §4).
+    const receiptRedactionMs = yield* store
+      .in('order')
+      .getNumber('receiptRedactionMs');
     // `engine` picks the cell: `fs` writes `directory` in the lab, `gcs` the
     // bucket `bucket` in the cloud (#692). Read at boot, so a cluster seeded
     // without its bucket stops here rather than at a buyer's first upload.
@@ -253,7 +257,7 @@ export const orderComposition = (configuration: FleetConfiguration) =>
         ),
         Layer.effectDiscard(startPaymentStatusProjection),
         // The buyer's contact leaves once its job is done (ADR 0076 §4).
-        Layer.effectDiscard(startReceiptRedactionSweep),
+        Layer.effectDiscard(startReceiptRedactionSweep(receiptRedactionMs)),
         // A payment-link order its buyer never paid lets go at its window.
         Layer.effectDiscard(startPaymentExpirySweep(paymentExpirySweepMs)),
         // A receipt file no order points at goes after a day (ADR 0081 §6).

@@ -1,5 +1,6 @@
 import { type Permission, permissionMatches } from '@entifix/authz';
 import { BUYER_ROLE, ROLE_PERMISSIONS } from '@r10c/business-ts-authz-grants';
+import { SEEDED_SHOP_ROLES, SEEDED_STAFF } from '@r10c/utils-ts-fleet';
 
 import type { World } from './resolve.js';
 import type { Capability, CapabilityId, Vertical } from './types.js';
@@ -13,6 +14,9 @@ export const PERSONAS = {
   buyer: BUYER_ROLE,
   vendor: 'admin',
   operator: 'super-admin',
+  // A shop's member of staff (ADR 0098): their rung grants none of the
+  // shop's work, so their reach is their rung's and their shop's role's.
+  staff: 'staff',
 } as const;
 export type Persona = keyof typeof PERSONAS;
 
@@ -76,6 +80,22 @@ export const DEMO_SCRIPTS: Readonly<Record<Vertical, readonly DemoStep[]>> = {
       capability: 'authn:crossing:open',
       screen: 'master:organization',
       moment: 'live',
+    },
+    // A shop staffs itself (ADR 0098): Alan says what the Cajero role may do,
+    // and Mary, who holds it, sells at the till — and finds no price to change.
+    {
+      key: 'define-a-role',
+      persona: 'vendor',
+      capability: 'access-management:role:set-permissions',
+      screen: 'master:role',
+      moment: 'live',
+    },
+    {
+      key: 'cashier-sells',
+      persona: 'staff',
+      capability: 'sales-management:sales-channel:sell',
+      screen: 'wizard:counter-sale',
+      moment: 'customers-imported',
     },
     {
       key: 'see-who-went-in',
@@ -261,9 +281,18 @@ export const DEMO_SCRIPTS: Readonly<Record<Vertical, readonly DemoStep[]>> = {
   ],
 };
 
-const grants = (role: string, permission: string) =>
-  (ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS] ?? []).some(grant =>
-    permissionMatches(grant, permission as Permission),
+/** What a persona holds: their rung, and for staff the shop's role they are seeded with. */
+const heldBy = (persona: Persona): readonly string[] => [
+  ...(ROLE_PERMISSIONS[PERSONAS[persona] as keyof typeof ROLE_PERMISSIONS] ??
+    []),
+  ...(persona === 'staff'
+    ? SEEDED_SHOP_ROLES[SEEDED_STAFF.role].permissions
+    : []),
+];
+
+const grants = (persona: Persona, permission: string) =>
+  heldBy(persona).some(grant =>
+    permissionMatches(grant as Permission, permission as Permission),
   );
 
 /**
@@ -321,7 +350,7 @@ export const demoScriptProblems = (
         for (const permission of capability.permissions)
           if (
             !world.crossing.has(permission) &&
-            !grants(PERSONAS[step.persona], permission)
+            !grants(step.persona, permission)
           )
             problems.push(
               `${at}: the ${step.persona} is not granted '${permission}'`,

@@ -1,9 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
+import { startPeriodic } from '@entifix/business';
 import { StockLedgerTag } from '@r10c/business-ts-stock-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Duration, Effect, Fiber } from 'effect';
-
-const SWEEP_INTERVAL = Duration.seconds(30);
+import { Duration, Effect } from 'effect';
 
 /**
  * The reaper: without it `expiresAt` is a timestamp nothing reads, and every
@@ -41,23 +39,13 @@ export const sweepExpiredHolds = Effect.gen(function* () {
   ),
 );
 
-export const startReservationSweep = Effect.gen(function* () {
-  const ledger = yield* StockLedgerTag;
-  const shutdown = yield* ShutdownRegistryTag;
-
-  const sweepOnce = sweepExpiredHolds.pipe(
-    Effect.provideService(StockLedgerTag, ledger),
-  );
-
-  const daemon = yield* Effect.forkDetach(
-    sweepOnce.pipe(Effect.delay(SWEEP_INTERVAL), Effect.forever),
-  );
-
-  // `flush`, so it runs after the handlers have stopped: a sweep racing a live
-  // conversion would keep finding holds that handler is still transitioning.
-  yield* shutdown.register({
+export const startReservationSweep = (everyMs: number) =>
+  // `flush`, so it runs after the handlers have stopped: a sweep racing a
+  // live conversion would keep finding holds that handler is still moving.
+  startPeriodic({
     name: 'reservation-sweep',
+    every: Duration.millis(everyMs),
+    first: 'after-interval',
     phase: 'flush',
-    run: Fiber.interrupt(daemon),
+    pass: sweepExpiredHolds,
   });
-});

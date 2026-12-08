@@ -98,6 +98,20 @@ export const MongoPublishedVendorsLayer = Layer.effect(
             )?.suspended === true,
           catch: () => new Unavailable({ dependency: 'mongo' }),
         }),
+      suspendedAmong: vendorIds =>
+        Effect.tryPromise({
+          try: async () =>
+            (
+              await db
+                .collection(VENDOR_COLLECTION)
+                .find(
+                  { vendorId: { $in: [...vendorIds] }, suspended: true },
+                  { projection: { _id: 0, vendorId: 1 } },
+                )
+                .toArray()
+            ).map(vendor => String(vendor['vendorId'])),
+          catch: () => new Unavailable({ dependency: 'mongo' }),
+        }),
     };
   }),
 );

@@ -4,6 +4,7 @@
 - Date: 2026-09-02
 - Area: frontend
 - Read when: a nav item should disappear for an unprovisioned organization — `entitled: true` opts in, and the skip is keyed on `activeOrganizationId`, never on an empty list
+- Revised: 2026-12-07 by [ADR 0098](0098-a-shop-staffs-itself-and-grants-are-resolved-per-request.md) — navigation filters on the session's resolved permissions, so a shop's own role shows what it grants.
 - Revised: 2026-12-06 by [ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md) — changing an organization's entitlements revokes its members' sessions, so the claim never outlives the change by more than a sign-in.
 - Amends: [ADR 0002](0002-authorization-roles-and-abac.md) (its nav consequence
   named an endpoint this record deletes) and
@@ -111,8 +112,8 @@ organization still passes.
   operator who provisions a new domain must tell the customer to sign in again.
   **When something enforces the ceiling, this bound has to be revisited.**
 - **`RequestPrincipal` and the Next `Principal` do not gain the field.** Nothing
-  server-side reads an entitlement yet — ADR 0007's role-minting check is still
-  unbuilt — and a claim on the verified principal that nothing consults is the
+  server-side read an entitlement then; ADR 0098's role ceiling reads the
+  organization's modules live rather than from a claim, and a claim on the verified principal that nothing consults is the
   same defect as the endpoint this record deletes. It lands with the enforcement.
 - **`isPermissionEntitled` has a caller for the first time**, which means
   `back-office-app` now depends on `business-ts-access-management`. That is a

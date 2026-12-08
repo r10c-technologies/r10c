@@ -22,6 +22,7 @@ import {
 import { FlowEngineTag } from '@entifix/transactions';
 import {
   BuyerNotLinked,
+  OfferingHeld,
   VendorDoesNotShip,
   VendorDoesNotTakeLinks,
   VendorSuspended,
@@ -86,6 +87,12 @@ interface FlowStart {
   readonly recipe: Recipe<any>;
   readonly permission: Permission;
   readonly vendorsOf: (input: Body) => readonly string[];
+  /**
+   * The offerings a start sells, whose holds are read beside its sellers and
+   * handed to its refusal as its {@link Standing} (ADR 0099); none for a flow
+   * that sells none.
+   */
+  readonly offeringsOf?: (input: Body) => readonly string[];
   readonly state: (
     input: Body,
     entitlements: ReadonlyMap<string, readonly string[]>,
@@ -100,12 +107,24 @@ interface FlowStart {
     entitlements: ReadonlyMap<string, readonly string[]>,
     sellers: Sellers,
     rules: TaxRules,
+    standing: Standing,
   ) =>
     | VendorDoesNotShip
     | VendorDoesNotTakeLinks
     | VendorSuspended
+    | OfferingHeld
     | Invalid
     | undefined;
+}
+
+/**
+ * What the operator has taken out of selling among a start's own sellers and
+ * offerings: the sellers suspended (ADR 0097), which the served vendor read
+ * never names, and the offerings held (ADR 0099).
+ */
+interface Standing {
+  readonly suspended: readonly string[];
+  readonly held: readonly string[];
 }
 
 /** An adjustment's lines, each with its gross and its treatment. */
@@ -172,6 +191,12 @@ export const FLOW_STARTS = {
       vendorPartsOf(input)
         .map(part => part['vendorId'])
         .filter(isString),
+    offeringsOf: input =>
+      vendorPartsOf(input).flatMap(part =>
+        (Array.isArray(part['lines']) ? (part['lines'] as unknown[]) : [])
+          .map(line => recordOf(line)?.['offeringId'])
+          .filter(isString),
+      ),
     // The coordinator states what it verified: each line's total and the
     // checkout's totals, each vendor's entitlements, the seller's fiscal
     // identity and each line's tax, and the buyer's fiscal identity
@@ -199,18 +224,13 @@ export const FLOW_STARTS = {
     // A storefront sale is shipped, so a seller who does not ship is refused
     // here rather than becoming an order nothing will move (ADR 0076 §3); a
     // buyer's NIT that does not validate is refused before anything runs.
-    refusal: (input, entitlements, sellers) => {
+    refusal: (input, entitlements, sellers, _rules, { suspended, held }) => {
       const buyerTax = buyerTaxOfStart(input);
       if (!buyerTax.ok) return buyerTax.refusal;
       // A seller the operator suspended sells nothing, through any channel,
-      // by what the published vendor says (ADR 0097).
-      const suspended = vendorPartsOf(input)
-        .map(part => part['vendorId'])
-        .filter(isString)
-        .find(vendorId => sellers.get(vendorId)?.['suspended'] === true);
-      if (suspended !== undefined) {
-        return new VendorSuspended({ vendorId: suspended });
-      }
+      // by what the published vendor projection says (ADR 0097).
+      const [stopped] = suspended;
+      if (stopped !== undefined) return new VendorSuspended({ vendorId: stopped });
       // A seller paid by link must take links, by what the published vendor
       // says rather than the caller (ADR 0081 §1).
       const unlinked = vendorPartsOf(input).find(
@@ -224,6 +244,10 @@ export const FLOW_STARTS = {
           vendorId: String(unlinked['vendorId']),
         });
       }
+      // An offering the operator holds sells nothing, through any channel,
+      // by the hold record the published catalog keeps (ADR 0099).
+      const [onHold] = held;
+      if (onHold !== undefined) return new OfferingHeld({ offeringId: onHold });
       if (recordOf(input['channel'])?.['type'] !== 'storefront')
         return undefined;
       // A part naming no vendor is the start's decoding to refuse, not this.
@@ -369,6 +393,7 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
         VendorDoesNotShip,
         VendorDoesNotTakeLinks,
         VendorSuspended,
+        OfferingHeld,
         // A storefront buyer whose token does not verify, or who asks for
         // credit at a vendor whose customer they are not (ADR 0093 §4).
         Unauthenticated,
@@ -398,9 +423,24 @@ const startEndpoint = (name: keyof typeof FLOW_STARTS) => {
           ...(yield* PaymentDialsTag),
         };
         const rules = yield* TaxRulesTag;
-        const sellers = yield* facts.sellersOf(start.vendorsOf(input));
+        // Three reads of the published catalog, none waiting on another.
+        const vendorIds = start.vendorsOf(input);
+        const [sellers, suspended, held] = yield* Effect.all(
+          [
+            facts.sellersOf(vendorIds),
+            facts.suspendedAmong(vendorIds),
+            facts.heldAmong(start.offeringsOf?.(input) ?? []),
+          ],
+          { concurrency: 'unbounded' },
+        );
         const entitlements = entitlementsBySeller(sellers);
-        const refused = start.refusal?.(input, entitlements, sellers, rules);
+        const refused = start.refusal?.(
+          input,
+          entitlements,
+          sellers,
+          rules,
+          { suspended, held },
+        );
         if (refused !== undefined) return yield* refused;
         const flowId = globalThis.crypto.randomUUID();
         const slip = yield* compose(

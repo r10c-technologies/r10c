@@ -84,6 +84,24 @@ export const authSlice: SliceDeclaration = {
     'POST /api/organization/:id/suspend',
     'POST /api/organization/:id/reinstate',
     'POST /api/organization/:id/invite-admin',
+    // A shop staffs itself (ADR 0098): its admin invites a member of staff,
+    // writes the shop's own roles, deletes one nobody holds and assigns them;
+    // the fleet resolves what a member's roles grant behind its shared token,
+    // and a session reads everything it may do, for the navigation.
+    'POST /api/organization/:id/invite-staff',
+    'GET /api/role',
+    'GET /api/role/$metadata',
+    'GET /api/role/:id',
+    'POST /api/role',
+    'PUT /api/role/:id',
+    'DELETE /api/role/:id',
+    'POST /api/role/:id/set-permissions',
+    'GET /api/membership',
+    'GET /api/membership/$metadata',
+    'GET /api/membership/:id',
+    'POST /api/membership/:id/assign-roles',
+    'GET /api/member-grants',
+    'GET /api/auth/permissions',
     // An operator's crossing into one shop (ADR 0012): opened read-only or
     // to act, ended by its operator, and read narrowed — every crossing to
     // the operator, a shop's own to its admin.

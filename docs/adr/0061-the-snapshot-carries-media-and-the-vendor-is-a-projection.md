@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-23
 - Area: business
-- Read when: rendering a product image or a seller's name on the storefront — media is a reference the vendor authored, and a vendor's name is its own projection
+- Read when: rendering a product image or a seller's name on the storefront — a vendor's name is its own projection
 - Amends: [ADR 0049](0049-the-publication-snapshot-carries-what-the-storefront-renders.md) — the snapshot gains an optional `media` member.
 - Amends: [ADR 0022](0022-v1-marketplace-module-boundaries.md) — one domain (`marketplace-vendor`), one entity (`PublishedVendor`) and one store (`published-vendor`) join the inventory; slices and deployments are unchanged.
 - Revised: 2026-12-06 by [ADR 0097](0097-an-operator-onboards-a-shop-and-suspends-one.md) — the announcement carries `suspended`, the vendor projection holds it, and each published offering carries its seller's standing so the public read can leave a suspended seller's out.

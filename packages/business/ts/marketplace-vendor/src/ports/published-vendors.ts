@@ -1,4 +1,4 @@
-import type { StoreFailure } from '@entifix/core';
+import type { StoreFailure, TechnicalFailure } from '@entifix/core';
 import type { OrganizationAnnouncement } from '@r10c/business-ts-party-contracts';
 import { Context, type Effect } from 'effect';
 
@@ -20,6 +20,14 @@ export interface PublishedVendors {
   readonly suspended: (
     vendorId: string,
   ) => Effect.Effect<boolean, StoreFailure>;
+  /**
+   * Which of these sellers the projection holds suspended — the one fact a
+   * suspended seller still answers, since the served read never names one
+   * (ADR 0097). What the checkout's coordinator refuses a seller by.
+   */
+  readonly suspendedAmong: (
+    vendorIds: readonly string[],
+  ) => Effect.Effect<readonly string[], TechnicalFailure>;
 }
 
 export class PublishedVendorsTag extends Context.Service<

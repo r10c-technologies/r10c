@@ -295,7 +295,8 @@ describe('transition', () => {
   });
 });
 
-describe('addAdmin', () => {
+describe('addMember', () => {
+  const ADMIT = 'invite-admin' as const;
   const seed = {
     [ORGANIZATION_COLLECTION]: [
       {
@@ -309,10 +310,15 @@ describe('addAdmin', () => {
 
   it('adds the admin without moving the shop s stamp', async () => {
     const { fake, lifecycle, bus } = await storeWith(seed);
-    expect(await Effect.runPromise(lifecycle.addAdmin('org-1', ANA))).toBe(
-      'added',
-    );
-    expect(fake.read('membership')).toHaveLength(1);
+    expect(
+      await Effect.runPromise(lifecycle.addMember('org-1', ANA, ADMIT)),
+    ).toEqual({
+      membership: 'added',
+      membershipId: `membership-${ANA.userId}-org-1`,
+    });
+    expect(fake.read('membership')).toEqual([
+      expect.objectContaining({ memberName: ANA.fullName, roleIds: [] }),
+    ]);
     expect(fake.read(ORGANIZATION_COLLECTION)).toEqual([
       expect.objectContaining({
         updatedAt: new Date('2026-12-01T00:00:00.000Z'),
@@ -323,10 +329,10 @@ describe('addAdmin', () => {
 
   it('answers already-member for someone invited again', async () => {
     const { fake, lifecycle } = await storeWith(seed);
-    await Effect.runPromise(lifecycle.addAdmin('org-1', ANA));
-    expect(await Effect.runPromise(lifecycle.addAdmin('org-1', ANA))).toBe(
-      'already-member',
-    );
+    await Effect.runPromise(lifecycle.addMember('org-1', ANA, ADMIT));
+    expect(
+      await Effect.runPromise(lifecycle.addMember('org-1', ANA, ADMIT)),
+    ).toMatchObject({ membership: 'already-member' });
     expect(fake.read('membership')).toHaveLength(1);
   });
 
@@ -352,9 +358,12 @@ describe('addAdmin', () => {
       ],
     });
 
-    expect(await Effect.runPromise(lifecycle.addAdmin('org-1', ANA))).toBe(
-      'already-member',
-    );
+    expect(
+      await Effect.runPromise(lifecycle.addMember('org-1', ANA, ADMIT)),
+    ).toEqual({
+      membership: 'already-member',
+      membershipId: 'membership-seeded',
+    });
     expect(fake.read('membership')).toEqual([
       expect.objectContaining({ id: 'membership-seeded', isDefault: true }),
     ]);
@@ -365,7 +374,7 @@ describe('addAdmin', () => {
 
   it('writes a new member s rows with the filter they are found by', async () => {
     const { fake, lifecycle } = await storeWith(seed);
-    await Effect.runPromise(lifecycle.addAdmin('org-1', ANA));
+    await Effect.runPromise(lifecycle.addMember('org-1', ANA, 'invite-staff'));
     expect(fake.read('membership')).toEqual([
       expect.objectContaining({ organizationId: 'org-1', isDefault: true }),
     ]);

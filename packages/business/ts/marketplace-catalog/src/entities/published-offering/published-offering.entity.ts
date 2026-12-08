@@ -78,6 +78,7 @@ export class PublishedOffering implements Entity {
   #currency = '';
   #availableHint = false;
   #vendorSuspended = false;
+  #operatorHeld = false;
   #saleUnit: SaleUnit = DEFAULT_SALE_UNIT;
   #quantityStep = oneWholeUnit(DEFAULT_SALE_UNIT);
   #quantityMinimum = oneWholeUnit(DEFAULT_SALE_UNIT);
@@ -405,6 +406,25 @@ export class PublishedOffering implements Entity {
   }
   set vendorSuspended(value: boolean) {
     this.#vendorSuspended = value;
+  }
+
+  /**
+   * Whether the platform's operator holds it (ADR 0099). Like a seller's
+   * suspension, kept and never shown: every public read leaves it out. Written
+   * from the hold record by the projectors, never published, so a vendor's
+   * republication cannot clear it.
+   */
+  @accessor({
+    type: 'boolean',
+    labelKey: 'entity:published-offering.fields.operatorHeld',
+    required: true,
+    filterable: true,
+  })
+  get operatorHeld(): boolean {
+    return this.#operatorHeld;
+  }
+  set operatorHeld(value: boolean) {
+    this.#operatorHeld = value;
   }
 
   /**

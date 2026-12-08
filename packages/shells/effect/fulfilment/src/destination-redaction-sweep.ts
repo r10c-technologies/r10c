@@ -1,7 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
+import { startPeriodic } from '@entifix/business';
 import { ShippingOrderStoreTag } from '@r10c/business-ts-shipping-order-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Context, Duration, Effect, Fiber, Schedule } from 'effect';
+import { Context, Duration, Effect } from 'effect';
 
 /**
  * How many days a shipment keeps its destination after its journey ends —
@@ -13,9 +13,6 @@ export class DestinationRetentionDays extends Context.Service<
   DestinationRetentionDays,
   number
 >()('DestinationRetentionDays') {}
-
-/** How often the sweep looks: the dial is in days, so an hour late is nothing. */
-const SWEEP_INTERVAL = Duration.hours(1);
 
 const DAY_MS = 86_400_000;
 
@@ -52,26 +49,13 @@ export const sweepClosedDestinations = Effect.gen(function* () {
   ),
 );
 
-export const startDestinationRedactionSweep = Effect.gen(function* () {
-  const shipments = yield* ShippingOrderStoreTag;
-  const days = yield* DestinationRetentionDays;
-  const shutdown = yield* ShutdownRegistryTag;
-
-  const sweepOnce = sweepClosedDestinations.pipe(
-    Effect.provideService(ShippingOrderStoreTag, shipments),
-    Effect.provideService(DestinationRetentionDays, days),
-  );
-
+export const startDestinationRedactionSweep = (everyMs: number) =>
   // Once at boot, then on the interval: a service restarted more often than
   // the interval would otherwise never sweep at all.
-  const daemon = yield* Effect.forkDetach(
-    sweepOnce.pipe(Effect.repeat(Schedule.spaced(SWEEP_INTERVAL))),
-  );
-
-  // `flush`, so it stops after the handlers have.
-  yield* shutdown.register({
+  startPeriodic({
     name: 'destination-redaction-sweep',
+    every: Duration.millis(everyMs),
+    first: 'boot',
     phase: 'flush',
-    run: Fiber.interrupt(daemon),
+    pass: sweepClosedDestinations,
   });
-});

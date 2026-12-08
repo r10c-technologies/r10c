@@ -26,9 +26,6 @@
       "path": "../../../business/ts/configuration/tsconfig.lib.json"
     },
     {
-      "path": "../../../business/ts/authz-grants/tsconfig.lib.json"
-    },
-    {
       "path": "../../../business/ts/authn/tsconfig.lib.json"
     },
     {

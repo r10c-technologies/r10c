@@ -117,7 +117,7 @@ export class DispatchShippingOrderUC {
   key: 'record-guide',
   binding: 'entity',
   placement: 'context-independent',
-  labelKey: 'entity:shipping-order.useCases.record-guide',
+  labelKey: 'entity:shipping-order.useCases.recordGuide',
   availableWhen: offeredFrom('dispatch'),
   payload: GuidePayload,
   errors: [NotFound, ShippingOrderNotTransitionable, InvalidGuide],
@@ -144,7 +144,7 @@ export class RecordGuideUC {
   key: 'record-delivery',
   binding: 'entity',
   placement: 'context-independent',
-  labelKey: 'entity:shipping-order.useCases.record-delivery',
+  labelKey: 'entity:shipping-order.useCases.recordDelivery',
   availableWhen: offeredFrom('record-delivery'),
   // The happy path, and unconfirmed: the courier's report is the evidence, and
   // a dialog in front of the commonest act trains people to click through.
@@ -163,7 +163,7 @@ export class RecordDeliveryUC {
   key: 'record-refusal',
   binding: 'entity',
   placement: 'context-independent',
-  labelKey: 'entity:shipping-order.useCases.record-refusal',
+  labelKey: 'entity:shipping-order.useCases.recordRefusal',
   availableWhen: offeredFrom('record-refusal'),
   // A refusal closes the order and, for cash on delivery, ends the payment
   // that never came; it answers the delivery flow and cannot be taken back.
@@ -185,7 +185,7 @@ export class RecordRefusalUC {
   key: 'record-return',
   binding: 'entity',
   placement: 'context-independent',
-  labelKey: 'entity:shipping-order.useCases.record-return',
+  labelKey: 'entity:shipping-order.useCases.recordReturn',
   availableWhen: offeredFrom('record-return'),
   // A return puts stock back on sale, which a second report cannot undo.
   confirm: {
@@ -206,7 +206,7 @@ export class RecordReturnUC {
   key: 'record-pickup',
   binding: 'entity',
   placement: 'context-independent',
-  labelKey: 'entity:shipping-order.useCases.record-pickup',
+  labelKey: 'entity:shipping-order.useCases.recordPickup',
   availableWhen: offeredFrom('record-pickup'),
   emphasis: 'primary',
   errors: [NotFound, ShippingOrderNotTransitionable],
@@ -226,7 +226,7 @@ export class RecordPickupUC {
   key: 'record-receipt',
   binding: 'entity',
   placement: 'context-independent',
-  labelKey: 'entity:shipping-order.useCases.record-receipt',
+  labelKey: 'entity:shipping-order.useCases.recordReceipt',
   availableWhen: offeredFrom('record-receipt'),
   emphasis: 'primary',
   confirm: {

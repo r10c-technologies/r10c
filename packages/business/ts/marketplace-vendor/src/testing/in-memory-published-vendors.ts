@@ -29,6 +29,10 @@ export const makeInMemoryPublishedVendors = (): PublishedVendorsSubject => {
         }),
       suspended: vendorId =>
         Effect.sync(() => vendors.get(vendorId)?.suspended === true),
+      suspendedAmong: vendorIds =>
+        Effect.sync(() =>
+          vendorIds.filter(vendorId => vendors.get(vendorId)?.suspended === true),
+        ),
     },
     displayNameOf: vendorId => Promise.resolve(vendors.get(vendorId)?.name),
   };

@@ -39,12 +39,16 @@ describe('projectPublication', () => {
       id: 'o-1',
       publishedAt: AT,
       vendorSuspended: false,
+      operatorHeld: false,
     });
   });
 
   it('carries the seller’s standing it is given (ADR 0097)', () => {
     expect(
       projectPublication(PUBLICATION, AT, undefined, true).vendorSuspended,
+    ).toBe(true);
+    expect(
+      projectPublication(PUBLICATION, AT, undefined, false, true).operatorHeld,
     ).toBe(true);
   });
 

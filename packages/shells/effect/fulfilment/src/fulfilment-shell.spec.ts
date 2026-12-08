@@ -30,6 +30,8 @@ const CONFIGURATION = fleetConfigurationOf({
   fulfilment: configurationRows({
     destinationRetentionDays: 30,
     courierSimulatorDelaySeconds: 120,
+    destinationRedactionMs: 3_600_000,
+    courierFeedMs: 30_000,
   }),
   // One courier that reads, one that does not and drops out.
   courier: configurationRows({
@@ -62,6 +64,8 @@ describe('the fulfilment shell', () => {
           fulfilment: configurationRows({
             destinationRetentionDays: 30,
             courierSimulatorDelaySeconds: 0,
+            destinationRedactionMs: 3_600_000,
+            courierFeedMs: 30_000,
           }),
         }),
       ),

@@ -18,7 +18,12 @@ export const ROLE_LADDER = defineRoleLadder(
   // what a storefront sign-in holds: grants over the buyer's own records and
   // nothing a member of a vendor's staff does. A self-registration at the back
   // office still starts as `user`.
-  ['buyer', 'user', 'admin', 'super-admin'] as const,
+  //
+  // `staff` is a shop's invited staff member (ADR 0098): self-service only,
+  // so everything it may do comes from the roles its organization assigned
+  // it, resolved per request. It is the rung a role can narrow; `user` is the
+  // all-round staff member it always was.
+  ['buyer', 'staff', 'user', 'admin', 'super-admin'] as const,
   { defaultRole: 'user' },
 );
 
@@ -32,7 +37,22 @@ export const DEFAULT_ROLE = ROLE_LADDER.defaultRole;
 /** What every storefront session holds, whatever the account's own role (ADR 0093). */
 export const BUYER_ROLE = 'buyer' satisfies Role;
 
+/** The rung a shop's invited staff holds: its grants are its shop roles (ADR 0098). */
+export const STAFF_ROLE = 'staff' satisfies Role;
+
 export const { canAssignRole, highestRank, isRole } = ROLE_LADDER;
+
+/**
+ * Whether a session's shop could have given it roles (ADR 0098): it acts for
+ * an organization, as something more than a buyer. Nobody else is looked up —
+ * an operator outside a shop and a storefront buyer hold no shop's role.
+ */
+export const mayHoldShopRoles = (session: {
+  readonly roles: readonly string[];
+  readonly organizationId?: string | undefined;
+}): boolean =>
+  session.organizationId !== undefined &&
+  !session.roles.every(role => role === BUYER_ROLE);
 
 /**
  * Whether a session is a storefront buyer's (ADR 0093): it holds `buyer` and

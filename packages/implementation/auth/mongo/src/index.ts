@@ -4,5 +4,6 @@ export * from './notifications.js';
 export * from './organization-announcements.js';
 export * from './organization-entitlement.js';
 export * from './organization-lifecycle.js';
+export * from './role-assignments.js';
 export * from './session-scope.js';
 export * from './user-device-repository.js';

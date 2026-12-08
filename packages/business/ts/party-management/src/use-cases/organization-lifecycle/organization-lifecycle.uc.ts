@@ -19,9 +19,10 @@ import {
   UnknownModule,
 } from '../../failures/organization-failures';
 import {
+  type MemberAdmission,
   type MemberUserIds,
   OrganizationLifecycleTag,
-  type ShopAdmin,
+  type ShopMember,
 } from '../../ports/organization-lifecycle';
 import { ORGANIZATION_TRANSITIONS } from '../../values/organization-transitions';
 
@@ -58,16 +59,23 @@ export const AdminInvitationPayload = Schema.Struct({
 });
 export type AdminInvitationPayload = typeof AdminInvitationPayload.Type;
 
+export const StaffInvitationPayload = Schema.Struct({
+  email: Schema.String,
+  displayName: Schema.String,
+  roleIds: Schema.Array(Schema.String),
+});
+export type StaffInvitationPayload = typeof StaffInvitationPayload.Type;
+
 /**
  * How the caller turns an address into an account it may make a shop's admin:
  * adopt the one that exists, or register one. The account is authn's, so the
  * composition supplies it; this domain only says when it runs — after every
  * check that needs no account, before the unit that needs one.
  */
-export type AdmitAdmin<E, R> = (
+export type AdmitMember<E, R> = (
   email: string,
   displayName: string,
-) => Effect.Effect<ShopAdmin, E, R>;
+) => Effect.Effect<ShopMember, E, R>;
 
 const MODULE_ORDER = MODULES.map(module => module.domain);
 
@@ -159,7 +167,7 @@ const revokeMembers = (members: MemberUserIds) =>
 export class OnboardOrganizationUC {
   static run<E, R>(input: {
     readonly payload: OnboardingPayload;
-    readonly admitAdmin: AdmitAdmin<E, R>;
+    readonly admitAdmin: AdmitMember<E, R>;
     readonly newId?: () => string;
   }): Effect.Effect<
     {
@@ -322,6 +330,36 @@ export class ReinstateOrganizationUC {
 }
 
 /**
+ * Admit a person into an active organization under one invitation: the
+ * standing is read before `admit` registers anybody and checked again by the
+ * write, so inviting into a suspended shop leaves no account behind.
+ */
+const admitInto = <E, R>(
+  organizationId: string,
+  payload: { readonly email: string; readonly displayName: string },
+  admit: AdmitMember<E, R>,
+  admission: MemberAdmission,
+) =>
+  Effect.gen(function* () {
+    const email = yield* checkedAddress(payload.email);
+    const lifecycle = yield* OrganizationLifecycleTag;
+    const standing = yield* lifecycle.standing(organizationId);
+    if (standing !== 'active') {
+      return yield* Effect.fail(
+        new OrganizationNotTransitionable({
+          organizationId,
+          standing,
+          transition: admission,
+        }),
+      );
+    }
+    const invitee = { email, displayName: payload.displayName.trim() };
+    const member = yield* admit(invitee.email, invitee.displayName);
+    const added = yield* lifecycle.addMember(organizationId, member, admission);
+    return { userId: member.userId, ...added, invitee };
+  });
+
+/**
  * Invite a shop's admin (ADR 0097): a second admin, or the first one again
  * when their invitation was lost or the provider step of `onboard` failed.
  * A person already a member is invited again and not made a member twice.
@@ -350,7 +388,7 @@ export class InviteAdminUC {
   static run<E, R>(input: {
     readonly organizationId: string;
     readonly payload: AdminInvitationPayload;
-    readonly admitAdmin: AdmitAdmin<E, R>;
+    readonly admitAdmin: AdmitMember<E, R>;
   }): Effect.Effect<
     {
       readonly adminUserId: string;
@@ -364,27 +402,78 @@ export class InviteAdminUC {
     | E,
     R | OrganizationLifecycleTag
   > {
-    return Effect.gen(function* () {
-      const email = yield* checkedAddress(input.payload.email);
-      const lifecycle = yield* OrganizationLifecycleTag;
-      const standing = yield* lifecycle.standing(input.organizationId);
-      if (standing !== 'active') {
-        return yield* Effect.fail(
-          new OrganizationNotTransitionable({
-            organizationId: input.organizationId,
-            standing,
-            transition: 'invite-admin',
-          }),
-        );
-      }
-      const invitee = {
-        email,
-        displayName: input.payload.displayName.trim(),
-      };
-      const admin = yield* input.admitAdmin(invitee.email, invitee.displayName);
-      const membership = yield* lifecycle.addAdmin(input.organizationId, admin);
-      return { adminUserId: admin.userId, membership, invitee };
-    });
+    return Effect.map(
+      admitInto(
+        input.organizationId,
+        input.payload,
+        input.admitAdmin,
+        'invite-admin',
+      ),
+      ({ userId, membership, invitee }) => ({
+        adminUserId: userId,
+        membership,
+        invitee,
+      }),
+    );
+  }
+}
+
+/**
+ * A shop's admin invites a member of its staff (ADR 0098): an account on the
+ * `staff` rung, which grants nothing of the shop's work by itself, and a
+ * membership whose roles the shop assigns. Into the admin's own shop only — an
+ * organization other than the active one is missing, never forbidden, so the
+ * verb is no oracle for which shops exist.
+ */
+@useCase({
+  entity: Organization,
+  key: 'invite-staff',
+  binding: 'entity',
+  placement: 'context-independent',
+  labelKey: 'entity:organization.useCases.inviteStaff',
+  payload: StaffInvitationPayload,
+  availableWhen: { member: 'status', in: ['active'] },
+  form: 'organization-staff-invitation',
+  errors: [
+    NotFound,
+    InvalidOnboarding,
+    InviteeHoldsAnotherRole,
+    OrganizationNotTransitionable,
+    UnavailableInState,
+  ],
+})
+export class InviteStaffUC {
+  static run<E, R>(input: {
+    readonly organizationId: string;
+    readonly activeOrganizationId: string | undefined;
+    readonly payload: StaffInvitationPayload;
+    readonly admitStaff: AdmitMember<E, R>;
+  }): Effect.Effect<
+    {
+      readonly staffUserId: string;
+      readonly membership: 'added' | 'already-member';
+      readonly membershipId: string;
+      readonly invitee: Invitee;
+    },
+    | NotFound
+    | InvalidOnboarding
+    | OrganizationNotTransitionable
+    | EntifixFailure
+    | E,
+    R | OrganizationLifecycleTag
+  > {
+    if (input.activeOrganizationId !== input.organizationId) {
+      return Effect.fail(new NotFound({ entity: 'organization' }));
+    }
+    return Effect.map(
+      admitInto(
+        input.organizationId,
+        input.payload,
+        input.admitStaff,
+        'invite-staff',
+      ),
+      ({ userId, ...added }) => ({ staffUserId: userId, ...added }),
+    );
   }
 }
 
@@ -399,3 +488,4 @@ export const REINSTATE_ORGANIZATION = permissionForUseCase(
   ReinstateOrganizationUC,
 );
 export const INVITE_ADMIN = permissionForUseCase(InviteAdminUC);
+export const INVITE_STAFF = permissionForUseCase(InviteStaffUC);

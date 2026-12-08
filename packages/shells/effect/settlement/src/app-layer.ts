@@ -14,7 +14,7 @@ import { Effect, Layer } from 'effect';
 import type { Db } from 'mongodb';
 
 import { startSettlementFold } from './fold-subscriptions.js';
-import { SettlementRunIntervalMs, startSettlementSweep } from './run-sweep.js';
+import { startSettlementSweep } from './run-sweep.js';
 
 const SERVICE_NAME = 'settlement-service';
 
@@ -87,7 +87,6 @@ export const settlementComposition =
         yield* fleetSingleMongoLayer(configuration, ['settlement']),
         yield* fleetBusLayer(configuration),
         yield* fleetSecurityLayer(configuration),
-        Layer.succeed(SettlementRunIntervalMs, runIntervalMs),
       );
 
       // Before the first write, and here rather than per request: unlike a tenant
@@ -124,7 +123,7 @@ export const settlementComposition =
       return Layer.provideMerge(
         Layer.mergeAll(
           Layer.effectDiscard(startSettlementFold),
-          Layer.effectDiscard(startSettlementSweep),
+          Layer.effectDiscard(startSettlementSweep(runIntervalMs)),
         ),
         seeded,
       );

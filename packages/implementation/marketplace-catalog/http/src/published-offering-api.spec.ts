@@ -13,10 +13,13 @@ describe('the published-offering declaration', () => {
     });
   });
 
-  it('keeps every reader within the sellers who are selling (ADR 0097)', () => {
+  it('keeps every reader within what is on sale (ADR 0097, ADR 0099)', () => {
     expect(SELLING).toEqual({
       operator: 'and',
-      values: [{ property: 'vendorSuspended', operator: 'eq', value: false }],
+      values: [
+        { property: 'vendorSuspended', operator: 'eq', value: false },
+        { property: 'operatorHeld', operator: 'eq', value: false },
+      ],
     });
   });
 });

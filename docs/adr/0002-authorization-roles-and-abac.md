@@ -4,6 +4,7 @@
 - Date: 2026-07-24
 - Area: auth
 - Read when: guarding a route, adding a permission, or deciding what a token may carry — grants come from `ROLE_PERMISSIONS`, never from the token
+- Revised: 2026-12-07 by [ADR 0098](0098-a-shop-staffs-itself-and-grants-are-resolved-per-request.md) — the ladder gains `staff`, and a grant may also come from a member's shop roles, resolved per request and still never from the token.
 - Revised: 2026-10-23 — `canAssignRole` and the rank it compares come from r10c's `ROLE_LADDER` (`@r10c/business-ts-authz-grants`) since entifix 0.6.0.
 - Revised: 2026-09-17 — layer 1 below is Next 16's **proxy** (`src/proxy.ts`),
   the renamed middleware, and it runs on Node rather than the edge (#282). Still

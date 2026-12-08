@@ -8,8 +8,11 @@ import {
 } from '@entifix/business';
 import { defineEndpoint, entityKey, implement, NotFound } from '@entifix/core';
 import {
+  AssignRolesUC,
   Entitlement,
   OrganizationEntitlementTag,
+  RoleAssignmentsTag,
+  UnknownRole,
 } from '@r10c/business-ts-access-management';
 import {
   AccountRepositoryTag,
@@ -27,6 +30,7 @@ import {
   InviteAdminUC,
   type Invitee,
   InviteeHoldsAnotherRole,
+  InviteStaffUC,
   type OnboardingPayload,
   OnboardOrganizationUC,
   Organization,
@@ -43,7 +47,8 @@ import {
   SetFiscalIdentityUC,
   SetPaymentLinkAcceptanceUC,
   SetWhatsappNumberUC,
-  type ShopAdmin,
+  type ShopMember,
+  type StaffInvitationPayload,
   SuspendOrganizationUC,
   type SuspensionPayload,
   type WhatsappNumberPayload,
@@ -99,31 +104,36 @@ const setWhatsappNumber = verbEndpoint(SetWhatsappNumberUC, {
 });
 
 /**
- * Turn an address into the account a shop's admin signs in with (ADR 0097):
- * adopt the account that holds it, when that account is an `admin`, or
- * register one through the only path that creates a user. Someone holding
- * another role is refused rather than promoted: making a person an admin is a
- * decision about them, never a side effect of inviting them.
+ * Turn an address into the account a shop's member signs in with (ADR 0097,
+ * ADR 0098): adopt the account that holds it, when that account is on the rung
+ * the invitation admits — `admin`, or `staff` — or register one through the
+ * only path that creates a user. Someone on another rung is refused rather
+ * than moved: changing what a person may do is a decision about them, never a
+ * side effect of inviting them.
  */
-const admitAdmin =
-  (actorRoles: readonly string[]) => (email: string, displayName: string) =>
+const admitMember =
+  (rung: 'admin' | 'staff', actorRoles: readonly string[]) =>
+  (email: string, displayName: string) =>
     Effect.gen(function* () {
       const accounts = yield* AccountRepositoryTag;
       const existing = yield* accounts.findByIdentifier(email);
       if (existing !== null) {
-        if (existing.role !== 'admin') {
-          return yield* new InviteeHoldsAnotherRole({ role: existing.role });
+        if (existing.role !== rung) {
+          return yield* new InviteeHoldsAnotherRole({
+            role: existing.role,
+            wanted: rung,
+          });
         }
         return {
           userId: String(existing.id),
           fullName: existing.displayName ?? displayName,
-        } satisfies ShopAdmin;
+        } satisfies ShopMember;
       }
       const subject = yield* registerUserUCFactory().pipe(
         Effect.provideService(RegisterInputTag, {
           displayName,
           identifiers: [{ type: 'email', value: email }],
-          role: 'admin',
+          role: rung,
           actorRoles,
         }),
       );
@@ -165,7 +175,7 @@ const onboard = verbEndpoint(OnboardOrganizationUC, {
       const payload = request.payload as OnboardingPayload;
       const { invitee, ...opened } = yield* OnboardOrganizationUC.run({
         payload,
-        admitAdmin: admitAdmin(rolesOf(context)),
+        admitAdmin: admitMember('admin', rolesOf(context)),
       });
       const invitation = yield* welcome(opened.adminUserId, invitee);
       return { ...opened, invitation };
@@ -226,9 +236,55 @@ const inviteAdmin = verbEndpoint(InviteAdminUC, {
       const { invitee, ...invited } = yield* InviteAdminUC.run({
         organizationId: String(request.params?.id),
         payload,
-        admitAdmin: admitAdmin(rolesOf(context)),
+        admitAdmin: admitMember('admin', rolesOf(context)),
       });
       const invitation = yield* welcome(invited.adminUserId, invitee);
+      return { ...invited, invitation };
+    }),
+});
+
+/**
+ * `POST /api/organization/:id/invite-staff` — a shop's admin invites a member
+ * of its staff, holding the shop's roles it names (ADR 0098). The roles are
+ * checked to be the shop's own before anybody is registered, and assigned
+ * once the membership is written; the invitation goes out last, as an
+ * admin's does. Another shop is not found before its roles are looked at, so
+ * the answer says nothing about whether it exists. A person already on the
+ * staff keeps the roles they hold: inviting again re-sends the mail, and
+ * changing roles is `assign-roles`.
+ */
+const inviteStaff = verbEndpoint(InviteStaffUC, {
+  guard: { kind: 'permission' },
+  handler: (request: EntityApiRequest, context: EntityApiContext) =>
+    Effect.gen(function* () {
+      const payload = request.payload as StaffInvitationPayload;
+      const organizationId = String(request.params?.id);
+      if (organizationId !== context.principal?.organizationId) {
+        return yield* Effect.fail(new NotFound({ entity: 'organization' }));
+      }
+      const roleIds = Array.from(new Set(payload.roleIds));
+      const own = yield* (yield* RoleAssignmentsTag).ownRoles(
+        organizationId,
+        roleIds,
+      );
+      const foreign = roleIds.find(each => !own.includes(each));
+      if (foreign !== undefined) {
+        return yield* Effect.fail(new UnknownRole({ roleId: foreign }));
+      }
+      const { invitee, ...invited } = yield* InviteStaffUC.run({
+        organizationId,
+        activeOrganizationId: context.principal?.organizationId,
+        payload,
+        admitStaff: admitMember('staff', rolesOf(context)),
+      });
+      if (invited.membership === 'added') {
+        yield* AssignRolesUC.run({
+          organizationId,
+          membershipId: invited.membershipId,
+          payload: { roleIds },
+        });
+      }
+      const invitation = yield* welcome(invited.staffUserId, invitee);
       return { ...invited, invitation };
     }),
 });
@@ -255,6 +311,7 @@ export const organizationApi = defineEntityApi(
       suspend,
       reinstate,
       inviteAdmin,
+      inviteStaff,
     ],
   },
 );

@@ -1,5 +1,6 @@
 import {
   envelopeEntityName,
+  NotFound,
   serializeEntity,
   Unavailable,
 } from '@entifix/core';
@@ -14,6 +15,12 @@ import {
 } from '@r10c/business-ts-catalog-contracts';
 import {
   type CharacteristicVocabulary,
+  HoldNotInForce,
+  OfferingAlreadyHeld,
+  OfferingHold,
+  OfferingHoldsTag,
+  type OfferingHoldStatus,
+  OfferingNotListed,
   projectPublication,
   PublishedCatalogTag,
   PublishedOffering,
@@ -47,11 +54,28 @@ const recordOf = (
   at: Date,
   vocabulary: CharacteristicVocabulary | undefined,
   vendorSuspended: boolean,
+  operatorHeld: boolean,
 ) =>
   serializeEntity(
     PublishedOffering,
-    projectPublication(publication, at, vocabulary, vendorSuspended),
+    projectPublication(
+      publication,
+      at,
+      vocabulary,
+      vendorSuspended,
+      operatorHeld,
+    ),
   );
+
+/** The operator's holds (ADR 0099), in the projection's own store. */
+export const HOLD_COLLECTION = envelopeEntityName(OfferingHold);
+
+/**
+ * Set on a hold while it is in force and removed when it is released: the
+ * key a partial unique index holds to one per offering, so two operators
+ * holding one offering at once leave exactly one hold.
+ */
+const IN_FORCE_KEY = 'heldFor';
 
 /**
  * The stamp's unique index — one ordering document per offering — and the
@@ -70,6 +94,46 @@ export const ensurePublishedCatalogIndexes = (db: Db) =>
   });
 
 /**
+ * The holds' indexes: one per id, one hold in force per offering — the
+ * partial unique index on {@link IN_FORCE_KEY}, which the projector's write
+ * also reads by — and a shop's own holds, newest first, which its offering's
+ * region reads.
+ */
+export const ensureOfferingHoldIndexes = (db: Db) =>
+  Effect.tryPromise({
+    try: () =>
+      Promise.all([
+        db.collection(HOLD_COLLECTION).createIndex({ id: 1 }, { unique: true }),
+        db.collection(HOLD_COLLECTION).createIndex(
+          { [IN_FORCE_KEY]: 1 },
+          {
+            unique: true,
+            partialFilterExpression: { [IN_FORCE_KEY]: { $exists: true } },
+          },
+        ),
+        db.collection(HOLD_COLLECTION).createIndex({ vendorId: 1, heldAt: -1 }),
+      ]),
+    catch: () => new Unavailable({ dependency: 'mongo' }),
+  });
+
+/**
+ * A unit of work's outcome as an Effect: a refusal the body failed with
+ * aborts the unit and arrives as its reason; no claim is taken, so no
+ * outcome is a duplicate.
+ */
+const settled = <A, E>(
+  outcome:
+    | { readonly _tag: 'committed'; readonly value: A }
+    | { readonly _tag: 'aborted'; readonly reason: E }
+    | { readonly _tag: 'duplicate' },
+): Effect.Effect<A, E> =>
+  outcome._tag === 'aborted'
+    ? Effect.fail(outcome.reason)
+    : Effect.succeed(
+        (outcome as { readonly _tag: 'committed'; readonly value: A }).value,
+      );
+
+/**
  * The projector's write, **ordered on the event's own `publishedAt`** and
  * correct under concurrency (#357).
  *
@@ -85,6 +149,12 @@ export const ensurePublishedCatalogIndexes = (db: Db) =>
  *
  * Equal is not older: an exact redelivery re-applies, which writes the same
  * document — the idempotence the register's `natural` dedupe rests on.
+ *
+ * ⚠️ **Whether an operator holds the offering is read here, in the same
+ * transaction** (ADR 0099), from the holds kept beside the projection, never
+ * from the publication — so a republish cannot clear a hold. A hold and a
+ * publication racing both write the record, so the server aborts one and the
+ * retry reads what the other committed: nothing marks the record afterwards.
  */
 export const MongoPublishedCatalogLayer = Layer.effect(
   PublishedCatalogTag,
@@ -117,23 +187,33 @@ export const MongoPublishedCatalogLayer = Layer.effect(
                   { offeringId: publication.offeringId, publishedAt: at },
                   { upsert: true, session },
                 );
-                await (eventName === CATALOG_PUBLISHED
-                  ? records.replaceOne(
-                      key,
-                      recordOf(publication, at, vocabulary, vendorSuspended),
-                      { upsert: true, session },
-                    )
-                  : records.deleteOne(key, { session }));
+                if (eventName !== CATALOG_PUBLISHED) {
+                  await records.deleteOne(key, { session });
+                  return 'applied' as const;
+                }
+                const held = await handle
+                  .collection(HOLD_COLLECTION)
+                  .findOne(
+                    { [IN_FORCE_KEY]: publication.offeringId },
+                    { session, projection: { _id: 1 } },
+                  );
+                await records.replaceOne(
+                  key,
+                  recordOf(
+                    publication,
+                    at,
+                    vocabulary,
+                    vendorSuspended,
+                    held !== null,
+                  ),
+                  { upsert: true, session },
+                );
                 return 'applied' as const;
               },
               catch: fail,
             }),
           );
-          // Always committed: the unit takes no claim, so it is never a
-          // duplicate, and its body never aborts. A driver failure is the
-          // unit's own error channel.
-          return (outcome as Extract<typeof outcome, { _tag: 'committed' }>)
-            .value;
+          return yield* settled(outcome);
         }),
       markVendor: (vendorId, suspended) =>
         Effect.tryPromise({
@@ -146,6 +226,161 @@ export const MongoPublishedCatalogLayer = Layer.effect(
             );
           },
           catch: () => new Unavailable({ dependency: 'mongo' }),
+        }),
+    };
+  }),
+);
+
+/** A stored hold, back as the entity the routes answer. */
+const holdOf = (document: Record<string, unknown>): OfferingHold => {
+  const hold = new OfferingHold(
+    String(document['offeringId']),
+    String(document['reason']),
+  );
+  hold.id = String(document['id']);
+  hold.offeringName = String(document['offeringName']);
+  hold.vendorId = String(document['vendorId']);
+  hold.status = document['status'] as OfferingHoldStatus;
+  hold.heldAt = document['heldAt'] as Date;
+  hold.heldBy = String(document['heldBy']);
+  hold.releasedAt = document['releasedAt'] as Date | undefined;
+  hold.releasedBy = document['releasedBy'] as string | undefined;
+  return hold;
+};
+
+const isDuplicateKey = (error: unknown) =>
+  (error as { code?: number } | null)?.code === 11000;
+
+/**
+ * The operator's holds (ADR 0099). A hold and the projection's mark commit
+ * in one transaction, so the storefront hides exactly what is held; the
+ * partial unique index on {@link IN_FORCE_KEY} is what keeps one hold in
+ * force per offering when two operators race.
+ */
+export const MongoOfferingHoldsLayer = Layer.effect(
+  OfferingHoldsTag,
+  Effect.gen(function* () {
+    const db = yield* MongoDatabaseTag;
+    const units = yield* MongoUnitOfWorkTag;
+    yield* ensureOfferingHoldIndexes(db);
+    const unavailable = () => new Unavailable({ dependency: 'mongo' });
+    /** A refusal the body returned, failed; the hold it wrote, answered. */
+    const answered = <E>(
+      value: OfferingHold | E,
+    ): Effect.Effect<OfferingHold, E> =>
+      value instanceof OfferingHold
+        ? Effect.succeed(value)
+        : Effect.fail(value);
+
+    return {
+      hold: ({ offeringId, reason }, { by, at }) =>
+        units
+          .run(unit =>
+            Effect.tryPromise({
+              try: async () => {
+                const { db: handle, session } = unit.handle;
+                const listed = (await handle
+                  .collection(PROJECTION_COLLECTION)
+                  .findOne(
+                    { offeringId },
+                    { session, projection: { name: 1, vendorId: 1 } },
+                  )) as Record<string, unknown> | null;
+                if (listed === null)
+                  return new OfferingNotListed({ offeringId });
+                // A second hold in force is refused by the partial unique
+                // index on the insert, below, whoever raced it.
+                const holds = handle.collection(HOLD_COLLECTION);
+                const hold = new OfferingHold(offeringId, reason);
+                hold.id = globalThis.crypto.randomUUID();
+                hold.offeringName = String(listed['name']);
+                hold.vendorId = String(listed['vendorId']);
+                hold.heldAt = at;
+                hold.heldBy = by;
+                await holds.insertOne(
+                  {
+                    ...serializeEntity(OfferingHold, hold),
+                    heldAt: at,
+                    [IN_FORCE_KEY]: offeringId,
+                  },
+                  { session },
+                );
+                await handle
+                  .collection(PROJECTION_COLLECTION)
+                  .updateOne(
+                    { offeringId },
+                    { $set: { operatorHeld: true } },
+                    { session },
+                  );
+                return hold;
+              },
+              catch: error =>
+                isDuplicateKey(error)
+                  ? new OfferingAlreadyHeld({ offeringId })
+                  : mongoUnitFault(error),
+            }),
+          )
+          .pipe(
+            Effect.flatMap(settled),
+            Effect.flatMap(answered<OfferingNotListed>),
+          ),
+      release: (holdId, { by, at }) =>
+        units
+          .run(unit =>
+            Effect.tryPromise({
+              try: async () => {
+                const { db: handle, session } = unit.handle;
+                const holds = handle.collection(HOLD_COLLECTION);
+                const released = await holds.findOneAndUpdate(
+                  { id: holdId, status: 'held' },
+                  {
+                    $set: {
+                      status: 'released',
+                      releasedAt: at,
+                      releasedBy: by,
+                    },
+                    $unset: { [IN_FORCE_KEY]: '' },
+                  },
+                  { session, returnDocument: 'after' },
+                );
+                if (released === null)
+                  // Not in force: released already, or never a hold at all.
+                  return (await holds.findOne(
+                    { id: holdId },
+                    { session, projection: { _id: 1 } },
+                  )) === null
+                    ? new NotFound({
+                        entity: 'marketplace-catalog:offering-hold',
+                      })
+                    : new HoldNotInForce({ holdId });
+                await handle
+                  .collection(PROJECTION_COLLECTION)
+                  .updateOne(
+                    { offeringId: released['offeringId'] },
+                    { $set: { operatorHeld: false } },
+                    { session },
+                  );
+                return holdOf(released);
+              },
+              catch: mongoUnitFault,
+            }),
+          )
+          .pipe(
+            Effect.flatMap(settled),
+            Effect.flatMap(answered<NotFound | HoldNotInForce>),
+          ),
+      heldAmong: offeringIds =>
+        Effect.tryPromise({
+          try: async () => {
+            const held = await db
+              .collection(HOLD_COLLECTION)
+              .find(
+                { [IN_FORCE_KEY]: { $in: [...offeringIds] } },
+                { projection: { [IN_FORCE_KEY]: 1 } },
+              )
+              .toArray();
+            return held.map(document => String(document[IN_FORCE_KEY]));
+          },
+          catch: unavailable,
         }),
     };
   }),

@@ -15,7 +15,7 @@
   reads are router routes beside the `HttpApi`, like the stream, because a
   read answered to a session **or** a capability fits no endpoint guard kind.
 - Area: messaging
-- Read when: pushing anything to a browser, asking where a flow stands, or putting a listener on 3000/3001 — one realtime slice owns the stream and the flow-status projection, and the audience filter fails closed
+- Read when: pushing to a browser, asking where a flow stands, or adding a listener on 3000/3001 — the audience filter fails closed
 - Revised: 2026-11-04 — `GET /api/saga/:id` is deleted (#490); where a flow stands is answered only by `GET /api/realtime/flow/:id`
 - Revised: 2026-11-04 — `flow.waiting` is pushed to the flow's audience and projected as `waiting` and `committed`, so a write whose flow parks past its commit point settles (#489)
 - Revised: 2026-11-04 — measured by the live pass (#492): a stream is drained on the shutdown **signal**, not when its scope closes, and a `flow.*` announcement is drained the moment it is enqueued; both had been read as built and were not. See Consequences

@@ -9,7 +9,6 @@ import { Effect, Logger, References } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import {
-  CrossingSweepIntervalMs,
   crossingSweepPass,
   startCrossingSweep,
 } from './crossing-sweep.js';
@@ -79,11 +78,10 @@ describe('the crossing sweep daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startCrossingSweep;
+        yield* startCrossingSweep(60_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provideService(CrossingStoreTag, store),
-        Effect.provideService(CrossingSweepIntervalMs, 60_000),
         Effect.provideService(ShutdownRegistryTag, {
           register: (hook: (typeof hooks)[number]) =>
             Effect.sync(() => {

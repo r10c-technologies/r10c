@@ -113,6 +113,8 @@ export const r10c = {
   },
   auth: {
     nav: {
+      roles: 'Roles',
+      team: 'Equipo',
       organization: 'Mi organización',
       organizations: 'Organizaciones',
       identity: 'Identidad',
@@ -133,6 +135,35 @@ export const r10c = {
       actingWrite:
         'Estás actuando como {{organization}}, con escritura, hasta las {{endsAt}}.',
       leave: 'Salir de la tienda',
+    },
+    roles: {
+      loading: 'Cargando los módulos de la tienda…',
+      unreadable: 'No se pudieron leer los módulos de la tienda.',
+      pickerHint:
+        'Marca lo que puede hacer quien tenga este rol. Solo aparecen los módulos de tu tienda, y no puedes dar lo que tú no tienes.',
+      granted: 'Lo que permite',
+      grantsNothing: 'Este rol todavía no permite nada. Usa «Definir permisos».',
+      everything: 'Todo el módulo',
+      actions: {
+        read: 'Ver',
+        write: 'Crear y editar',
+        delete: 'Eliminar',
+      },
+    },
+    team: {
+      roles: 'Roles',
+      rolesLoading: 'Cargando los roles…',
+      rolesUnreadable: 'No se pudieron leer los roles de la tienda.',
+      noRoles: 'La tienda aún no tiene roles. Créalos en Roles.',
+      assignHint:
+        'Marca los roles que tendrá esta persona. Lo que permiten llega a su sesión en menos de un minuto.',
+      invite: 'Invitar personal',
+      inviteTitle: 'Invitar a alguien del personal',
+      inviteHint:
+        'Le enviaremos una invitación por correo. Podrá iniciar sesión en tu tienda con los roles que marques.',
+      staffName: 'Nombre',
+      shopUnreadable: 'No se pudo leer tu tienda. Vuelve a cargar la página.',
+      inviteSubmit: 'Enviar invitación',
     },
     shops: {
       onboard: 'Abrir tienda',
@@ -1208,6 +1239,8 @@ export const r10c = {
   },
   marketplaceAdmin: {
     nav: {
+      moderation: 'Moderación',
+      platform: 'Plataforma',
       // Moved out of the `app:` catalog with the nav table itself: this copy
       // belongs to the shell that owns the screens, so a second host mounting
       // it does not re-translate them.
@@ -1285,6 +1318,7 @@ export const r10c = {
           'Una presentación se vende por unidad. Primero define la unidad de esta oferta en piezas.',
       },
       regions: {
+        holds: 'En revisión por la plataforma',
         images: 'Imágenes',
         prices: 'Precios',
         variants: 'Otras variantes',

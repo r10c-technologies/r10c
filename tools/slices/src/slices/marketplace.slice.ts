@@ -82,6 +82,16 @@ export const marketplaceSlice: SliceDeclaration = {
     'GET /api/purchase-affinity/:offeringId',
     // How buyers rated these offerings, past the minimum (ADR 0094).
     'GET /api/offering-rating',
+    // The operator's holds, created and released and never edited, and which
+    // offerings one is in force on, ids only (ADR 0099).
+    'GET|POST /api/offering-hold',
+    'GET /api/offering-hold/:id',
+    'GET /api/offering-hold/$metadata',
+    'POST /api/offering-hold/:id/release',
+    'GET /api/held-offering',
+    // Which sellers are suspended, ids only: the served read never names one
+    // (ADR 0097).
+    'GET /api/suspended-vendor',
     'GET|POST /api/device-model',
     'GET|PUT|DELETE /api/device-model/:id',
     'GET /api/device-model/$metadata',

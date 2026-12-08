@@ -11,15 +11,17 @@ import {
   type CatalogPublication,
 } from '@r10c/business-ts-catalog-contracts';
 import {
+  OfferingHoldsTag,
   PublishedCatalogTag,
   PublishedOffering,
 } from '@r10c/business-ts-marketplace-catalog';
 import { describePublishedCatalogContract } from '@r10c/business-ts-marketplace-catalog/testing';
-import { Effect, Layer } from 'effect';
+import { Cause, Effect, Exit, Layer } from 'effect';
 import type { Db } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 
 import {
+  MongoOfferingHoldsLayer,
   MongoPublishedCatalogLayer,
   PROJECTION_COLLECTION,
   STAMP_COLLECTION,
@@ -113,44 +115,120 @@ const stampAt = (iso: unknown) => ({
 
 const at = (iso: string) => ({ publishedAt: iso });
 
-describePublishedCatalogContract('the Mongo projection', async () => {
-  const { fake } = world();
+const BOTH = Layer.mergeAll(
+  MongoPublishedCatalogLayer,
+  MongoOfferingHoldsLayer,
+);
+
+const layersOver = <Out, E>(
+  fake: ReturnType<typeof makeFakeMongoDb>,
+  layer: Layer.Layer<Out, E, MongoDatabaseTag | MongoUnitOfWorkTag>,
+) => {
   const db = fake.db as Db;
-  const catalog = await Effect.runPromise(
-    Effect.provide(
-      Effect.gen(function* () {
-        return yield* PublishedCatalogTag;
-      }),
-      MongoPublishedCatalogLayer.pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.succeed(MongoDatabaseTag, db),
-            Layer.succeed(
-              MongoUnitOfWorkTag,
-              makeMongoUnitOfWork({ client: fake as never, db }),
-            ),
-          ),
+  return layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(MongoDatabaseTag, db),
+        Layer.succeed(
+          MongoUnitOfWorkTag,
+          makeMongoUnitOfWork({ client: fake as never, db }),
         ),
       ),
     ),
   );
+};
+
+const flagOf =
+  (fake: ReturnType<typeof makeFakeMongoDb>, flag: string) =>
+  (offeringId: string) =>
+    Promise.resolve(
+      fake
+        .read(PROJECTION_COLLECTION)
+        .find(record => record['offeringId'] === offeringId)?.[flag] as
+        boolean | undefined,
+    );
+
+describePublishedCatalogContract('the Mongo projection', async () => {
+  const { fake } = world();
+  const { catalog, holds } = await Effect.runPromise(
+    Effect.provide(
+      Effect.all({ catalog: PublishedCatalogTag, holds: OfferingHoldsTag }),
+      layersOver(fake, BOTH),
+    ),
+  );
   return {
     catalog,
+    holds,
     isListed: offeringId =>
       Promise.resolve(
         fake
           .read(PROJECTION_COLLECTION)
           .some(record => record['offeringId'] === offeringId),
       ),
-    isSuspended: offeringId =>
-      Promise.resolve(
-        fake
-          .read(PROJECTION_COLLECTION)
-          .find(record => record['offeringId'] === offeringId)?.[
-          'vendorSuspended'
-        ] as boolean | undefined,
-      ),
+    isSuspended: flagOf(fake, 'vendorSuspended'),
+    isMarkedHeld: flagOf(fake, 'operatorHeld'),
   };
+});
+
+describe('the operator’s holds (ADR 0099)', () => {
+  const holdsOver = (fake: ReturnType<typeof makeFakeMongoDb>) =>
+    Effect.runPromise(
+      Effect.provide(
+        Effect.all({ catalog: PublishedCatalogTag, holds: OfferingHoldsTag }),
+        layersOver(fake, BOTH),
+      ),
+    );
+  const actor = { by: 'ada', at: new Date('2026-12-07T10:00:00.000Z') };
+
+  it('answers a hold another operator won by the unique index as already held', async () => {
+    const { fake } = world();
+    const { catalog, holds } = await holdsOver(fake);
+    await Effect.runPromise(catalog.apply(CATALOG_PUBLISHED, PUBLICATION));
+    // The other operator's hold committed between this one's read and its
+    // insert: the partial unique index on `heldFor` refuses the second.
+    fake.failOn(
+      'insertOne',
+      Object.assign(new Error('E11000 duplicate key'), { code: 11000 }),
+    );
+
+    const raced = await Effect.runPromiseExit(
+      holds.hold({ offeringId: 'offering-1', reason: 'x' }, actor),
+    );
+
+    expect(Exit.isFailure(raced) && Cause.squash(raced.cause)).toMatchObject({
+      _tag: 'OfferingAlreadyHeld',
+    });
+  });
+
+  it('fails to build when the holds’ indexes cannot be ensured', async () => {
+    const { fake } = world();
+    fake.failOn('createIndex', new Error('not primary'));
+    await expect(
+      Effect.runPromise(
+        Effect.provide(
+          OfferingHoldsTag,
+          layersOver(fake, MongoOfferingHoldsLayer),
+        ),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('reports a driver failure on every read and write', async () => {
+    const { fake } = world();
+    const { holds } = await holdsOver(fake);
+    fake.failOn('findOne', new Error('replica set unreachable'));
+    fake.failOn('find', new Error('replica set unreachable'));
+    fake.failOn('updateOne', new Error('replica set unreachable'));
+
+    for (const exit of [
+      await Effect.runPromiseExit(
+        holds.hold({ offeringId: 'o', reason: 'x' }, actor),
+      ),
+      await Effect.runPromiseExit(holds.release('h', actor)),
+      await Effect.runPromiseExit(holds.heldAmong(['o'])),
+    ])
+      expect(exit._tag).toBe('Failure');
+  });
 });
 
 describe('applying a publication', () => {

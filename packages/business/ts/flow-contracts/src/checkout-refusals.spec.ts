@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   BUYER_NOT_LINKED,
   BuyerNotLinked,
+  OFFERING_HELD,
+  OfferingHeld,
   VENDOR_DOES_NOT_SHIP,
   VENDOR_DOES_NOT_TAKE_LINKS,
   VENDOR_SUSPENDED,
@@ -44,5 +46,13 @@ describe('VendorSuspended', () => {
     const refusal = new VendorSuspended({ vendorId: 'v-1' });
     expect(refusal.code).toBe(VENDOR_SUSPENDED);
     expect(refusal.message).toBe('vendor v-1 is suspended');
+  });
+});
+
+describe('OfferingHeld', () => {
+  it('names the offering under its catalog code', () => {
+    const refusal = new OfferingHeld({ offeringId: 'o-1' });
+    expect(refusal.code).toBe(OFFERING_HELD);
+    expect(refusal.message).toBe('offering o-1 is held');
   });
 });

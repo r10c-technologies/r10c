@@ -443,7 +443,7 @@ export const app: EsApp = {
       description:
         'Each step of the demo per vertical, who takes it, on which screen and from which staged moment.',
       stage:
-        'Before showing it: `pnpm run demo:stage` leaves every moment on a freshly reset lab, through the same flows a merchant uses. Katherine (`katherine@example.com`) is the buyer; each store is run by its admin. Every seeded account uses the password `Password123!`.',
+        'Before showing it: `pnpm run demo:stage` leaves every moment on a freshly reset lab, through the same flows a merchant uses. Katherine (`katherine@example.com`) is the buyer; each store is run by its admin, and Mary (`mary@example.com`) is the hardware store’s cashier. Every seeded account uses the password `Password123!`.',
       sheets: 'Sample sheets',
       sheetsIntro:
         'The customer sheet is already loaded by the stage; the price sheet is loaded live.',
@@ -459,6 +459,7 @@ export const app: EsApp = {
         buyer: 'Katherine, the buyer',
         vendor: 'The store’s admin',
         operator: 'Ada, the platform’s operator',
+        staff: 'Mary, the hardware store’s cashier',
       },
       moments: {
         live: 'Nothing staged: done live',
@@ -479,6 +480,9 @@ export const app: EsApp = {
         'open-a-shop': 'Ada opens a shop and invites its admin',
         'go-into-a-shop':
           'Ada goes into the hardware store, read-only, to help Alan',
+        'define-a-role': 'Alan says what the Cajero role may do',
+        'cashier-sells':
+          'Mary, the cashier, sells at the counter and finds no price to change',
         'see-who-went-in':
           'Alan sees in the shop’s log who from the platform went in, and why',
         'buy-by-the-metre':

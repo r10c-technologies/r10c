@@ -5,6 +5,8 @@ export * from './client/catalog-crud';
 export * from './client/catalog-import-wizard';
 export { UniversalFitLabels } from './client/device-model-fits';
 export * from './client/marketplace-admin-context';
+export * from './client/moderation-crud';
 export * from './client/product-setup-wizard';
 export * from './client/reference-labels';
+export * from './moderation-surface';
 export * from './wizard-surfaces';

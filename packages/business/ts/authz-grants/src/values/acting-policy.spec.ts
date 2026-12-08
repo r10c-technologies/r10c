@@ -70,6 +70,7 @@ describe('makeFleetPolicyDecision', () => {
   it('reads the table it is given', () => {
     const narrow = makeFleetPolicyDecision({
       buyer: [],
+      staff: [],
       user: [],
       admin: [],
       'super-admin': ['spec:thing:read'],

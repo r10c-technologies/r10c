@@ -4,7 +4,10 @@ import {
   SessionStoreTag,
 } from '@entifix/business';
 import { NotFound, Unavailable } from '@entifix/core';
-import { OrganizationEntitlementTag } from '@r10c/business-ts-access-management';
+import {
+  OrganizationEntitlementTag,
+  RoleAssignmentsTag,
+} from '@r10c/business-ts-access-management';
 import {
   AccountRepositoryTag,
   CrossingStoreTag,
@@ -25,7 +28,7 @@ import {
   OrganizationLifecycleTag,
   OrganizationPaymentLinkAcceptanceTag,
   OrganizationWhatsappNumberTag,
-  type ShopAdmin,
+  type ShopMember,
 } from '@r10c/business-ts-party-management';
 import { Effect, Exit, Layer } from 'effect';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +44,7 @@ const [
   suspend,
   reinstate,
   inviteAdmin,
+  inviteStaff,
 ] = organizationApi.options.useCases;
 const [
   readEntitlement,
@@ -305,7 +309,7 @@ describe('the operator’s verbs (ADR 0097)', () => {
   ) => {
     const accounts = makeInMemoryAccountRepository();
     const directory = makeInMemoryProviderDirectory();
-    const admins: { organizationId: string; admin: ShopAdmin }[] = [];
+    const admins: { organizationId: string; admin: ShopMember }[] = [];
     const revoked: string[] = [];
     const crossings = makeInMemoryCrossingStore({
       shops: [{ id: 'org-9', status: 'active', domains: ['catalog'] }],
@@ -313,17 +317,45 @@ describe('the operator’s verbs (ADR 0097)', () => {
     const lifecycle = {
       slugFree: () => Effect.succeed(true),
       standing: () => Effect.succeed('active' as const),
-      onboard: (onboarding: { organizationId: string; admin: ShopAdmin }) =>
+      onboard: (onboarding: { organizationId: string; admin: ShopMember }) =>
         Effect.sync(() => {
           admins.push(onboarding);
         }),
       setDomains: () => Effect.succeed(['user-x']),
       transition: () => Effect.succeed(['user-x']),
-      addAdmin: (organizationId: string, admin: ShopAdmin) =>
+      addMember: (organizationId: string, admin: ShopMember) =>
         Effect.sync(() => {
+          const already = admins.some(
+            each =>
+              each.organizationId === organizationId &&
+              each.admin.userId === admin.userId,
+          );
           admins.push({ organizationId, admin });
-          return 'added' as const;
+          return {
+            membership: already
+              ? ('already-member' as const)
+              : ('added' as const),
+            membershipId: `membership-${admin.userId}`,
+          };
         }),
+    };
+    const assigned: { membershipId: string; roleIds: readonly string[] }[] = [];
+    const roles = {
+      holders: () => Effect.succeed(0),
+      ownRoles: (_organizationId: string, roleIds: readonly string[]) =>
+        Effect.succeed(roleIds.filter(each => each.startsWith('r-own'))),
+      assign: (
+        _organizationId: string,
+        membershipId: string,
+        roleIds: readonly string[],
+      ) =>
+        Effect.sync(() => {
+          assigned.push({ membershipId, roleIds });
+        }),
+      permissionsOf: () => Effect.succeed([]),
+      setPermissions: () => Effect.void,
+      deleteRole: () => Effect.void,
+      rolePermissionsOf: () => Effect.succeed([]),
     };
     const layer = Layer.mergeAll(
       Layer.succeed(AccountRepositoryTag, accounts),
@@ -349,6 +381,7 @@ describe('the operator’s verbs (ADR 0097)', () => {
           }),
       } as never),
       Layer.succeed(CrossingStoreTag, crossings.store),
+      Layer.succeed(RoleAssignmentsTag, roles),
     );
     const run = (effect: Effect.Effect<unknown, unknown, unknown>) =>
       Effect.runPromiseExit(Effect.provide(effect, layer) as never);
@@ -368,6 +401,7 @@ describe('the operator’s verbs (ADR 0097)', () => {
       run,
       seedStaff,
       crossings,
+      assigned,
     };
   };
 
@@ -436,7 +470,9 @@ describe('the operator’s verbs (ADR 0097)', () => {
     await seedStaff('user');
     expect(
       await run(onboard.handler({ payload: ONBOARDING }, operator)),
-    ).toEqual(Exit.fail(new InviteeHoldsAnotherRole({ role: 'user' })));
+    ).toEqual(
+      Exit.fail(new InviteeHoldsAnotherRole({ role: 'user', wanted: 'admin' })),
+    );
   });
 
   it('reports an invitation the provider would not send', async () => {
@@ -472,6 +508,117 @@ describe('the operator’s verbs (ADR 0097)', () => {
       expect.objectContaining({ organizationId: 'org-1' }),
     ]);
     expect(directory.invited).toHaveLength(1);
+  });
+
+  describe('invite-staff (ADR 0098)', () => {
+    const shopAdmin = {
+      principal: { roles: ['admin'], organizationId: 'org-1' },
+    } as unknown as EntityApiContext;
+    const STAFF = {
+      email: ' Grace@Example.com ',
+      displayName: 'Grace',
+      roleIds: ['r-own-cashier', 'r-own-cashier'],
+    };
+
+    it('registers a staff account, assigns the shop’s roles and mails the invitation', async () => {
+      const { run, accounts, assigned, directory } = world();
+      const exit = await run(
+        inviteStaff.handler(
+          { params: { id: 'org-1' }, payload: STAFF },
+          shopAdmin,
+        ),
+      );
+      expect(exit).toEqual(
+        Exit.succeed(
+          expect.objectContaining({
+            membership: 'added',
+            invitation: 'sent',
+          }),
+        ),
+      );
+      const account = await Effect.runPromise(
+        accounts.findByIdentifier('grace@example.com'),
+      );
+      expect(account?.role).toBe('staff');
+      expect(assigned).toEqual([
+        {
+          membershipId: `membership-${String(account?.id)}`,
+          roleIds: ['r-own-cashier'],
+        },
+      ]);
+      expect(directory.invited).toHaveLength(1);
+    });
+
+    it('refuses another shop’s role before registering anybody', async () => {
+      const { run, accounts } = world();
+      const exit = await run(
+        inviteStaff.handler(
+          {
+            params: { id: 'org-1' },
+            payload: { ...STAFF, roleIds: ['r-own-cashier', 'r-theirs'] },
+          },
+          shopAdmin,
+        ),
+      );
+      expect(Exit.isFailure(exit) && exit.cause.reasons[0]).toMatchObject({
+        error: { code: 'unknownRole', roleId: 'r-theirs' },
+      });
+      expect(
+        await Effect.runPromise(accounts.findByIdentifier('grace@example.com')),
+      ).toBeNull();
+    });
+
+    it('keeps the roles of someone already on the staff, sending the mail again', async () => {
+      const { run, assigned, directory } = world();
+      await run(
+        inviteStaff.handler(
+          { params: { id: 'org-1' }, payload: STAFF },
+          shopAdmin,
+        ),
+      );
+      const again = await run(
+        inviteStaff.handler(
+          { params: { id: 'org-1' }, payload: { ...STAFF, roleIds: [] } },
+          shopAdmin,
+        ),
+      );
+      expect(Exit.isSuccess(again) && again.value).toMatchObject({
+        membership: 'already-member',
+      });
+      expect(assigned).toHaveLength(1);
+      expect(directory.invited.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('answers a shop other than the admin’s own as missing', async () => {
+      const { run, assigned } = world();
+      const exit = await run(
+        inviteStaff.handler(
+          { params: { id: 'org-2' }, payload: STAFF },
+          shopAdmin,
+        ),
+      );
+      expect(exit).toEqual(Exit.fail(new NotFound({ entity: 'organization' })));
+      expect(assigned).toEqual([]);
+    });
+
+    it('refuses an address whose account is on another rung', async () => {
+      const { run, seedStaff } = world();
+      await seedStaff('user');
+      const exit = await run(
+        inviteStaff.handler(
+          {
+            params: { id: 'org-1' },
+            payload: { ...STAFF, email: 'ana@example.com' },
+          },
+          shopAdmin,
+        ),
+      );
+      expect(exit).toEqual(
+        Exit.fail(
+          new InviteeHoldsAnotherRole({ role: 'user', wanted: 'staff' }),
+        ),
+      );
+    });
   });
 
   it('changes modules, suspends and reinstates, signing the members out', async () => {

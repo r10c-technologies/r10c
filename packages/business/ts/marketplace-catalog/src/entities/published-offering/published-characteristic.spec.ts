@@ -20,14 +20,14 @@ describe('PublishedCharacteristic', () => {
     row.valueType = 'number';
     row.unit = 'mm';
     row.termCode = 'length';
-    expect([row.code, row.label, row.value, row.valueType, row.unit, row.termCode]).toEqual([
-      'length',
-      'Largo',
-      '50',
-      'number',
-      'mm',
-      'length',
-    ]);
+    expect([
+      row.code,
+      row.label,
+      row.value,
+      row.valueType,
+      row.unit,
+      row.termCode,
+    ]).toEqual(['length', 'Largo', '50', 'number', 'mm', 'length']);
   });
 
   it('is built from a resolved row, leaving out what it does not say', () => {

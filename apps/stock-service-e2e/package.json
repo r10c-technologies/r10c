@@ -36,6 +36,7 @@
     "@r10c/business-ts-stock-management": "workspace:*",
     "@r10c/implementation-stock-mongo": "workspace:*",
     "@r10c/stock-service": "workspace:*",
+    "@r10c/testing-service": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*"
   },
   "dependencies": {

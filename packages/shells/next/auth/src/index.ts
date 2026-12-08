@@ -34,6 +34,20 @@ export {
 } from './client/organizations/organization-crud';
 export { refreshSession } from './client/refresh-session';
 export { SignOutButton } from './client/sign-out-button';
+export {
+  membershipCrud,
+  MembershipListPage,
+  MembershipSingleViewPage,
+  STAFF_INVITATION_PATH,
+  TEAM_PATH,
+} from './client/team/membership-crud';
+export {
+  roleCrud,
+  RoleListPage,
+  ROLES_PATH,
+  RoleSingleViewPage,
+} from './client/team/role-crud';
+export { StaffInvitationPage } from './client/team/staff-invitation-page';
 export { useAsyncResource } from './client/use-async-resource';
 export { useUsers } from './client/use-users';
 export { UsersPage } from './client/user-list-page';

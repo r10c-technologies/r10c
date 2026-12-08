@@ -108,6 +108,8 @@ export const r10c: EsR10c = {
   },
   auth: {
     nav: {
+      roles: 'Roles',
+      team: 'Team',
       organization: 'My organization',
       organizations: 'Organizations',
       identity: 'Identity',
@@ -128,6 +130,35 @@ export const r10c: EsR10c = {
       actingWrite:
         'You are acting as {{organization}}, able to write, until {{endsAt}}.',
       leave: 'Leave the shop',
+    },
+    roles: {
+      loading: 'Loading the shop’s modules…',
+      unreadable: 'The shop’s modules could not be read.',
+      pickerHint:
+        'Tick what someone holding this role may do. Only your shop’s modules appear, and you cannot give what you do not hold.',
+      granted: 'What it allows',
+      grantsNothing: 'This role allows nothing yet. Use “Set permissions”.',
+      everything: 'The whole module',
+      actions: {
+        read: 'View',
+        write: 'Create and edit',
+        delete: 'Delete',
+      },
+    },
+    team: {
+      roles: 'Roles',
+      rolesLoading: 'Loading the roles…',
+      rolesUnreadable: 'The shop’s roles could not be read.',
+      noRoles: 'The shop has no roles yet. Create them under Roles.',
+      assignHint:
+        'Tick the roles this person will hold. What they allow reaches their session within a minute.',
+      invite: 'Invite staff',
+      inviteTitle: 'Invite a member of staff',
+      inviteHint:
+        'We will email them an invitation. They can sign in to your shop with the roles you tick.',
+      staffName: 'Name',
+      shopUnreadable: 'Your shop could not be read. Reload the page.',
+      inviteSubmit: 'Send invitation',
     },
     shops: {
       onboard: 'Open a shop',
@@ -1162,6 +1193,8 @@ export const r10c: EsR10c = {
   },
   marketplaceAdmin: {
     nav: {
+      moderation: 'Moderation',
+      platform: 'Platform',
       catalog: 'Catalog',
       products: 'Products',
       brands: 'Brands',
@@ -1230,6 +1263,7 @@ export const r10c: EsR10c = {
           'A presentation is sold by the unit. Set this offering’s unit to pieces first.',
       },
       regions: {
+        holds: 'Under review by the platform',
         images: 'Images',
         prices: 'Prices',
         variants: 'Other variants',

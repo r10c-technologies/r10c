@@ -309,6 +309,13 @@ sweep daemon and runs one more pass, because an event committed a moment before
 SIGTERM would otherwise wait out the _next_ process's 15s interval while the
 browser watching the transaction reads `PENDING` for a rollout that succeeded.
 
+Every periodic daemon a slice runs — the relay, and each sweep, reaper and
+reconciler — is one loop, entifix's `startPeriodic`: a name, an interval read
+from a configuration row at boot, when the first pass runs (`boot`,
+`blocking-boot` or `after-interval`) and the shutdown phase that stops it. The
+pass cannot fail, so the slice shell folds a failure into its own log line
+before handing the pass over (ADR 0064).
+
 The `preStop` grace period ADR 0030 also names is deliberately **absent**:
 `infra/local/` holds datastores only, there is no app or service Deployment to
 carry the hook, and Kubernetes runs `preStop` _before_ SIGTERM, so nothing in the

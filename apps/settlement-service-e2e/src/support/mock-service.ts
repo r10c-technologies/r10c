@@ -1,9 +1,5 @@
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoRepositoryFactoryLayer } from '@entifix/mongo';
 import { MongoUnitOfWorkLayer } from '@entifix/mongo/transactions';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
@@ -11,26 +7,8 @@ import {
 import {
   E2E_KEY_ID,
   E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import {
-  makeInMemoryIdempotencyStore,
-  makeRecordingEventBus,
-} from '@entifix/testing-unit';
-import {
-  EventBusTag,
-  EventSourceTag,
-  OutboxMaxAttempts,
-} from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import { MongoSettlementStoreLayer } from '@r10c/implementation-settlement-mongo';
 import {
   endpoints,
@@ -38,6 +16,11 @@ import {
   SERVICE_NAME,
   SETTLEMENT_SLICE,
 } from '@r10c/settlement-service';
+import {
+  fleetMockEventingLayer,
+  fleetMockIdempotencyLayer,
+  fleetMockSecurityLayer,
+} from '@r10c/testing-service';
 import { fleetToken } from '@r10c/utils-ts-fleet';
 import { Layer } from 'effect';
 
@@ -212,28 +195,11 @@ const SEED = {
  */
 const connections = Layer.mergeAll(
   fakeMongoLayer(SEED).layer,
-  Layer.succeed(
-    TokenServiceTag,
-    makeJoseTokenService({
-      publicKeyPem: E2E_PUBLIC_KEY_PEM,
-      keyId: E2E_KEY_ID,
-      issuer: AUTH_TOKEN_ISSUER,
-      audience: AUTH_TOKEN_AUDIENCE,
-    }),
-  ),
-  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-  Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
+  fleetMockSecurityLayer(CONFIGURATION),
   // A generic create or update of a revisioned record is idempotent at the edge.
-  Layer.succeed(
-    IdempotencyStoreTag,
-    makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
-  ),
-  fakeConfigurationLayer(CONFIGURATION),
-  Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
+  fleetMockIdempotencyLayer(),
   // Records what the store announces; under `mock` nothing consumes it.
-  Layer.succeed(EventBusTag, makeRecordingEventBus()),
-  Layer.succeed(OutboxMaxAttempts, 5),
-  Layer.succeed(EventSourceTag, SETTLEMENT_SLICE),
+  fleetMockEventingLayer(SETTLEMENT_SLICE),
 );
 
 /** The store's own layers over the fake driver, as the shell composes them. */

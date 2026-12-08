@@ -167,6 +167,15 @@ describe('applying an announcement', () => {
     ).rejects.toSatisfy(isStoreFault);
   });
 
+  it('fails as a store fault when the suspended sellers cannot be read', async () => {
+    const { fake, vendors } = await projection();
+    fake.failWith(new Error('down'));
+
+    await expect(
+      Effect.runPromise(vendors.suspendedAmong(['org-1'])),
+    ).rejects.toSatisfy(isStoreFault);
+  });
+
   it('fails as a store fault when the index cannot be built', async () => {
     const fake = makeFakeMongoDb();
     fake.failWith(new Error('down'));

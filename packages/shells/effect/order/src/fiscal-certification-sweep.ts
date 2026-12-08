@@ -1,11 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
-import {
-  certifyFiscalDocuments,
-  FiscalCertifierTag,
-  ProductOrderStoreTag,
-} from '@r10c/business-ts-order-management';
+import { startPeriodic } from '@entifix/business';
+import { certifyFiscalDocuments } from '@r10c/business-ts-order-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Duration, Effect, Fiber, Schedule } from 'effect';
+import { Duration, Effect } from 'effect';
 
 /**
  * One pass of the fiscal sweep (ADR 0078 §6, #668): certify every order paid
@@ -36,30 +32,12 @@ export const sweepFiscalDocuments = (retryBackoffMs: number) =>
     ),
   );
 
-/** Fork the sweep on `intervalMs`, once at boot and then on the interval. */
-export const startFiscalCertificationSweep = (
-  intervalMs: number,
-  retryBackoffMs: number,
-) =>
-  Effect.gen(function* () {
-    const orders = yield* ProductOrderStoreTag;
-    const certifier = yield* FiscalCertifierTag;
-    const shutdown = yield* ShutdownRegistryTag;
-
-    const sweepOnce = sweepFiscalDocuments(retryBackoffMs).pipe(
-      Effect.provideService(ProductOrderStoreTag, orders),
-      Effect.provideService(FiscalCertifierTag, certifier),
-    );
-
-    const daemon = yield* Effect.forkDetach(
-      sweepOnce.pipe(
-        Effect.repeat(Schedule.spaced(Duration.millis(intervalMs))),
-      ),
-    );
-
-    yield* shutdown.register({
-      name: 'fiscal-certification-sweep',
-      phase: 'flush',
-      run: Fiber.interrupt(daemon),
-    });
+/** The sweep, once at boot and then every `everyMs`. */
+export const startFiscalCertificationSweep = (everyMs: number, retryBackoffMs: number) =>
+  startPeriodic({
+    name: 'fiscal-certification-sweep',
+    every: Duration.millis(everyMs),
+    first: 'boot',
+    phase: 'flush',
+    pass: sweepFiscalDocuments(retryBackoffMs),
   });

@@ -26,6 +26,8 @@
  * [BUSINESS-ARCHITECTURE.md](../../../../docs/BUSINESS-ARCHITECTURE.md).
  */
 export { MARKETPLACE_CATALOG_DOMAIN } from './domain';
+export * from './entities/offering-hold';
 export * from './entities/published-offering';
+export * from './failures';
 export * from './ports';
 export * from './use-cases';

@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-12
 - Area: data
+- Revised: 2026-12-07 by [ADR 0099](0099-an-operator-holds-a-published-offering.md) — §10, moderation lives in `published-catalog`.
 - Read when: adding an entity, a domain or a store — the v1 inventory is fixed, and a `planned` slice must declare no deployment
 - Revised: 2026-08-17 by [ADR 0024](0024-selling-through-a-vendors-own-channel.md) —
   a twelfth domain (`sales-management`), a thirteenth store (`sales`) and a tenth
@@ -367,11 +368,13 @@ anonymous write surface in the fleet, with the rate limiting and expiry sweep
 that implies. Multi-device carts and abandoned-cart recovery are the price, and
 they are not v1 features.
 
-### 10. Operator moderation is not in v1
+### 10. Operator moderation lives in the projection's store
 
-ADR 0012's `Crossing` is not built. Publication stays vendor-initiated and
-unmoderated, which [ADR 0009](0009-catalog-authoring-and-publication.md) already
-permits, and the `auth` store stays at three bound domains instead of four.
+Operator moderation is not a crossing and adds no domain to the `auth` store,
+which stays at three bound domains: an `OfferingHold` lives in
+`published-catalog`, beside what it moderates
+([ADR 0099](0099-an-operator-holds-a-published-offering.md)). Publication stays
+vendor-initiated.
 
 ### 11. The service-to-service tenant crossing is its own record
 

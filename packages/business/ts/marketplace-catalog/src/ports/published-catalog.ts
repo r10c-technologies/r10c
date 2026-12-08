@@ -13,6 +13,11 @@ import type { CharacteristicVocabulary } from '../entities/published-offering/pr
  * already knows must change nothing — whether it would have published or
  * deleted. An implementation must make that true under concurrency too, not
  * only in sequence (#357).
+ *
+ * Whether an operator holds an offering is the implementation's own read, in
+ * the same write, of the holds it keeps beside the projection (ADR 0099): a
+ * publication never carries it, so a republish cannot clear a hold, and a
+ * hold racing a publication is decided by the store, not by a later mark.
  */
 export interface PublishedCatalog {
   readonly apply: (

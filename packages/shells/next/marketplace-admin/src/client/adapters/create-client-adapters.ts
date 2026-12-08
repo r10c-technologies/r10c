@@ -17,6 +17,10 @@ import {
   ProductBrand,
   ProductCategory,
 } from '@r10c/business-ts-catalog-reference';
+import {
+  OfferingHold,
+  PublishedOffering,
+} from '@r10c/business-ts-marketplace-catalog';
 import { PublishedVendor } from '@r10c/business-ts-marketplace-vendor';
 import {
   CatalogImport,
@@ -104,6 +108,25 @@ const productBrandRest = createRestRepositoryContext(
  */
 const publishedVendorRest = createRestRepositoryContext(
   PublishedVendor,
+  REFERENCE_SERVICE,
+);
+/** The operator's holds on published offerings (ADR 0099). */
+const offeringHoldRest = createRestRepositoryContext(
+  OfferingHold,
+  REFERENCE_SERVICE,
+);
+/** The storefront's listing, which a hold's picker names an offering from. */
+const publishedOfferingRest = createRestRepositoryContext(
+  PublishedOffering,
+  REFERENCE_SERVICE,
+);
+const offeringHoldWriter = buildEntityRestAdapterWrite(
+  OfferingHold,
+  REFERENCE_SERVICE,
+);
+/** A hold's one verb: `release`. */
+const offeringHoldUseCases = makeEntityRestUseCaseRunner(
+  OfferingHold,
   REFERENCE_SERVICE,
 );
 const productRest = createRestRepositoryContext(
@@ -246,6 +269,10 @@ export function createClientAdapters(): MarketplaceAdminAdapters {
     catalogImportRest,
     catalogImport,
     publishedVendorRest,
+    offeringHoldRest,
+    publishedOfferingRest,
+    offeringHoldWriter,
+    offeringHoldUseCases,
     referenceMetadata,
     catalogMetadata,
     deviceModelUseCases,

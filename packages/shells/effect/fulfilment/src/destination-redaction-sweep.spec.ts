@@ -121,7 +121,7 @@ describe('the destination sweep daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startDestinationRedactionSweep;
+        yield* startDestinationRedactionSweep(3_600_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provideService(

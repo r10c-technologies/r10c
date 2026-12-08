@@ -1,16 +1,8 @@
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import {
-  IdempotencyStoreTag,
-  TenantDirectoryTag,
-  TokenServiceTag,
-} from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
+import { TenantDirectoryTag } from '@entifix/business';
 import {
   MongoDatabaseTag,
   MongoTenantRepositoryFactoryLayer,
 } from '@entifix/mongo';
-import { ServiceCrossingTokenTag } from '@entifix/service-shell';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
@@ -18,26 +10,8 @@ import {
 import {
   E2E_KEY_ID,
   E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import {
-  makeInMemoryIdempotencyStore,
-  makeRecordingEventBus,
-} from '@entifix/testing-unit';
-import {
-  EventBusTag,
-  EventSourceTag,
-  OutboxMaxAttempts,
-} from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import { MongoStockLedgerLayer } from '@r10c/implementation-stock-mongo';
 import {
   endpoints,
@@ -47,6 +21,11 @@ import {
   seedStock,
   SERVICE_NAME,
 } from '@r10c/stock-service';
+import {
+  fleetMockCrossingSecurityLayer,
+  fleetMockEventingLayer,
+  fleetMockIdempotencyLayer,
+} from '@r10c/testing-service';
 import { fleetToken, HARDWARE_STORE } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
 
@@ -94,34 +73,13 @@ const CONFIGURATION = {
 const MockAppLayer = (() => {
   const connections = Layer.mergeAll(
     fakeMongoLayer().layer,
-    Layer.succeed(
-      TokenServiceTag,
-      makeJoseTokenService({
-        publicKeyPem: E2E_PUBLIC_KEY_PEM,
-        keyId: E2E_KEY_ID,
-        issuer: AUTH_TOKEN_ISSUER,
-        audience: AUTH_TOKEN_AUDIENCE,
-      }),
-    ),
-    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-    Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
-    fakeConfigurationLayer(CONFIGURATION),
-    Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
-    // The shipped layer reads both from config-service; here they are literals
-    // beside the other resolved values. The matching entries in
-    // `CONFIGURATION` are what `GET /api/config` reports.
-    Layer.succeed(ServiceCrossingTokenTag, E2E_CROSSING_TOKEN),
+    fleetMockCrossingSecurityLayer(CONFIGURATION, E2E_CROSSING_TOKEN),
     // The crossing routes' `Idempotency-Key` records, in memory (ADR 0068).
-    Layer.succeed(
-      IdempotencyStoreTag,
-      makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
-    ),
+    fleetMockIdempotencyLayer(),
     Layer.succeed(ReservationTtlSecondsTag, RESERVATION_TTL_SECONDS),
     Layer.succeed(ReservationMaxHoldSecondsTag, 259_200),
     // Records what the ledger announces; under `mock` nothing consumes it.
-    Layer.succeed(EventBusTag, makeRecordingEventBus()),
-    Layer.succeed(OutboxMaxAttempts, 5),
-    Layer.succeed(EventSourceTag, 'stock'),
+    fleetMockEventingLayer('stock'),
   );
 
   // The REAL seed, so both profiles read the same stock positions and a shared

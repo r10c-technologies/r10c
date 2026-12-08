@@ -212,6 +212,12 @@ export const operatorBearer = async () =>
     partyRole: 'operator',
   })}`;
 
+/** A response's payload, inside its envelope's `data` or bare. */
+export const dataOf = async <A>(res: Response): Promise<A> => {
+  const body = (await res.json()) as { data?: A } & A;
+  return body.data ?? body;
+};
+
 /** A page's rows, whichever shape the read answered in. */
 export const itemsOf = <A>(page: { items?: A[] } | A[]): A[] =>
   Array.isArray(page) ? page : (page.items ?? []);
@@ -288,6 +294,8 @@ const sellableOfferings = async (organizationId: string, atLeast: number) => {
       currency: 'GTQ',
       saleUnit: 'UN',
       pricePer: 1,
+      // An offering an operator holds sells nothing (ADR 0099).
+      operatorHeld: { $ne: true },
     })
     .toArray();
   const items = await (

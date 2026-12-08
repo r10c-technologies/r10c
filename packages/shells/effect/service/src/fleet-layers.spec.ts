@@ -57,6 +57,11 @@ const FLEET = configurationOf({
     publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(),
     keyId: 'spec-key',
   }),
+  authz: rows({
+    memberGrantsUrl: 'http://127.0.0.1:1',
+    memberGrantsTtlMs: 30000,
+    memberGrantsTimeoutMs: 2000,
+  }),
   service: rows({
     token: 'spec-crossing-token',
     storefrontToken: 'spec-storefront-token',

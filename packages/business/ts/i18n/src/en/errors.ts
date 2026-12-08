@@ -100,6 +100,10 @@ export const errors: EsErrors = {
   invalidTaxId: 'That NIT or CUI is not valid. Check the digits.',
   missingName: 'Write the name the invoice is issued to.',
   invalidTaxIdType: 'Choose whom to invoice.',
+  offeringNotListed: 'That offering is not on the storefront.',
+  offeringAlreadyHeld: 'That offering is already held.',
+  holdNotInForce: 'That hold is no longer in force.',
+  offeringHeld: 'One of the products is no longer for sale.',
   vendorSuspended:
     'One of the sellers in your cart is not selling right now. Remove it to continue.',
   slugTaken: 'Another shop already uses that identifier. Choose another.',
@@ -138,6 +142,12 @@ export const errors: EsErrors = {
   userNotAllowed: 'You are not allowed to modify that user.',
   selfRoleChange: 'You cannot change your own role or status.',
   nothingToUpdate: 'There is nothing to update.',
+  invalidRole: 'Check the role: it needs a name, and each permission must be well formed.',
+  roleGrantsUngrantable:
+    'The role includes permissions a shop role cannot give, or from modules the shop does not have.',
+  roleGrantsAboveActor: 'You cannot give a role permissions you do not hold.',
+  roleInUse:
+    'Someone on the team holds this role. Take it from them before deleting it.',
   unknownRole: 'Unknown role.',
   unknownStatus: 'Unknown status.',
   configUnavailable: 'The configuration could not be loaded.',

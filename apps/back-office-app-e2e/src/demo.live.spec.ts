@@ -4,7 +4,11 @@ import {
   seedSession,
 } from '@entifix/testing-e2e/playwright';
 import { DEMO_SCRIPTS, type DemoStep } from '@r10c/capabilities/demo-scripts';
-import { SEEDED_VENDORS, type SeededVendor } from '@r10c/utils-ts-fleet';
+import {
+  SEEDED_STAFF,
+  SEEDED_VENDORS,
+  type SeededVendor,
+} from '@r10c/utils-ts-fleet';
 
 import {
   closeStage,
@@ -121,6 +125,10 @@ const STEP_ACTIONS: Readonly<Record<string, Action>> = {
     await button(page, 'Definir precios');
   },
   'see-who-went-in': page => screen(page, 'crossings'),
+  'define-a-role': async (page, vendor) => {
+    await page.goto(`/es/team/roles/role-${vendor.organizationId}-cashier`);
+    await button(page, 'Definir permisos');
+  },
   'take-back-at-the-counter': async (page, vendor) => {
     await openOrder(page, `${vendor.slug}-delivered`);
     await button(page, 'Registrar devolución');
@@ -162,6 +170,55 @@ for (const vendor of SEEDED_VENDORS) {
     for (const step of steps)
       test(step.key, async ({ page }) => {
         const action = OPERATOR_ACTIONS[step.key];
+        expect(
+          action,
+          `no walk for the scripted step '${step.key}'`,
+        ).toBeDefined();
+        await (action as Action)(page, vendor);
+      });
+  });
+}
+
+/** What a member of staff finds at each of their steps (ADR 0098). */
+const STAFF_ACTIONS: Readonly<Record<string, Action>> = {
+  'cashier-sells': async page => {
+    await page.goto('/es/sales/counter-sale');
+    await expect(page.getByRole('combobox', { name: 'Producto' })).toBeVisible({
+      timeout: 20_000,
+    });
+    // The Cajero role reads prices and never sets one: the service refuses
+    // her save, whatever the screen shows, and the lab is left as it was.
+    const listed = await page.request.get(
+      '/api/admin/product-offering-price?page=1&pageSize=1',
+    );
+    expect(listed.ok()).toBe(true);
+    const body = (await listed.json()) as {
+      data: { items: Record<string, unknown>[] };
+    };
+    const price = body.data.items[0];
+    expect(price, 'a seeded price to try').toBeDefined();
+    const save = await page.request.put(
+      `/api/admin/product-offering-price/${String(price?.['id'])}`,
+      { data: { data: price } },
+    );
+    expect(save.status()).toBe(403);
+  },
+};
+
+for (const vendor of SEEDED_VENDORS) {
+  const steps = DEMO_SCRIPTS[vendor.vertical].filter(
+    (step: DemoStep) => step.persona === 'staff',
+  );
+  if (steps.length === 0) continue;
+
+  test.describe(`${vendor.vertical}, as ${SEEDED_STAFF.email}`, () => {
+    test.beforeEach(async ({ context }) => {
+      await seedSession(context, { identifier: SEEDED_STAFF.email });
+    });
+
+    for (const step of steps)
+      test(step.key, async ({ page }) => {
+        const action = STAFF_ACTIONS[step.key];
         expect(
           action,
           `no walk for the scripted step '${step.key}'`,

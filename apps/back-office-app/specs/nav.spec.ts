@@ -23,6 +23,7 @@ const principal = (over: Partial<NavPrincipal> = {}): NavPrincipal => ({
   roles: ['super-admin'],
   organizationId: 'org-1',
   entitlements: ['product-configuration-management'],
+  grants: [],
   ...over,
 });
 
@@ -61,9 +62,19 @@ describe('visibleNav', () => {
     const operator = visibleNav({
       roles: ['super-admin'],
       entitlements: [],
+      grants: [],
     });
 
     expect(labels(operator)).toContain('r10c:marketplaceAdmin.nav.products');
+  });
+
+  it('shows what a shop’s role grants a member of staff, and nothing else (ADR 0098)', () => {
+    const staff = (grants: readonly string[]) =>
+      labels(visibleNav(principal({ roles: ['staff'], grants })));
+    expect(staff([])).not.toContain('r10c:marketplaceAdmin.nav.products');
+    expect(
+      staff(['product-configuration-management:*:read']),
+    ).toContain('r10c:marketplaceAdmin.nav.products');
   });
 
   it('applies both ceilings, not whichever one passes', () => {

@@ -12,11 +12,10 @@ import type { EnumTone } from '@entifix/core';
  * replaces it wholesale
  * ([ADR 0009](../../../../../docs/adr/0009-catalog-authoring-and-publication.md)).
  *
- * `pending-review` exists before there is anything to review: operator
- * moderation needs the audited crossing of
- * [ADR 0012](../../../../../docs/adr/0012-operator-cross-tenant-access.md),
- * which v1 does not build. Until then publication is vendor-initiated and the
- * state is reachable but not gating.
+ * `pending-review` is reachable but not gating: publication is
+ * vendor-initiated, and operator moderation acts afterwards on what was
+ * published, as a hold in the projection's store
+ * ([ADR 0099](../../../../../docs/adr/0099-an-operator-holds-a-published-offering.md)).
  */
 export const OfferingStatuses = [
   'draft',

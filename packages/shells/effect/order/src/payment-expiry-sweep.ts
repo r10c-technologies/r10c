@@ -1,10 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
-import {
-  expireOverduePayments,
-  ProductOrderStoreTag,
-} from '@r10c/business-ts-order-management';
+import { startPeriodic } from '@entifix/business';
+import { expireOverduePayments } from '@r10c/business-ts-order-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Duration, Effect, Fiber, Schedule } from 'effect';
+import { Duration, Effect } from 'effect';
 
 /**
  * One pass of the payment-expiry sweep (ADR 0081 §4): every payment-link order
@@ -28,28 +25,15 @@ export const sweepOverduePayments = Effect.gen(function* () {
   ),
 );
 
-/** Fork the sweep on `intervalMs`, once at boot and then on the interval. */
-export const startPaymentExpirySweep = (intervalMs: number) =>
-  Effect.gen(function* () {
-    const orders = yield* ProductOrderStoreTag;
-    const shutdown = yield* ShutdownRegistryTag;
-
-    const sweepOnce = sweepOverduePayments.pipe(
-      Effect.provideService(ProductOrderStoreTag, orders),
-    );
-
-    const daemon = yield* Effect.forkDetach(
-      sweepOnce.pipe(
-        Effect.repeat(Schedule.spaced(Duration.millis(intervalMs))),
-      ),
-    );
-
-    // `flush`, so it stops after the handlers have: an expiry racing a live
-    // confirmation is decided at the store either way, but a write nobody
-    // waits on should not outlive the process's drain.
-    yield* shutdown.register({
-      name: 'payment-expiry-sweep',
-      phase: 'flush',
-      run: Fiber.interrupt(daemon),
-    });
+/** The sweep, once at boot and then every `everyMs`. */
+export const startPaymentExpirySweep = (everyMs: number) =>
+  // `flush`, so it stops after the handlers have: an expiry racing a live
+  // confirmation is decided at the store either way, but a write nobody
+  // waits on should not outlive the process's drain.
+  startPeriodic({
+    name: 'payment-expiry-sweep',
+    every: Duration.millis(everyMs),
+    first: 'boot',
+    phase: 'flush',
+    pass: sweepOverduePayments,
   });

@@ -9,7 +9,7 @@ import type {
 import type { OrganizationTransition } from '../values/organization-transitions';
 
 /** The person a shop is run by, once their account exists (ADR 0097). */
-export interface ShopAdmin {
+export interface ShopMember {
   readonly userId: string;
   readonly fullName: string;
 }
@@ -21,7 +21,7 @@ export interface Onboarding {
   readonly slug: string;
   /** Module domains, in `MODULES` order, never empty. */
   readonly domains: readonly string[];
-  readonly admin: ShopAdmin;
+  readonly admin: ShopMember;
 }
 
 /**
@@ -30,6 +30,14 @@ export interface Onboarding {
  * and its entitlements from the moment it opened (ADR 0004, ADR 0037).
  */
 export type MemberUserIds = readonly string[];
+
+/** Which invitation admits a member, named on a refusal of the organization's standing. */
+export type MemberAdmission = 'invite-admin' | 'invite-staff';
+
+export interface MemberAdded {
+  readonly membership: 'added' | 'already-member';
+  readonly membershipId: string;
+}
 
 /**
  * Where an organization is provisioned and moved through its life — the
@@ -83,15 +91,17 @@ export class OrganizationLifecycleTag extends Context.Service<
       NotFound | OrganizationNotTransitionable | EntifixFailure
     >;
     /**
-     * Make `admin` a member of an active organization. Someone who already is
-     * answers `already-member`, so an invitation re-sent is not a second
-     * membership.
+     * Make `member` a member of an active organization — its admin or its
+     * staff (ADR 0098). Someone who already is answers `already-member`, so an
+     * invitation re-sent is not a second membership; either way the answer
+     * names the membership, for the roles a staff invitation assigns next.
      */
-    readonly addAdmin: (
+    readonly addMember: (
       organizationId: string,
-      admin: ShopAdmin,
+      member: ShopMember,
+      admission: MemberAdmission,
     ) => Effect.Effect<
-      'added' | 'already-member',
+      MemberAdded,
       NotFound | OrganizationNotTransitionable | EntifixFailure
     >;
   }

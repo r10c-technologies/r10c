@@ -15,7 +15,6 @@ export {
 } from './app-layer.js';
 export { endpoints, policy } from './endpoints.js';
 export {
-  LifecycleSweepIntervalMs,
   reconcileOnce,
   reconcilePass,
   startLifecycleReconciler,

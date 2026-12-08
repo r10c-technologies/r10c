@@ -10,6 +10,7 @@
  */
 import '@entifix/business';
 import '@entifix/service-shell';
+import '@r10c/business-ts-access-management';
 import '@r10c/business-ts-authn';
 import '@r10c/business-ts-catalog-contracts';
 import '@r10c/business-ts-catalog-reference';
@@ -22,6 +23,7 @@ import '@r10c/business-ts-payment-contracts';
 import '@r10c/business-ts-payment-management';
 import '@r10c/business-ts-product-configuration-management';
 import '@r10c/business-ts-flow-contracts';
+import '@r10c/business-ts-marketplace-catalog';
 import '@r10c/business-ts-sales-management';
 import '@r10c/business-ts-settlement-management';
 import '@r10c/business-ts-shipping-order-management';

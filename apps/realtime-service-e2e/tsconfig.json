@@ -12,28 +12,31 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../../packages/business/ts/authz-grants"
+      "path": "../../packages/utils/ts/fleet"
     },
     {
-      "path": "../../packages/business/ts/authn"
-    },
-    {
-      "path": "../../packages/business/ts/flow-contracts"
-    },
-    {
-      "path": "../../packages/business/ts/order-contracts"
-    },
-    {
-      "path": "../../packages/business/ts/catalog-contracts"
+      "path": "../../packages/testing/service"
     },
     {
       "path": "../../packages/shells/effect/realtime"
     },
     {
-      "path": "../../packages/utils/ts/fleet"
+      "path": "../realtime-service"
     },
     {
-      "path": "../realtime-service"
+      "path": "../../packages/business/ts/order-contracts"
+    },
+    {
+      "path": "../../packages/business/ts/flow-contracts"
+    },
+    {
+      "path": "../../packages/business/ts/catalog-contracts"
+    },
+    {
+      "path": "../../packages/business/ts/authz-grants"
+    },
+    {
+      "path": "../../packages/business/ts/authn"
     }
   ]
 }

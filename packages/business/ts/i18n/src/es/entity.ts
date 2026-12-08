@@ -346,6 +346,7 @@ export const entity = {
     values: {
       role: {
         buyer: 'Comprador',
+        staff: 'Personal',
         user: 'Usuario',
         admin: 'Administrador',
         'super-admin': 'Superadministrador',
@@ -446,6 +447,7 @@ export const entity = {
       reinstateConfirm:
         'La tienda vuelve a vender y sus personas pueden iniciar sesión otra vez.',
       inviteAdmin: 'Invitar administrador',
+      inviteStaff: 'Invitar personal',
     },
     fields: {
       id: 'ID',
@@ -502,10 +504,14 @@ export const entity = {
     },
   },
   membership: {
-    label: 'Membresía',
-    plural: 'Membresías',
+    label: 'Miembro del equipo',
+    plural: 'Equipo',
+    useCases: {
+      assignRoles: 'Asignar roles',
+    },
     fields: {
       id: 'ID',
+      memberName: 'Nombre',
       partyId: 'ID de parte',
       organizationId: 'ID de organización',
       roleIds: 'Roles',
@@ -515,6 +521,9 @@ export const entity = {
   role: {
     label: 'Rol',
     plural: 'Roles',
+    useCases: {
+      setPermissions: 'Definir permisos',
+    },
     fields: {
       id: 'ID',
       organizationId: 'ID de organización',
@@ -568,6 +577,29 @@ export const entity = {
       establishmentCode: 'Código de establecimiento',
     },
   },
+  'offering-hold': {
+    label: 'Retención',
+    plural: 'Retenciones',
+    fields: {
+      id: 'Id',
+      offeringId: 'Oferta',
+      offeringName: 'Oferta',
+      vendorId: 'Tienda',
+      reason: 'Motivo',
+      status: 'Estado',
+      heldAt: 'Retenida el',
+      heldBy: 'Retenida por',
+      releasedAt: 'Liberada el',
+      releasedBy: 'Liberada por',
+    },
+    statuses: {
+      held: 'Retenida',
+      released: 'Liberada',
+    },
+    useCases: {
+      release: 'Liberar',
+    },
+  },
   'published-offering': {
     label: 'Oferta publicada',
     plural: 'Ofertas publicadas',
@@ -615,6 +647,7 @@ export const entity = {
       stockUnit: 'Unidad base',
       availableHint: 'Disponibilidad estimada',
       vendorSuspended: 'Vendedor suspendido',
+      operatorHeld: 'Retenida por la plataforma',
       publishedAt: 'Publicada el',
       specificationId: 'ID de la versión del producto',
       specificationVersion: 'Versión del producto',
@@ -1634,16 +1667,16 @@ export const entity = {
       dispatch: 'Despachar',
       dispatchConfirm:
         'El paquete se entrega al mensajero y el pedido ya no puede cancelarse. Solo un rechazo en la puerta devuelve la mercadería.',
-      'record-delivery': 'Registrar entrega',
-      'record-refusal': 'Registrar rechazo',
+      recordDelivery: 'Registrar entrega',
+      recordRefusal: 'Registrar rechazo',
       recordRefusalConfirm:
         'El comprador rechazó el paquete, así que el pedido se cierra sin venta. No se puede deshacer; registre la devolución cuando el paquete esté con usted.',
-      'record-return': 'Registrar devolución',
-      'record-guide': 'Registrar guía',
+      recordReturn: 'Registrar devolución',
+      recordGuide: 'Registrar guía',
       recordReturnConfirm:
         'La mercadería devuelta vuelve a su inventario y a la venta. No se puede deshacer.',
-      'record-pickup': 'Registrar recolección',
-      'record-receipt': 'Registrar recepción',
+      recordPickup: 'Registrar recolección',
+      recordReceipt: 'Registrar recepción',
       recordReceiptConfirm:
         'La mercadería llegó a la tienda: se devuelve el dinero al comprador y vuelve a su inventario. No se puede deshacer.',
     },

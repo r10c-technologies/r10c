@@ -1,13 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
+import { startPeriodic } from '@entifix/business';
 import { SettlementRunStoreTag } from '@r10c/business-ts-settlement-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Context, Duration, Effect, Fiber } from 'effect';
-
-/** How often the sweep looks for unsettled lines, from config-service. */
-export class SettlementRunIntervalMs extends Context.Service<
-  SettlementRunIntervalMs,
-  number
->()('SettlementRunIntervalMs') {}
+import { Duration, Effect } from 'effect';
 
 /**
  * Settle on an interval. A run states the period it actually covered, so
@@ -38,22 +32,11 @@ export const settleOncePass = Effect.gen(function* () {
   ),
 );
 
-export const startSettlementSweep = Effect.gen(function* () {
-  const runs = yield* SettlementRunStoreTag;
-  const interval = yield* SettlementRunIntervalMs;
-  const shutdown = yield* ShutdownRegistryTag;
-
-  const sweepOnce = settleOncePass.pipe(
-    Effect.provideService(SettlementRunStoreTag, runs),
-  );
-
-  const daemon = yield* Effect.forkDetach(
-    sweepOnce.pipe(Effect.delay(Duration.millis(interval)), Effect.forever),
-  );
-
-  yield* shutdown.register({
+export const startSettlementSweep = (everyMs: number) =>
+  startPeriodic({
     name: 'settlement-sweep',
+    every: Duration.millis(everyMs),
+    first: 'after-interval',
     phase: 'stop-intake',
-    run: Fiber.interrupt(daemon).pipe(Effect.asVoid),
+    pass: settleOncePass,
   });
-});

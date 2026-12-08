@@ -16,7 +16,9 @@ import {
 } from '../../ports/organization-lifecycle.js';
 import {
   INVITE_ADMIN,
+  INVITE_STAFF,
   InviteAdminUC,
+  InviteStaffUC,
   modulesOf,
   ONBOARD_ORGANIZATION,
   OnboardOrganizationUC,
@@ -42,6 +44,7 @@ const world = (options: {
   const domains: Array<readonly string[]> = [];
   const moves: Array<[string, string]> = [];
   const admins: string[] = [];
+  const admissions: string[] = [];
   const revoked: string[] = [];
   const provide = <A, E>(
     effect: Effect.Effect<A, E, OrganizationLifecycleTag | SessionStoreTag>,
@@ -67,10 +70,14 @@ const world = (options: {
             moves.push([transition, reason]);
             return options.members ?? [];
           }),
-        addAdmin: (_, admin) =>
+        addMember: (_, member, admission) =>
           Effect.sync(() => {
-            admins.push(admin.userId);
-            return 'added' as const;
+            admins.push(member.userId);
+            admissions.push(admission);
+            return {
+              membership: 'added' as const,
+              membershipId: `membership-${member.userId}`,
+            };
           }),
       }),
       Effect.provideService(SessionStoreTag, {
@@ -82,7 +89,7 @@ const world = (options: {
               }),
       } as never),
     );
-  return { provide, onboarded, domains, moves, admins, revoked };
+  return { provide, onboarded, domains, moves, admins, admissions, revoked };
 };
 
 const admitted: string[] = [];
@@ -330,5 +337,68 @@ describe('InviteAdminUC', () => {
     expect(invite(world({ standing: 'missing' }))).toEqual(
       Exit.fail(new NotFound({ entity: 'organization' })),
     );
+  });
+});
+
+describe('InviteStaffUC', () => {
+  // No default: a default parameter would swallow an explicit `undefined`.
+  const invite = (
+    w: ReturnType<typeof world>,
+    activeOrganizationId: string | undefined,
+  ) =>
+    Effect.runSyncExit(
+      w.provide(
+        InviteStaffUC.run({
+          organizationId: 'org-1',
+          activeOrganizationId,
+          payload: {
+            email: ' Grace@Clavo.GT ',
+            displayName: ' Grace ',
+            roleIds: ['role-cashier'],
+          },
+          admitStaff: admitAdmin,
+        }),
+      ),
+    );
+
+  it('admits the invitee into the admin’s own shop, naming the membership', () => {
+    const w = world({});
+    expect(invite(w, 'org-1')).toEqual(
+      Exit.succeed({
+        staffUserId: 'user-grace@clavo.gt',
+        membership: 'added',
+        membershipId: 'membership-user-grace@clavo.gt',
+        invitee: { email: 'grace@clavo.gt', displayName: 'Grace' },
+      }),
+    );
+    expect(w.admissions).toEqual(['invite-staff']);
+  });
+
+  it('answers another shop as missing, admitting nobody', () => {
+    const w = world({});
+    expect(invite(w, 'org-2')).toEqual(
+      Exit.fail(new NotFound({ entity: 'organization' })),
+    );
+    expect(invite(w, undefined)).toEqual(
+      Exit.fail(new NotFound({ entity: 'organization' })),
+    );
+    expect(w.admins).toEqual([]);
+  });
+
+  it('refuses a suspended shop, naming the invitation', () => {
+    const w = world({ standing: 'suspended' });
+    expect(invite(w, 'org-1')).toEqual(
+      Exit.fail(
+        new OrganizationNotTransitionable({
+          organizationId: 'org-1',
+          standing: 'suspended',
+          transition: 'invite-staff',
+        }),
+      ),
+    );
+  });
+
+  it('derives its permission from its own descriptor', () => {
+    expect(INVITE_STAFF).toBe('party-management:organization:invite-staff');
   });
 });

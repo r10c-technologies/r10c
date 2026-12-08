@@ -48,15 +48,12 @@ export const httpCodAcceptanceLayer = (catalogUrl: string) =>
                           };
                         }>,
                     ).pipe(
-                      // A suspended seller takes nothing, cash included
-                      // (ADR 0097).
-                      Effect.map(payload => {
-                        const seller = payload.data?.items?.[0];
-                        return (
-                          seller?.['acceptsCod'] === true &&
-                          seller['suspended'] !== true
-                        );
-                      }),
+                      // A suspended seller takes nothing, cash included: the
+                      // served read never names one (ADR 0097).
+                      Effect.map(
+                        payload =>
+                          payload.data?.items?.[0]?.['acceptsCod'] === true,
+                      ),
                     ),
             ),
             On(Failure.isCategory('unavailable')).retry({

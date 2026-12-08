@@ -51,6 +51,8 @@ export const startProjecting = Effect.gen(function* () {
       // write and again after it: a suspension the vendor side marked in
       // between found no record to mark, so this side marks it (ADR 0097).
       const before = yield* vendors.suspended(publication.vendorId);
+      // An operator's hold needs neither read: the projection reads it in
+      // its own write (ADR 0099).
       const outcome = yield* catalog.apply(
         event.name,
         publication,

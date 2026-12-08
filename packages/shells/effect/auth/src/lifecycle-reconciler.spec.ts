@@ -7,7 +7,6 @@ import { Effect, Layer, Logger, References } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  LifecycleSweepIntervalMs,
   reconcileOnce,
   reconcilePass,
   startLifecycleReconciler,
@@ -239,11 +238,10 @@ describe('the reconciler daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startLifecycleReconciler;
+        yield* startLifecycleReconciler(60_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provide(layer),
-        Effect.provideService(LifecycleSweepIntervalMs, 60_000),
         Effect.provideService(ShutdownRegistryTag, {
           register: (hook: (typeof hooks)[number]) =>
             Effect.sync(() => {

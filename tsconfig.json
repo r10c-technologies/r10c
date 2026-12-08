@@ -392,6 +392,9 @@
     },
     {
       "path": "./tools/bundle-budget"
+    },
+    {
+      "path": "./packages/testing/service"
     }
   ],
   "compilerOptions": {

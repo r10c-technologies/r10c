@@ -151,15 +151,20 @@ export function SuspensionForm({
   );
 }
 
-/** An admin's address and name, the two things an invitation needs. */
+/**
+ * An invitee's address and name, the two things an invitation needs; the
+ * name is labelled for who is invited — an admin, or a member of staff.
+ */
 export function AdminFields({
   idPrefix,
   email,
   displayName,
   onEmail,
   onDisplayName,
+  nameLabel,
 }: {
   readonly idPrefix: string;
+  readonly nameLabel?: string;
   readonly email: string;
   readonly displayName: string;
   readonly onEmail: (value: string) => void;
@@ -186,7 +191,7 @@ export function AdminFields({
         htmlFor={`${idPrefix}-name`}
         className="text-step--1 font-semibold"
       >
-        {t('auth.shops.adminName')}
+        {nameLabel ?? t('auth.shops.adminName')}
       </label>
       <TextInput
         id={`${idPrefix}-name`}

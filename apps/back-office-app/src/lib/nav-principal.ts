@@ -1,5 +1,7 @@
 import { ACCESS_COOKIE, type ActingMark, actingMarkOf } from '@entifix/core';
 import { unverifiedClaims } from '@entifix/jwt';
+import { mayHoldShopRoles } from '@r10c/business-ts-authz-grants';
+import { sessionPermissions } from '@r10c/shells-next-auth/server';
 import { cookies } from 'next/headers';
 
 /**
@@ -32,6 +34,13 @@ export interface NavPrincipal {
    * says so on every page. Display only, like everything here.
    */
   readonly acting?: ActingMark;
+  /**
+   * Everything this person may do, as auth-service resolves it — their rung's
+   * grants and their shop roles' together (ADR 0098); the token carries no
+   * role ids. Read only for someone who may hold a shop's role, so empty for
+   * an operator or a buyer, whose rung alone decides.
+   */
+  readonly grants: readonly string[];
 }
 
 /**
@@ -57,8 +66,18 @@ export async function navPrincipal(): Promise<NavPrincipal> {
   const partyRole = claims?.partyRole;
   const acting = actingMarkOf(claims?.acting);
 
+  const roles = Array.isArray(claims?.roles) ? claims.roles : [];
+  const grants = mayHoldShopRoles({
+    roles,
+    organizationId:
+      typeof organizationId === 'string' ? organizationId : undefined,
+  })
+    ? await sessionPermissions()
+    : [];
+
   return {
-    roles: Array.isArray(claims?.roles) ? claims.roles : [],
+    roles,
+    grants,
     ...(typeof organizationId === 'string' ? { organizationId } : {}),
     entitlements: Array.isArray(entitlements) ? entitlements : [],
     ...(typeof partyRole === 'string' ? { partyRole } : {}),

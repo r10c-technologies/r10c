@@ -12,6 +12,8 @@ import {
 } from '@entifix/next-shell';
 import {
   crossingCrud,
+  membershipCrud,
+  roleCrud,
   UserDetailPage,
   UsersPage,
 } from '@r10c/shells-next-auth';
@@ -21,6 +23,7 @@ import {
   CATALOG_IMPORT_SURFACE,
   CatalogImportWizard,
   MARKETPLACE_ADMIN_CRUDS,
+  offeringHoldCrud,
   PRODUCT_SETUP_SURFACE,
   PRODUCT_SURFACE,
   ProductSetupWizard,
@@ -212,6 +215,10 @@ const masterScreens = (partyRole: string | undefined): EntityTabScreens => {
     // Every shop, the operator's (ADR 0097): an order, a ledger line and a
     // session all name the organization they were written for.
     organizationCrud,
+    // A shop's own roles and its staff (ADR 0098): a membership names the
+    // roles it holds, and every session acts through one.
+    roleCrud,
+    membershipCrud,
   ]);
   return {
     lists: {
@@ -326,6 +333,8 @@ export const workspaceRegistryFor = (partyRole: string | undefined) =>
           // Every operator crossing into a shop (ADR 0012), produced by
           // its verbs and authored by nobody.
           crossingCrud,
+          // The operator's holds on published offerings (ADR 0099).
+          offeringHoldCrud,
         ]),
       ),
     )

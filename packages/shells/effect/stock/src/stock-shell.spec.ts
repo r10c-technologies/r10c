@@ -40,7 +40,10 @@ const CONFIGURATION = fleetConfigurationOf({
     dbPrefix: 'stock_',
   }),
   reservation: configurationRows({ ttlSeconds: 900, maxHoldSeconds: 259_200 }),
-  stock: configurationRows({ reconcileIntervalMs: 600_000 }),
+  stock: configurationRows({
+    reconcileIntervalMs: 600_000,
+    reservationSweepMs: 30_000,
+  }),
   rabbitmq: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
   amqp: configurationRows({ uri: 'amqp://127.0.0.1:1' }),
   outbox: configurationRows({ maxAttempts: 4 }),
@@ -163,7 +166,7 @@ describe('the reaper daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startReservationSweep;
+        yield* startReservationSweep(30_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provideService(

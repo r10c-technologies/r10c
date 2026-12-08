@@ -21,6 +21,9 @@
       "path": "../../packages/utils/ts/fleet"
     },
     {
+      "path": "../../packages/testing/service"
+    },
+    {
       "path": "../sales-service"
     },
     {

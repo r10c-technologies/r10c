@@ -30,6 +30,7 @@ export class Membership implements Entity {
   #partyId: string;
   #organizationId: string;
   #roleIds: readonly string[] = [];
+  #memberName = '';
   #isDefault = false;
   // #endregion
 
@@ -73,6 +74,26 @@ export class Membership implements Entity {
   }
   set organizationId(value: string) {
     this.#organizationId = value;
+  }
+
+  /**
+   * Who the member is, as the shop's staff list names them — copied from the
+   * account when the membership is written (an invitation, an onboarding),
+   * because the `Individual` behind `partyId` is another domain's record and a
+   * list of a shop's staff must not read it row by row (ADR 0098). Server-owned:
+   * a save keeps what the store holds.
+   */
+  @accessor({
+    type: 'string',
+    labelKey: 'entity:membership.fields.memberName',
+    sortable: true,
+    filterable: true,
+  })
+  get memberName(): string {
+    return this.#memberName;
+  }
+  set memberName(value: string) {
+    this.#memberName = value;
   }
 
   /**

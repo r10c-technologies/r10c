@@ -5,6 +5,7 @@
 - Revised: 2026-11-13 — `ShippingOrder.dispatch` is a collection verb a vendor's `admin` reaches, beside `ProductOffering`'s `publish` and `unpublish`; §6 names the first collection verb, not the only one; and a selection past the cap is refused whole rather than cut short (#534)
 - Area: frontend
 - Read when: declaring where an action appears, or acting on a selection — nine cells, every one mapped or rejected, and two select-alls are two state shapes
+- Revised: 2026-12-07 — #121 was cited as the unbuilt bulk saga; it was the bulk action bar and is closed. No issue tracks long-running bulk: the cap is the decision.
 - Amends: [ADR 0026](0026-the-use-case-descriptor-and-served-entity-metadata.md)
 - Amended by: [ADR 0044](0044-the-command-palette.md) — the `unbound` row of the
   surface map gains a renderer and its first declared verb; the map itself is
@@ -259,9 +260,9 @@ rebuilt response is how a proxy serves a truncated payload.
   was accepted in ADR 0026 and is paid here through `LoadingBoundary`.
 - A row's selection checkbox carries an `aria-label` and never an `id`: both
   pivots are always in the DOM, so an id would be emitted twice per row.
-- `BULK_SELECTION_CAP` (500) bounds one request. Past it the work is a saga
-  (#121), which is not built, so the cap is deliberate and visible rather than a
-  silent truncation: a selection past it is refused whole with
+- `BULK_SELECTION_CAP` (500) bounds one request. Past it the work would be a
+  flow, which is not built and has no issue: the cap is the decision, deliberate
+  and visible rather than a silent truncation: a selection past it is refused whole with
   `selectionTooLarge` before any row is touched (#534 — until then a `matching`
   selection was quietly cut at the cap).
 - A bulk request resolves a `matching` selection through the **same**
@@ -270,6 +271,7 @@ rebuilt response is how a proxy serves a truncated payload.
 
 ## What this does not decide
 
-Long-running bulk as a saga (#121 names it; it needs #135–#137), the wizard
+Long-running bulk as a flow (no issue: the cap above is the decision; #121 was
+the bulk action bar, and shipped), the wizard
 (#128), nested error addressing for detail rows (#122), and `unbound` verbs,
 which reach the command palette in #129 and have no surface until it exists.

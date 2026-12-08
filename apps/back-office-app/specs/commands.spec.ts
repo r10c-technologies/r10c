@@ -16,6 +16,7 @@ const principal = (over: Partial<NavPrincipal> = {}): NavPrincipal => ({
   roles: ['super-admin'],
   organizationId: 'org-1',
   entitlements: ['product-configuration-management'],
+  grants: [],
   ...over,
 });
 

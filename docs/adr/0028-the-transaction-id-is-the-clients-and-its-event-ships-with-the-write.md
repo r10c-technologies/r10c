@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-01
 - Area: messaging
-- Read when: a write has to announce itself, or a client mints the id that makes a retry safe — the client's id is the idempotency key, and the event commits with the write
+- Read when: a write has to announce itself, or a client mints the id that makes a retry safe — the event commits with the write
 - Amended by: [ADR 0029](0029-the-event-envelope-and-a-routed-bus.md) — the
   deduplication key is the message's own `event.id` (`<transactionId>:<step>`),
   not `transactionId`, and `OutboxEntry` carries a `DomainEvent`. Every decision

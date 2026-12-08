@@ -1,0 +1,33 @@
+{
+  "name": "@r10c/testing-service",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@r10c/source": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "nx": {
+    "tags": [
+      "type:testing",
+      "scope:shared"
+    ],
+    "sourceRoot": "packages/testing/service/src"
+  },
+  "dependencies": {
+    "@entifix/authz": "catalog:",
+    "@entifix/business": "catalog:",
+    "@entifix/core": "catalog:",
+    "@entifix/jwt": "catalog:",
+    "@entifix/service-shell": "catalog:",
+    "@entifix/testing-e2e": "catalog:",
+    "@entifix/testing-unit": "catalog:",
+    "@entifix/transactions": "catalog:",
+    "@r10c/business-ts-authn": "workspace:*",
+    "@r10c/business-ts-authz-grants": "workspace:*",
+    "effect": "4.0.7"
+  }
+}

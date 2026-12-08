@@ -65,6 +65,12 @@ por esa tienda y nombra el caso de uso detrás de cada paso.
   pieza de su propia existencia :use-case[product-configuration-management:product-offering:set-kit].
 - Retirar una oferta de la tienda cuando haga falta
   :use-case[product-configuration-management:product-offering:unpublish].
+- La plataforma puede retener una oferta publicada que incumple sus reglas, con
+  un motivo, y liberarla después
+  :use-case[marketplace-catalog:offering-hold:write],
+  :use-case[marketplace-catalog:offering-hold:release]. Retenida, no se ve en
+  la tienda en línea ni se puede comprar, aunque se vuelva a publicar; el
+  administrador ve el motivo en la oferta, «En revisión por la plataforma».
 
 ## 3. Contar la existencia
 
@@ -162,6 +168,15 @@ que recibió, sin necesidad de una cuenta.
 - Darle a cada persona el papel que le toca, y cerrar sus sesiones cuando deja
   de trabajar en la tienda
   :use-case[authn:user-identity:update-aspects], :use-case[authn:user-identity:revoke-sessions].
+- Definir los papeles de la tienda, como Cajero, Bodega o Catálogo, y lo que
+  cada uno permite :use-case[access-management:role:write],
+  :use-case[access-management:role:set-permissions]. Un papel solo da lo que
+  la tienda tiene contratado y lo que tiene quien lo define.
+- Invitar al personal con sus papeles, y cambiárselos después
+  :use-case[party-management:organization:invite-staff],
+  :use-case[access-management:membership:assign-roles]. Una persona del
+  personal puede hacer en la tienda lo que sus papeles le dan, y nada más; un
+  cambio vale en menos de un minuto.
 
 ## 11. Ensayarlo
 

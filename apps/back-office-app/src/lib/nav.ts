@@ -1,7 +1,9 @@
 import {
   can,
+  grantsAllow,
   type GuardedNavItem,
   type GuardedNavSection,
+  type Permission,
 } from '@entifix/authz';
 import type { NavSection } from '@entifix/next-shell';
 import { isPermissionEntitled } from '@r10c/business-ts-access-management';
@@ -99,7 +101,10 @@ export const isNavItemVisible = (
   if (item.permission === undefined) {
     return true;
   }
-  if (!can(ROLE_PERMISSIONS, principal.roles, item.permission)) {
+  if (
+    !can(ROLE_PERMISSIONS, principal.roles, item.permission) &&
+    !grantsAllow(principal.grants as readonly Permission[], item.permission)
+  ) {
     return false;
   }
   // A session acting for no organization — an operator, a buyer — is outside

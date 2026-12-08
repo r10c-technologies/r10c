@@ -11,7 +11,6 @@ import {
   makeRedisOneTimeTokenStore,
   makeRedisSessionStore,
 } from '@entifix/redis';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
@@ -20,16 +19,9 @@ import {
   E2E_KEY_ID,
   E2E_PRIVATE_KEY_PEM,
   E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import { makeRecordingEventBus } from '@entifix/testing-unit';
 import { makeFakeRedis } from '@entifix/testing-unit/drivers';
-import {
-  EventBusTag,
-  EventSourceTag,
-  OutboxMaxAttempts,
-} from '@entifix/transactions';
 import { ZitadelActionsLayer, ZitadelManagementTag } from '@entifix/zitadel';
 import {
   AuthnHostLayer,
@@ -48,6 +40,8 @@ import {
   makeRedisIdTokenStore,
   makeRedisProviderSessionIndex,
   makeSessionIdentityProvider,
+  MARY,
+  memberGrantsLayer,
   membershipSeedData,
   MongoCrossingStoreLayer,
   MongoOrganizationEntitlementLayer,
@@ -55,13 +49,17 @@ import {
   MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
+  MongoRoleAssignmentsLayer,
   operatorPartyRoleSeedData,
   policy,
   ProviderSessionIndexTag,
+  resolveMemberGrants,
   seedIdentityProvider,
   SERVICE_NAME,
   SessionScopeResolverTag,
+  shopRolesSeedData,
   userIdentitySeedData,
+  vendorMemberSeedData,
   ZitadelOidcClientsTag,
 } from '@r10c/auth-service';
 import {
@@ -76,8 +74,12 @@ import {
   makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
 } from '@r10c/business-ts-authz-grants';
-import { fleetToken } from '@r10c/utils-ts-fleet';
-import { Effect, Layer } from 'effect';
+import {
+  fleetMockConfigurationLayer,
+  fleetMockEventingLayer,
+} from '@r10c/testing-service';
+import { fleetToken, SEEDED_STAFF, shopRoleId } from '@r10c/utils-ts-fleet';
+import { Duration, Effect, Layer } from 'effect';
 
 import {
   makeFakeZitadel,
@@ -170,6 +172,10 @@ const IdentityProviderLayer = Layer.effect(
   }),
 );
 
+const staff = vendorMemberSeedData('e2e-organization', MARY, [
+  shopRoleId('e2e-organization', SEEDED_STAFF.role),
+]);
+
 const base = Layer.mergeAll(
   fakeMongoLayer({
     'user-identity': userIdentitySeedData,
@@ -180,10 +186,17 @@ const base = Layer.mergeAll(
     // rather than assumed. Alan holds the membership; Ada deliberately does not,
     // which is what makes her sessions carry no tenant scope.
     individual: individualSeedData,
-    membership: membershipSeedData('e2e-organization'),
+    membership: [
+      ...membershipSeedData('e2e-organization'),
+      // Mary is the organization's member of staff, holding its Cajero role:
+      // everything she may do there is what that role grants (ADR 0098).
+      ...staff.membership,
+    ],
+    // The organization's starting roles, as every seeded shop's.
+    role: shopRolesSeedData('e2e-organization'),
     // Ada plays `operator` on the platform, as the fleet seed says: what an
     // operator crossing starts from (ADR 0012).
-    'party-role': operatorPartyRoleSeedData,
+    'party-role': [...operatorPartyRoleSeedData, ...staff.partyRole],
     // What it is provisioned for: every module, as the fleet seed says.
     entitlement: entitlementSeedData('e2e-organization'),
     // The organization Alan acts for, so its fiscal identity can be set.
@@ -198,11 +211,8 @@ const base = Layer.mergeAll(
   }).layer,
   // What the organization store announces through; under `mock` nothing
   // consumes it.
-  Layer.succeed(EventBusTag, makeRecordingEventBus()),
-  Layer.succeed(OutboxMaxAttempts, 5),
-  Layer.succeed(EventSourceTag, 'auth'),
-  fakeConfigurationLayer(CONFIGURATION),
-  Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
+  fleetMockEventingLayer('auth'),
+  fleetMockConfigurationLayer(CONFIGURATION),
   Layer.succeed(
     TokenServiceTag,
     // Both halves: auth-service is the service that *mints* tokens, so its
@@ -257,6 +267,8 @@ const withAccounts = Layer.provideMerge(
     MongoOrganizationLifecycleLayer,
     // An operator's crossings into a shop (ADR 0012).
     MongoCrossingStoreLayer,
+    // A shop's roles and who holds them (ADR 0098).
+    MongoRoleAssignmentsLayer,
     // What the generic user and identifier reads open their repository from.
     MongoRepositoryFactoryLayer,
     // The host's own bindings for the authn routes — the provider ports over
@@ -266,7 +278,13 @@ const withAccounts = Layer.provideMerge(
   ),
   base,
 );
-const withIdentity = Layer.provideMerge(IdentityProviderLayer, withAccounts);
+// Each member's shop roles, resolved from the store as the service resolves
+// them, and never cached here, so a spec sees its own edit at once.
+const withGrants = Layer.provideMerge(
+  memberGrantsLayer(resolveMemberGrants, Duration.zero),
+  withAccounts,
+);
+const withIdentity = Layer.provideMerge(IdentityProviderLayer, withGrants);
 
 // The seeded users need a provider-side human and an `external-subject`
 // identifier or they cannot sign in at all, and the authorization journeys are

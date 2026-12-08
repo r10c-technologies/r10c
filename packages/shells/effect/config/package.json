@@ -43,7 +43,6 @@
   "dependencies": {
     "@effect/opentelemetry": "4.0.7",
     "@effect/sql-pg": "4.0.7",
-    "@entifix/authz": "catalog:",
     "@entifix/business": "catalog:",
     "@entifix/core": "catalog:",
     "@entifix/jwt": "catalog:",
@@ -51,7 +50,6 @@
     "@entifix/sql": "catalog:",
     "@opentelemetry/sdk-trace-web": "2.12.0",
     "@r10c/business-ts-authn": "workspace:*",
-    "@r10c/business-ts-authz-grants": "workspace:*",
     "@r10c/business-ts-configuration": "workspace:*",
     "@r10c/implementation-configuration-http": "workspace:*",
     "@r10c/implementation-configuration-sql": "workspace:*",
@@ -60,6 +58,7 @@
     "effect": "4.0.7"
   },
   "devDependencies": {
+    "@entifix/authz": "catalog:",
     "@entifix/testing-unit": "catalog:",
     "@r10c/utils-ts-fleet": "workspace:*"
   }

@@ -68,15 +68,8 @@ describe('httpCodAcceptanceLayer', () => {
     expect(await accepts('v-1')).toBe(false);
   });
 
-  it('treats a suspended seller as taking no cash (ADR 0097)', async () => {
-    serve(() => ({
-      status: 200,
-      body: {
-        data: {
-          items: [{ vendorId: 'v-1', acceptsCod: true, suspended: true }],
-        },
-      },
-    }));
+  it('treats a seller the served read does not name, as a suspended one is not, as taking no cash (ADR 0097)', async () => {
+    serve(() => ({ status: 200, body: { data: { items: [] } } }));
     expect(await accepts('v-1')).toBe(false);
   });
 

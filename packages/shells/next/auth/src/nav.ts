@@ -4,7 +4,11 @@ import {
   screenAddress,
 } from '@entifix/authz';
 import { ACCOUNT_DESTINATIONS } from '@entifix/next-shell/server';
-import { Entitlement } from '@r10c/business-ts-access-management';
+import {
+  Entitlement,
+  Membership,
+  Role,
+} from '@r10c/business-ts-access-management';
 import { Crossing, UserIdentity } from '@r10c/business-ts-authn';
 import {
   Organization,
@@ -68,6 +72,24 @@ export const AUTH_NAV: GuardedNavSection[] = [
         href: '/account/organization',
         icon: '▣',
         permission: SET_FISCAL_IDENTITY,
+      },
+      {
+        // A shop's own roles (ADR 0098): Definiciones, because a membership
+        // names the roles it holds. `entitled`-free: roles are the shop's
+        // own administration, never a module it is provisioned for.
+        label: 'r10c:auth.nav.roles',
+        href: '/team/roles',
+        icon: '◇',
+        workspace: screenAddress({ type: 'master', key: 'role' }),
+        permission: permissionForEntity(Role, 'read'),
+      },
+      {
+        // The shop's staff and which of its roles each holds (ADR 0098).
+        label: 'r10c:auth.nav.team',
+        href: '/team',
+        icon: '◍',
+        workspace: screenAddress({ type: 'master', key: 'membership' }),
+        permission: permissionForEntity(Membership, 'read'),
       },
     ],
   },

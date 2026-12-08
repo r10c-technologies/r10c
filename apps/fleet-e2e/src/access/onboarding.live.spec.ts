@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, expect, it } from 'vitest';
 
 import {
+  dataOf,
   eventually,
   FLEET,
   HARDWARE,
@@ -35,11 +36,6 @@ const post = async (path: string, body: unknown = {}) =>
     },
     body: JSON.stringify(body),
   });
-
-const dataOf = async <A>(res: Response): Promise<A> => {
-  const body = (await res.json()) as { data?: A } & A;
-  return body.data ?? body;
-};
 
 const offeringsOf = async (vendorId: string) => {
   const res = await fetch(

@@ -1,8 +1,4 @@
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoTenantRepositoryFactoryLayer } from '@entifix/mongo';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
@@ -10,19 +6,9 @@ import {
 import {
   E2E_KEY_ID,
   E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import { makeInMemoryIdempotencyStore } from '@entifix/testing-unit';
 import { InMemoryRetryBudgetLayer } from '@entifix/transactions/engine';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import {
   endpoints,
   policy,
@@ -33,6 +19,10 @@ import {
   httpFlowStarterLayer,
   httpPublishedPriceReaderLayer,
 } from '@r10c/shells-effect-service';
+import {
+  fleetMockIdempotencyLayer,
+  fleetMockSecurityLayer,
+} from '@r10c/testing-service';
 import { fleetToken, HARDWARE_STORE } from '@r10c/utils-ts-fleet';
 import { Layer } from 'effect';
 
@@ -85,24 +75,9 @@ const CONFIGURATION = {
 const MockAppLayer = (() => {
   const connections = Layer.mergeAll(
     fakeMongoLayer().layer,
-    Layer.succeed(
-      TokenServiceTag,
-      makeJoseTokenService({
-        publicKeyPem: E2E_PUBLIC_KEY_PEM,
-        keyId: E2E_KEY_ID,
-        issuer: AUTH_TOKEN_ISSUER,
-        audience: AUTH_TOKEN_AUDIENCE,
-      }),
-    ),
-    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-    Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
+    fleetMockSecurityLayer(CONFIGURATION),
     // A generic create or update of a revisioned record is idempotent at the edge.
-    Layer.succeed(
-      IdempotencyStoreTag,
-      makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
-    ),
-    fakeConfigurationLayer(CONFIGURATION),
-    Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
+    fleetMockIdempotencyLayer(),
     // The shipped layer reads these addresses from config-service; here they
     // are literals beside the other resolved values, and the matching entries
     // in `CONFIGURATION` are what `GET /api/config` reports.
