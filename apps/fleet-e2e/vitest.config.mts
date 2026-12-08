@@ -52,7 +52,13 @@ export default defineEntifixTest({
   // pass: it leaves its moments behind on purpose.
   exclude: [
     '**/*.stage.spec.ts',
-    ...(!live ? ['**/*.live.spec.ts'] : cluster ? KILLS_PROCESSES : []),
+    ...(!live
+      ? ['**/*.live.spec.ts']
+      : cluster
+        ? // The edge's limits are the gateway's, which answers only its
+          // public names; `infra:up`'s smoke test bursts it there instead.
+          [...KILLS_PROCESSES, 'src/edge/**']
+        : []),
   ],
   hookTimeout: 120_000,
   testTimeout: 300_000,

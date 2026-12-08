@@ -44,6 +44,11 @@ export interface Fleet {
     readonly project: string;
     readonly port: number;
   }[];
+  /**
+   * The edge's metered sign-in start (`tools/edge`, #837), which the smoke
+   * test bursts through the gateway.
+   */
+  readonly signInLimit: { readonly path: string; readonly perMinute: number };
 }
 
 export interface Run {
@@ -416,7 +421,7 @@ const rollout = (io: Io, kind: string, name: string, minutes = 10) => {
 };
 
 /** What the browser would see, through the edge and nothing else. */
-export const smoke = (io: Io, env: Environment) => {
+export const smoke = (io: Io, env: Environment, fleet: Fleet) => {
   const { storefront, backOffice, identity } = hosts(env.domain);
   let target = env.address;
   let forward = { stop: () => undefined as void };
@@ -486,6 +491,20 @@ export const smoke = (io: Io, env: Environment) => {
       io.log(`  ${answer.padEnd(3)} ${url}`);
       if (!expected.test(answer)) failed.push(`${url} answered ${answer}`);
     }
+    // The edge meters the sign-in start (#837). Only the gateway can show
+    // it: it answers its public names alone, so the cluster live pass, which
+    // reaches the services through port-forwards, never sees a limit.
+    const { path, perMinute } = fleet.signInLimit;
+    const url = `https://${storefront}${path}`;
+    const burst = perMinute * 2;
+    const refused = Array.from({ length: burst }, () =>
+      status(url, 443),
+    ).filter(answer => answer === '429').length;
+    io.log(`  ${String(refused)} × 429 in a burst of ${String(burst)} ${url}`);
+    if (refused < perMinute)
+      failed.push(
+        `${url} refused ${String(refused)} of a burst of ${String(burst)}, not the ${String(perMinute)} past its limit`,
+      );
   } finally {
     forward.stop();
   }
@@ -651,7 +670,7 @@ export const up = (io: Io, env: Environment, run: Run) => {
   for (const name of run.fleet.deployments) rollout(io, 'deployment', name, 15);
 
   step(io, 'smoke test');
-  smoke(io, env);
+  smoke(io, env, run.fleet);
 
   step(io, 'census: nothing lost since the last down');
   const saved = io.read(censusPath(run.repoRoot, env));

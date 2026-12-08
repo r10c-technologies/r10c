@@ -119,6 +119,23 @@ const server = createServer((request, response) => {
     });
     return;
   }
+  // The account page's words (#697): who the signed-in session is.
+  if (request.method === 'GET' && url.pathname === '/api/auth/profile') {
+    if (principalOf(request.headers.authorization) === null) {
+      json(response, 401, {
+        type: 'about:blank',
+        code: 'unauthorized',
+        status: 401,
+      });
+      return;
+    }
+    json(response, 200, {
+      displayName: 'Ada Lovelace',
+      email: 'ada@example.com',
+      organizationName: 'Demo Vendor',
+    });
+    return;
+  }
   if (request.method === 'GET' && url.pathname === '/api/me') {
     const principal = principalOf(request.headers.authorization);
     if (principal === null) {

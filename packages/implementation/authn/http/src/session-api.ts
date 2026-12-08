@@ -13,6 +13,7 @@ import {
   StaleRevision,
 } from '@entifix/core';
 import {
+  AccountRepositoryTag,
   DevMailboxTag,
   SessionScopeResolverTag,
   UserDevice,
@@ -90,6 +91,28 @@ const myDevices = defineEndpoint({
   guard: { kind: 'session' },
 });
 
+/** Who the caller is, in words: what their account page shows. */
+const Profile = Schema.Struct({
+  displayName: Schema.optionalKey(Schema.String),
+  email: Schema.optionalKey(Schema.String),
+  organizationName: Schema.optionalKey(Schema.String),
+});
+
+/**
+ * `GET /api/auth/profile` — the caller's own name, contact address and the
+ * shop the session acts for. The token carries ids only, and an account page
+ * that printed them showed a merchant `user-2` and their session's id (MVP
+ * pre-flight, #697). Resolved from the verified token, never from a URL.
+ */
+const myProfile = defineEndpoint({
+  name: 'my-profile',
+  method: 'GET',
+  path: '/api/auth/profile',
+  success: Profile,
+  errors: [],
+  guard: { kind: 'session' },
+});
+
 /**
  * `GET /api/dev/outbox` — the notifications this service has sent. A link
  * sent by mail is never returned in a response body, so without a readable
@@ -136,6 +159,31 @@ export const sessionEndpoints = [
           ...membership,
           current: membership.organizationId === principal.organizationId,
         })),
+      };
+    }),
+  ),
+  implement(myProfile, () =>
+    Effect.gen(function* () {
+      const principal = yield* RequestPrincipalTag;
+      const accounts = yield* AccountRepositoryTag;
+      const scopes = yield* SessionScopeResolverTag;
+      const [user, email, memberships] = yield* Effect.all(
+        [
+          accounts.findById(principal.userId),
+          accounts.findContactAddress(principal.userId),
+          scopes.membershipsOf(String(principal.userId)),
+        ],
+        { concurrency: 'unbounded' },
+      );
+      const organizationName = memberships.find(
+        membership => membership.organizationId === principal.organizationId,
+      )?.name;
+      return {
+        ...(user?.displayName === undefined
+          ? {}
+          : { displayName: user.displayName }),
+        ...(email === null ? {} : { email }),
+        ...(organizationName === undefined ? {} : { organizationName }),
       };
     }),
   ),

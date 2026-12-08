@@ -195,6 +195,35 @@ const segmentsOf = (href: string): string[] =>
     .filter(segment => segment !== '');
 
 /**
+ * Every section root a breadcrumb links to: the first segment of an item
+ * nested under it. `/catalog/product` puts a crumb on `/catalog`, and a crumb
+ * is a link — so each of these needs a page, which is what
+ * `nav.spec.ts` asserts against the app's routes.
+ */
+export const sectionRoots = (): readonly string[] => [
+  ...new Set(
+    NAV.flatMap(section => section.items)
+      .map(item => segmentsOf(item.href))
+      .filter(segments => segments.length > 1)
+      .map(segments => segments[0]),
+  ),
+];
+
+/**
+ * Where a section's crumb lands: the first item under it the caller may
+ * see, or the dashboard when they see none (MVP pre-flight, #697 — the crumb
+ * answered 404). A crumb is not a grant, so the landing is filtered as the
+ * sidebar is.
+ */
+export const sectionLanding = (principal: NavPrincipal, root: string): string =>
+  visibleNav(principal)
+    .flatMap(section => section.items)
+    .find(item => {
+      const segments = segmentsOf(item.href);
+      return segments.length > 1 && segments[0] === root;
+    })?.href ?? '/home';
+
+/**
  * The breadcrumb's label for every URL segment the sidebar names, resolved from
  * the sidebar's own keys — so a crumb and the nav item it leads to can never
  * read differently, and a shell that contributes a section gets translated

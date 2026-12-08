@@ -6,6 +6,7 @@ import {
 } from '@entifix/testing-e2e/playwright';
 import { workspaceRoot } from '@nx/devkit';
 import type { PlaywrightTestConfig } from '@playwright/test';
+import { withDemoRecording } from '@r10c/capabilities/demo-recording';
 
 /**
  * ⚠️ Absolute, because `NODE_OPTIONS` is inherited by **every** node process
@@ -132,4 +133,8 @@ const withUnresolvedMedia: PlaywrightTestConfig = {
   ),
 };
 
-export default withUnresolvedMedia;
+/** `DEMO_RECORD=1` films the demo walk (#708). */
+export default withDemoRecording(withUnresolvedMedia, {
+  app: 'marketplace-app',
+  workspaceRoot,
+});

@@ -60,6 +60,7 @@ const FLEET_RUN: Fleet = {
   names,
   deployments: ['order-service'],
   services: inputs.services,
+  signInLimit: { path: '/api/auth/oidc/start', perMinute: 30 },
 };
 
 const tfList = (name: string): string[] => {
@@ -302,8 +303,9 @@ describe('down', () => {
     expect(files.has('/repo/infra/.overlay/lab/fleet-up')).toBe(true);
     // Its own up's ladder is told so, and lets it through.
     expect(
-      commands.find(({ argv }) => argv.join(' ') === 'bash infra/local/ensure.sh')
-        ?.options.env,
+      commands.find(
+        ({ argv }) => argv.join(' ') === 'bash infra/local/ensure.sh',
+      )?.options.env,
     ).toEqual({ R10C_CLUSTER_FLEET_UP: '1' });
 
     down(io, lab(io, '/repo'), '/repo');
@@ -546,6 +548,26 @@ describe('the census', () => {
         sha: 'abc',
       }),
     ).not.toThrow();
+  });
+});
+
+describe('the smoke test', () => {
+  it('fails an edge that lets a burst at the sign-in start through', () => {
+    const recorded = recorder();
+    const io: Io = {
+      ...recorded.io,
+      run: (argv, options) =>
+        argv[0] === 'curl' && argv.at(-1)?.endsWith('/api/auth/oidc/start')
+          ? { ok: true, stdout: '307' }
+          : recorded.io.run(argv, options),
+    };
+    expect(() =>
+      up(io, lab(io, '/repo'), {
+        repoRoot: '/repo',
+        fleet: FLEET_RUN,
+        sha: 'abc',
+      }),
+    ).toThrow(/oidc\/start refused 0 of a burst of 60, not the 30/);
   });
 });
 

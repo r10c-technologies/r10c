@@ -22,7 +22,9 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const p = path => pathToFileURL(join(REPO_ROOT, path)).href;
 
 const { FLEET } = await import(p('tools/slices/src/fleet.ts'));
-const { ORIGINS, upstreamOf } = await import(p('tools/edge/src/routes.ts'));
+const { ORIGINS, RATE_LIMITS, upstreamOf } = await import(
+  p('tools/edge/src/routes.ts')
+);
 const { fleetManifests, workloads } = await import(
   p('tools/cluster/src/fleet.ts')
 );
@@ -36,6 +38,8 @@ const inputs = {
   })),
 };
 const deployments = workloads(inputs).map(workload => workload.name);
+const signIn = RATE_LIMITS.find(limit => limit.name === 'oidc-start');
+if (signIn === undefined) throw new Error('tools/edge has no oidc-start limit');
 const names = new Set(
   Object.values(fleetManifests(inputs))
     .flat()
@@ -50,6 +54,11 @@ try {
     names,
     deployments,
     services: inputs.services,
+    // The route is a regex anchored on both ends; the smoke test needs a path.
+    signInLimit: {
+      path: signIn.path.replace(/^\^|\$$/g, ''),
+      perMinute: signIn.perMinute,
+    },
   });
 } catch (error) {
   console.error(

@@ -23,7 +23,5 @@ export default async function AccountLayout({
     redirect('/');
   }
 
-  return (
-    <BackOfficeChrome label={principal.subject}>{children}</BackOfficeChrome>
-  );
+  return <BackOfficeChrome>{children}</BackOfficeChrome>;
 }

@@ -143,6 +143,24 @@ test.describe('browsing the published catalog', () => {
   });
 
   /**
+   * On a phone, with the seed's own cards: a variant's chip ran wider than a
+   * two-column card and scrolled the whole page sideways (MVP pre-flight,
+   * #697). The mock catalog carries no variants, so only the seed shows it.
+   */
+  test('home and search never scroll sideways on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ['/es', '/es/search?q=cable']) {
+      await page.goto(path);
+      await expect(page.getByRole('article').first()).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+
+  /**
    * Click-driven rather than URL-driven: typing the address would prove the
    * page renders, not that anything links to it. A catalog whose products are
    * unreachable still passes every route test.
@@ -204,7 +222,7 @@ test.describe('browsing the published catalog', () => {
     expect(ld).toMatchObject({
       '@type': 'Product',
       name: offering.name,
-      sku: offering.code,
+      sku: offering.sku,
       offers: {
         price: (offering.amount / 100).toFixed(2),
         priceCurrency: offering.currency,
@@ -284,8 +302,11 @@ test.describe('browsing the published catalog', () => {
     await page.waitForURL(new RegExp(`q=${SEARCH_HIT.family}`));
 
     for (const offering of SEARCH_HIT.published) {
+      // Exact: a variant's name extends its product's (#775).
       await expect(
-        page.getByRole('main').getByRole('heading', { name: offering.name }),
+        page
+          .getByRole('main')
+          .getByRole('heading', { name: offering.name, exact: true }),
       ).toBeVisible();
     }
     await expect(page.getByRole('main').getByRole('article')).toHaveCount(

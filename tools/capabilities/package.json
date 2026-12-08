@@ -12,6 +12,10 @@
     "./demo-scripts": {
       "@r10c/source": "./src/demo-scripts.ts",
       "default": "./src/demo-scripts.ts"
+    },
+    "./demo-recording": {
+      "@r10c/source": "./src/demo-recording.ts",
+      "default": "./src/demo-recording.ts"
     }
   },
   "nx": {
