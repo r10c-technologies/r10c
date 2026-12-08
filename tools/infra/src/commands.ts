@@ -493,7 +493,10 @@ export const smoke = (io: Io, env: Environment, fleet: Fleet) => {
     }
     // The edge meters the sign-in start (#837). Only the gateway can show
     // it: it answers its public names alone, so the cluster live pass, which
-    // reaches the services through port-forwards, never sees a limit.
+    // reaches the services through port-forwards, never sees a limit. One
+    // curl after another lets the bucket refill as it goes, so this proves
+    // the limit is on, not its count — `tools/edge` and the dev fleet's
+    // `edge-limits` spec hold the count.
     const { path, perMinute } = fleet.signInLimit;
     const url = `https://${storefront}${path}`;
     const burst = perMinute * 2;
@@ -501,9 +504,9 @@ export const smoke = (io: Io, env: Environment, fleet: Fleet) => {
       status(url, 443),
     ).filter(answer => answer === '429').length;
     io.log(`  ${String(refused)} × 429 in a burst of ${String(burst)} ${url}`);
-    if (refused < perMinute)
+    if (refused === 0)
       failed.push(
-        `${url} refused ${String(refused)} of a burst of ${String(burst)}, not the ${String(perMinute)} past its limit`,
+        `${url} let a burst of ${String(burst)} through, over a limit of ${String(perMinute)} a minute`,
       );
   } finally {
     forward.stop();

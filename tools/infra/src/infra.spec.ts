@@ -567,7 +567,7 @@ describe('the smoke test', () => {
         fleet: FLEET_RUN,
         sha: 'abc',
       }),
-    ).toThrow(/oidc\/start refused 0 of a burst of 60, not the 30/);
+    ).toThrow(/oidc\/start let a burst of 60 through, over a limit of 30/);
   });
 });
 
