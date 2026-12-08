@@ -109,6 +109,9 @@ export const dryRunAnswer = (argv: readonly string[]): string => {
     return '[{"name":"order-service.payment-captured","durable":true}]';
   if (argv[0] === 'curl' && argv.at(-1)?.endsWith('/api/health/live'))
     return '200';
+  // A burst at the metered sign-in start, answered as if already past it.
+  if (argv[0] === 'curl' && argv.at(-1)?.endsWith('/api/auth/oidc/start'))
+    return '429';
   if (argv[0] === 'curl')
     return argv.at(-1)?.startsWith('http://')
       ? '301'

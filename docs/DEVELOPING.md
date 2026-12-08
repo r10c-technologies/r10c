@@ -492,8 +492,14 @@ the edge — waiting on each one's readiness. It ends with the **smoke test**,
 through the edge only: the storefront's `/es` answers `200`, the back office `200` or a
 redirect to sign in, Zitadel's discovery document and the hosted login `200`,
 the realtime stream `401` without a session or capability (so the route reaches
-realtime-service rather than Next), and plain HTTP `301`. Up is idempotent: it
-is also how a half-finished up resumes and how a new commit is rolled out.
+realtime-service rather than Next), and plain HTTP `301`. Last, it sends twice the
+edge's per-minute limit at the sign-in start and fails if none is answered
+`429` (#837): one request after another lets the bucket refill, so it proves
+the limit is on, and the dev fleet's `edge-limits` spec holds the count. Only the gateway can show the edge's
+limits: it answers its public names alone, so the cluster live pass, which
+reaches the services through port-forwards, leaves `src/edge/` out. Up is
+idempotent: it is also how a half-finished up resumes and how a new commit is
+rolled out.
 
 Down deletes the Gateway — its load balancer is what bills while idle, and the
 address stays reserved — turns the pool's autoscaling off, resizes it to zero
@@ -521,6 +527,17 @@ fleet that is already down keeps the census it has.
   `workflow` and `zitadel` databases, delete the `r10c` namespace and the
   `retained` volumes it leaves, then up. config-service seeds `ON CONFLICT DO
 NOTHING`, so a changed seed reaches the cloud only this way.
+- **Keep the demo's data** (#707). Three copies, none scripted. Cloud SQL takes a
+  daily backup, keeps seven, and can restore to any point in the last week
+  (`infra/gcp/sql.tf`). Atlas Flex takes its own daily snapshot, restored from
+  the Atlas console. And the demo itself can always be put back: everything
+  `demo:stage` stages, it stages through the fleet's own flows (ADR 0095), so
+  after a reset or a restore that lost a moment, run
+  `pnpm run infra:forward -- --target gcp` and, in another shell,
+  `set -a; . infra/.overlay/gcp/e2e.env; set +a; pnpm run demo:stage`. It takes
+  about twelve minutes, so stage the day before a demo, never on the day.
+  The receipt bucket is not versioned, and no demo moment needs a file in it.
+  Down's census is what tells you nothing was lost between demos.
 - **Rotate a secret**: add a version in Secret Manager and run up. A value
   config-service already seeded (a crossing token, the signing key) changes
   only with a reset, for the reason above.
@@ -586,7 +603,15 @@ Postgres, Mongo and Mailpit stand in for Cloud SQL, Atlas and the mail provider
 (under their own database names and users), images are built into minikube's
 Docker, the certificate is self-signed, and telemetry goes to the lab's own
 Grafana. It writes into the lab's Mongo, so follow it with
-`pnpm run back-office:dev:reset`. Until its down, no local fleet starts: the
+`pnpm run back-office:dev:reset`. ⚠️ **Stage the demo on one fleet or the
+other, never on both without a reset between.** The rehearsal's SQL stores are
+its own databases (`workflow_rehearsal`, …) but its Mongo is the lab's, so a
+`demo:stage` on the cluster after one on the host fleet finds no flow
+registered under each moment's key, starts a new one, and writes a second
+order beside the first; a step keyed on the first order then answers `422
+idempotencyKeyReused` (measured 2026-12-08). A fleet that owns both its stores,
+as the host fleet and the cloud's do, stages idempotently: on a fresh lab the
+first stage took 12 minutes and the second, at once, 3 seconds, both 15/15. Until its down, no local fleet starts: the
 ladder refuses one on stores the cluster fleet is writing, and a reset scales
 that fleet to zero first (#790). A down whose census cannot read the stores (a
 reset since its up wiped the users it reads as) still stops the fleet, and

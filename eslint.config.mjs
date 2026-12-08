@@ -807,6 +807,31 @@ export default [
     },
   },
   {
+    // A leading underscore says "unused on purpose": the fleet names what a
+    // rest-destructure leaves out (`const { _digest, ...visible } = row`) and
+    // what a signature must accept but not read. Without the pattern each
+    // was a warning nobody could act on (#701).
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+        },
+      ],
+    },
+  },
+  {
+    // A spec indexes fixtures it built itself under
+    // `noUncheckedIndexedAccess`; a wrong `!` there throws and fails the
+    // test, which is the outcome a guard would have produced, only longer.
+    files: ['**/*.spec.ts', '**/*.spec.tsx', '**/*.test.ts', '**/*.test.tsx'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+  {
     settings: {
       react: { version: '19.0.0' },
     },

@@ -13,7 +13,17 @@ export default [
     // source, so it has to be told, or every `expect` inside one reads as
     // standalone.
     settings: { playwright: { globalAliases: { test: ['base'] } } },
-    rules: {},
+    rules: {
+      // The accessibility gate's assertions live in `@r10c/a11y`-style
+      // helpers, which the rule cannot see into.
+      'playwright/expect-expect': [
+        'warn',
+        { assertFunctionPatterns: ['^expectAccessible'] },
+      ],
+      // A live spec skips when the lab holds no record to act on; an
+      // unconditional skip is still refused.
+      'playwright/no-skipped-test': ['warn', { allowConditional: true }],
+    },
   },
   {
     ignores: ['**/out-tsc/**'],

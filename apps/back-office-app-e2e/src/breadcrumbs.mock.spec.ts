@@ -28,7 +28,7 @@ const SCREENS = [
   { path: '/users', label: 'Usuarios', inSidebar: true },
 ] as const;
 
-for (const { path, label, inSidebar } of SCREENS) {
+for (const { path, label } of SCREENS) {
   test(`the breadcrumb on ${path} reads as its sidebar item`, async ({
     page,
   }) => {
@@ -39,15 +39,18 @@ for (const { path, label, inSidebar } of SCREENS) {
     // names the same words twice in the trail.
     await expect(trail.locator('[aria-current="page"]')).toHaveText(label);
     await expect(trail).not.toContainText(path.split('/').at(-1) as string);
+  });
+}
 
-    if (inSidebar) {
-      // The accessible name, so the item's glyph is not part of the match.
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Principal' })
-          .getByRole('link', { name: label, exact: true })
-          .first(),
-      ).toHaveAttribute('href', `/es${path}`);
-    }
+for (const { path, label } of SCREENS.filter(screen => screen.inSidebar)) {
+  test(`the sidebar item ${label} links to ${path}`, async ({ page }) => {
+    await page.goto(path);
+    // The accessible name, so the item's glyph is not part of the match.
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Principal' })
+        .getByRole('link', { name: label, exact: true })
+        .first(),
+    ).toHaveAttribute('href', `/es${path}`);
   });
 }

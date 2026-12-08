@@ -1,11 +1,12 @@
 # 85. Variants are offerings
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Revised: 2026-11-26 by [ADR 0086](0086-a-kit-sells-several-offerings-at-one-price.md) — a kit is never a variant: `set-variant` refuses one (`kit`).
 - Revised: 2026-11-29 by [ADR 0084](0084-a-catalog-import-is-a-record-and-a-row-is-one-unit-of-work.md) §9 — a catalog sheet makes a variant too, through the same rule and slot as `set-variant`.
 - Area: business
 - Read when: selling one product in several colours or sizes
+- Revised: 2026-12-08 — Accepted: built in full and rehearsed in the three verticals (#775, #780, #792).
 
 ## Context
 
@@ -153,3 +154,10 @@ availability }`). The cart line, the reservation, the order line and the
   publications.
 - **Free-text axis names.** They are not comparable across vendors. That is
   the problem ADR 0014's dictionary exists to solve, and it is not built.
+
+## Trigger
+
+Promoted to Accepted on 2026-12-08 (#701). Variants were built with the
+record (#772–#775), closed out beside kits (#780) and passed the MVP-6
+rehearsal (#792). §2's own trigger, moving the axes onto ADR 0014's dictionary,
+is a later change to this record, not a condition of it.
