@@ -40,7 +40,7 @@ export class AssignRolesUC {
   > {
     return Effect.gen(function* () {
       const assignments = yield* RoleAssignmentsTag;
-      const roleIds = [...new Set(input.payload.roleIds)];
+      const roleIds = Array.from(new Set(input.payload.roleIds));
       const own = new Set(
         yield* assignments.ownRoles(input.organizationId, roleIds),
       );

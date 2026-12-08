@@ -1,4 +1,4 @@
-import type { StoreFailure } from '@entifix/core';
+import type { StoreFailure, TechnicalFailure } from '@entifix/core';
 import type { OrganizationAnnouncement } from '@r10c/business-ts-party-contracts';
 import { Context, type Effect } from 'effect';
 
@@ -27,7 +27,7 @@ export interface PublishedVendors {
    */
   readonly suspendedAmong: (
     vendorIds: readonly string[],
-  ) => Effect.Effect<readonly string[], StoreFailure>;
+  ) => Effect.Effect<readonly string[], TechnicalFailure>;
 }
 
 export class PublishedVendorsTag extends Context.Service<
