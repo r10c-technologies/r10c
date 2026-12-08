@@ -1,6 +1,6 @@
 # 84. A catalog import is a record, and a row is one unit
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Revised: 2026-11-26 — a row whose SKU names an offering updates it (§8);
   the import is no longer create-only (§6)
@@ -19,6 +19,7 @@
   §5, §7, #822)
 - Area: business
 - Read when: bulk-loading records — a row is one claimed unit
+- Revised: 2026-12-08 — Accepted: built in full and rehearsed in the three verticals (#770, #792, #807, #825).
 
 ## Context
 
@@ -271,3 +272,10 @@ row with a required characteristic empty is refused
 - **One transaction for the whole sheet.** Five hundred products in one
   Mongo transaction exceeds what a transaction should hold, and one bad row
   would refuse the whole sheet. The vendor wants the opposite.
+
+## Trigger
+
+Promoted to Accepted on 2026-12-08 (#701). The record was written with its
+build (#769, #770) and carried no trigger of its own; the catalog import, the
+customer import and the price import all run on it (#807, #825), and it
+passed the MVP-6 rehearsal (#792).

@@ -1,10 +1,11 @@
 # 86. A kit sells several offerings at one price
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-26
 - Revised: 2026-11-29 by [ADR 0084](0084-a-catalog-import-is-a-record-and-a-row-is-one-unit-of-work.md) §9 — a catalog sheet makes a kit too, through the same rule as `set-kit`.
 - Area: business
 - Read when: selling a bundle of products at one price
+- Revised: 2026-12-08 — Accepted: built in full and rehearsed in the three verticals (#780, #792).
 
 ## Context
 
@@ -119,3 +120,8 @@ domain.
 - **A price rule on the cart** ("buy these two, pay less"). That is a
   promotion, not a product. It has no page, no name and no line on the
   receipt.
+
+## Trigger
+
+Promoted to Accepted on 2026-12-08 (#701). Kits were built with the record
+(#778, #780) and passed the MVP-6 rehearsal (#792).

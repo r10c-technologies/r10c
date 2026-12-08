@@ -1,10 +1,11 @@
 # 80. A capability register holds one thin entry per use case
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-16
 - Area: platform
 - Revised: 2026-11-23 — a fourth kind of code, a filter: a `filter-by-…` entry names the filterable `member` its read narrows on (#640)
 - Read when: adding a use case or publishing to the docs site — the id is a permission shape, and `implemented` must resolve to code
+- Revised: 2026-12-08 — Accepted: both conditions of its trigger hold (#640, #718; the docs site renders a page per entry).
 
 ## Context
 
@@ -325,7 +326,7 @@ each one is folded into the text above:
 
 ## Trigger
 
-The record moves to Accepted when `tools/capabilities` fails the build on an
-`implemented` entry whose id resolves to nothing and on a `@useCase()` with no
-entry (#640). It also requires the docs site to render one page per entry from
-the register (plan 3.4).
+Promoted to Accepted on 2026-12-08 (#701). `tools/capabilities` fails the
+build on an `implemented` entry that names no code and on a verb or a flow
+recipe with no entry (#640, shipped in #718), and the documentation site
+renders one page per entry from the register (plan 3.4, #762).
