@@ -24,6 +24,20 @@ export interface VendorFacts {
     ReadonlyMap<string, Readonly<Record<string, unknown>> | undefined>,
     UpstreamUnavailable | Overloaded
   >;
+  /**
+   * Which of these offerings the platform's operator holds (ADR 0099), from
+   * the published catalog's hold records — never the caller's word.
+   */
+  readonly heldAmong: (
+    offeringIds: readonly string[],
+  ) => Effect.Effect<readonly string[], UpstreamUnavailable | Overloaded>;
+  /**
+   * Which of these sellers the operator suspended (ADR 0097): the served
+   * vendor read never names one, so {@link sellersOf} cannot say.
+   */
+  readonly suspendedAmong: (
+    vendorIds: readonly string[],
+  ) => Effect.Effect<readonly string[], UpstreamUnavailable | Overloaded>;
 }
 
 /** Each vendor's entitlements; a vendor nothing is known about holds none. */
@@ -57,8 +71,9 @@ export const entitlementsOfSeller = (
  * The {@link VendorFactsTag} over the published vendor projection's anonymous
  * read — the record auth-service announced off each organization's
  * entitlement, which marketplace-service projects and payment-service already
- * reads for cash on delivery. Anonymous because the projection is platform
- * plane, and this slice opens no store of another's.
+ * reads for cash on delivery — and the published catalog's public read of
+ * which offerings the operator holds (ADR 0099). Anonymous because both are
+ * platform plane, and this slice opens no store of another's.
  *
  * A projection that cannot be reached, or answers `5xx`, is
  * `UpstreamUnavailable` rather than "no entitlements": a checkout is not
@@ -74,47 +89,65 @@ export const httpVendorFactsLayer = (catalogUrl: string) =>
       const unavailable = new UpstreamUnavailable({
         upstream: 'marketplace-service',
       });
+      const retried = <A>(
+        effect: Effect.Effect<A, UpstreamUnavailable>,
+      ) =>
+        effect.pipe(
+          On(Failure.isCategory('unavailable')).retry({
+            key: { dependency: 'marketplace-service' },
+            idempotent: true,
+          }),
+          Effect.provideService(RetryBudgetTag, budget),
+        );
+      /** A `GET` on the published catalog, its body read as JSON. */
+      const read = <T>(path: string) =>
+        Effect.tryPromise({
+          try: () => fetch(`${catalogUrl}${path}`),
+          catch: () => unavailable,
+        }).pipe(
+          Effect.flatMap(response =>
+            response.ok
+              ? Effect.tryPromise({
+                  try: () => response.json() as Promise<T>,
+                  catch: () => unavailable,
+                })
+              : Effect.fail(unavailable),
+          ),
+        );
+      /** Which of `ids` a public `?ids=` read of `path` names. */
+      const among = (path: string) => (ids: readonly string[]) =>
+        ids.length === 0
+          ? Effect.succeed([])
+          : retried(
+              read<{ ids?: readonly string[] }>(
+                `${path}?ids=${encodeURIComponent(ids.join(','))}`,
+              ).pipe(Effect.map(payload => payload.ids ?? [])),
+            );
       return {
         sellersOf: vendorIds =>
-          Effect.tryPromise({
-            try: () =>
-              fetch(
-                `${catalogUrl}/published-vendor?rsql=${encodeURIComponent(
-                  `vendorId=in=(${vendorIds.join(',')})`,
-                )}&pageSize=${String(vendorIds.length)}`,
+          retried(
+            read<{
+              data?: { items?: ReadonlyArray<Record<string, unknown>> };
+            }>(
+              `/published-vendor?rsql=${encodeURIComponent(
+                `vendorId=in=(${vendorIds.join(',')})`,
+              )}&pageSize=${String(vendorIds.length)}`,
+            ).pipe(
+              Effect.map(
+                payload =>
+                  new Map(
+                    vendorIds.map(vendorId => {
+                      const seller = payload.data?.items?.find(
+                        item => item['vendorId'] === vendorId,
+                      );
+                      return [vendorId, seller] as const;
+                    }),
+                  ),
               ),
-            catch: () => unavailable,
-          }).pipe(
-            Effect.flatMap(response =>
-              response.ok
-                ? Effect.tryPromise({
-                    try: () =>
-                      response.json() as Promise<{
-                        data?: {
-                          items?: ReadonlyArray<Record<string, unknown>>;
-                        };
-                      }>,
-                    catch: () => unavailable,
-                  })
-                : Effect.fail(unavailable),
             ),
-            Effect.map(
-              payload =>
-                new Map(
-                  vendorIds.map(vendorId => {
-                    const seller = payload.data?.items?.find(
-                      item => item['vendorId'] === vendorId,
-                    );
-                    return [vendorId, seller] as const;
-                  }),
-                ),
-            ),
-            On(Failure.isCategory('unavailable')).retry({
-              key: { dependency: 'marketplace-service' },
-              idempotent: true,
-            }),
-            Effect.provideService(RetryBudgetTag, budget),
           ),
+        heldAmong: among('/held-offering'),
+        suspendedAmong: among('/suspended-vendor'),
       };
     }),
   );

@@ -1,28 +1,12 @@
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import { TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
-import { ServiceCrossingTokenTag } from '@entifix/service-shell';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
 } from '@entifix/service-shell/testing';
-import {
-  E2E_KEY_ID,
-  E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
-} from '@entifix/testing-e2e/fixtures';
+import { E2E_KEY_ID, E2E_PUBLIC_KEY_PEM } from '@entifix/testing-e2e/fixtures';
 import { makeFakeFlowEngine } from '@entifix/testing-unit';
 import { FlowEngineTag } from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import { flowCatalog } from '@r10c/shells-effect-flow-catalog';
+import { fleetMockCrossingSecurityLayer } from '@r10c/testing-service';
 import {
   BuyerTermsTag,
   DeliveryDialsTag,
@@ -114,6 +98,10 @@ const MockAppLayer = Layer.mergeAll(
           ]),
         ),
       ),
+    // The operator holds and suspends nothing here; the refusals are the
+    // shell's spec's.
+    heldAmong: () => Effect.succeed([]),
+    suspendedAmong: () => Effect.succeed([]),
   }),
   // The statutory rules the lab seeds (ADR 0078 §6).
   Layer.succeed(TaxRulesTag, {
@@ -121,25 +109,12 @@ const MockAppLayer = Layer.mergeAll(
     'small-taxpayer': { rateBasisPoints: 500, basis: 'gross' },
     simplified: { rateBasisPoints: 1200, basis: 'inclusive' },
   }),
-  Layer.succeed(
-    TokenServiceTag,
-    makeJoseTokenService({
-      publicKeyPem: E2E_PUBLIC_KEY_PEM,
-      keyId: E2E_KEY_ID,
-      issuer: AUTH_TOKEN_ISSUER,
-      audience: AUTH_TOKEN_AUDIENCE,
-    }),
-  ),
+  fleetMockCrossingSecurityLayer(CONFIGURATION, E2E_CROSSING_TOKEN),
   // sales-service's terms crossing (ADR 0093 §4): no party is linked to any
   // vendor here, so a storefront part on account is refused `buyerNotLinked`.
   Layer.succeed(BuyerTermsTag, {
     termsOf: () => Effect.succeed(undefined),
   }),
-  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-  Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
-  fakeConfigurationLayer(CONFIGURATION),
-  Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
-  Layer.succeed(ServiceCrossingTokenTag, E2E_CROSSING_TOKEN),
 );
 
 /** Boots the service's real endpoints in-process, on an ephemeral port. */

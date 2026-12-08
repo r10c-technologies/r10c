@@ -17,6 +17,7 @@ import {
   ZitadelHealthProbeLayer,
   ZitadelManagementLayer,
 } from '@entifix/zitadel';
+import { resolveMemberGrants } from '@r10c/business-ts-access-management';
 import {
   AccessTokenLifetimeTag,
   AccountRepositoryTag,
@@ -42,6 +43,7 @@ import {
   MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
+  MongoRoleAssignmentsLayer,
 } from '@r10c/implementation-auth-mongo';
 import {
   IdTokenStoreLayer,
@@ -51,8 +53,9 @@ import {
 import {
   fleetBusLayer,
   type FleetConfiguration,
+  fleetMemberGrantsLayer,
   fleetOutboxLayer,
-  fleetPolicyLayer,
+  fleetPolicyBaseLayer,
   fleetSingleMongoLayer,
   logSliceOutcome,
   makeFleetServiceLayer,
@@ -60,14 +63,8 @@ import {
 import { SEEDED_VENDORS, type SeededVendor } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
 
-import {
-  CrossingSweepIntervalMs,
-  startCrossingSweep,
-} from './crossing-sweep.js';
-import {
-  LifecycleSweepIntervalMs,
-  startLifecycleReconciler,
-} from './lifecycle-reconciler.js';
+import { startCrossingSweep } from './crossing-sweep.js';
+import { startLifecycleReconciler } from './lifecycle-reconciler.js';
 import { startOrganizationRebuild } from './organization-rebuild.js';
 import { JWT_AUDIENCE, JWT_ISSUER } from './session-policy.js';
 import { AuthnHostLayer, ZitadelOidcClientsLayer } from './zitadel-ports.js';
@@ -251,8 +248,10 @@ export const authComposition =
         yield* fleetBusLayer(configuration),
         yield* fleetOutboxLayer(configuration, AUTH_SLICE),
         // The grant table, the crossing policy and the configuration; the token
-        // service is this service's own below, because it is the one that signs.
-        fleetPolicyLayer(configuration),
+        // service is this service's own below, because it is the one that signs,
+        // and the shop roles' resolver is its own too, over the store that
+        // holds them (ADR 0098).
+        fleetPolicyBaseLayer(configuration),
         Layer.succeed(
           TokenServiceTag,
           makeJoseTokenService({
@@ -273,9 +272,7 @@ export const authComposition =
           personalAccessToken: zitadelPat,
         }),
         ZitadelActionsLayer({ signingKey: zitadelActionSigningKey }),
-        Layer.succeed(LifecycleSweepIntervalMs, lifecycleSweepIntervalMs),
         Layer.succeed(CrossingMaxMinutesTag, crossingMaxMinutes),
-        Layer.succeed(CrossingSweepIntervalMs, crossingSweepIntervalMs),
         // What every minted token's `exp` and every `expiresIn` are read from.
         Layer.succeed(AccessTokenLifetimeTag, {
           seconds: accessTokenTtlSeconds,
@@ -304,6 +301,8 @@ export const authComposition =
           MongoOrganizationLifecycleLayer,
           // Where an operator's crossings are recorded (ADR 0012).
           MongoCrossingStoreLayer,
+          // A shop's roles and who holds them (ADR 0098).
+          MongoRoleAssignmentsLayer,
           NotificationLayer,
           // The provider ports over Zitadel, the published key set and the
           // development mailbox: what the `authn/http` routes need from here.
@@ -312,8 +311,18 @@ export const authComposition =
         infra,
       );
 
+      // Each member's shop roles, resolved from this service's own store
+      // rather than over HTTP to itself, trusted as long as everywhere else.
+      const withGrants = Layer.provideMerge(
+        fleetMemberGrantsLayer(configuration, resolveMemberGrants),
+        stores,
+      );
+
       // The identity provider consumes the session store + account repo.
-      const withIdentity = Layer.provideMerge(IdentityProviderLayer, stores);
+      const withIdentity = Layer.provideMerge(
+        IdentityProviderLayer,
+        withGrants,
+      );
 
       // Readiness probes ship with the clients they describe, so this service
       // never hand-maintains a list of what "ready" means. `HealthRegistryTag` is
@@ -355,9 +364,13 @@ export const authComposition =
       // The backstop for lifecycle events the webhook could not be handed,
       // started after the seed so its first pass runs against a populated store
       // (#65). Discarded like the seed: it provides nothing, it starts something.
-      const reconciler = Layer.effectDiscard(startLifecycleReconciler);
+      const reconciler = Layer.effectDiscard(
+        startLifecycleReconciler(lifecycleSweepIntervalMs),
+      );
       // Crossings past their end are stamped closed (ADR 0012).
-      const crossingSweep = Layer.effectDiscard(startCrossingSweep);
+      const crossingSweep = Layer.effectDiscard(
+        startCrossingSweep(crossingSweepIntervalMs),
+      );
       // The slow half of the outbox: what was written but not yet on the bus is
       // swept every interval, and once more at shutdown.
       const relay = Layer.effectDiscard(

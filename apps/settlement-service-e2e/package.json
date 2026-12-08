@@ -24,15 +24,16 @@
     }
   },
   "devDependencies": {
-    "@r10c/business-ts-authn": "workspace:*",
-    "@r10c/business-ts-party-management": "workspace:*",
-    "@r10c/business-ts-settlement-management": "workspace:*",
     "@entifix/business": "catalog:",
     "@entifix/core": "catalog:",
     "@entifix/jwt": "catalog:",
-    "@entifix/testing-e2e": "catalog:",
-    "@r10c/settlement-service": "workspace:*",
     "@entifix/service-shell": "catalog:",
+    "@entifix/testing-e2e": "catalog:",
+    "@r10c/business-ts-authn": "workspace:*",
+    "@r10c/business-ts-party-management": "workspace:*",
+    "@r10c/business-ts-settlement-management": "workspace:*",
+    "@r10c/settlement-service": "workspace:*",
+    "@r10c/testing-service": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*"
   },
   "dependencies": {

@@ -1,7 +1,5 @@
 import { PgClient } from '@effect/sql-pg';
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import {
-  ConfigurationRepositoryTag,
   IdempotencyStoreTag,
   TokenServiceTag,
 } from '@entifix/business';
@@ -18,10 +16,6 @@ import {
   AUTH_TOKEN_AUDIENCE,
   AUTH_TOKEN_ISSUER,
 } from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import { ConfigurationLookupTag } from '@r10c/business-ts-configuration';
 import { ConfigurationStoreLocationTag } from '@r10c/implementation-configuration-http';
 import {
@@ -29,6 +23,7 @@ import {
   ConfigurationRepositoryFactoryLayer,
   ConfigurationWriterLayer,
 } from '@r10c/implementation-configuration-sql';
+import { fleetPolicyLayer } from '@r10c/shells-effect-service';
 import { Array as Arr, Config, Effect, Layer, Redacted } from 'effect';
 import { SqlClient } from 'effect/sql';
 
@@ -244,11 +239,10 @@ export const authLayer = Layer.unwrap(
           audience: AUTH_TOKEN_AUDIENCE,
         }),
       ),
-      // Static role→permission table today; swapping in an attribute-aware
-      // engine is a change of this line alone.
-      Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-      Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
-      Layer.succeed(ConfigurationRepositoryTag, store),
+      // The fleet's one policy binding: the grant table, the crossing policy,
+      // this service's own rows, and each member's shop roles resolved from
+      // auth-service (ADR 0098) — the same layer every other service binds.
+      fleetPolicyLayer({ plain, store }),
       // Observability, read from the very rows this service serves to everyone
       // else. It cannot call `loadRemoteConfiguration` — it *is* config-service,
       // and asking itself over HTTP would reopen the bootstrap cycle the key

@@ -14,7 +14,6 @@ export {
 export { endpoints, policy } from './endpoints.js';
 export { logFoldReport, startSettlementFold } from './fold-subscriptions.js';
 export {
-  SettlementRunIntervalMs,
   settleOncePass,
   startSettlementSweep,
 } from './run-sweep.js';

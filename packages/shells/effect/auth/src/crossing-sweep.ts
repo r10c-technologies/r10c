@@ -1,13 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
+import { startPeriodic } from '@entifix/business';
 import { expireCrossings } from '@r10c/business-ts-authn';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Context, Duration, Effect, Fiber } from 'effect';
-
-/** How often open crossings past their end are closed. */
-export class CrossingSweepIntervalMs extends Context.Service<
-  CrossingSweepIntervalMs,
-  number
->()('CrossingSweepIntervalMs') {}
+import { Duration, Effect } from 'effect';
 
 /**
  * One pass: every open crossing past its end is stamped ended by `expiry`
@@ -30,19 +24,11 @@ export const crossingSweepPass = Effect.suspend(() =>
 );
 
 /** Run a pass at boot, then every interval; stopped at intake on shutdown. */
-export const startCrossingSweep = Effect.gen(function* () {
-  const intervalMs = yield* CrossingSweepIntervalMs;
-  const shutdown = yield* ShutdownRegistryTag;
-  yield* crossingSweepPass;
-  const daemon = yield* Effect.forkDetach(
-    crossingSweepPass.pipe(
-      Effect.delay(Duration.millis(intervalMs)),
-      Effect.forever,
-    ),
-  );
-  yield* shutdown.register({
+export const startCrossingSweep = (everyMs: number) =>
+  startPeriodic({
     name: 'crossing-sweep',
+    every: Duration.millis(everyMs),
+    first: 'blocking-boot',
     phase: 'stop-intake',
-    run: Fiber.interrupt(daemon),
+    pass: crossingSweepPass,
   });
-});

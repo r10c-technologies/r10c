@@ -4,6 +4,7 @@
 - Date: 2026-08-01
 - Area: auth
 - Read when: granting a role or provisioning an organization — two ceilings, what a role may assign and what the organization was provisioned for
+- Revised: 2026-12-07 by [ADR 0098](0098-a-shop-staffs-itself-and-grants-are-resolved-per-request.md) — tenant roles are built: the token carries no role ids or names of a shop's, and a member's grants are resolved per request from auth-service, cached for `authz.memberGrantsTtlMs`.
 - Revised: 2026-12-07 by [ADR 0012](0012-operator-cross-tenant-access.md) — a grant may be kept for `super-admin`'s wildcard alone, and is then listed in `WILDCARD_ONLY_PERMISSIONS` with its reason (`authn:crossing:act`).
 - Revised: 2026-10-23 — the ladder is r10c's own since entifix 0.6.0: `ROLE_LADDER` in `@r10c/business-ts-authz-grants`, built with entifix's `defineRoleLadder`.
 - Revised: 2026-08-12 by [ADR 0022](0022-v1-marketplace-module-boundaries.md) —
@@ -11,7 +12,7 @@
   `catalog-reference` is operator-owned and never grantable.
 - Amended by: [ADR 0037](0037-entitlement-aware-navigation.md) — the entitlement
   is read for the first time. It rides the access token and filters navigation;
-  the `PermissionResolver` follow-up below is still unbuilt.
+  the `PermissionResolver` follow-up below is built by ADR 0098.
 
 ## Context
 
@@ -64,10 +65,11 @@ impossible to express.
 ### Tenant roles are data; grants are still never in the token
 
 A tenant role is a record in the organization's storage: a name and a permission
-list. The token continues to carry only role **names** plus the organization
-([ADR 0006](0006-multitenancy-planes-and-tenant-storage.md)); a
-`PermissionResolver` behind the existing `PolicyDecisionTag` resolves names to
-grants, TTL-cached per organization.
+list. The token carries the platform rung and the organization
+([ADR 0006](0006-multitenancy-planes-and-tenant-storage.md)) and nothing of a
+shop's roles; the service shell resolves the member's grants per request,
+TTL-cached per organization and party, and the policy behind
+`PolicyDecisionTag` permits on them ([ADR 0098](0098-a-shop-staffs-itself-and-grants-are-resolved-per-request.md)).
 
 This preserves ADR 0002's invariant — grants are derived at the consumer, never
 embedded in an issued token — at the cost of a cached lookup. The alternative,
@@ -112,10 +114,12 @@ the first domain to sit outside it.
   sign-in, and an item opts into it with `entitled: true`. The move off **role
   names** is not, because it waits on the `PermissionResolver` below: until a
   tenant-defined role can be resolved to grants, `can(roles, permission)` against
-  the static table is all there is to filter with._
-- **Role revocation is eventually consistent, bounded by the access-token TTL.**
-  The token carries role names, so removing someone from a role goes stale until
-  the token refreshes. For urgent revocation the existing session-revoke path is
+  the static table is all there is to filter with._ _Revised 2026-12-07
+  ([ADR 0098](0098-a-shop-staffs-itself-and-grants-are-resolved-per-request.md)): the other half is built — the back office filters on the session's
+  resolved permissions from `GET /api/auth/permissions`._
+- **Role revocation is eventually consistent, bounded by the grants cache's TTL**
+  (`authz.memberGrantsTtlMs`, [ADR 0098](0098-a-shop-staffs-itself-and-grants-are-resolved-per-request.md)) rather than the access token's, since the
+  token carries no shop role. For urgent revocation the existing session-revoke path is
   the answer, and it is immediate. Documented rather than fixed: making
   `requirePrincipal` read the session per request would trade a stateless hot
   path for a Redis round trip on every call.

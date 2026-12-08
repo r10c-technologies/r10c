@@ -4,6 +4,7 @@
 - Date: 2026-12-06
 - Area: auth
 - Revised: 2026-12-07 by [ADR 0012](0012-operator-cross-tenant-access.md) — a suspension also ends every operator crossing into the shop and revokes those sessions.
+- Revised: 2026-12-08 — the coordinator reads a suspension through `GET /api/suspended-vendor`, since the served vendor read never names a suspended seller.
 - Read when: opening a shop, changing its modules, or suspending one — three slices enforce a suspension
 
 ## Context
@@ -106,8 +107,12 @@ would refuse).
   narrowing is not. The projection keeps the records for the reinstatement; a
   product or seller page answers `404`.
 - **Checkout.** The coordinator refuses a basket naming a suspended seller
-  `vendorSuspended`, from the published vendor it already verifies (ADR 0066),
-  and payment's cash-on-delivery read treats one as taking no cash.
+  `vendorSuspended`. The served vendor read keeps every caller within
+  `suspended == false` as the offering read does, so the coordinator cannot
+  learn a suspension from the seller it already verifies (ADR 0066): it asks
+  `GET /api/suspended-vendor?ids=`, which answers which of the sellers named
+  are suspended, ids only, and nothing else. Payment's cash-on-delivery read
+  finds no seller there, and treats one as taking no cash.
 
 Marking the offerings crosses two stores of one slice, so the marketplace shell
 composes it and each cell writes only its own collection. After every vendor

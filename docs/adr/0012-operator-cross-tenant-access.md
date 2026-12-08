@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-01
 - Area: auth
+- Revised: 2026-12-07 by [ADR 0099](0099-an-operator-holds-a-published-offering.md) — moderation is not a crossing, and is built.
 - Read when: an operator reads or acts on a shop's data — two permissions, a time box and a `Crossing` written before the session; not ADR 0023's crossing
 - Amended by: [ADR 0020](0020-stores-and-slices.md) — "cross-tenant reporting is
   a projection, not a crossing" becomes checkable: a reporting **Store**
@@ -113,9 +114,9 @@ tenant.
   bypass, and that is the intended trade.
 - **A tenant can be shown who accessed their data**, which is a compliance
   affordance that falls out for free.
-- **Moderation is blocked until this lands.** Publication stays vendor-initiated
-  and unmoderated in the meantime
-  ([ADR 0009](0009-catalog-authoring-and-publication.md)).
+- **Moderation does not take this path.** A hold acts on the published
+  projection, not on a shop's data, and the hold record is its own audit
+  ([ADR 0099](0099-an-operator-holds-a-published-offering.md)).
 - **Nothing in the resolver changes**, so this ADR adds no risk to the isolation
   property it depends on.
 
@@ -135,7 +136,7 @@ The decision above holds; these are the facts it did not have.
   listed in `WILDCARD_ONLY_PERMISSIONS` so that "granted to nobody" is a
   reviewed line rather than a forgotten grant. `@r10c/slices` fails a role
   that names it.
-- **The mark is entifix's `acting` claim** ([entifix ADR 0039](https://github.com/r10c-technologies/entifix/blob/v0.24.2/docs/adr/0039-an-acting-session-is-marked-and-the-host-decides-what-it-means.md)),
+- **The mark is entifix's `acting` claim** ([entifix ADR 0039](https://github.com/r10c-technologies/entifix/blob/v0.24.3/docs/adr/0039-an-acting-session-is-marked-and-the-host-decides-what-it-means.md)),
   `{ id, mode, endsAt }`, carried from the token to `RequestPrincipal.acting`
   and `PolicySubject.acting`; every guarded request is annotated `acting.id`
   in its span and log lines. It is not called `crossing` because entifix's

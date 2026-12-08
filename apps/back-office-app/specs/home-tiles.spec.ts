@@ -18,6 +18,7 @@ const vendor = (over: Partial<NavPrincipal> = {}): NavPrincipal => ({
   organizationId: 'org-1',
   entitlements: EVERYTHING,
   partyRole: 'vendor',
+  grants: [],
   ...over,
 });
 

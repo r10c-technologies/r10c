@@ -6,11 +6,16 @@ import {
   productCategoryApi,
 } from '@r10c/implementation-catalog-reference-http';
 import {
+  heldOfferingEndpoints,
+  offeringHoldApi,
   offeringRatingEndpoints,
   publishedOfferingApi,
   purchaseAffinityEndpoints,
 } from '@r10c/implementation-marketplace-catalog-http';
-import { publishedVendorApi } from '@r10c/implementation-marketplace-vendor-http';
+import {
+  publishedVendorApi,
+  suspendedVendorEndpoints,
+} from '@r10c/implementation-marketplace-vendor-http';
 import {
   fleetFailurePolicy,
   serviceBaseGroup,
@@ -40,7 +45,11 @@ export const endpoints = [
   // What buyers bought together, as ids, above a threshold (ADR 0087).
   endpointGroup('purchase-affinity', ...purchaseAffinityEndpoints),
   endpointGroup('offering-rating', ...offeringRatingEndpoints),
+  // The operator's holds, and which offerings one is in force on (ADR 0099).
+  entityApi(offeringHoldApi),
+  endpointGroup('held-offering', ...heldOfferingEndpoints),
   entityApi(publishedVendorApi),
+  endpointGroup('suspended-vendor', ...suspendedVendorEndpoints),
   entityApi(dictionaryTermApi),
   entityApi(deviceModelApi),
   entityApi(productBrandApi),

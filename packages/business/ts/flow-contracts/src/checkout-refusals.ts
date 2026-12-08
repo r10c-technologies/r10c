@@ -54,6 +54,22 @@ export class VendorSuspended extends Failure.declined<VendorSuspended>()(
   { message: ({ vendorId }) => `vendor ${vendorId} is suspended` },
 ) {}
 
+/** The code a checkout of an offering the operator holds answers. */
+export const OFFERING_HELD = 'offeringHeld';
+
+/**
+ * A basket naming an offering the platform's operator holds (ADR 0099).
+ * Refused at the start, by the coordinator, from the hold record it read: the
+ * storefront stops showing a held offering, but a basket built before the
+ * hold, or a till's line, still names it.
+ */
+export class OfferingHeld extends Failure.declined<OfferingHeld>()(
+  'OfferingHeld',
+  OFFERING_HELD,
+  { offeringId: Schema.String },
+  { message: ({ offeringId }) => `offering ${offeringId} is held` },
+) {}
+
 /** The code a buyer asking for credit they do not hold answers. */
 export const BUYER_NOT_LINKED = 'buyerNotLinked';
 

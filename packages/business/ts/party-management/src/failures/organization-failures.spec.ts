@@ -41,7 +41,7 @@ describe('the organization failures', () => {
       'an organization that is suspended cannot suspend',
     ],
     [
-      new InviteeHoldsAnotherRole({ role: 'buyer' }),
+      new InviteeHoldsAnotherRole({ role: 'buyer', wanted: 'admin' }),
       'inviteeHoldsAnotherRole',
       'this address already belongs to an account that is buyer, not admin',
     ],

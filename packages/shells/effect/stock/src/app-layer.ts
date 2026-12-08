@@ -90,6 +90,11 @@ export const stockComposition =
         .in('stock')
         .getNumber('reconcileIntervalMs');
 
+      // How often expired holds are released (ADR 0010).
+      const reservationSweepMs = yield* store
+        .in('stock')
+        .getNumber('reservationSweepMs');
+
       const connections = Layer.mergeAll(
         yield* fleetTenantMongoLayer(configuration, ['stock']),
         yield* fleetSecurityLayer(configuration),
@@ -141,7 +146,7 @@ export const stockComposition =
       // permanently (ADR 0010's reaper, #227).
       return Layer.provideMerge(
         Layer.mergeAll(
-          Layer.effectDiscard(startReservationSweep),
+          Layer.effectDiscard(startReservationSweep(reservationSweepMs)),
           // Report-only: a drift is logged and gauged, never corrected.
           Layer.effectDiscard(startReconciliationSweep(reconcileIntervalMs)),
           Layer.effectDiscard(

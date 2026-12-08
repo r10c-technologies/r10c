@@ -29,7 +29,10 @@ import {
 } from '@r10c/business-ts-catalog-reference';
 import { InvalidBody } from '@r10c/business-ts-common';
 import { Configuration } from '@r10c/business-ts-configuration';
-import { PublishedOffering } from '@r10c/business-ts-marketplace-catalog';
+import {
+  OfferingHold,
+  PublishedOffering,
+} from '@r10c/business-ts-marketplace-catalog';
 import { PublishedVendor } from '@r10c/business-ts-marketplace-vendor';
 import {
   ProductOrder,
@@ -1208,6 +1211,15 @@ export const OFFERING_NAMES = [
  * `vendorId` on a back-office list reads as (ADR 0061).
  */
 export const VENDOR_NAME = 'Cerámica Demo';
+/**
+ * The operator's holds (ADR 0099): none in the mock, so a vendor's offering
+ * page shows its review region empty rather than failing to read it.
+ */
+const offeringHolds = entityBackendHandlers(OfferingHold, {
+  baseUrl: `${REFERENCE_SERVICE_URL}/offering-hold`,
+  seed: [],
+});
+
 const publishedVendors = entityBackendHandlers(PublishedVendor, {
   baseUrl: `${REFERENCE_SERVICE_URL}/published-vendor`,
   seed: [{ id: 'e2e-organization', displayName: VENDOR_NAME }],
@@ -2012,6 +2024,7 @@ const base = defineEntifixE2eTest({
     ...salesMetadataHandlers,
     ...publishedOfferings.handlers,
     ...publishedVendors.handlers,
+    ...offeringHolds.handlers,
     ...offerings.handlers,
     ...offeringPrices.handlers,
     ...mediaHandlers,

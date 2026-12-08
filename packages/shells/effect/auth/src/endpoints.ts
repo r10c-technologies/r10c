@@ -1,10 +1,13 @@
 import { endpointGroup, entityApi } from '@entifix/service-shell';
 import {
+  accessEndpoints,
   authFlowEndpoints,
   crossingApi,
   entityIdentifierApi,
+  membershipApi,
   organizationApi,
   organizationEndpoints,
+  roleApi,
   sessionEndpoints,
   userDeviceApi,
   userIdentityApi,
@@ -37,6 +40,10 @@ export const endpoints = [
   entityApi(organizationApi),
   entityApi(crossingApi),
   endpointGroup('organization-fiscal', ...organizationEndpoints),
+  // A shop's own roles and who holds them, and what they grant (ADR 0098).
+  entityApi(roleApi),
+  entityApi(membershipApi),
+  endpointGroup('access', ...accessEndpoints),
 ] as const;
 
 /** How this slice's endpoints answer and log a failure (ADR 0064). */

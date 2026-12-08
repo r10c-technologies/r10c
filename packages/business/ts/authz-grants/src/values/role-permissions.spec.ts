@@ -6,6 +6,7 @@ import {
   canAssignRole,
   DEFAULT_ROLE,
   isBuyerSession,
+  mayHoldShopRoles,
   Roles,
 } from './role-ladder.js';
 import {
@@ -22,6 +23,24 @@ describe('ROLE_PERMISSIONS', () => {
     for (const role of Roles) {
       expect(ROLE_PERMISSIONS[role].length).toBeGreaterThan(0);
     }
+  });
+
+  it('gives staff self-service and the public vocabulary, and no shop work', () => {
+    const granted = ROLE_PERMISSIONS.staff;
+    for (const work of [
+      `${CATALOG_DOMAIN}:product-offering:read`,
+      `${SALES_DOMAIN}:sales-channel:sell`,
+      `${ORDER_DOMAIN}:product-order:read`,
+    ] as const)
+      expect(granted.some(each => permissionMatches(each, work))).toBe(false);
+    expect(
+      granted.some(each =>
+        permissionMatches(
+          each,
+          `${CATALOG_REFERENCE_DOMAIN}:product-brand:read`,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('gives a plain user catalog reads but no user management', () => {
@@ -229,5 +248,22 @@ describe('the buyer role', () => {
       false,
     );
     expect(isBuyerSession({ roles: [] })).toBe(false);
+  });
+
+  it('looks up shop roles for a session acting for a shop as more than a buyer', () => {
+    expect(
+      mayHoldShopRoles({ roles: ['staff'], organizationId: 'org-a' }),
+    ).toBe(true);
+    expect(
+      mayHoldShopRoles({ roles: ['buyer', 'admin'], organizationId: 'org-a' }),
+    ).toBe(true);
+    // An operator outside any shop, and a storefront buyer, hold none.
+    expect(mayHoldShopRoles({ roles: ['super-admin'] })).toBe(false);
+    expect(
+      mayHoldShopRoles({ roles: ['buyer'], organizationId: 'org-a' }),
+    ).toBe(false);
+    expect(mayHoldShopRoles({ roles: [], organizationId: 'org-a' })).toBe(
+      false,
+    );
   });
 });

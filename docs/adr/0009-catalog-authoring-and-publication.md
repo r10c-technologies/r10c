@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-01
 - Area: business
+- Revised: 2026-12-07 by [ADR 0099](0099-an-operator-holds-a-published-offering.md) — moderation acts on the projection, and needs no crossing.
 - Read when: publishing tenant-authored catalog data into the platform plane — publication replaces the projection wholesale
 - Amended by: [ADR 0020](0020-stores-and-slices.md) — "two catalogs, one
   projection" is two **Stores**: `catalog` (tenant, system-of-record) and
@@ -101,9 +102,10 @@ projects; unpublication removes the platform record. Republishing an already
 published offering replaces the projection wholesale — the projection is derived
 data and is never merged into.
 
-Operator moderation reads the tenant-side state, which means it needs the audited
-crossing from [ADR 0012](0012-operator-cross-tenant-access.md). Until that
-exists, publication is vendor-initiated and unmoderated.
+Publication is vendor-initiated. Operator moderation acts on what was
+published rather than on the tenant-side state: a hold is its own record in
+the projection's store, which the projector re-reads on every apply, so it
+needs no crossing ([ADR 0099](0099-an-operator-holds-a-published-offering.md)).
 
 ### Published data is eventually consistent, and that is correct
 

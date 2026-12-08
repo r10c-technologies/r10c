@@ -21,6 +21,9 @@
       "path": "../transaction-service"
     },
     {
+      "path": "../../packages/testing/service"
+    },
+    {
       "path": "../../packages/shells/effect/flow-catalog"
     },
     {

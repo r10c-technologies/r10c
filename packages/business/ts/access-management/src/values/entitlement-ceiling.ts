@@ -1,8 +1,5 @@
 import type { Permission } from '@entifix/authz';
-
-/** The `<domain>` segment of a permission — the first of three. */
-const domainOf = (permission: Permission): string =>
-  permission.slice(0, permission.indexOf(':'));
+import { permissionDomain } from '@r10c/business-ts-authz-grants';
 
 /**
  * May an organization's role grant this permission?
@@ -22,7 +19,7 @@ export const isPermissionEntitled = (
   entitledDomains: readonly string[],
   permission: Permission,
 ): boolean => {
-  const domain = domainOf(permission);
+  const domain = permissionDomain(permission);
   return domain !== '*' && entitledDomains.includes(domain);
 };
 

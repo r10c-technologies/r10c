@@ -7,6 +7,7 @@ export * from './fleet-security.js';
 export * from './fleet-service.js';
 export * from './fleet-storage.js';
 export * from './http-adapters.js';
+export * from './member-grants.js';
 export * from './seed-collection.js';
 export * from './service-base-group.js';
 export * from './slice-outcomes.js';

@@ -37,6 +37,7 @@
     "@r10c/business-ts-shipping-order-management": "workspace:*",
     "@r10c/fulfilment-service": "workspace:*",
     "@r10c/implementation-fulfilment-mongo": "workspace:*",
+    "@r10c/testing-service": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*"
   },
   "dependencies": {

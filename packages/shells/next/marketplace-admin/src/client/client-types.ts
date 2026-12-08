@@ -58,6 +58,11 @@ export interface MarketplaceAdminAdapters {
   catalogImport: CatalogImportPort;
   /** The sellers' names, from marketplace-service's projection. Read-only. */
   publishedVendorRest: Context<EntityRepositoryTag>;
+  /** The operator's holds (ADR 0099), and what a hold names an offering from. */
+  offeringHoldRest: Context<EntityRepositoryTag>;
+  publishedOfferingRest: Context<EntityRepositoryTag>;
+  offeringHoldWriter: EntityWriter;
+  offeringHoldUseCases: EntityUseCaseRunner;
   /** The reference vocabulary's served affordances, through `/api/marketplace`. */
   referenceMetadata: EntityMetadataSource;
   /** The catalog service's served affordances, through `/api/admin`. */

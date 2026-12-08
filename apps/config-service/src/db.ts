@@ -162,6 +162,43 @@ const RETRY_ROWS: ReadonlyArray<ConfigurationRow> = FLEET_SERVICES.flatMap(
 );
 
 /**
+ * Where a service resolves a member's shop roles, and how long it trusts the
+ * answer (ADR 0098). The TTL is the revocation bound: a role taken from
+ * someone reaches each service within it. auth-service holds the roles and
+ * reads its own store, so it has the TTL and no URL; config-service resolves
+ * like any other service. The timeout bounds one lookup: past it the member
+ * holds no shop role for that request, as for any failure, rather than every
+ * request waiting on a hung auth-service.
+ */
+const AUTHZ_ROWS: ReadonlyArray<ConfigurationRow> = [
+  ...FLEET_SERVICES,
+  'config-service' as const,
+].flatMap(service => [
+  {
+    service,
+    group_name: 'authz',
+    key: 'memberGrantsTtlMs',
+    value: '30000',
+  },
+  ...(service === 'auth-service'
+    ? []
+    : [
+        {
+          service,
+          group_name: 'authz',
+          key: 'memberGrantsUrl',
+          value: 'http://localhost:3102',
+        },
+        {
+          service,
+          group_name: 'authz',
+          key: 'memberGrantsTimeoutMs',
+          value: '2000',
+        },
+      ]),
+]);
+
+/**
  * The participants the flow engine calls (ADR 0067), each with a breaker, a
  * bulkhead and step bounds of its own — a payment provider and a stock ledger
  * do not fail, or answer, on the same clock. `db.spec.ts` fails a seed missing
@@ -1117,6 +1154,14 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'evidenceOrphanSweepMs',
     value: '3600000',
   },
+  // How often ended receipts lose their buyer's contact (ADR 0076 §4). The
+  // window is days long, so an hourly pass is plenty.
+  {
+    service: 'order-service',
+    group_name: 'order',
+    key: 'receiptRedactionMs',
+    value: '3600000',
+  },
   // Where receipt files live (§8): `fs` in the lab, a directory under the
   // checkout's own `tmp/` that `dev:reset` empties with the rest; the cluster
   // seed turns it to `gcs` and names the bucket (#692).
@@ -1521,6 +1566,21 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     group_name: 'fulfilment',
     key: 'courierSimulatorDelaySeconds',
     value: '120',
+  },
+  // How often a closed shipment's address is looked at for removal (ADR 0076
+  // §4): the dial is in days, so an hour late is nothing.
+  {
+    service: 'fulfilment-service',
+    group_name: 'fulfilment',
+    key: 'destinationRedactionMs',
+    value: '3600000',
+  },
+  // How often the courier's feed is asked for what it carried (ADR 0081 §11).
+  {
+    service: 'fulfilment-service',
+    group_name: 'fulfilment',
+    key: 'courierFeedMs',
+    value: '30000',
   },
   // The courier dictionary (ADR 0081 §10): `other` alone. Real couriers are
   // this environment's own rows, never the repository's (ADR 0025).
@@ -1997,6 +2057,14 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     key: 'reconcileIntervalMs',
     value: '600000',
   },
+  // How often expired holds are released (ADR 0010). A hold past its expiry
+  // already counts as free at the next reservation; this only tidies it.
+  {
+    service: 'stock-service',
+    group_name: 'stock',
+    key: 'reservationSweepMs',
+    value: '30000',
+  },
   {
     service: 'stock-service',
     group_name: 'logging',
@@ -2216,5 +2284,6 @@ export const SEED_ROWS: ReadonlyArray<ConfigurationRow> = [
     value: '60000',
   },
   ...RETRY_ROWS,
+  ...AUTHZ_ROWS,
   ...PARTICIPANT_DIAL_ROWS,
 ];

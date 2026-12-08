@@ -54,6 +54,7 @@ import {
 import type { MarketplaceAdminAdapters } from './client-types';
 import { KIT_FORM, KitForm } from './kit-form';
 import { useMarketplaceAdminAdapters } from './marketplace-admin-context';
+import { offeringHoldCrud } from './moderation-crud';
 import {
   OFFERING_RELATED_COLUMNS,
   OfferingImagesRegion,
@@ -469,6 +470,22 @@ export const productOfferingCrudWith = ({
           ],
         }}
         prefill={{ offeringId: String(offering.id) }}
+      />,
+      // Why the platform took it off the storefront, if it did: the shop's
+      // own holds on it, held and released (ADR 0099).
+      <offeringHoldCrud.RelatedList
+        key="holds"
+        labelKey="r10c:marketplaceAdmin.offering.regions.holds"
+        filtering={{
+          operator: 'and',
+          values: [
+            {
+              property: 'offeringId',
+              operator: 'eq',
+              value: String(offering.id),
+            },
+          ],
+        }}
       />,
       ...(regions?.(offering) ?? []),
     ],

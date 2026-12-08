@@ -10,6 +10,12 @@
  */
 export { AUTH_NAV } from './nav';
 export type { Principal } from './principal-types';
+export {
+  membershipProxyRoute,
+  roleListRoute,
+  roleProxyRoute,
+  staffListRoute,
+} from './server/access-proxy';
 export { AccountPage } from './server/account-page';
 export { crossingListRoute, crossingProxyRoute } from './server/crossing-proxy';
 export { ModulesPage } from './server/modules-page';
@@ -43,6 +49,7 @@ export {
   userMetadataRoute,
   userSessionListRoute,
 } from './server/routes';
+export { sessionPermissions } from './server/session-permissions';
 // People, as a source the command palette can search (ADR 0040). Contributed
 // beside `AUTH_NAV`, so a host that mounts this shell gains both together.
 export { AUTH_SEARCH_SOURCES } from './server/search-sources';

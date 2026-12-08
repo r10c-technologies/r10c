@@ -1,10 +1,13 @@
 import { dryRun } from '@entifix/business';
 import { verifiedContext } from '@entifix/business/verified';
+import type { Entity } from '@entifix/core';
 import { describe, expect, it } from 'vitest';
 
-import { crossingNarrowing } from './crossing-narrowing.js';
+import { shopScopedNarrowing } from './shop-scoped-narrowing.js';
 
-const rules = crossingNarrowing();
+type Owned = Entity & { readonly vendorId: string };
+
+const rules = shopScopedNarrowing<Owned>('vendorId');
 
 const narrowingOf = (facts: {
   partyRole?: string;
@@ -25,17 +28,15 @@ const narrowingOf = (facts: {
 
 const shop = (organizationId: string) => ({
   operator: 'and',
-  values: [
-    { property: 'organizationId', operator: 'eq', value: organizationId },
-  ],
+  values: [{ property: 'vendorId', operator: 'eq', value: organizationId }],
 });
 
-describe('crossingNarrowing', () => {
-  it('shows the operator in their own scope every crossing', () => {
+describe('shopScopedNarrowing', () => {
+  it('lets an operator outside any shop read every shop', () => {
     expect(narrowingOf({ partyRole: 'operator' })).toBe('unscoped');
   });
 
-  it('shows a shop’s admin, and an operator inside it, that shop’s crossings', () => {
+  it('keeps a shop’s staff, and an operator inside it, to that shop, by the named member', () => {
     expect(
       narrowingOf({ partyRole: 'vendor', organizationId: 'org-1' }),
     ).toEqual(shop('org-1'));
@@ -44,8 +45,8 @@ describe('crossingNarrowing', () => {
     ).toEqual(shop('org-2'));
   });
 
-  it('shows anybody else nothing', () => {
-    expect(narrowingOf({ partyRole: 'customer' })).toBe('nothing');
+  it('leaves anybody else with nothing', () => {
+    expect(narrowingOf({ partyRole: 'buyer' })).toBe('nothing');
     expect(narrowingOf({ partyRole: 'vendor' })).toBe('nothing');
   });
 });

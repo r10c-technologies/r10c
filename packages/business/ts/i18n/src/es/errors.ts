@@ -119,6 +119,10 @@ export const errors = {
   invalidTaxId: 'Ese NIT o CUI no es válido. Revisa los dígitos.',
   missingName: 'Escribe el nombre a quien emitimos la factura.',
   invalidTaxIdType: 'Elige a quién facturar.',
+  offeringNotListed: 'Esa oferta no está en la tienda en línea.',
+  offeringAlreadyHeld: 'Esa oferta ya está retenida.',
+  holdNotInForce: 'Esa retención ya no está en vigor.',
+  offeringHeld: 'Uno de los productos ya no está a la venta.',
   vendorSuspended:
     'Uno de los vendedores de tu carrito no está vendiendo por ahora. Quítalo para continuar.',
   slugTaken: 'Otra tienda ya usa ese identificador. Elige otro.',
@@ -157,6 +161,12 @@ export const errors = {
   userNotAllowed: 'No puedes modificar ese usuario.',
   selfRoleChange: 'No puedes cambiar tu propio rol ni tu estado.',
   nothingToUpdate: 'No hay nada que actualizar.',
+  invalidRole: 'Revisa el rol: necesita un nombre, y cada permiso debe estar bien escrito.',
+  roleGrantsUngrantable:
+    'El rol incluye permisos que un rol de tienda no puede dar, o de módulos que la tienda no tiene.',
+  roleGrantsAboveActor: 'No puedes dar a un rol permisos que tú no tienes.',
+  roleInUse:
+    'Este rol está asignado a alguien del equipo. Quítaselo antes de eliminarlo.',
   unknownRole: 'Rol desconocido.',
   unknownStatus: 'Estado desconocido.',
   configUnavailable: 'No se pudo cargar la configuración.',

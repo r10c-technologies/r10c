@@ -29,7 +29,8 @@
         "alt": "Aurora Desk Lamp, from above"
       }
     ],
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-aurora-wall-sconce",
@@ -51,7 +52,8 @@
     "description": "A low, indirect wash of light for a hallway or a stairwell.",
     "brandId": "brand-aurora",
     "categoryId": "category-lighting",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-aurora-floor-lamp",
@@ -73,7 +75,8 @@
     "description": "A tall reading lamp with a weighted base and a jointed arm.",
     "brandId": "brand-aurora",
     "categoryId": "category-lighting",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-terra-ceramic-mug",
@@ -95,7 +98,8 @@
     "description": "Hand-glazed stoneware, 350ml, dishwasher safe.",
     "brandId": "brand-terra",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-terra-dinner-plate",
@@ -117,7 +121,8 @@
     "description": "A wide, shallow plate in the same glaze as the mug.",
     "brandId": "brand-terra",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-terra-serving-bowl",
@@ -139,7 +144,8 @@
     "description": "Deep enough for a salad, handsome enough to leave out.",
     "brandId": "brand-terra",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-nimbus-wool-throw",
@@ -161,7 +167,8 @@
     "description": "Ethically sourced merino in an oversized weave.",
     "brandId": "brand-nimbus",
     "categoryId": "category-textiles",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-nimbus-linen-cushion",
@@ -183,7 +190,8 @@
     "description": "A washed-linen cover over a feather insert.",
     "brandId": "brand-nimbus",
     "categoryId": "category-textiles",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-nimbus-cotton-blanket",
@@ -205,7 +213,8 @@
     "description": "A light waffle blanket for the months either side of winter.",
     "brandId": "brand-nimbus",
     "categoryId": "category-textiles",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-clip-light",
@@ -227,7 +236,8 @@
     "description": "Clamps to a shelf or a headboard.",
     "brandId": "brand-solano",
     "categoryId": "category-task-lights",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-reading-light",
@@ -255,7 +265,8 @@
         "alt": "Solano Reading Light on a desk"
       }
     ],
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-pendant",
@@ -277,7 +288,8 @@
     "description": "A spun-clay shade on a cloth cord.",
     "brandId": "brand-solano",
     "categoryId": "category-ceiling-lights",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-espresso-cup",
@@ -299,7 +311,8 @@
     "description": "Ninety millilitres, thick-walled to hold the heat.",
     "brandId": "brand-solano",
     "categoryId": "category-drinkware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-water-jug",
@@ -321,7 +334,8 @@
     "description": "One litre, with a pinched spout that does not drip.",
     "brandId": "brand-solano",
     "categoryId": "category-drinkware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-salad-plate",
@@ -343,7 +357,8 @@
     "description": "Twenty centimetres across, glazed on the rim only.",
     "brandId": "brand-solano",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-tea-bowl",
@@ -365,7 +380,8 @@
     "description": "Unglazed outside, so it sits warm in the hand.",
     "brandId": "brand-solano",
     "categoryId": "category-drinkware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-olive-dish",
@@ -386,7 +402,8 @@
     "code": "SOL-DISH-01",
     "brandId": "brand-solano",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-solano-butter-crock",
@@ -407,7 +424,8 @@
     "description": "Keeps butter soft on the counter for a week.",
     "brandId": "brand-solano",
     "categoryId": "category-kitchen",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-cobalto-arc-lamp",
@@ -443,7 +461,8 @@
         "alt": "Cobalto Arc Lamp, shade detail"
       }
     ],
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-cobalto-globe-pendant",
@@ -465,7 +484,8 @@
     "description": "Opal glass, forty centimetres.",
     "brandId": "brand-cobalto",
     "categoryId": "category-ceiling-lights",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-cobalto-task-lamp",
@@ -487,7 +507,8 @@
     "description": "Two springs and a counterweight, no knobs.",
     "brandId": "brand-cobalto",
     "categoryId": "category-task-lights",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-cobalto-glass-tumbler",
@@ -509,7 +530,8 @@
     "description": "Blown by hand, so no two are quite the same.",
     "brandId": "brand-cobalto",
     "categoryId": "category-drinkware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-cobalto-carafe",
@@ -531,7 +553,8 @@
     "description": "Borosilicate, with a cork stopper.",
     "brandId": "brand-cobalto",
     "categoryId": "category-drinkware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-cobalto-knife-block",
@@ -553,7 +576,8 @@
     "description": "Walnut, magnetic on both faces.",
     "brandId": "brand-cobalto",
     "categoryId": "category-kitchen",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-marea-duvet-cover",
@@ -581,7 +605,8 @@
         "alt": "Marea Duvet Cover on a made bed"
       }
     ],
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-marea-pillowcase-pair",
@@ -603,7 +628,8 @@
     "description": "Two envelope-closure cases in the same linen.",
     "brandId": "brand-marea",
     "categoryId": "category-bedding",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-marea-fitted-sheet",
@@ -625,7 +651,8 @@
     "description": "Deep corners for a thick mattress.",
     "brandId": "brand-marea",
     "categoryId": "category-bedding",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-marea-beach-towel",
@@ -647,7 +674,8 @@
     "description": "A flat-woven cotton that dries in an hour.",
     "brandId": "brand-marea",
     "categoryId": "category-textiles",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-marea-jarron",
@@ -669,7 +697,8 @@
     "description": "A tall vase in the bedding range's glaze.",
     "brandId": "brand-marea",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-terra-tea-towel",
@@ -691,7 +720,8 @@
     "description": "Waffle cotton, in three earth tones.",
     "brandId": "brand-terra",
     "categoryId": "category-kitchen",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-terra-storage-jar",
@@ -712,7 +742,8 @@
     "code": "TER-JAR-01",
     "description": "A lidded jar for flour, rice or coffee.",
     "brandId": "brand-terra",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-unbranded-candle",
@@ -733,7 +764,8 @@
     "code": "GEN-CNDL-01",
     "description": "Burns for about forty hours.",
     "categoryId": "category-lighting",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-unbranded-twine",
@@ -752,7 +784,8 @@
     "specificationId": "spec-unbranded-twine",
     "specificationVersion": 1,
     "categoryId": "category-kitchen",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-nimbus-bath-mat",
@@ -774,7 +807,8 @@
     "description": "Thick cotton loops on a non-slip back.",
     "brandId": "brand-nimbus",
     "categoryId": "category-textiles",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-nimbus-wool-blanket",
@@ -796,7 +830,8 @@
     "description": "The throw's heavier sibling, for a double bed.",
     "brandId": "brand-nimbus",
     "categoryId": "category-bedding",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   },
   {
     "id": "offering-terra-pasta-bowl",
@@ -818,6 +853,7 @@
     "description": "Shallow and wide, in the mug's glaze.",
     "brandId": "brand-terra",
     "categoryId": "category-tableware",
-    "vendorSuspended": false
+    "vendorSuspended": false,
+    "operatorHeld": false
   }
 ]

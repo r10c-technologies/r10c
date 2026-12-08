@@ -24,7 +24,6 @@ import {
   logFoldReport,
   makeAppLayer,
   settlementComposition,
-  SettlementRunIntervalMs,
   settleOncePass,
   startSettlementFold,
   startSettlementSweep,
@@ -262,13 +261,12 @@ describe('the settlement daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startSettlementSweep;
+        yield* startSettlementSweep(60_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provideService(SettlementRunStoreTag, {
           settleOnce: () => Effect.succeed({ kind: 'idle' }),
         } as unknown as SettlementRunStore),
-        Effect.provideService(SettlementRunIntervalMs, 60_000),
         Effect.provideService(ShutdownRegistryTag, {
           register: (hook: (typeof hooks)[number]) =>
             Effect.sync(() => {

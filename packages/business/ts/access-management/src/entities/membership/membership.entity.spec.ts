@@ -14,11 +14,13 @@ describe('Membership', () => {
     membership.id = 'mem-1';
     membership.roleIds = ['role-sales'];
     membership.isDefault = true;
+    membership.memberName = 'Grace Hopper';
 
     expect(serializeEntity(Membership, membership)).toEqual({
       id: 'mem-1',
       partyId: 'ind-1',
       organizationId: 'org-1',
+      memberName: 'Grace Hopper',
       roleIds: ['role-sales'],
       isDefault: true,
     });

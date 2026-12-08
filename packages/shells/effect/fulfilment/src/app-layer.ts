@@ -88,6 +88,14 @@ export const fulfilmentComposition = (configuration: FleetConfiguration) =>
     const simulatorDelaySeconds = yield* configuration.store
       .in('fulfilment')
       .getNumber('courierSimulatorDelaySeconds');
+    // How often a shipment's address is looked at for removal, and how often
+    // the courier's feed is asked: dials, so a lab can turn them up.
+    const destinationRedactionMs = yield* configuration.store
+      .in('fulfilment')
+      .getNumber('destinationRedactionMs');
+    const courierFeedMs = yield* configuration.store
+      .in('fulfilment')
+      .getNumber('courierFeedMs');
     const tracking: CourierTracking | undefined =
       simulatorDelaySeconds > 0
         ? simulatedCourierTracking(simulatorDelaySeconds * 1000)
@@ -119,12 +127,14 @@ export const fulfilmentComposition = (configuration: FleetConfiguration) =>
           startTenantOutboxRelay({ onOutcome: logMechanismOutcome }),
         ),
         // A shipment's address leaves once its journey ends (ADR 0076 §4).
-        Layer.effectDiscard(startDestinationRedactionSweep),
+        Layer.effectDiscard(
+          startDestinationRedactionSweep(destinationRedactionMs),
+        ),
         // The courier's reports, when this environment has a feed to ask.
         tracking === undefined
           ? Layer.empty
           : Layer.effectDiscard(
-              startCourierFeed.pipe(
+              startCourierFeed(courierFeedMs).pipe(
                 Effect.provideService(CourierTrackingTag, tracking),
               ),
             ),

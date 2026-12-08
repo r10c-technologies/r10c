@@ -9,11 +9,11 @@ import {
   ActCrossingUC,
   Crossing,
   CrossingCallerTag,
-  crossingNarrowing,
   type CrossingPayload,
   EndCrossingUC,
   OpenCrossingUC,
 } from '@r10c/business-ts-authn';
+import { shopScopedNarrowing } from '@r10c/business-ts-authz-grants';
 import { Effect } from 'effect';
 
 import { asString, bodyOf, principalOf } from './request-body.js';
@@ -79,7 +79,7 @@ export const crossingApi = defineEntityApi(
   {
     verbs: ['list', 'get'],
     guard: { kind: 'permission' },
-    narrowing: crossingNarrowing(),
+    narrowing: shopScopedNarrowing<Crossing>('organizationId'),
     useCases: [opening(OpenCrossingUC), opening(ActCrossingUC), end],
   },
 );

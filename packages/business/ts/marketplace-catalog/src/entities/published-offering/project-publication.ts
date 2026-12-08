@@ -39,6 +39,7 @@ export const projectPublication = (
   at: Date,
   vocabulary: CharacteristicVocabulary = NO_TERMS,
   vendorSuspended = false,
+  operatorHeld = false,
 ): PublishedOffering => {
   const projected = new PublishedOffering(
     publication.offeringId,
@@ -59,6 +60,7 @@ export const projectPublication = (
   projected.quantityMinimum = publication.quantityMinimum;
   projected.availableHint = publication.availableHint;
   projected.vendorSuspended = vendorSuspended;
+  projected.operatorHeld = operatorHeld;
   projected.publishedAt = at;
   projected.specificationId = publication.specificationId;
   projected.specificationVersion = publication.specificationVersion;

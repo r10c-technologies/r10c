@@ -112,7 +112,7 @@ describe('the courier feed daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startCourierFeed;
+        yield* startCourierFeed(30_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provideService(

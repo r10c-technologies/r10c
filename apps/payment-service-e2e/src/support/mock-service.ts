@@ -1,10 +1,5 @@
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoRepositoryFactoryLayer } from '@entifix/mongo';
 import { MongoUnitOfWorkLayer } from '@entifix/mongo/transactions';
-import { ServiceCrossingTokenTag } from '@entifix/service-shell';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
@@ -12,26 +7,8 @@ import {
 import {
   E2E_KEY_ID,
   E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import {
-  makeInMemoryIdempotencyStore,
-  makeRecordingEventBus,
-} from '@entifix/testing-unit';
-import {
-  EventBusTag,
-  EventSourceTag,
-  OutboxMaxAttempts,
-} from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import {
   CodAcceptanceTag,
   CodPolicyTag,
@@ -44,6 +21,11 @@ import {
   SERVICE_NAME,
   SimulatedPaymentProviderLayer,
 } from '@r10c/payment-service';
+import {
+  fleetMockCrossingSecurityLayer,
+  fleetMockEventingLayer,
+  fleetMockIdempotencyLayer,
+} from '@r10c/testing-service';
 import { fleetToken } from '@r10c/utils-ts-fleet';
 import { Effect, Layer } from 'effect';
 
@@ -105,25 +87,9 @@ const CONFIGURATION = {
  */
 const connections = Layer.mergeAll(
   fakeMongoLayer().layer,
-  Layer.succeed(
-    TokenServiceTag,
-    makeJoseTokenService({
-      publicKeyPem: E2E_PUBLIC_KEY_PEM,
-      keyId: E2E_KEY_ID,
-      issuer: AUTH_TOKEN_ISSUER,
-      audience: AUTH_TOKEN_AUDIENCE,
-    }),
-  ),
-  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-  Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
-  fakeConfigurationLayer(CONFIGURATION),
-  Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
-  Layer.succeed(ServiceCrossingTokenTag, E2E_CROSSING_TOKEN),
+  fleetMockCrossingSecurityLayer(CONFIGURATION, E2E_CROSSING_TOKEN),
   // The crossing routes' `Idempotency-Key` records, in memory (ADR 0068).
-  Layer.succeed(
-    IdempotencyStoreTag,
-    makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
-  ),
+  fleetMockIdempotencyLayer(),
   SimulatedPaymentProviderLayer({
     outcome: 'capture',
     declineReason: 'simulated decline',
@@ -141,12 +107,7 @@ const MockAppLayer = Layer.provideMerge(
   Layer.mergeAll(MongoPaymentLedgerLayer, MongoRepositoryFactoryLayer),
   Layer.provideMerge(
     MongoUnitOfWorkLayer,
-    Layer.mergeAll(
-      connections,
-      Layer.succeed(EventBusTag, makeRecordingEventBus()),
-      Layer.succeed(OutboxMaxAttempts, 5),
-      Layer.succeed(EventSourceTag, PAYMENT_SLICE),
-    ),
+    Layer.mergeAll(connections, fleetMockEventingLayer(PAYMENT_SLICE)),
   ),
 ).pipe(Layer.orDie);
 

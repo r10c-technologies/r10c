@@ -87,9 +87,9 @@ export class OrganizationNotTransitionable extends Failure.conflict<Organization
 export class InviteeHoldsAnotherRole extends Failure.conflict<InviteeHoldsAnotherRole>()(
   'InviteeHoldsAnotherRole',
   'inviteeHoldsAnotherRole',
-  { role: Schema.String },
+  { role: Schema.String, wanted: Schema.String },
   {
-    message: ({ role }) =>
-      `this address already belongs to an account that is ${role}, not admin`,
+    message: ({ role, wanted }) =>
+      `this address already belongs to an account that is ${role}, not ${wanted}`,
   },
 ) {}

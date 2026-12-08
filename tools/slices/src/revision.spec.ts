@@ -69,6 +69,8 @@ const EXCLUDED: Readonly<Record<string, string>> = {
   Organization: 'written by provisioning',
   // Opened and ended by its verbs, never saved (ADR 0012).
   Crossing: 'an access record its verbs alone write',
+  // Created once and released by its verb, never saved (ADR 0099).
+  OfferingHold: 'a moderation record its verb alone moves',
   PartyRole: 'written by provisioning',
   Role: 'written by provisioning',
   Membership: 'written by provisioning',

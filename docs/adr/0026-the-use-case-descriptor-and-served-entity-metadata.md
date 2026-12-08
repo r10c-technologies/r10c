@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-19
 - Area: entities
-- Read when: adding a verb to an entity, or reading affordances in the browser — `$metadata` serves it per verified principal, and an inline descriptor makes every invariant pass vacuously
+- Read when: adding a verb to an entity, or reading affordances in the browser — `$metadata` is served per verified principal
 - Revised: 2026-11-29 by [ADR 0014](0014-entity-specifications-and-the-characteristic-dictionary.md) — the runtime descriptors arrived as `EntityForm`'s `descriptors` prop (entifix ADR 0035), drawn from a `ProductSpecification` version's characteristics; `EntitySpecification` was deleted.
 - Revised: 2026-08-20 — two facts found while building it (#118): the decorator
   writes two metadata bags rather than one, and `permissionForUseCase` gained a

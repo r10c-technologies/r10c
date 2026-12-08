@@ -8,7 +8,7 @@
 - Revised: 2026-11-20 by the fiscal certifier build (#668): open question 1 decided — order-service issues the DTE, §6 as built below
 - Revised: 2026-12-01 by [ADR 0089](0089-a-return-is-its-own-record-and-a-deposit-is-credit-held.md) — §6: a settled return of a certified sale is issued a `NCRE` credit note by the same sweep; `order.returned` carries the order as a whole fact and the return (#808, #810)
 - Area: messaging
-- Read when: adding accounting, cost control, services or manufacturing, or widening an event a slice keeps books from — complete events, then a snapshot
+- Read when: adding accounting, cost control or manufacturing, or widening an event books are kept from — complete events, then a snapshot
 
 ## Context
 

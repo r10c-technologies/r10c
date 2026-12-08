@@ -30,6 +30,9 @@
     },
     {
       "path": "../../../business/ts/authn/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../business/ts/access-management/tsconfig.lib.json"
     }
   ],
   "exclude": [

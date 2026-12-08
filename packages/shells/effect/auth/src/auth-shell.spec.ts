@@ -35,6 +35,7 @@ const { publicKey, privateKey } = generateKeyPairSync('rsa', {
 });
 
 const CONFIGURATION = fleetConfigurationOf({
+  authz: configurationRows({ memberGrantsTtlMs: 30000 }),
   jwt: configurationRows({
     privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
     publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(),

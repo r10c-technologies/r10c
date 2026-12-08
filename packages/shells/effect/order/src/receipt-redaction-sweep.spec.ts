@@ -105,7 +105,7 @@ describe('the buyer-contact sweep daemon', () => {
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        yield* startReceiptRedactionSweep;
+        yield* startReceiptRedactionSweep(3_600_000);
         for (const hook of hooks) yield* hook.run;
       }).pipe(
         Effect.provideService(

@@ -1,11 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
-import { ObjectStoreTag } from '@r10c/business-ts-object-storage';
-import {
-  ProductOrderStoreTag,
-  sweepOrphanEvidence,
-} from '@r10c/business-ts-order-management';
+import { startPeriodic } from '@entifix/business';
+import { sweepOrphanEvidence } from '@r10c/business-ts-order-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Duration, Effect, Fiber, Schedule } from 'effect';
+import { Duration, Effect } from 'effect';
 
 /**
  * How old a receipt file must be before no record pointing at it makes it an
@@ -33,27 +29,12 @@ export const sweepOrphans = Effect.gen(function* () {
   ),
 );
 
-/** Fork the sweep on `intervalMs`, once at boot and then on the interval. */
-export const startEvidenceOrphanSweep = (intervalMs: number) =>
-  Effect.gen(function* () {
-    const orders = yield* ProductOrderStoreTag;
-    const objects = yield* ObjectStoreTag;
-    const shutdown = yield* ShutdownRegistryTag;
-
-    const sweepOnce = sweepOrphans.pipe(
-      Effect.provideService(ProductOrderStoreTag, orders),
-      Effect.provideService(ObjectStoreTag, objects),
-    );
-
-    const daemon = yield* Effect.forkDetach(
-      sweepOnce.pipe(
-        Effect.repeat(Schedule.spaced(Duration.millis(intervalMs))),
-      ),
-    );
-
-    yield* shutdown.register({
-      name: 'evidence-orphan-sweep',
-      phase: 'flush',
-      run: Fiber.interrupt(daemon),
-    });
+/** The sweep, once at boot and then every `everyMs`. */
+export const startEvidenceOrphanSweep = (everyMs: number) =>
+  startPeriodic({
+    name: 'evidence-orphan-sweep',
+    every: Duration.millis(everyMs),
+    first: 'boot',
+    phase: 'flush',
+    pass: sweepOrphans,
   });

@@ -131,6 +131,11 @@ describe('the token verification config-service reads from its own rows', () => 
             { key: 'level', value: 'info' },
             { key: 'sink', value: 'console' },
           ],
+          authz: [
+            { key: 'memberGrantsUrl', value: 'http://127.0.0.1:1' },
+            { key: 'memberGrantsTimeoutMs', value: '2000' },
+            { key: 'memberGrantsTtlMs', value: '30000' },
+          ],
         }),
     } as never);
 

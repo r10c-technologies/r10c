@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-05
 - Area: frontend
-- Read when: a screen fails an accessibility check, adding a screen or a palette, or weighing a usability finding — deterministic checks gate, heuristics never do
+- Read when: a screen fails an accessibility check, or adding a screen or a palette — deterministic checks gate, heuristics never do
 
 ## Context
 

@@ -1,10 +1,7 @@
-import { ShutdownRegistryTag } from '@entifix/business';
-import {
-  type Reconciliation,
-  StockLedgerTag,
-} from '@r10c/business-ts-stock-management';
+import { startPeriodic } from '@entifix/business';
+import { type Reconciliation, StockLedgerTag } from '@r10c/business-ts-stock-management';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Duration, Effect, Fiber, Metric, Ref } from 'effect';
+import { Duration, Effect, Metric, Ref } from 'effect';
 
 import { stockCounterDrift } from './reconciliation-metrics.js';
 
@@ -61,23 +58,17 @@ export const reconcileStock = (seen: Ref.Ref<ReadonlySet<string>>) =>
  * reconciling the counters with the ledger not optional, and this is what
  * runs it.
  */
-export const startReconciliationSweep = (intervalMs: number) =>
+export const startReconciliationSweep = (everyMs: number) =>
   Effect.gen(function* () {
     const ledger = yield* StockLedgerTag;
-    const shutdown = yield* ShutdownRegistryTag;
     const seen = yield* Ref.make<ReadonlySet<string>>(new Set());
-
-    const daemon = yield* Effect.forkDetach(
-      reconcileStock(seen).pipe(
-        Effect.provideService(StockLedgerTag, ledger),
-        Effect.delay(Duration.millis(intervalMs)),
-        Effect.forever,
-      ),
-    );
-
-    yield* shutdown.register({
+    yield* startPeriodic({
       name: 'stock-reconciliation',
+      every: Duration.millis(everyMs),
+      first: 'after-interval',
       phase: 'flush',
-      run: Fiber.interrupt(daemon),
+      pass: reconcileStock(seen).pipe(
+        Effect.provideService(StockLedgerTag, ledger),
+      ),
     });
   });

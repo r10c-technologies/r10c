@@ -1,5 +1,6 @@
 import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
 import { ConfigurationRepositoryTag, TokenServiceTag } from '@entifix/business';
+import type { UpstreamUnavailable } from '@entifix/core';
 import { makeJoseTokenService } from '@entifix/jwt';
 import {
   ServiceCrossingCallersTag,
@@ -14,9 +15,14 @@ import {
   makeFleetPolicyDecision,
   r10cServiceCrossingPolicy,
 } from '@r10c/business-ts-authz-grants';
-import { Effect, Layer } from 'effect';
+import { Duration, Effect, Layer } from 'effect';
 
 import type { FleetConfiguration } from './fleet-service.js';
+import {
+  httpMemberGrantsLookup,
+  memberGrantsLayer,
+  type MemberGrantsLookup,
+} from './member-grants.js';
 
 /**
  * What every service that verifies a session provides, from its own
@@ -51,15 +57,51 @@ export const fleetSecurityLayer = ({ plain, store }: FleetConfiguration) =>
   });
 
 /**
- * The grant table, the crossing policy and the loaded configuration, without a
- * verifier — for a service that brings its own token service.
+ * The grant table, the crossing policy and the loaded configuration, with no
+ * resolver of shop roles — for auth-service, which holds the roles and binds a
+ * resolver reading its own store (ADR 0098).
  */
-export const fleetPolicyLayer = ({ plain, store }: FleetConfiguration) =>
+export const fleetPolicyBaseLayer = ({ plain, store }: FleetConfiguration) =>
   Layer.mergeAll(
     Layer.succeed(ConfigurationRepositoryTag, store),
     Layer.succeed(LoadedConfigurationTag, plain),
     Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
     Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
+  );
+
+/**
+ * Each member's shop roles, resolved by `lookup` and trusted for
+ * `authz.memberGrantsTtlMs` — the revocation bound (ADR 0098). With no
+ * `lookup`, from auth-service over HTTP at `authz.memberGrantsUrl` within
+ * `authz.memberGrantsTimeoutMs`; auth-service passes its own store's.
+ */
+export const fleetMemberGrantsLayer = <E = never, R = never>(
+  { store }: FleetConfiguration,
+  lookup?: MemberGrantsLookup<E, R>,
+) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const authz = store.in('authz');
+      const ttl = Duration.millis(yield* authz.getNumber('memberGrantsTtlMs'));
+      return memberGrantsLayer<E | UpstreamUnavailable, R>(
+        lookup ??
+          httpMemberGrantsLookup(
+            yield* authz.getString('memberGrantsUrl'),
+            yield* authz.getNumber('memberGrantsTimeoutMs'),
+          ),
+        ttl,
+      );
+    }),
+  );
+
+/**
+ * The policy layer every service but auth-service binds: the base, and each
+ * member's shop roles resolved from auth-service (ADR 0098).
+ */
+export const fleetPolicyLayer = (configuration: FleetConfiguration) =>
+  Layer.merge(
+    fleetPolicyBaseLayer(configuration),
+    fleetMemberGrantsLayer(configuration),
   );
 
 /**

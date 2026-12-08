@@ -1,13 +1,6 @@
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoRepositoryFactoryLayer } from '@entifix/mongo';
 import { MongoUnitOfWorkLayer } from '@entifix/mongo/transactions';
-import {
-  ServiceCrossingCallersTag,
-  ServiceCrossingTokenTag,
-} from '@entifix/service-shell';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
+import { ServiceCrossingCallersTag } from '@entifix/service-shell';
 import {
   type RunningTestService,
   serveTestService,
@@ -15,26 +8,8 @@ import {
 import {
   E2E_KEY_ID,
   E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import {
-  makeInMemoryIdempotencyStore,
-  makeRecordingEventBus,
-} from '@entifix/testing-unit';
-import {
-  EventBusTag,
-  EventSourceTag,
-  OutboxMaxAttempts,
-} from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import {
   AccessLinkHours,
   AccessLinkIntervalSeconds,
@@ -54,6 +29,11 @@ import {
   SERVICE_NAME,
 } from '@r10c/order-service';
 import { httpFlowStarterLayer } from '@r10c/shells-effect-service';
+import {
+  fleetMockCrossingSecurityLayer,
+  fleetMockEventingLayer,
+  fleetMockIdempotencyLayer,
+} from '@r10c/testing-service';
 import { fleetToken } from '@r10c/utils-ts-fleet';
 import { Layer } from 'effect';
 
@@ -138,30 +118,14 @@ const E2E_RECEIPT_DAYS = 30;
  */
 const connections = Layer.mergeAll(
   fakeMongoLayer().layer,
-  Layer.succeed(
-    TokenServiceTag,
-    makeJoseTokenService({
-      publicKeyPem: E2E_PUBLIC_KEY_PEM,
-      keyId: E2E_KEY_ID,
-      issuer: AUTH_TOKEN_ISSUER,
-      audience: AUTH_TOKEN_AUDIENCE,
-    }),
-  ),
-  Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-  Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
-  fakeConfigurationLayer(CONFIGURATION),
-  Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
-  Layer.succeed(ServiceCrossingTokenTag, E2E_CROSSING_TOKEN),
+  fleetMockCrossingSecurityLayer(CONFIGURATION, E2E_CROSSING_TOKEN),
   // The storefront's own token, which alone opens "find my order".
   Layer.succeed(
     ServiceCrossingCallersTag,
     new Map([['storefront', E2E_STOREFRONT_TOKEN]]),
   ),
   // The crossing routes' `Idempotency-Key` records, in memory (ADR 0068).
-  Layer.succeed(
-    IdempotencyStoreTag,
-    makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
-  ),
+  fleetMockIdempotencyLayer(),
   Layer.succeed(CancelWindowSeconds, E2E_CANCEL_WINDOW_SECONDS),
   // How far a seller may move a measured line, as the lab seeds it (ADR 0092).
   Layer.succeed(AdjustMaxPercentTag, 15),
@@ -181,9 +145,7 @@ const connections = Layer.mergeAll(
     crossingToken: E2E_CROSSING_TOKEN,
   }),
   // Records what the store announces; under `mock` nothing consumes it.
-  Layer.succeed(EventBusTag, makeRecordingEventBus()),
-  Layer.succeed(OutboxMaxAttempts, 5),
-  Layer.succeed(EventSourceTag, ORDER_SLICE),
+  fleetMockEventingLayer(ORDER_SLICE),
 );
 
 /** The store's own layers over the fake driver, as the shell composes them. */

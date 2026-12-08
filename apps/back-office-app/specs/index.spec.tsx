@@ -42,6 +42,7 @@ describe('AdminHomePage', () => {
   it('lays out the tiles a provisioned vendor is shown (#563)', async () => {
     principal = {
       roles: ['admin'],
+      grants: [],
       organizationId: 'org-1',
       entitlements: [
         'shipping-order-management',
@@ -60,7 +61,7 @@ describe('AdminHomePage', () => {
   });
 
   it('says what the home is for to a reader with no tile', async () => {
-    principal = { roles: ['super-admin'], entitlements: [] };
+    principal = { roles: ['super-admin'], entitlements: [], grants: [] };
     render(await Page());
 
     expect(screen.getByText('admin.home.none')).toBeInTheDocument();

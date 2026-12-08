@@ -315,6 +315,7 @@ describe('the purchase-affinity folds', () => {
       ReturnType<typeof makeRecordingEventBus>['deliver']
     >[0];
 
+
   it('binds a work queue for each name, under this slice', () => {
     expect(affinitySubscription('order.placed')).toEqual({
       slice: 'marketplace',

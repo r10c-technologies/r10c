@@ -101,5 +101,20 @@ export const describePublishedVendorsContract = (
       expect(await suspended('acme')).toBe(false);
       expect(await suspended('initech')).toBe(false);
     });
+
+    it('names which of the sellers asked about are suspended, and nobody unknown', async () => {
+      const subject = await make();
+      await apply(subject, announcement('Acme', 1, 'acme', true));
+      await apply(subject, announcement('Initech', 1, 'initech', false));
+
+      expect(
+        await Effect.runPromise(
+          subject.vendors.suspendedAmong(['acme', 'initech', 'globex']),
+        ),
+      ).toEqual(['acme']);
+      expect(
+        await Effect.runPromise(subject.vendors.suspendedAmong([])),
+      ).toEqual([]);
+    });
   });
 };

@@ -18,7 +18,6 @@ const sellerWith = (entitlements: readonly string[]) => ({
   // Not an entitlement: a published fact a seller authors (ADR 0081 §1),
   // marked here by a pseudo-entitlement so a case can name it.
   acceptsLink: entitlements.includes('link'),
-  suspended: entitlements.includes('suspended'),
   taxId: '10000003',
   legalName: 'Demo Vendor, S.A.',
   taxRegime: 'general',
@@ -63,7 +62,10 @@ const engine = () => {
   };
 };
 
-const world = (facts: Record<string, readonly string[]> = {}) => {
+const world = (
+  facts: Record<string, readonly string[]> = {},
+  held: readonly string[] = [],
+) => {
   const flows = engine();
   const run = <A, E>(
     endpoint: (typeof flowStartEndpoints)[number],
@@ -84,6 +86,12 @@ const world = (facts: Record<string, readonly string[]> = {}) => {
                     id => [id, sellerWith(facts[id] ?? [])] as const,
                   ),
                 ),
+              ),
+            heldAmong: offeringIds =>
+              Effect.succeed(offeringIds.filter(id => held.includes(id))),
+            suspendedAmong: vendorIds =>
+              Effect.succeed(
+                vendorIds.filter(id => (facts[id] ?? []).includes('suspended')),
               ),
           }),
           Effect.provideService(TaxRulesTag, TAX_RULES),
@@ -162,6 +170,9 @@ const basket = {
   },
 };
 
+/** Nobody suspended and nothing held. */
+const NO_STANDING = { suspended: [], held: [] };
+
 describe('the flow start routes', () => {
   it('start each recipe by crossing, answered 202 and claimed by the engine', () => {
     expect(
@@ -239,7 +250,7 @@ describe('the flow start routes', () => {
 
   it('treats a vendor nothing is known about as one that does not ship', () => {
     expect(
-      FLOW_STARTS.checkout.refusal(basket, new Map(), new Map()),
+      FLOW_STARTS.checkout.refusal(basket, new Map(), new Map(), TAX_RULES, NO_STANDING),
     ).toMatchObject({
       _tag: 'VendorDoesNotShip',
       vendorId: 'v-1',
@@ -288,6 +299,18 @@ describe('the flow start routes', () => {
 
     expect(await run(checkout, basket)).toMatchObject({
       failure: { _tag: 'VendorSuspended', vendorId: 'v-1' },
+    });
+    expect(flows.started).toEqual([]);
+  });
+
+  it('refuses an offering the operator holds, before anything is composed (ADR 0099)', async () => {
+    const offeringId = String(
+      (basket.vendors[0]?.lines[0] as { offeringId: string }).offeringId,
+    );
+    const { flows, run } = world({ 'v-1': PROVISIONED }, [offeringId]);
+
+    expect(await run(checkout, basket)).toMatchObject({
+      failure: { _tag: 'OfferingHeld', offeringId },
     });
     expect(flows.started).toEqual([]);
   });
@@ -489,7 +512,7 @@ describe('the checkout start’s fiscal facts', () => {
       { ...start, buyerTax: { idType: 'nit', taxId: '1', name: 'A' } },
       new Map(),
       new Map(),
-    );
+      TAX_RULES, NO_STANDING);
     expect(refused?.code).toBe('invalid');
   });
 

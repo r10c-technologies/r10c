@@ -11,9 +11,12 @@ import { seedAuth } from './seed';
 export {
   entitlementSeedData,
   individualSeedData,
+  MARY,
   membershipSeedData,
   operatorPartyRoleSeedData,
   partyRoleSeedData,
+  shopRolesSeedData,
+  vendorMemberSeedData,
 } from './identity/tenancy-seed-data';
 export {
   entityIdentifierSeedData,
@@ -53,6 +56,7 @@ export {
   MongoOrganizationLifecycleLayer,
   MongoOrganizationPaymentLinkAcceptanceLayer,
   MongoOrganizationWhatsappNumberLayer,
+  MongoRoleAssignmentsLayer,
   OUTBOX_COLLECTION,
 } from '@r10c/implementation-auth-mongo';
 export {
@@ -66,3 +70,5 @@ export const SERVICE_NAME = '@r10c/auth-service';
 
 /** The `310N` convention: auth is domain index 2. */
 export const DEFAULT_PORT = 3102;
+export { resolveMemberGrants } from '@r10c/business-ts-access-management';
+export { memberGrantsLayer } from '@r10c/shells-effect-service';

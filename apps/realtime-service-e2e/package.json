@@ -39,6 +39,7 @@
     "@r10c/business-ts-order-contracts": "workspace:*",
     "@r10c/realtime-service": "workspace:*",
     "@r10c/shells-effect-realtime": "workspace:*",
+    "@r10c/testing-service": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*",
     "effect": "4.0.7"
   }

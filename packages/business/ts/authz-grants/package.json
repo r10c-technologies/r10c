@@ -42,6 +42,8 @@
     }
   },
   "dependencies": {
-    "@entifix/authz": "catalog:"
+    "@entifix/authz": "catalog:",
+    "@entifix/business": "catalog:",
+    "@entifix/core": "catalog:"
   }
 }

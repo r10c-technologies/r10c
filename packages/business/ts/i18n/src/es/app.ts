@@ -460,7 +460,7 @@ export const app = {
       description:
         'Cada paso de la demostración por vertical, quién lo hace, en qué pantalla y desde qué momento preparado.',
       stage:
-        'Antes de mostrar: `pnpm run demo:stage` deja cada momento en el laboratorio recién reiniciado, por los mismos flujos que usa un comercio. Katherine (`katherine@example.com`) es la compradora; cada tienda la atiende su administrador. Toda cuenta sembrada usa la contraseña `Password123!`.',
+        'Antes de mostrar: `pnpm run demo:stage` deja cada momento en el laboratorio recién reiniciado, por los mismos flujos que usa un comercio. Katherine (`katherine@example.com`) es la compradora; cada tienda la atiende su administrador, y Mary (`mary@example.com`) es cajera de la ferretería. Toda cuenta sembrada usa la contraseña `Password123!`.',
       sheets: 'Hojas de ejemplo',
       sheetsIntro:
         'La hoja de clientes ya está cargada por la preparación; la de precios se carga en vivo.',
@@ -476,6 +476,7 @@ export const app = {
         buyer: 'Katherine, compradora',
         vendor: 'El administrador de la tienda',
         operator: 'Ada, operadora de la plataforma',
+        staff: 'Mary, cajera de la ferretería',
       },
       moments: {
         live: 'Nada preparado: se hace en vivo',
@@ -496,6 +497,9 @@ export const app = {
         'open-a-shop': 'Ada abre una tienda e invita a su administrador',
         'go-into-a-shop':
           'Ada entra a la ferretería, solo lectura, para ayudar a Alan',
+        'define-a-role': 'Alan define qué puede hacer el rol Cajero',
+        'cashier-sells':
+          'Mary, la cajera, vende en el mostrador y no encuentra precios que cambiar',
         'see-who-went-in':
           'Alan ve en el registro de la tienda quién de la plataforma entró, y por qué',
         'buy-by-the-metre':

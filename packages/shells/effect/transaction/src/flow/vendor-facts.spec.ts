@@ -26,12 +26,10 @@ const serve = (answer: () => { status: number; body?: string } | undefined) =>
         );
   });
 
-const factsOf = (vendorIds: readonly string[]) =>
+const withFacts = <A, E>(effect: Effect.Effect<A, E, VendorFactsTag>) =>
   Effect.runPromise(
     Effect.result(
-      Effect.flatMap(VendorFactsTag, facts =>
-        Effect.map(facts.sellersOf(vendorIds), entitlementsBySeller),
-      ).pipe(
+      effect.pipe(
         Effect.provide(
           httpVendorFactsLayer('http://catalog/api').pipe(
             Layer.provide(
@@ -48,6 +46,57 @@ const factsOf = (vendorIds: readonly string[]) =>
       ),
     ),
   );
+
+const factsOf = (vendorIds: readonly string[]) =>
+  withFacts(
+    Effect.flatMap(VendorFactsTag, facts =>
+      Effect.map(facts.sellersOf(vendorIds), entitlementsBySeller),
+    ),
+  );
+
+const heldOf = (offeringIds: readonly string[]) =>
+  withFacts(Effect.flatMap(VendorFactsTag, facts => facts.heldAmong(offeringIds)));
+
+describe('the suspended sellers (ADR 0097)', () => {
+  it('asks the published catalog which sellers are suspended', async () => {
+    urls.length = 0;
+    serve(() => ({ status: 200, body: JSON.stringify({ ids: ['v-1'] }) }));
+
+    expect(
+      await withFacts(
+        Effect.flatMap(VendorFactsTag, facts =>
+          facts.suspendedAmong(['v-1', 'v-2']),
+        ),
+      ),
+    ).toMatchObject({ success: ['v-1'] });
+    expect(urls).toEqual(['http://catalog/api/suspended-vendor?ids=v-1%2Cv-2']);
+  });
+});
+
+describe('the held offerings (ADR 0099)', () => {
+  it('asks the published catalog which offerings are held', async () => {
+    urls.length = 0;
+    serve(() => ({ status: 200, body: JSON.stringify({ ids: ['o-1'] }) }));
+
+    expect(await heldOf(['o-1', 'o-2'])).toMatchObject({ success: ['o-1'] });
+    expect(urls).toEqual(['http://catalog/api/held-offering?ids=o-1%2Co-2']);
+  });
+
+  it('asks nothing for a start selling nothing, and reads a bare answer as none', async () => {
+    urls.length = 0;
+    serve(() => ({ status: 200, body: '{}' }));
+
+    expect(await heldOf([])).toMatchObject({ success: [] });
+    expect(urls).toEqual([]);
+    expect(await heldOf(['o-1'])).toMatchObject({ success: [] });
+  });
+
+  it('is unavailable, never "none held", when the catalog cannot answer', async () => {
+    serve(() => ({ status: 503 }));
+
+    expect(await heldOf(['o-1'])).toMatchObject({ _tag: 'Failure' });
+  });
+});
 
 describe('httpVendorFactsLayer', () => {
   it('reads each vendor’s commerce facts as the entitlements they stand for', async () => {

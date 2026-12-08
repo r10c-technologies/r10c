@@ -1,4 +1,5 @@
 import { IdentifierType } from '@r10c/business-ts-authn';
+import { SEEDED_STAFF } from '@r10c/utils-ts-fleet';
 
 /**
  * Seed users + identifiers for local development, in the entity wire shape.
@@ -67,6 +68,16 @@ export const userIdentitySeedData: ReadonlyArray<Record<string, unknown>> = [
     role: 'buyer',
     identifiers: ['identifier-8'],
   },
+  // The hardware store's member of staff (ADR 0098): on the `staff` rung,
+  // which grants none of a shop's work, so what she may do there is exactly
+  // what the store's Cajero role gives her.
+  {
+    id: SEEDED_STAFF.userId,
+    displayName: SEEDED_STAFF.fullName,
+    status: 'active',
+    role: 'staff',
+    identifiers: ['identifier-9'],
+  },
 ];
 
 export const entityIdentifierSeedData: ReadonlyArray<Record<string, unknown>> =
@@ -125,6 +136,13 @@ export const entityIdentifierSeedData: ReadonlyArray<Record<string, unknown>> =
       userId: 'user-7',
       type: IdentifierType.Email,
       value: 'katherine@example.com',
+      verified: true,
+    },
+    {
+      id: 'identifier-9',
+      userId: SEEDED_STAFF.userId,
+      type: IdentifierType.Email,
+      value: SEEDED_STAFF.email,
       verified: true,
     },
   ];

@@ -1,6 +1,12 @@
 import { MODULES } from '@r10c/business-ts-authz-grants';
 import type { OrganizationSeed } from '@r10c/implementation-auth-mongo';
-import type { SeededVendor } from '@r10c/utils-ts-fleet';
+import {
+  SEEDED_SHOP_ROLES,
+  SEEDED_STAFF,
+  type SeededShopRole,
+  type SeededVendor,
+  shopRoleId,
+} from '@r10c/utils-ts-fleet';
 
 /**
  * Control-plane seed for the lab's sample stores (#676), in the entity wire
@@ -101,19 +107,28 @@ export const HEDY: VendorMember = {
  */
 export const VENDOR_MEMBERS: readonly VendorMember[] = [ALAN, MARGARET, HEDY];
 
+/** The hardware store's member of staff (ADR 0098), as the fleet names her. */
+export const MARY: VendorMember = SEEDED_STAFF;
+
+/** Every seeded shop's starting roles (ADR 0098), in that shop. */
+export const shopRolesSeedData = (organizationId: string) =>
+  (Object.keys(SEEDED_SHOP_ROLES) as SeededShopRole[]).map(role => ({
+    id: shopRoleId(organizationId, role),
+    organizationId,
+    name: SEEDED_SHOP_ROLES[role].name,
+    permissions: [...SEEDED_SHOP_ROLES[role].permissions],
+  }));
+
 /**
- * One vendor member's party role, tenant role and membership.
- *
- * The role's grants stay inside the organization's entitlement below — that is
- * the second assignment ceiling, and seeding a role that violated it would
- * model something the platform must refuse.
+ * One vendor member's party role and membership. The member is the shop's
+ * admin and holds no role of it.
  */
 export const vendorMemberSeedData = (
   organizationId: string,
   member: VendorMember,
-) => {
-  const roleId = `role-${organizationId}-catalog`;
-  return {
+  roleIds: readonly string[] = [],
+) =>
+  ({
     partyRole: [
       {
         id: `party-role-${member.userId}-vendor`,
@@ -122,36 +137,22 @@ export const vendorMemberSeedData = (
         organizationId,
       },
     ],
-    role: [
-      {
-        id: roleId,
-        organizationId,
-        name: 'Catalog',
-        permissions: [
-          'product-configuration-management:*:read',
-          'product-configuration-management:*:write',
-          'product-configuration-management:*:delete',
-        ],
-      },
-    ],
     membership: [
       {
         id: `membership-${member.userId}`,
         partyId: member.partyId,
         organizationId,
-        roleIds: [roleId],
+        memberName: member.fullName,
+        roleIds: [...roleIds],
         isDefault: true,
       },
     ],
-  } satisfies Record<string, ReadonlyArray<Record<string, unknown>>>;
-};
+  }) satisfies Record<string, ReadonlyArray<Record<string, unknown>>>;
 
 /**
  * A member's **second** organization: the role played there and a membership
  * that is not the default, so a sign-in still opens in the first one and the
- * organization switcher has somewhere to go (#527). The tenant role it names
- * is that organization's own, seeded for the member who runs it, so this adds
- * no grant a role there does not already hold.
+ * organization switcher has somewhere to go (#527).
  */
 export const secondMembershipSeedData = (
   organizationId: string,
@@ -171,7 +172,8 @@ export const secondMembershipSeedData = (
         id: `membership-${member.userId}-${organizationId}`,
         partyId: member.partyId,
         organizationId,
-        roleIds: [`role-${organizationId}-catalog`],
+        memberName: member.fullName,
+        roleIds: [],
         isDefault: false,
       },
     ],
@@ -184,7 +186,7 @@ export const secondMembershipSeedData = (
  * {@link partyRoleSeedData} below. See ADR 0022 for why.
  */
 export const individualSeedData: ReadonlyArray<Record<string, unknown>> = [
-  ...VENDOR_MEMBERS.map(member => ({
+  ...[...VENDOR_MEMBERS, MARY].map(member => ({
     id: member.partyId,
     fullName: member.fullName,
     userId: member.userId,
@@ -237,16 +239,6 @@ export const operatorPartyRoleSeedData: ReadonlyArray<Record<string, unknown>> =
       role: 'operator',
     },
   ];
-
-/**
- * The demo vendor's tenant role. Its grants stay inside the organization's
- * entitlement below — that is the second assignment ceiling, and seeding a role
- * that violated it would model something the platform must refuse.
- */
-export const roleSeedData = (
-  organizationId: string,
-): ReadonlyArray<Record<string, unknown>> =>
-  vendorMemberSeedData(organizationId, ALAN).role;
 
 /** Only Alan is a member of the demo vendor; Ada is platform staff and deliberately is not. */
 export const membershipSeedData = (

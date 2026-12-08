@@ -10,6 +10,11 @@ import {
   surfaceListAddress,
 } from './catalog-surfaces';
 import {
+  MODERATION_PERMISSION,
+  MODERATION_SURFACE,
+  moderationAddress,
+} from './moderation-surface';
+import {
   MARKETPLACE_ADMIN_WIZARD_SURFACES,
   permissionForWizard,
   wizardAddress,
@@ -86,5 +91,14 @@ export const MARKETPLACE_ADMIN_NAV: GuardedNavSection[] = [
     items: MARKETPLACE_ADMIN_WIZARD_SURFACES.map(surface =>
       navItem(surface, wizardAddress(surface), permissionForWizard(surface)),
     ),
+  },
+  {
+    title: 'r10c:marketplaceAdmin.nav.platform',
+    // Operaciones: a hold is held and then released (ADR 0033). The operator
+    // reads and acts on every one; a shop's admin reads its own (ADR 0099).
+    type: 'operation',
+    items: [
+      navItem(MODERATION_SURFACE, moderationAddress(), MODERATION_PERMISSION),
+    ],
   },
 ];

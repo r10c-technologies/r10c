@@ -93,12 +93,21 @@ describe('MARKETPLACE_ADMIN_NAV', () => {
     expect(new Set(catalogItems.map(item => item.entitled)).size).toBe(2);
   });
 
-  it('types its sections as Definiciones and Asistentes', () => {
+  it('types its sections as Definiciones, Asistentes and Operaciones', () => {
     // Contributing a `wizard` section is the whole of what makes the Asistentes
     // tier appear: the sidebar groups by `screenTypeRank` and needs no change.
+    // Moderation is Operaciones: a hold is held, then released (ADR 0099).
     expect(MARKETPLACE_ADMIN_NAV.map(section => section.type)).toEqual([
       'master',
       'wizard',
+      'operation',
+    ]);
+    expect(MARKETPLACE_ADMIN_NAV[2]?.items).toEqual([
+      expect.objectContaining({
+        href: '/moderation',
+        workspace: 'operation:offering-hold',
+        permission: 'marketplace-catalog:offering-hold:read',
+      }),
     ]);
   });
 

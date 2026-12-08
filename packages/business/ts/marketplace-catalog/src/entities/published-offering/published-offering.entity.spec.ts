@@ -44,6 +44,7 @@ describe('PublishedOffering', () => {
       quantityMinimum: 1000,
       availableHint: true,
       vendorSuspended: false,
+      operatorHeld: false,
       publishedAt: new Date('2026-09-07T10:00:00.000Z'),
       code: 'product-013',
       description: 'Three widgets, boxed.',

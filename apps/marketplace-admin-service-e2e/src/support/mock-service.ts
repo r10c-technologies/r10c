@@ -1,7 +1,4 @@
 import { AmqpEventBusLayer } from '@entifix/amqp/transactions';
-import { PolicyDecisionTag, ServiceCrossingPolicyTag } from '@entifix/authz';
-import { IdempotencyStoreTag, TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
 import { MongoTenantRepositoryFactoryLayer } from '@entifix/mongo';
 // `OutboxMaxAttempts` lives in the shared mongo client, not in this app: the
 // outbox relay was lifted out of marketplace-admin-service into
@@ -11,7 +8,6 @@ import {
   type InMemoryObservability,
   makeInMemoryObservabilityLayer,
 } from '@entifix/service-shell/observability';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
@@ -20,19 +16,9 @@ import {
   E2E_KEY_ID,
   E2E_PUBLIC_KEY_PEM,
   fakeAmqpLayer,
-  fakeConfigurationLayer,
   fakeMongoLayer,
 } from '@entifix/testing-e2e/fixtures';
-import { makeInMemoryIdempotencyStore } from '@entifix/testing-unit';
 import { EventSourceTag, OutboxMaxAttempts } from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import {
-  makeFleetPolicyDecision,
-  r10cServiceCrossingPolicy,
-} from '@r10c/business-ts-authz-grants';
 import {
   MongoOfferingCatalogLayer,
   MongoSpecificationCommandsLayer,
@@ -43,6 +29,10 @@ import {
   seedCatalog,
   SERVICE_NAME,
 } from '@r10c/marketplace-admin-service';
+import {
+  fleetMockIdempotencyLayer,
+  fleetMockSecurityLayer,
+} from '@r10c/testing-service';
 import { fleetToken, HARDWARE_STORE } from '@r10c/utils-ts-fleet';
 import { Layer } from 'effect';
 
@@ -83,27 +73,9 @@ const MockAppLayer = (() => {
   const connections = Layer.mergeAll(
     fakeMongoLayer().layer,
     fakeAmqpLayer().layer,
-    Layer.succeed(
-      TokenServiceTag,
-      makeJoseTokenService({
-        publicKeyPem: E2E_PUBLIC_KEY_PEM,
-        keyId: E2E_KEY_ID,
-        issuer: AUTH_TOKEN_ISSUER,
-        audience: AUTH_TOKEN_AUDIENCE,
-      }),
-    ),
-    // The real policy, not a fake: the grant table is what `requirePermission`
-    // consults, so stubbing it here would make every authorization assertion
-    // in this suite meaningless.
-    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-    Layer.succeed(ServiceCrossingPolicyTag, r10cServiceCrossingPolicy),
+    fleetMockSecurityLayer(CONFIGURATION),
     // A generic create or update of a revisioned record is idempotent at the edge.
-    Layer.succeed(
-      IdempotencyStoreTag,
-      makeInMemoryIdempotencyStore({ retentionMs: 60_000 }),
-    ),
-    fakeConfigurationLayer(CONFIGURATION),
-    Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
+    fleetMockIdempotencyLayer(),
     // The shipped layer reads this from config-service; here it is a literal
     // beside the other resolved values. The matching entry in `CONFIGURATION`
     // is what `GET /api/config` reports.

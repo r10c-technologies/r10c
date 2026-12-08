@@ -9,7 +9,10 @@ import {
   MongoOfferingRatingsLayer,
   MongoPurchaseAffinityLayer,
 } from '@r10c/implementation-order-signals-mongo';
-import { MongoPublishedCatalogLayer } from '@r10c/implementation-published-catalog-mongo';
+import {
+  MongoOfferingHoldsLayer,
+  MongoPublishedCatalogLayer,
+} from '@r10c/implementation-published-catalog-mongo';
 import { MongoPublishedVendorsLayer } from '@r10c/implementation-published-vendor-mongo';
 import {
   fleetBusLayer,
@@ -132,6 +135,8 @@ export const marketplaceComposition =
         Layer.provideMerge(
           Layer.mergeAll(
             MongoPublishedCatalogLayer,
+            // The operator's holds, in the projection's own store (ADR 0099).
+            MongoOfferingHoldsLayer,
             MongoPublishedVendorsLayer,
             MongoPurchaseAffinityLayer,
             MongoOfferingRatingsLayer,

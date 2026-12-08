@@ -2296,7 +2296,7 @@ describe('The edge owns the origins, and every hop holds a quiet stream', () => 
       const listener = listenerOf(planted, 1);
       const mapper = valuesOf(listener, 'mappers')
         .flatMap(asList)
-        .map(asTree)[0];
+        .map(asTree)[0] as Record<string, Yaml> | undefined;
       if (!mapper) throw new Error('no mapper to plant against');
       mapper['filter'] = { response_flag_filter: { flags: ['RL'] } };
       expect(check(planted)).toEqual([

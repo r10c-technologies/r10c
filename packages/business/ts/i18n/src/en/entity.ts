@@ -312,6 +312,7 @@ export const entity: EsEntity = {
     values: {
       role: {
         buyer: 'Buyer',
+        staff: 'Staff',
         user: 'User',
         admin: 'Admin',
         'super-admin': 'Super admin',
@@ -412,6 +413,7 @@ export const entity: EsEntity = {
       reinstateConfirm:
         'The shop sells again and its people can sign in again.',
       inviteAdmin: 'Invite admin',
+      inviteStaff: 'Invite staff',
     },
     fields: {
       id: 'ID',
@@ -468,10 +470,14 @@ export const entity: EsEntity = {
     },
   },
   membership: {
-    label: 'Membership',
-    plural: 'Memberships',
+    label: 'Team member',
+    plural: 'Team',
+    useCases: {
+      assignRoles: 'Assign roles',
+    },
     fields: {
       id: 'ID',
+      memberName: 'Name',
       partyId: 'Party ID',
       organizationId: 'Organization ID',
       roleIds: 'Roles',
@@ -481,6 +487,9 @@ export const entity: EsEntity = {
   role: {
     label: 'Role',
     plural: 'Roles',
+    useCases: {
+      setPermissions: 'Set permissions',
+    },
     fields: {
       id: 'ID',
       organizationId: 'Organization ID',
@@ -534,6 +543,29 @@ export const entity: EsEntity = {
       establishmentCode: 'Establishment code',
     },
   },
+  'offering-hold': {
+    label: 'Hold',
+    plural: 'Holds',
+    fields: {
+      id: 'Id',
+      offeringId: 'Offering',
+      offeringName: 'Offering',
+      vendorId: 'Shop',
+      reason: 'Reason',
+      status: 'Status',
+      heldAt: 'Held on',
+      heldBy: 'Held by',
+      releasedAt: 'Released on',
+      releasedBy: 'Released by',
+    },
+    statuses: {
+      held: 'Held',
+      released: 'Released',
+    },
+    useCases: {
+      release: 'Release',
+    },
+  },
   'published-offering': {
     label: 'Published offering',
     plural: 'Published offerings',
@@ -581,6 +613,7 @@ export const entity: EsEntity = {
       stockUnit: 'Base unit',
       availableHint: 'Availability hint',
       vendorSuspended: 'Seller suspended',
+      operatorHeld: 'Held by the platform',
       publishedAt: 'Published at',
       specificationId: 'Product version ID',
       specificationVersion: 'Product version',
@@ -1588,16 +1621,16 @@ export const entity: EsEntity = {
       dispatch: 'Dispatch',
       dispatchConfirm:
         'The parcel is handed to the courier and the order can no longer be cancelled. Only a refusal at the door brings the goods back.',
-      'record-delivery': 'Record delivery',
-      'record-refusal': 'Record refusal',
+      recordDelivery: 'Record delivery',
+      recordRefusal: 'Record refusal',
       recordRefusalConfirm:
         'The buyer refused the parcel, so the order closes without a sale. This cannot be taken back; record the return once the parcel is with you.',
-      'record-return': 'Record return',
-      'record-guide': 'Record tracking number',
+      recordReturn: 'Record return',
+      recordGuide: 'Record tracking number',
       recordReturnConfirm:
         'The returned goods go back into your stock and on sale again. This cannot be taken back.',
-      'record-pickup': 'Record pickup',
-      'record-receipt': 'Record receipt',
+      recordPickup: 'Record pickup',
+      recordReceipt: 'Record receipt',
       recordReceiptConfirm:
         'The goods reached the store: the buyer is refunded and they go back to your stock. This cannot be undone.',
     },

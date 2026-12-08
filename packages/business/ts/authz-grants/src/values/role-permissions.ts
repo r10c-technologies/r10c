@@ -58,6 +58,17 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     `${AUTHN_DOMAIN}:user-identity:sign-out-others`,
     `${AUTHN_DOMAIN}:user-device:sign-out-session`,
   ],
+  // ⚠️ **Self-service and the public vocabulary, nothing else** (ADR 0098).
+  // A staff member's work is granted by the roles its organization assigned
+  // it, resolved per request; this rung is what is left when it holds none.
+  staff: [
+    // The brands and categories every catalog screen names; served to
+    // anonymous storefront traffic anyway, and never grantable (ADR 0022).
+    `${CATALOG_REFERENCE_DOMAIN}:*:read`,
+    `${AUTHN_DOMAIN}:user-identity:sign-out-others`,
+    `${AUTHN_DOMAIN}:user-device:sign-out-session`,
+    `${AUTHN_DOMAIN}:user-identity:switch-organization`,
+  ],
   // Reads the catalog in the admin app; no back-office of its own.
   user: [
     `${CATALOG_DOMAIN}:*:read`,
@@ -136,6 +147,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // Catalog authoring plus user management, bounded by the role-assignment rule.
   admin: [
     `${CATALOG_DOMAIN}:*:read`,
+    // Why the platform took one of the shop's offerings off the storefront,
+    // narrowed to the shop's own holds (ADR 0099). Holding and releasing are
+    // the operator's, through `super-admin`'s wildcard.
+    'marketplace-catalog:offering-hold:read',
     // The records a vendor authors, ⚠️ **named per entity, deliberately not
     // `${CATALOG_DOMAIN}:*:write`**, for stock's reason below. The served
     // `$metadata` offers Save and Delete from these grants, so a wildcard
@@ -333,6 +348,20 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // than from the token, for its Módulos screen (ADR 0096). Its own active
     // organization only, which auth-service enforces. A literal, as above.
     'access-management:entitlement:read',
+    // The shop's own roles and who holds them (ADR 0098): writing a role,
+    // deleting one nobody holds, reading the staff and assigning their roles,
+    // and inviting a member of staff. Its own active organization only, which
+    // auth-service enforces, and never more than the admin holds — the role's
+    // ceiling is checked against the saving caller. None of these is
+    // grantable to a role, so a staff member can never hand out roles.
+    // Literals, as above.
+    'access-management:role:read',
+    'access-management:role:write',
+    'access-management:role:delete',
+    'access-management:role:set-permissions',
+    'access-management:membership:read',
+    'access-management:membership:assign-roles',
+    'party-management:organization:invite-staff',
     // A vendor's shipments: reading them, handing a parcel to a courier, and
     // recording what the courier reported — and, before the dispatch, the guide
     // the parcel leaves with (ADR 0081 §11). Verbs rather than a `write`,
@@ -481,6 +510,11 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     // moves the platform's money, and a vendor recording their own payout as
     // paid would be a receipt written by the payee.
     `${SETTLEMENT_DOMAIN}:vendor-payout:disburse`,
+    // Taking a published offering off the storefront, and letting it back
+    // (ADR 0099): the platform's moderation, never a shop's — a shop that
+    // could hold an offering could hold a competitor's.
+    'marketplace-catalog:offering-hold:write',
+    'marketplace-catalog:offering-hold:release',
     // The operator's own sessions, for the same reason: this is not a capability
     // `*:*:*` should be the only thing granting, because the day somebody
     // narrows that wildcard nobody should discover it by being unable to sign

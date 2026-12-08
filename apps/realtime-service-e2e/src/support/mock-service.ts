@@ -1,23 +1,10 @@
-import { PolicyDecisionTag } from '@entifix/authz';
-import { TokenServiceTag } from '@entifix/business';
-import { makeJoseTokenService } from '@entifix/jwt';
-import { LoadedConfigurationTag } from '@entifix/service-shell/runtime';
 import {
   type RunningTestService,
   serveTestService,
 } from '@entifix/service-shell/testing';
-import {
-  E2E_KEY_ID,
-  E2E_PUBLIC_KEY_PEM,
-  fakeConfigurationLayer,
-} from '@entifix/testing-e2e/fixtures';
+import { E2E_KEY_ID, E2E_PUBLIC_KEY_PEM } from '@entifix/testing-e2e/fixtures';
 import { makeRecordingEventBus } from '@entifix/testing-unit';
 import { EventBusTag } from '@entifix/transactions';
-import {
-  AUTH_TOKEN_AUDIENCE,
-  AUTH_TOKEN_ISSUER,
-} from '@r10c/business-ts-authn';
-import { makeFleetPolicyDecision } from '@r10c/business-ts-authz-grants';
 import { FlowStatusStoreTag } from '@r10c/business-ts-flow-contracts';
 import { makeInMemoryFlowStatusStore } from '@r10c/business-ts-flow-contracts/testing';
 import {
@@ -31,6 +18,7 @@ import {
   startFlowStatusProjection,
   startPushSubscriptions,
 } from '@r10c/shells-effect-realtime';
+import { fleetMockSecurityLayer } from '@r10c/testing-service';
 import { fleetToken } from '@r10c/utils-ts-fleet';
 import { Layer } from 'effect';
 
@@ -86,18 +74,7 @@ const MockAppLayer = Layer.provideMerge(
       },
     }),
     Layer.succeed(EventBusTag, MOCK_BUS),
-    Layer.succeed(
-      TokenServiceTag,
-      makeJoseTokenService({
-        publicKeyPem: E2E_PUBLIC_KEY_PEM,
-        keyId: E2E_KEY_ID,
-        issuer: AUTH_TOKEN_ISSUER,
-        audience: AUTH_TOKEN_AUDIENCE,
-      }),
-    ),
-    Layer.succeed(PolicyDecisionTag, makeFleetPolicyDecision()),
-    fakeConfigurationLayer(CONFIGURATION),
-    Layer.succeed(LoadedConfigurationTag, CONFIGURATION),
+    fleetMockSecurityLayer(CONFIGURATION),
   ),
 ).pipe(Layer.orDie);
 

@@ -1,23 +1,11 @@
-import { SessionStoreTag, ShutdownRegistryTag } from '@entifix/business';
-import {
-  PROVIDER_USER_LIFECYCLE_EVENTS,
-  ZitadelManagementTag,
-} from '@entifix/zitadel';
-import {
-  AccountRepositoryTag,
-  LifecycleCursorTag,
-} from '@r10c/business-ts-authn';
+import { SessionStoreTag, startPeriodic } from '@entifix/business';
+import { PROVIDER_USER_LIFECYCLE_EVENTS, ZitadelManagementTag } from '@entifix/zitadel';
+import { AccountRepositoryTag, LifecycleCursorTag } from '@r10c/business-ts-authn';
 import { logSliceOutcome } from '@r10c/shells-effect-service';
-import { Context, Duration, Effect, Fiber } from 'effect';
+import { Duration, Effect } from 'effect';
 
 /** Events read per pass. A ceiling, not a target — this runs on an interval. */
 const BATCH = 200;
-
-/** How often the reconciler asks what it missed. */
-export class LifecycleSweepIntervalMs extends Context.Service<
-  LifecycleSweepIntervalMs,
-  number
->()('LifecycleSweepIntervalMs') {}
 
 /**
  * Revoke the r10c sessions of every user named by a lifecycle event since the
@@ -119,27 +107,15 @@ export const reconcilePass = reconcileOnce.pipe(
  * overlap is: every effect is a revoke, and revoking a revoked session is a
  * no-op, so two replicas sweeping together cost duplicate work and nothing else.
  */
-export const startLifecycleReconciler = Effect.gen(function* () {
-  const intervalMs = yield* LifecycleSweepIntervalMs;
-  const shutdown = yield* ShutdownRegistryTag;
-
-  const pass = reconcilePass;
-
+export const startLifecycleReconciler = (everyMs: number) =>
   // Boot first, then the interval: the gap this closes is precisely the one
-  // that opened while the process was not running, so waiting a full interval
-  // before looking would leave it open for exactly as long as it matters most.
-  yield* pass;
-
-  const daemon = yield* Effect.forkDetach(
-    pass.pipe(Effect.delay(Duration.millis(intervalMs)), Effect.forever),
-  );
-
-  // `stop-intake`, not `flush`: this sweep revokes sessions rather than
-  // draining work, so there is nothing in flight for it to finish and no reason
-  // to hold shutdown open for a provider round trip.
-  yield* shutdown.register({
+  // that opened while the process was not running. `stop-intake`, not
+  // `flush`: it revokes sessions rather than draining work, so there is
+  // nothing in flight for it to finish.
+  startPeriodic({
     name: 'lifecycle-reconciler',
+    every: Duration.millis(everyMs),
+    first: 'blocking-boot',
     phase: 'stop-intake',
-    run: Fiber.interrupt(daemon),
+    pass: Effect.asVoid(reconcilePass),
   });
-});

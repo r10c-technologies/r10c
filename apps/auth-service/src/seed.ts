@@ -9,16 +9,22 @@ import {
   DEV_SEED_PASSWORD,
   type SeedShortfall,
 } from '@r10c/shells-effect-auth';
-import type { SeededVendor } from '@r10c/utils-ts-fleet';
+import {
+  SEEDED_STAFF,
+  type SeededVendor,
+  shopRoleId,
+} from '@r10c/utils-ts-fleet';
 import { Effect } from 'effect';
 
 import {
   ALAN,
   entitlementSeedData,
   individualSeedData,
+  MARY,
   operatorPartyRoleSeedData,
   organizationSeedData,
   secondMembershipSeedData,
+  shopRolesSeedData,
   VENDOR_MEMBERS,
   vendorMemberSeedData,
 } from './identity/tenancy-seed-data';
@@ -96,23 +102,23 @@ const seedTenancy = (vendors: readonly SeededVendor[]) =>
             vendorMemberSeedData(vendor.organizationId, member).partyRole,
         ),
         ...operatorPartyRoleSeedData,
+        ...staffOf(vendors).partyRole,
         ...secondMembershipsOf(vendors).flatMap(
           ({ vendor, member }) =>
             secondMembershipSeedData(vendor.organizationId, member).partyRole,
         ),
       ]),
+      // Every shop's starting roles (ADR 0098), held by its staff only.
       seedCollection(
         'role',
-        membersOf(vendors).flatMap(
-          ({ vendor, member }) =>
-            vendorMemberSeedData(vendor.organizationId, member).role,
-        ),
+        vendors.flatMap(vendor => shopRolesSeedData(vendor.organizationId)),
       ),
       seedCollection('membership', [
         ...membersOf(vendors).flatMap(
           ({ vendor, member }) =>
             vendorMemberSeedData(vendor.organizationId, member).membership,
         ),
+        ...staffOf(vendors).membership,
         ...secondMembershipsOf(vendors).flatMap(
           ({ vendor, member }) =>
             secondMembershipSeedData(vendor.organizationId, member).membership,
@@ -130,6 +136,19 @@ const seedTenancy = (vendors: readonly SeededVendor[]) =>
 const secondMembershipsOf = (vendors: readonly SeededVendor[]) => {
   const second = vendors[1];
   return second === undefined ? [] : [{ vendor: second, member: ALAN }];
+};
+
+/**
+ * Mary, the first seeded vendor's member of staff, holding its Cajero role
+ * (ADR 0098). Nobody when the fleet seeds no vendor.
+ */
+const staffOf = (vendors: readonly SeededVendor[]) => {
+  const first = vendors[0];
+  return first === undefined
+    ? { partyRole: [], membership: [] }
+    : vendorMemberSeedData(first.organizationId, MARY, [
+        shopRoleId(first.organizationId, SEEDED_STAFF.role),
+      ]);
 };
 
 /** Each seeded vendor beside the member who runs it, by position. */

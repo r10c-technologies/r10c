@@ -83,4 +83,13 @@ export const partyManagementCapabilities: readonly Capability[] = [
     status: 'implemented',
     verticals: 'all',
   },
+  {
+    id: 'party-management:organization:invite-staff',
+    oda: 'TMFC028',
+    entities: ['party-management:organization', 'access-management:membership'],
+    permissions: ['party-management:organization:invite-staff'],
+    screens: ['master:membership'],
+    status: 'implemented',
+    verticals: 'all',
+  },
 ];

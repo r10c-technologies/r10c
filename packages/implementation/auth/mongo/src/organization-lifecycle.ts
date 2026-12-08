@@ -9,13 +9,15 @@ import {
 } from '@entifix/transactions';
 import { buyerPartyIdOf } from '@r10c/business-ts-authn';
 import {
+  type MemberAdded,
+  type MemberAdmission,
   type MemberUserIds,
   type Onboarding,
   ORGANIZATION_TRANSITIONS,
   OrganizationLifecycleTag,
   OrganizationStatus,
   type OrganizationTransition,
-  type ShopAdmin,
+  type ShopMember,
 } from '@r10c/business-ts-party-management';
 import { Effect, Layer } from 'effect';
 import type { ClientSession, Db, MongoClient } from 'mongodb';
@@ -40,32 +42,32 @@ const storeUnavailable = () => new Unavailable({ dependency: 'mongo' });
  * The membership is their default only when it is their first: someone who
  * already runs a shop keeps signing in to it (#527).
  *
- * No tenant `Role` is written: nothing reads one yet (ADR 0007's
- * `PermissionResolver` is unbuilt), and a row nothing reads is a grant nobody
- * can audit.
+ * The membership carries the member's name for the shop's staff list
+ * (ADR 0098), and no role: what a staff member may do is assigned by the shop,
+ * after, through `assign-roles`.
  */
-export const shopAdminRows =
-  (organizationId: string, admin: ShopAdmin) =>
+export const memberRows =
+  (organizationId: string, member: ShopMember) =>
   ({ db, session }: { readonly db: Db; readonly session: ClientSession }) =>
     Effect.tryPromise({
       try: async () => {
         const individuals = db.collection(INDIVIDUAL);
         const party = await individuals.findOne(
-          { userId: admin.userId },
+          { userId: member.userId },
           { session },
         );
         const partyId =
           typeof party?.['id'] === 'string'
             ? party['id']
-            : buyerPartyIdOf(admin.userId);
+            : buyerPartyIdOf(member.userId);
         if (party === null) {
           await individuals.updateOne(
-            { userId: admin.userId },
+            { userId: member.userId },
             {
               $setOnInsert: {
                 id: partyId,
-                fullName: admin.fullName,
-                userId: admin.userId,
+                fullName: member.fullName,
+                userId: member.userId,
               },
             },
             { upsert: true, session },
@@ -80,7 +82,7 @@ export const shopAdminRows =
           { partyId, role: 'vendor', organizationId },
           {
             $setOnInsert: {
-              id: `party-role-${admin.userId}-vendor-${organizationId}`,
+              id: `party-role-${member.userId}-vendor-${organizationId}`,
             },
           },
           { upsert: true, session },
@@ -89,18 +91,27 @@ export const shopAdminRows =
           { partyId, organizationId },
           {
             $setOnInsert: {
-              id: `membership-${admin.userId}-${organizationId}`,
+              id: `membership-${member.userId}-${organizationId}`,
               roleIds: [],
               isDefault: earlier === null,
             },
+            $set: { memberName: member.fullName },
           },
           { upsert: true, session },
         );
+        const written = await memberships.findOne(
+          { partyId, organizationId },
+          { session, projection: { id: 1 } },
+        );
         // The upsert says whether they were a member already: no read
         // beforehand, which another invitation could race.
-        return membership.upsertedCount === 1
-          ? ('added' as const)
-          : ('already-member' as const);
+        return {
+          membership:
+            membership.upsertedCount === 1
+              ? ('added' as const)
+              : ('already-member' as const),
+          membershipId: String(written?.['id']),
+        };
       },
       catch: mongoUnitFault,
     });
@@ -187,7 +198,7 @@ export const makeMongoOrganizationLifecycle = (
           initial: { sampleStore: false },
           domains: onboarding.domains,
           expect: 'absent',
-          alongside: shopAdminRows(onboarding.organizationId, onboarding.admin),
+          alongside: memberRows(onboarding.organizationId, onboarding.admin),
         },
       ).pipe(Effect.asVoid),
 
@@ -222,22 +233,29 @@ export const makeMongoOrganizationLifecycle = (
         },
       ).pipe(Effect.andThen(memberUserIdsOf(db, organizationId))),
 
-    addAdmin: (organizationId: string, admin: ShopAdmin) =>
+    addMember: (
+      organizationId: string,
+      member: ShopMember,
+      admission: MemberAdmission,
+    ) =>
       Effect.gen(function* () {
         // The last attempt's answer: a unit retried on contention runs its
         // rows again, and only the one that committed counts.
-        let outcome: 'added' | 'already-member' = 'already-member';
+        let outcome: MemberAdded = {
+          membership: 'already-member',
+          membershipId: '',
+        };
         yield* write(
           { id: organizationId },
           {
             expect: {
               status: OrganizationStatus.Active,
-              transition: 'invite-admin',
+              transition: admission,
             },
             alongside: handle =>
-              shopAdminRows(
+              memberRows(
                 organizationId,
-                admin,
+                member,
               )(handle).pipe(
                 Effect.map(added => {
                   outcome = added;

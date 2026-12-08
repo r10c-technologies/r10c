@@ -35,6 +35,7 @@
     "@r10c/business-ts-party-management": "workspace:*",
     "@r10c/business-ts-sales-management": "workspace:*",
     "@r10c/sales-service": "workspace:*",
+    "@r10c/testing-service": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*"
   },
   "dependencies": {
