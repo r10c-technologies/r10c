@@ -226,28 +226,36 @@ const readyOn = (page: Page, ready: Ready) => {
 };
 
 for (const palette of PALETTES) {
-  test(`every screen type meets the gate in ${palette}`, async ({ page }) => {
-    // About twenty seconds a screen, the keyboard walk being most of it.
-    test.setTimeout(SCREENS.length * 25_000);
+  // One test a screen, each on its own budget: the keyboard walk is most of a
+  // screen's time and it grows with the screen, so one test over every screen
+  // ran into a budget shared by all of them as screens were added.
+  for (const { screen, path, ready } of SCREENS) {
+    test(`${screen} meets the gate in ${palette}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await usePalette(page, palette);
+      await page.goto(path);
+      // A list waits on one of its records, in whichever layout it is in: a
+      // wide list pivots to cards at the default viewport (entifix ADR 0027),
+      // and the gate judges whichever one a user is shown.
+      await expect(readyOn(page, ready).first()).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', palette);
+      await expectAccessible(page, `${screen}:${palette}`);
+    });
+  }
+
+  // 3.2.6 compares screens, so it reads where help sits on every one of them
+  // in one test; it needs no axe run and no keyboard walk.
+  test(`help sits in one place on every screen in ${palette}`, async ({
+    page,
+  }) => {
+    test.setTimeout(SCREENS.length * 10_000);
     await usePalette(page, palette);
     const help: (number | null)[] = [];
-
-    for (const { screen, path, ready } of SCREENS) {
-      await test.step(screen, async () => {
-        await page.goto(path);
-        // A list waits on one of its records, in whichever layout it is in:
-        // a wide list pivots to cards at the default viewport (entifix ADR
-        // 0027), and the gate judges whichever one a user is shown.
-        await expect(readyOn(page, ready).first()).toBeVisible();
-        await expect(page.locator('html')).toHaveAttribute(
-          'data-theme',
-          palette,
-        );
-        await expectAccessible(page, `${screen}:${palette}`);
-        help.push(await helpPosition(page));
-      });
+    for (const { path, ready } of SCREENS) {
+      await page.goto(path);
+      await expect(readyOn(page, ready).first()).toBeVisible();
+      help.push(await helpPosition(page));
     }
-
     expectConsistentHelp(help);
   });
 }
