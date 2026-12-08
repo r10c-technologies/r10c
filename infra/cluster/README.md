@@ -98,6 +98,22 @@ retention. What keeps the fleet inside it:
   are kept, by trace id, so a kept trace is whole.
 - **Logs** leave at `info` (`logging.level`), not the lab's `debug`.
 
+**Measured under the demo's own load** (#706, 2026-12-08): the rehearsal fleet
+on minikube, exporting to the lab's otel-lgtm through the same gateway, while
+`demo:stage` staged every moment of the three verticals (14 minutes, the
+busiest traffic a demo makes):
+
+| Signal  | During the stage                     | A month at that rate, around the clock | Free tier |
+| ------- | ------------------------------------ | -------------------------------------- | --------- |
+| Metrics | 688 active series, 147 the fleet's   | the same: series do not accumulate     | 10k       |
+| Logs    | 3,853 records, ≈ 139 B each ≈ 0.5 MB | ≈ 1.7 GB                               | 50 GB     |
+| Traces  | 332 spans kept after sampling        | ≈ 1.0M spans, ≈ 2 GB at 2 KB a span    | 50 GB     |
+
+A fleet that is up only for demos uses a fraction of that. The record size is
+Loki's own average over the day (6.1 MB in 44,095 records); the span size is
+an upper estimate, since Tempo reports no byte count on the lab. What only
+apply day can show is the stack's own usage page, which #706 reads then.
+
 ## Inside the cluster, different from the lab
 
 - **transaction-service's runners register at their pod's address.** Each pod
