@@ -42,6 +42,9 @@ export const OrganizationStatusTones = {
   key: 'organization',
   labelKey: 'entity:organization.label',
   pluralKey: 'entity:organization.plural',
+  // A shop is opened by `onboard` alone (ADR 0097): a generic "New" beside
+  // "Abrir tienda" led to the same page under a second name.
+  creatable: false,
 })
 export class Organization implements Entity {
   // #region properties

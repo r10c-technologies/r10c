@@ -70,15 +70,21 @@ export const isCrossing = (permission: string) =>
     permissionMatches(granted, permission as Permission),
   );
 
-/** Every role whose grants cover the permission, wildcards included. */
+/**
+ * Every role whose grants cover the permission, wildcards included. A
+ * crossing permission is a service's (ADR 0023): `super-admin`'s wildcard
+ * matches it, but no person takes that step, so it names no role.
+ */
 export const rolesGranting = (permission: string) =>
-  Object.entries(ROLE_PERMISSIONS)
-    .filter(([, grants]) =>
-      grants.some(granted =>
-        permissionMatches(granted, permission as Permission),
-      ),
-    )
-    .map(([role]) => role);
+  isCrossing(permission)
+    ? []
+    : Object.entries(ROLE_PERMISSIONS)
+        .filter(([, grants]) =>
+          grants.some(granted =>
+            permissionMatches(granted, permission as Permission),
+          ),
+        )
+        .map(([role]) => role);
 
 export const entriesOf = (domain: string) =>
   CAPABILITIES.filter(capability => partsOf(capability).domain === domain);

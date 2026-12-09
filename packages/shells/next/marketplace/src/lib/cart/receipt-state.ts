@@ -654,6 +654,16 @@ export const trackerSteps = (
   );
 };
 
+/**
+ * Which label an order's payment step reads under. A sale on account was
+ * charged to the buyer's account with the seller, never paid by card, and
+ * read as card it said so (#697).
+ */
+export const trackerPaymentLabel = (
+  method: string,
+): 'card' | 'link' | 'account' =>
+  method === 'link' || method === 'account' ? method : 'card';
+
 export interface ReceiptDetails {
   readonly delivery?: ReceiptDelivery;
   /** Where each order stands, keyed by order id. */

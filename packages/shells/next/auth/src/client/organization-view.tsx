@@ -216,7 +216,9 @@ function WhatsappCard({ number }: { readonly number: string | undefined }) {
         ) : (
           <form action={action} data-testid="whatsapp-number-form">
             <Stack gap="s">
-              <Text muted>{t('auth.organization.whatsapp.hint')}</Text>
+              <Text muted id="organization-whatsapp-hint">
+                {t('auth.organization.whatsapp.hint')}
+              </Text>
               <div className="flex min-w-0 flex-col gap-3xs">
                 <label
                   htmlFor="organization-whatsapp"
@@ -232,6 +234,7 @@ function WhatsappCard({ number }: { readonly number: string | undefined }) {
                   autoComplete="tel"
                   className="w-full min-w-0"
                   defaultValue={number}
+                  aria-describedby="organization-whatsapp-hint"
                   aria-invalid={state.status === 'refused' ? true : undefined}
                 />
               </div>

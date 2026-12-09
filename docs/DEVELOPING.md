@@ -544,13 +544,14 @@ NOTHING`, so a changed seed reaches the cloud only this way.
 
 ### What it costs
 
-Read on 2026-11-20. **Live** figures were read on the vendor's pricing page
+Read on 2026-11-20, rechecked on 2026-12-08 (the node price, Atlas Flex's $8–30 range and its $0.011 / h rate stand; the nodes' boot disks were missing). **Live** figures were read on the vendor's pricing page
 that day; **list** figures are GCP list prices the pages would not render for,
 recalled rather than read. The bill itself is read with `infra:cost`, below.
 
 | Component                                      | While up                             | While down                             | Source          |
 | ---------------------------------------------- | ------------------------------------ | -------------------------------------- | --------------- |
 | 2 × `e2-standard-4` nodes                      | ≈ $0.27 / h                          | —                                      | list            |
+| Their boot disks, 2 × 50 GB `pd-balanced`      | ≈ $0.014 / h                         | — (the pool is at zero)                | list            |
 | Cloud SQL `db-g1-small`, 10 GB SSD             | ≈ $0.035 / h + disk                  | disk ≈ $1.70 / month, backups ≈ $0.50  | list            |
 | Edge load balancer (forwarding rule)           | ≈ $0.025 / h                         | — (deleted)                            | list            |
 | Edge address, reserved                         | in use                               | ≈ $7.30 / month unused                 | list            |

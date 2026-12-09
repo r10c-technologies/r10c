@@ -52,6 +52,13 @@ upgrade is a reviewed change to `.terraform.lock.hcl`.
   records `tofu output docs_dns_records` names. Each repository then needs three
   Actions variables (`DOCS_GCP_PROJECT`, `DOCS_GCP_WIF_PROVIDER`,
   `DOCS_GCP_DEPLOY_SA`) before its `docs_deploy.yml` deploys anything.
+  ⚠️ **Check on apply day that IAP holds at the custom host.** Google's page
+  says IAP set on the service covers every way in, but no page found
+  (2026-12-08) shows IAP on the service behind a Cloud Run domain mapping,
+  which Google still calls a preview. After the first deploy, open the r10c
+  host from an account outside `docs_readers` and expect a refusal. If it
+  answers, or the sign-in loops, serve the site at its `run.app` address,
+  which IAP is documented for, until a load balancer is worth its cost.
 - **Secret values and database users.** Secret Manager holds the values; the
   up command (`tools/infra`) mints the generated ones, sets the Cloud SQL and
   Atlas users from them, and writes them into the cluster as Kubernetes

@@ -88,3 +88,36 @@ describe('the product page’s delivery copy', () => {
     }
   });
 });
+
+/**
+ * A time in es-GT ends in its own period — «6:28 p. m.» — so a sentence that
+ * ends on one takes no second (#789, #697). The four that did read «p. m..».
+ */
+const TIME_THEN_PERIOD = /\{\{(time|endsAt|at)\}\}\.$/;
+
+const timesThenPeriod = (node: unknown, path: string): string[] => {
+  if (typeof node === 'string') {
+    return TIME_THEN_PERIOD.test(node) ? [`${path}: ${node}`] : [];
+  }
+  if (node !== null && typeof node === 'object') {
+    return Object.entries(node).flatMap(([key, value]) =>
+      timesThenPeriod(value, `${path}.${key}`),
+    );
+  }
+  return [];
+};
+
+describe('a sentence ending on a time', () => {
+  it('catches a planted period after the time', () => {
+    expect(
+      timesThenPeriod({ until: 'Hasta las {{time}}.' }, 'planted'),
+    ).toEqual(['planted.until: Hasta las {{time}}.']);
+    expect(timesThenPeriod({ until: 'Hasta las {{time}}' }, 'planted')).toEqual(
+      [],
+    );
+  });
+
+  it('adds no period after an es-GT time, which ends in its own', () => {
+    expect(timesThenPeriod(r10c, 'r10c')).toEqual([]);
+  });
+});

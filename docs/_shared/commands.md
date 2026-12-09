@@ -15,6 +15,10 @@ project here, and it changes through the swap commands below.
 # ~0.1s when everything is already up. One pair per frontend:
 pnpm run mp:dev              # marketplace-app       :3000 (edge) → Next :3200
 pnpm run back-office:dev     # back-office-app       :3001 (edge) → Next :3201
+# ⚠️ Not both: the second frees the service ports the first started, and
+# sign-in answers `providerUnavailable`. back-office:dev starts every service;
+# for the storefront beside it, start its Next alone:
+#   cd apps/marketplace-app && pnpm exec next dev -p 3200
 
 # `<app>:dev:reset` recreates the datastores first — WIPES local
 # Mongo/Postgres/Redis data (including every per-organization tenant database),

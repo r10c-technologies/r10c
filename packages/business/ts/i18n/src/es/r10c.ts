@@ -131,9 +131,9 @@ export const r10c = {
       minutes: 'Minutos',
       write: 'Con escritura (puede cambiar sus registros)',
       actingRead:
-        'Estás viendo {{organization}} en solo lectura hasta las {{endsAt}}.',
+        'Estás viendo {{organization}} en solo lectura hasta las {{endsAt}}',
       actingWrite:
-        'Estás actuando como {{organization}}, con escritura, hasta las {{endsAt}}.',
+        'Estás actuando como {{organization}}, con escritura, hasta las {{endsAt}}',
       leave: 'Salir de la tienda',
     },
     roles: {
@@ -230,7 +230,7 @@ export const r10c = {
       },
       whatsapp: {
         title: 'WhatsApp',
-        hint: 'El número de WhatsApp al que tus compradores pueden escribirte. Cada recibo con tus pedidos ofrece un chat contigo. Déjalo vacío para no ofrecerlo.',
+        hint: 'El número de WhatsApp al que tus compradores pueden escribirte: ocho dígitos de Guatemala, como 5555 0100. Cada recibo con tus pedidos ofrece un chat contigo. Déjalo vacío para no ofrecerlo.',
         failed: 'No se pudo leer tu número de WhatsApp.',
         saved: 'Guardado. Los recibos ofrecen el chat desde ahora.',
       },
@@ -810,6 +810,7 @@ export const r10c = {
         payment: {
           card: 'Pago con tarjeta',
           link: 'Pago por link',
+          account: 'Cargo a tu cuenta con el vendedor',
         },
         dispatched: 'Despachado',
         delivered: 'Entregado',
@@ -851,7 +852,8 @@ export const r10c = {
         },
       },
       cancelledAll: 'Todos los pedidos de esta compra quedaron cancelados.',
-      cancelWindow: 'Puedes cancelar este pedido hasta las {{time}}.',
+      // Sin punto final: la hora en es-GT ya termina en «p. m.» (#789).
+      cancelWindow: 'Puedes cancelar este pedido hasta las {{time}}',
       cancelledHeading: 'Pedido cancelado',
       cancelled:
         'Cancelamos tu pedido y el reembolso ya va en camino. Puede tardar unos días en aparecer en tu estado de cuenta.',
@@ -968,7 +970,7 @@ export const r10c = {
       heading: 'Link de pago',
       due: 'Esperando el pago hasta el {{time}}; después el pedido se cancela y su inventario vuelve a la venta.',
       linkSet: 'Link puesto ({{provider}}): {{url}}',
-      confirmed: 'Pagado. Autorización {{reference}}, confirmada el {{time}}.',
+      confirmed: 'Pagado. Autorización {{reference}}, confirmada el {{time}}',
       provider: 'Proveedor del link',
       providerOther: 'Otro proveedor',
       providerName: 'Nombre del proveedor (opcional)',

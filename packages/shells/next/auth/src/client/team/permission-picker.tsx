@@ -22,12 +22,20 @@ import {
 
 import { toggled, type useActiveShop } from './shop-reads';
 
-/** A permission as a person reads it: what it acts on, and what it does. */
+/**
+ * A permission as a person reads it: what it acts on, and what it does. A
+ * whole module names the module, or a role holding two read as "Todo el
+ * módulo — Ver" twice.
+ */
 export const usePermissionLabel = () => {
   const translate = useTranslateKey();
   return (permission: string) => {
     const keys = permissionLabelKeys(permission);
-    return `${translate(keys.subject)} — ${translate(keys.action)}`;
+    const subject =
+      permission.split(':')[1] === '*'
+        ? `${translate(keys.group)} · ${translate(keys.subject)}`
+        : translate(keys.subject);
+    return `${subject} — ${translate(keys.action)}`;
   };
 };
 
