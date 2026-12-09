@@ -136,7 +136,7 @@ The decision above holds; these are the facts it did not have.
   listed in `WILDCARD_ONLY_PERMISSIONS` so that "granted to nobody" is a
   reviewed line rather than a forgotten grant. `@r10c/slices` fails a role
   that names it.
-- **The mark is entifix's `acting` claim** ([entifix ADR 0039](https://github.com/r10c-technologies/entifix/blob/v0.24.3/docs/adr/0039-an-acting-session-is-marked-and-the-host-decides-what-it-means.md)),
+- **The mark is entifix's `acting` claim** ([entifix ADR 0039](https://github.com/r10c-technologies/entifix/blob/v0.24.4/docs/adr/0039-an-acting-session-is-marked-and-the-host-decides-what-it-means.md)),
   `{ id, mode, endsAt }`, carried from the token to `RequestPrincipal.acting`
   and `PolicySubject.acting`; every guarded request is annotated `acting.id`
   in its span and log lines. It is not called `crossing` because entifix's

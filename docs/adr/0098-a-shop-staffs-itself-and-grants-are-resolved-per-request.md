@@ -75,7 +75,7 @@ The token carries no role ids and no shop permissions. `entifix` gained an
 optional `PrincipalGrantsTag` that the service shell resolves once per request
 into `RequestPrincipal.grants`, and its policy permits on the rung's table
 **or** a matching grant. So the guard, `$metadata` and each verb decide alike
-([entifix ADR 0040](https://github.com/r10c-technologies/entifix/blob/v0.24.3/docs/adr/0040-grants-resolved-per-request.md)).
+([entifix ADR 0040](https://github.com/r10c-technologies/entifix/blob/v0.24.4/docs/adr/0040-grants-resolved-per-request.md)).
 
 The fleet binds it in `fleetPolicyLayer`: for a non-buyer principal with an
 organization and a party, an Effect `Cache` keyed by both, filled from
