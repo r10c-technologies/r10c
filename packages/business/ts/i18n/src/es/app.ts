@@ -640,6 +640,43 @@ export const app = {
       mapDescription:
         'Los stores agrupados por plano, con el slice que escribe cada uno y la flecha de cada proyección.',
       mapLink: 'Ver el mapa',
+      landscape: {
+        title: 'Paisaje del sistema',
+        description:
+          'Del navegador a la base de datos: los orígenes, el edge, las apps de Next, cada servicio con su slice, los stores que escribe y el motor donde vive cada store.',
+        link: 'Ver el paisaje del sistema',
+        columns: {
+          origin: 'Origen',
+          edge: 'Edge',
+          app: 'App de Next',
+          service: 'Servicio · slice',
+          store: 'Store',
+          engine: 'Motor',
+        },
+        edge: 'Envoy',
+        edgeNote: 'enruta cada origen a su app',
+        realtime: 'flujo en vivo',
+        nextOn: 'Next en',
+        slice: 'slice',
+        onBus: 'usa el bus',
+        engines: {
+          mongodb: 'MongoDB',
+          postgres: 'PostgreSQL',
+          redis: 'Redis',
+          object: 'Almacén de objetos',
+          bus: 'RabbitMQ',
+        },
+        engineNotes: {
+          mongodb: 'tenant: una base por organización',
+          postgres: 'configuración y diario de flujos',
+          redis: 'sesiones',
+          object: 'fs en el lab, Cloud Storage en la nube',
+          bus: 'eventos entre slices',
+        },
+        tableTitle: 'Los mismos hechos, como tabla',
+        port: 'Puerto',
+        stores: 'Stores (motor)',
+      },
     },
   },
 };

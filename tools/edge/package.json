@@ -8,13 +8,18 @@
     ".": {
       "@r10c/source": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./routes": {
+      "@r10c/source": "./src/routes.ts",
+      "default": "./src/routes.ts"
     }
   },
   "nx": {
     "tags": [
       "layer:app",
       "scope:shared",
-      "type:testing"
+      "type:testing",
+      "contract:register"
     ],
     "sourceRoot": "tools/edge/src",
     "targets": {

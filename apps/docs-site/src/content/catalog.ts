@@ -221,6 +221,7 @@ export const servicesSource = (locale: SiteLocale): DocsSource => {
       description: words.description,
       file: 'tools/slices/src/registry.ts',
       markdown: page(
+        `${link(words.landscape.link, href(locale, 'landscape'))} — ${words.landscape.description}`,
         table(
           [words.slice, words.status, words.deployments, words.stores],
           SLICES.map(slice => [
@@ -253,6 +254,7 @@ export const storesSource = (locale: SiteLocale): DocsSource => {
       file: 'tools/slices/src/registry.ts (stores)',
       markdown: page(
         `${link(words.mapLink, href(locale, 'store-map'))} — ${words.mapDescription}`,
+        `${link(words.landscape.link, href(locale, 'landscape'))} — ${words.landscape.description}`,
         table(
           [words.store, words.plane, words.writer, words.truth],
           sorted.map(({ store, writer }) => {

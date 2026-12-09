@@ -27,6 +27,7 @@
     "@r10c/business-ts-shipping-order-management": "workspace:*",
     "@r10c/business-ts-stock-management": "workspace:*",
     "@r10c/capabilities": "workspace:*",
+    "@r10c/edge": "workspace:*",
     "@r10c/slices": "workspace:*",
     "@r10c/utils-ts-fleet": "workspace:*",
     "@xyflow/react": "13.0.2",
