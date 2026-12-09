@@ -32,8 +32,13 @@ test.describe('the server-side query allowlist', () => {
       `${SERVICE_URL}/api/product-brand?rsql=${encodeURIComponent('nope==1')}`,
     );
 
+    // Every service answers a refusal as problem+json, its `code` the
+    // `errors` catalog key (ADR 0064).
     expect(response.status()).toBe(400);
-    expect((await response.json()).error).toBe('invalid query');
+    expect(response.headers()['content-type']).toContain(
+      'application/problem+json',
+    );
+    expect((await response.json()).code).toBe('invalidQuery');
   });
 
   test('rejects a sort naming an unknown member', async ({ request }) => {
