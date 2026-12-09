@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { siteFor } from '../site';
 import { screenName } from './audiences';
 import { entityLabel, SITE_LOCALES } from './copy';
-import { capabilityTitle, partsOf } from './use-cases';
+import { capabilityTitle, partsOf, rolesGranting } from './use-cases';
 
 describe.each(SITE_LOCALES)('the %s merchant page (#787)', locale => {
   // Built once at collection: a whole tree is seconds under coverage.
@@ -20,6 +20,21 @@ describe.each(SITE_LOCALES)('the %s merchant page (#787)', locale => {
 
   it('heads each domain in the reader’s language, never its ODA name', () => {
     expect(markdown).not.toMatch(/Party Management|Product Configuration/);
+  });
+});
+
+describe('rolesGranting', () => {
+  it('names no role for a crossing, which only a service takes', () => {
+    expect(rolesGranting('order-management:product-order:write')).toEqual([]);
+    expect(
+      rolesGranting('shipping-order-management:shipping-order:dispatch-step'),
+    ).toEqual([]);
+  });
+
+  it('still names the roles behind a person’s own step', () => {
+    expect(
+      rolesGranting('shipping-order-management:shipping-order:dispatch'),
+    ).toEqual(expect.arrayContaining(['admin', 'super-admin']));
   });
 });
 
