@@ -920,6 +920,9 @@ importers:
       '@r10c/capabilities':
         specifier: workspace:*
         version: link:../../tools/capabilities
+      '@r10c/edge':
+        specifier: workspace:*
+        version: link:../../tools/edge
       '@r10c/slices':
         specifier: workspace:*
         version: link:../../tools/slices

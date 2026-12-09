@@ -5,6 +5,14 @@ The **business** architecture — which capabilities exist, what they are called
 which data plane they live in, and how they extend — is
 [BUSINESS-ARCHITECTURE.md](./BUSINESS-ARCHITECTURE.md).
 
+**The whole fleet on one page** — the origins a browser names, the edge, the
+two Next apps, every service with its slice, the stores each writes and the
+engine each store lives on — is the documentation site's **system landscape**
+(`/<lang>/landscape/`, `pnpm nx run @r10c/docs-site:dev`). It is drawn at build
+time from `ORIGINS` in `tools/edge`, `FLEET` and the slices in `tools/slices`,
+and the engine cells under `packages/implementation/`, so it cannot drift from
+them (#847).
+
 > **Status (2026-11)** — Layered monorepo in active development. The entity
 > framework (entifix), the catalog, authn, authz, party- and access-management
 > domains, the commerce slices (stock, order, payment, settlement, sales,
