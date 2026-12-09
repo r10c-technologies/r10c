@@ -27,6 +27,8 @@ import { accessor, entity } from '@entifix/core';
   key: 'role',
   labelKey: 'entity:role.label',
   pluralKey: 'entity:role.plural',
+  // Called by its name: unnamed, a role's crumb read as its shop's id.
+  labelMember: 'name',
 })
 export class Role implements Entity {
   // #region properties

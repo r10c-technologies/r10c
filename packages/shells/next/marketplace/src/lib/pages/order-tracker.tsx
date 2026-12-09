@@ -4,6 +4,7 @@ import { Stack, Text } from '@entifix/react-controls/primitives';
 
 import {
   type ReceiptTracking,
+  trackerPaymentLabel,
   type TrackerStep,
   trackerSteps,
 } from '../cart/receipt-state';
@@ -38,7 +39,7 @@ export function OrderTracker({
   const labelOf = (step: TrackerStep) =>
     step.key === 'payment'
       ? t(
-          `storefront.order.tracker.payment.${tracking.method === 'link' ? 'link' : 'card'}`,
+          `storefront.order.tracker.payment.${trackerPaymentLabel(tracking.method)}`,
         )
       : t(`storefront.order.tracker.${step.key}`);
 

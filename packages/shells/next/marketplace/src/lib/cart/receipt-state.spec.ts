@@ -10,6 +10,7 @@ import {
   type ReceiptTicket,
   serializeTicket,
   ticketOf,
+  trackerPaymentLabel,
   trackerSteps,
 } from './receipt-state.js';
 
@@ -916,6 +917,15 @@ describe('the FEL document an order was certified with', () => {
         fiscalVoidedAt: '2026-11-20T00:00:00.000Z',
       }),
     ).toEqual({ state: 'voided', authorization: 'X' });
+  });
+});
+
+describe('trackerPaymentLabel', () => {
+  it('reads a sale on account as charged to the account, never as card', () => {
+    expect(trackerPaymentLabel('account')).toBe('account');
+    expect(trackerPaymentLabel('link')).toBe('link');
+    expect(trackerPaymentLabel('card')).toBe('card');
+    expect(trackerPaymentLabel('')).toBe('card');
   });
 });
 

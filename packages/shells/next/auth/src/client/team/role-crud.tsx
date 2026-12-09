@@ -54,7 +54,13 @@ export function RolePermissionsForm({
   );
 }
 
-const ROLE_LIST_VIEW = { hiddenColumns: ['id', 'organizationId'] } as const;
+/**
+ * The list names each role; what it grants is on its record, read as a
+ * person reads it. A column would print the raw permission keys.
+ */
+const ROLE_LIST_VIEW = {
+  hiddenColumns: ['id', 'organizationId', 'permissions'],
+} as const;
 
 /**
  * Roles (ADR 0098): a shop's own, named and saved as any master is, each

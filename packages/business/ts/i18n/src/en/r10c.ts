@@ -223,7 +223,7 @@ export const r10c: EsR10c = {
       },
       whatsapp: {
         title: 'WhatsApp',
-        hint: 'The WhatsApp number your buyers may write to. Every receipt with your orders on it offers a chat with you. Leave it empty to offer none.',
+        hint: 'The WhatsApp number your buyers may write to: eight Guatemalan digits, such as 5555 0100. Every receipt with your orders on it offers a chat with you. Leave it empty to offer none.',
         failed: 'Your WhatsApp number could not be read.',
         saved: 'Saved. Receipts offer the chat from now on.',
       },
@@ -811,6 +811,7 @@ export const r10c: EsR10c = {
         payment: {
           card: 'Card payment',
           link: 'Payment by link',
+          account: 'Charged to your account with the seller',
         },
         dispatched: 'Dispatched',
         delivered: 'Delivered',
