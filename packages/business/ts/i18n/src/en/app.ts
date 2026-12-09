@@ -624,6 +624,43 @@ export const app: EsApp = {
       mapDescription:
         'The stores grouped by plane, with the slice that writes each one and an arrow for each projection.',
       mapLink: 'See the map',
+      landscape: {
+        title: 'System landscape',
+        description:
+          'From the browser to the database: the origins, the edge, the Next apps, every service with its slice, the stores it writes and the engine each store lives on.',
+        link: 'See the system landscape',
+        columns: {
+          origin: 'Origin',
+          edge: 'Edge',
+          app: 'Next app',
+          service: 'Service · slice',
+          store: 'Store',
+          engine: 'Engine',
+        },
+        edge: 'Envoy',
+        edgeNote: 'routes each origin to its app',
+        realtime: 'live stream',
+        nextOn: 'Next on',
+        slice: 'slice',
+        onBus: 'on the bus',
+        engines: {
+          mongodb: 'MongoDB',
+          postgres: 'PostgreSQL',
+          redis: 'Redis',
+          object: 'Object store',
+          bus: 'RabbitMQ',
+        },
+        engineNotes: {
+          mongodb: 'tenant: one database per organization',
+          postgres: 'configuration and the flow journal',
+          redis: 'sessions',
+          object: 'fs in the lab, Cloud Storage in the cloud',
+          bus: 'events between slices',
+        },
+        tableTitle: 'The same facts, as a table',
+        port: 'Port',
+        stores: 'Stores (engine)',
+      },
     },
   },
 };

@@ -46,6 +46,9 @@
       "path": "../../tools/capabilities"
     },
     {
+      "path": "../../tools/edge"
+    },
+    {
       "path": "../../packages/business/ts/stock-management"
     },
     {
